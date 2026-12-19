@@ -858,7 +858,7 @@ export function TimetableManagementPage({ permissions }: Props) {
     <section className="content timetable-page">
       <div className="heading">
         <div><span className="eyebrow">SCHOOL OPERATIONS</span><h1>Timetable</h1><p>Plan the weekly teaching schedule and keep class and teacher periods conflict-free.</p></div>
-        {canManage && <div className="timetable-actions"><button type="button" className="timetable-secondary" onClick={() => void openVersionManager()} disabled={!yearID}>Versions</button>{!publishedOperationalView && <button type="button" className="timetable-primary" onClick={() => setDialog("add-choice")} disabled={!yearID}><Plus size={15}/> Add</button>}</div>}
+        {canManage && <div className="timetable-actions"><button type="button" className="timetable-secondary" onClick={() => void openVersionManager()} disabled={!yearID}>Versions</button>{!publishedOperationalView && <button type="button" className="timetable-primary" onClick={() => setDialog("add-choice")} disabled={!yearID}><Plus size={16}/> Add</button>}</div>}
       </div>
 
       {!canManage && <div className="timetable-note" role="status">Read-only view: you can review the timetable, but you do not have permission to change periods or class assignments.</div>}
@@ -878,7 +878,7 @@ export function TimetableManagementPage({ permissions }: Props) {
           <span>Week of {new Date(operationalWeek.week_start + "T00:00:00Z").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}</span>
           <button type="button" onClick={() => shiftOperationalWeek(1)} disabled={timetableLoading} aria-label="Next week">›</button>
         </div>}
-        <button type="button" className="timetable-refresh" onClick={() => void loadSchedule(yearID)} disabled={timetableLoading}><RefreshCw size={15}/> Refresh</button>
+        <button type="button" className="timetable-refresh" onClick={() => void loadSchedule(yearID)} disabled={timetableLoading}><RefreshCw size={16}/> Refresh</button>
       </div>
 
       <nav className="timetable-mobile-day-nav" aria-label="Choose timetable day">
@@ -933,19 +933,19 @@ export function TimetableManagementPage({ permissions }: Props) {
           <thead><tr><th scope="col">Period</th>{visibleWeekdays.map(({ day }) => <th key={day} scope="col">{day}</th>)}</tr></thead>
           <tbody>{orderedPeriods.map((period, periodIndex) => <tr key={period.id} className={period.is_break ? "break-row" : ""}>
             <th scope="row"><b>{period.name}</b><span>{period.starts_at}–{period.ends_at}</span>{canManage && <div className="timetable-period-actions">
-              <button type="button" className="timetable-period-move" aria-label={`Move ${period.name} up`} title="Move period up" disabled={periodIndex === 0 || reorderingPeriodID !== null} onClick={() => void movePeriod(period, "up")}><ArrowUp size={12}/></button>
-              <button type="button" className="timetable-period-move" aria-label={`Move ${period.name} down`} title="Move period down" disabled={periodIndex === orderedPeriods.length - 1 || reorderingPeriodID !== null} onClick={() => void movePeriod(period, "down")}><ArrowDown size={12}/></button>
-              <button type="button" className="timetable-period-edit" aria-label={`Edit ${period.name}`} onClick={() => openPeriodDialog(period)}><Pencil size={12}/> Edit</button>
+              <button type="button" className="timetable-period-move" aria-label={`Move ${period.name} up`} title="Move period up" disabled={periodIndex === 0 || reorderingPeriodID !== null} onClick={() => void movePeriod(period, "up")}><ArrowUp size={14}/></button>
+              <button type="button" className="timetable-period-move" aria-label={`Move ${period.name} down`} title="Move period down" disabled={periodIndex === orderedPeriods.length - 1 || reorderingPeriodID !== null} onClick={() => void movePeriod(period, "down")}><ArrowDown size={14}/></button>
+              <button type="button" className="timetable-period-edit" aria-label={`Edit ${period.name}`} onClick={() => openPeriodDialog(period)}><Pencil size={14}/> Edit</button>
             </div>}</th>
             {visibleWeekdays.map(({ day, index }) => {
               const cell = visibleEntries.filter(entry => entry.period_id === period.id && entry.day_of_week === index + 1);
               return <td key={day}>{period.is_break ? <span className="break-label">Break</span> : cell.length ? cell.map(entry => <article className="timetable-entry" key={entry.id}>
                 <b>{entry.subject_name}</b><span>{entry.class_name} · {entry.section_name}</span><small>{entry.teacher_username}{entry.room ? ` · ${entry.room}` : ""}</small>
                 {canManage && <div className="timetable-entry-actions">
-                  <button type="button" aria-label={`Edit ${entry.subject_name} for ${day}`} onClick={() => openEntryDialog(undefined, entry)}><Pencil size={13}/></button>
-                  <button type="button" aria-label={entry.has_substitution_history ? `Cannot remove ${entry.subject_name} from ${day}: substitution history exists` : `Remove ${entry.subject_name} from ${day}`} title={entry.has_substitution_history ? "This class has substitution history and must be kept for historical records." : "Remove class"} disabled={entry.has_substitution_history || removingEntryID !== null} onClick={() => requestRemoveEntry(entry)}><Trash2 size={13}/></button>
+                  <button type="button" aria-label={`Edit ${entry.subject_name} for ${day}`} onClick={() => openEntryDialog(undefined, entry)}><Pencil size={14}/></button>
+                  <button type="button" aria-label={entry.has_substitution_history ? `Cannot remove ${entry.subject_name} from ${day}: substitution history exists` : `Remove ${entry.subject_name} from ${day}`} title={entry.has_substitution_history ? "This class has substitution history and must be kept for historical records." : "Remove class"} disabled={entry.has_substitution_history || removingEntryID !== null} onClick={() => requestRemoveEntry(entry)}><Trash2 size={14}/></button>
                 </div>}
-              </article>) : canManage && sectionID ? <button type="button" className="timetable-empty-slot" aria-label={`Add class to ${day}, ${period.name}`} onClick={() => openEntryDialog({ day: index + 1, periodID: period.id })}><Plus size={13}/> Add class</button> : <span className="timetable-empty-slot-hint">{canManage ? "Select a section to add a class" : "—"}</span>}</td>;
+              </article>) : canManage && sectionID ? <button type="button" className="timetable-empty-slot" aria-label={`Add class to ${day}, ${period.name}`} onClick={() => openEntryDialog({ day: index + 1, periodID: period.id })}><Plus size={14}/> Add class</button> : <span className="timetable-empty-slot-hint">{canManage ? "Select a section to add a class" : "—"}</span>}</td>;
             })}
           </tr>)}</tbody>
         </table></div>}
@@ -1052,8 +1052,8 @@ export function TimetableManagementPage({ permissions }: Props) {
                       <label>Starts<input type="time" value={period.starts_at} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"} onChange={event => setVersionPeriods(current => current.map(item => item.id === period.id ? { ...item, starts_at: event.target.value } : item))}/></label>
                       <label>Ends<input type="time" value={period.ends_at} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"} onChange={event => setVersionPeriods(current => current.map(item => item.id === period.id ? { ...item, ends_at: event.target.value } : item))}/></label>
                       <label className="timetable-checkbox"><input type="checkbox" checked={period.is_break} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"} onChange={event => setVersionPeriods(current => current.map(item => item.id === period.id ? { ...item, is_break: event.target.checked } : item))}/>Break</label>
-                      <button type="button" className="timetable-period-move" aria-label={`Move ${period.name} up`} title="Move period up" disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft" || periodIndex === 0} onClick={() => void moveVersionPeriod(set.id, period, "up")}><ArrowUp size={12}/></button>
-                      <button type="button" className="timetable-period-move" aria-label={`Move ${period.name} down`} title="Move period down" disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft" || periodIndex === setPeriods.length - 1} onClick={() => void moveVersionPeriod(set.id, period, "down")}><ArrowDown size={12}/></button>
+                      <button type="button" className="timetable-period-move" aria-label={`Move ${period.name} up`} title="Move period up" disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft" || periodIndex === 0} onClick={() => void moveVersionPeriod(set.id, period, "up")}><ArrowUp size={14}/></button>
+                      <button type="button" className="timetable-period-move" aria-label={`Move ${period.name} down`} title="Move period down" disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft" || periodIndex === setPeriods.length - 1} onClick={() => void moveVersionPeriod(set.id, period, "down")}><ArrowDown size={14}/></button>
                       <button type="button" className="timetable-secondary" onClick={() => void saveVersionPeriod(period)} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"}>Save</button>
                     </div>)}
                     {!versionPeriods.some(period => period.timing_set_id === set.id) && <p>No periods in this timing set yet.</p>}
