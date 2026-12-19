@@ -660,3 +660,9 @@ The proposal defines:
 - Added visible required markers to the four period properties (number, name, start and end) in both existing-period editing and new-period entry; matching native required semantics are now exposed on those inputs.
 - Marked class/section, teacher/subject, working weekday and teaching period as required in the version-allocation editor. Room remains explicitly optional.
 - This is form-guidance/accessibility-only: validation rules, focus handling, save actions, allocation logic, API, data, database, migrations and tests are unchanged. Source-level checks completed; browser and assistive-technology acceptance remains pending.
+
+### Timetable configuration — required custom-select semantics (2026-12-19)
+
+- Extended the shared Select control with an optional `required` accessibility prop that exposes `aria-required` without changing selection behavior or affecting callers that omit it.
+- Applied required semantics to the version scope, weekday scope, section and allocation selectors. The weekday calendar now marks each weekday state as required, and a working day's timing-set selector is explicitly identified as required.
+- Added the required marker to the weekday label and clarified the timing-set placeholder. No validation, save, allocation, publication, API, data, database, migration or test behavior changed. Source-level checks completed; browser and screen-reader acceptance remains pending.
