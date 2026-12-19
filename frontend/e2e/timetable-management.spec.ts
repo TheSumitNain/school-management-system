@@ -194,3 +194,39 @@ test("published operational timetable renders date-effective periods and navigat
     await expect.poll(() => operationalWeek.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
   }
 });
+
+test("recurring timetable assignment picker hides ended teacher assignments", async ({ page }) => {
+  await page.route("**/api/**", async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const path = url.pathname.replace(/^\/api/, "");
+    const method = request.method();
+    if (path === "/auth/refresh") return route.fulfill({ status: 401, json: { message: "No active session" } });
+    if (path === "/auth/login" && method === "POST") return route.fulfill({ json: { access_token: "e2e-timetable-token", token_type: "Bearer", principal: { principal_id: 112, principal_type: "staff", status: "active", school_id: 10 } } });
+    if (path === "/auth/me") return route.fulfill({ json: { principal_id: 112, principal_type: "staff", school_id: 10, username: "e2e-timetable-admin", permissions: ["timetable.read", "timetable.manage", "classes.read", "teacher_assignments.read"] } });
+    if (path === "/school/timetable/current-year") return route.fulfill({ json: { academic_year: { id: 7, name: "2026–2027", starts_on: "2026-04-01", ends_on: "2027-03-31", status: "active", is_current: true } } });
+    if (path === "/school/sections") return route.fulfill({ json: { sections: [{ id: 301, class_name: "Class 12", name: "Science", is_active: true }] } });
+    if (path === "/school/teacher-assignments") return route.fulfill({ json: { assignments: [
+      { id: 6, academic_year_id: 7, section_id: 301, section_name: "Science", class_name: "Class 12", subject_id: 9, subject_name: "Chemistry", teacher_principal_id: 41, teacher_username: "test.ananya27", effective_from: "2026-12-07", effective_to: "2026-12-07", revoked_at: null },
+      { id: 151, academic_year_id: 7, section_id: 301, section_name: "Science", class_name: "Class 12", subject_id: 9, subject_name: "Chemistry", teacher_principal_id: 41, teacher_username: "test.ananya27", effective_from: "2026-12-08", effective_to: null, revoked_at: null },
+    ] } });
+    if (path === "/school/timetable/periods") return route.fulfill({ json: { periods: [] } });
+    if (path === "/school/timetable/entries") return route.fulfill({ json: { entries: [] } });
+    if (path === "/school/timetable/operational-week") return route.fulfill({ json: { timetable: { week_start: "2026-12-14", periods: [], entries: [], has_published_timetable: false } } });
+    return route.fulfill({ status: 404, json: { message: `No timetable fixture for ${method} ${path}.` } });
+  });
+
+  await page.goto("/");
+  await page.getByLabel("Username").fill("e2e-timetable-admin");
+  await page.getByLabel("Password").fill("E2E-only-password");
+  await page.getByRole("button", { name: /Continue/ }).click();
+  await page.evaluate(() => { window.history.pushState({}, "", "/timetable"); window.dispatchEvent(new PopStateEvent("popstate")); });
+  await expect(page.getByRole("heading", { level: 1, name: "Timetable" })).toBeVisible();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await page.getByRole("button", { name: "Add class" }).click();
+  await page.getByRole("button", { name: "Class / section" }).click();
+  await page.getByRole("option", { name: "Class 12 · Section Science" }).click();
+  await page.getByRole("button", { name: "Teacher and subject assignment" }).click();
+  await expect(page.getByRole("option", { name: "Chemistry · test.ananya27" })).toHaveCount(1);
+});
+
