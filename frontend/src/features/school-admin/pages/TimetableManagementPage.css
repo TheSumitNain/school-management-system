@@ -1,6 +1,6 @@
 .timetable-page{display:flex;flex-direction:column;gap:var(--space-section);min-width:0}
 .timetable-page .heading{align-items:flex-start}
-.timetable-actions{display:flex;gap:var(--space-2);flex-wrap:wrap}
+.timetable-actions{display:flex;gap:var(--space-2);flex-wrap:wrap;margin-left:auto}
 .timetable-primary,.timetable-secondary,.timetable-refresh{min-height:var(--button-height-md);border-radius:var(--radius-md);padding:0 var(--space-3);display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);font:var(--font-weight-semibold) var(--form-control-font-size)/var(--form-control-line-height) var(--font-family);cursor:pointer;transition:background .15s,border-color .15s,transform .15s}
 .timetable-primary{border:1px solid var(--color-brand);background:var(--color-brand);color:var(--color-on-brand)}
 .timetable-primary:hover:not(:disabled){background:var(--color-brand-hover);border-color:var(--color-brand-hover)}
@@ -51,7 +51,7 @@
 .timetable-checkbox input{width:16px;height:16px;accent-color:var(--color-brand)}
 .timetable-form-actions{display:flex;justify-content:flex-end;gap:var(--space-2);padding-top:var(--space-2);border-top:1px solid var(--color-border)}
 .timetable-form .app-select{width:100%}
-@media(max-width:820px){.timetable-page .heading{flex-direction:column;align-items:stretch}.timetable-actions{width:100%}.timetable-actions button{flex:1}.timetable-filters{align-items:stretch}.timetable-filters label{min-width:100%;}.timetable-refresh{margin-left:0;width:100%}.timetable-time-fields{grid-template-columns:1fr}}
+@media(max-width:820px){.timetable-page .heading{flex-direction:column;align-items:stretch}.timetable-actions{width:100%;margin-left:0}.timetable-actions button{flex:1}.timetable-filters{align-items:stretch}.timetable-filters label{min-width:100%;}.timetable-refresh{margin-left:0;width:100%}.timetable-time-fields{grid-template-columns:1fr}}
 
 /* Timetable filters and editor fields use the shared project form scale. */
 .timetable-filters label,.timetable-form > label{gap:var(--form-label-control-gap);color:var(--color-text);font-family:var(--font-family);font-size:var(--form-label-font-size);font-weight:var(--form-label-font-weight);line-height:var(--form-label-line-height)}
