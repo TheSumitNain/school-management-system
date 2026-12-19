@@ -10841,3 +10841,10 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **DONE (source):** Removed the thick colored left-edge accents from the version list, configuration, readiness, publication preview, timing-set and allocation cards. Existing semantic border colors, status surfaces, headings and spacing remain; no card shadow or workflow behavior was changed.
 - **SCOPE:** Timetable Versions modal CSS and this status note only. No API, backend, SQL, migration, role/ACL or database changes.
 - **VALIDATION:** CSS/source inspection only; no automated tests/build or live browser visual confirmation run.
+
+
+## CURRENT STATUS — Timetable version card border simplification (2026-12-19)
+
+- **DONE (source):** Removed explicit semantic/brand border colours from cards that already use tinted info/success/danger or surface backgrounds. Cards retain their base neutral outline, background distinction, status text colours and spacing; internal structural dividers remain neutral.
+- **SCOPE:** Timetable Versions modal CSS and this status note only. No workflow, API, backend, SQL, migration, role/ACL or database changes.
+- **VALIDATION:** CSS source update only; no automated tests/build or live browser visual confirmation run.
