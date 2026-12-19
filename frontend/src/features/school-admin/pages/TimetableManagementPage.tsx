@@ -93,7 +93,7 @@ export function TimetableManagementPage({ permissions }: Props) {
   useEffect(() => {
     if (!focusTarget) return;
     const target = focusTarget.startsWith("select:")
-      ? formRef.current?.querySelector<HTMLButtonElement>(`button[aria-label="${focusTarget.slice(7)}"]`)
+      ? document.querySelector<HTMLButtonElement>(`button[aria-label="${focusTarget.slice(7)}"]`)
       : document.getElementById(focusTarget);
     target?.focus();
     setFocusTarget(null);
