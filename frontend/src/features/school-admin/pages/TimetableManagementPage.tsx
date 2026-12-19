@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { notifyToast } from "../../../shared/notifications";
-import { ArrowDown, ArrowUp, CalendarClock, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, CalendarClock, Layers3, Pencil, Plus, RefreshCw, SlidersHorizontal, Trash2 } from "lucide-react";
 import { Modal } from "../../../shared/components/Modal";
 import { Select } from "../../../shared/components/Select";
 import {
@@ -28,6 +28,7 @@ export function TimetableManagementPage({ permissions }: Props) {
   const [sections, setSections] = useState<StudentSection[]>([]);
   const [sectionID, setSectionID] = useState(0);
   const [dayFilter, setDayFilter] = useState("all");
+  const [filtersExpanded, setFiltersExpanded] = useState(false);
   const [periods, setPeriods] = useState<TimetablePeriod[]>([]);
   const [entries, setEntries] = useState<TimetableEntry[]>([]);
   const [operationalWeek, setOperationalWeek] = useState<OperationalTimetableWeek | null>(null);
@@ -871,27 +872,32 @@ export function TimetableManagementPage({ permissions }: Props) {
     <section className="content timetable-page">
       <div className="heading">
         <div><span className="eyebrow">SCHOOL OPERATIONS</span><h1>Timetable</h1><p>Plan the weekly teaching schedule and keep class and teacher periods conflict-free.</p></div>
-        {canManage && <div className="timetable-actions"><button type="button" className="timetable-secondary" onClick={() => void openVersionManager()} disabled={!yearID}>Versions</button>{!publishedOperationalView && <><button type="button" className="timetable-primary" onClick={() => openEntryDialog()} disabled={!yearID || !periods.some(period => !period.is_break) || !sections.length || !assignments.length} title={!periods.some(period => !period.is_break) || !sections.length || !assignments.length ? "Add teaching periods, sections and active teacher-subject assignments before adding a class." : undefined}><Plus size={16}/> Add Class</button><button type="button" className="timetable-secondary" onClick={() => openPeriodDialog()} disabled={!yearID}><CalendarClock size={16}/> Add Period</button></>}</div>}
+        {canManage && <div className="timetable-actions"><button type="button" className="timetable-secondary" onClick={() => void openVersionManager()} disabled={!yearID}><Layers3 size={16}/> Versions</button>{!publishedOperationalView && <><button type="button" className="timetable-secondary" onClick={() => openPeriodDialog()} disabled={!yearID}><CalendarClock size={16}/> Add Period</button><button type="button" className="timetable-secondary" onClick={() => openEntryDialog()} disabled={!yearID || !periods.some(period => !period.is_break) || !sections.length || !assignments.length} title={!periods.some(period => !period.is_break) || !sections.length || !assignments.length ? "Add teaching periods, sections and active teacher-subject assignments before adding a class." : undefined}><Plus size={16}/> Add Class</button></>}</div>}
       </div>
 
       {!canManage && <div className="timetable-note" role="status">Read-only view: you can review the timetable, but you do not have permission to change periods or class assignments.</div>}
 
       <div className="timetable-filters">
-        <label>Academic year
-          <Select ariaLabel="Academic year" value={String(yearID || "")} placeholder="Select academic year" onChange={value => { const nextYearID = Number(value); if (nextYearID === yearID) return; referenceRequestRef.current?.abort(); setLoading(true); setError(""); setPeriods([]); setEntries([]); setOperationalWeek(null); setOperationalWeekOf(""); setSections([]); setAssignments([]); setYearID(nextYearID); setSectionID(0); setMyCoversPage(1); }} options={activeYears.map(year => ({ value: String(year.id), label: year.name + (year.is_current ? " · Current" : "") }))} />
-        </label>
-        <label className="timetable-day-filter">Show days
-          <Select ariaLabel="Show days" value={dayFilter} onChange={setDayFilter} options={[{ value: "all", label: "All days" }, ...weekdays.map((day, index) => ({ value: String(index + 1), label: day }))]} />
-        </label>
-        {canManage && canReadSections && <label>Class / section
-          <Select ariaLabel="Class / section" value={String(sectionID || "")} placeholder="All sections" onChange={value => setSectionID(Number(value))} options={[{ value: "0", label: "All sections" }, ...sections.map(section => ({ value: String(section.id), label: `${section.class_name} · Section ${section.name}` }))]} />
-        </label>}
-        {operationalWeek?.week_start && <div className="timetable-week-navigation" role="group" aria-label="Timetable week">
-          <button type="button" onClick={() => shiftOperationalWeek(-1)} disabled={timetableLoading} aria-label="Previous week">‹</button>
-          <span aria-live="polite" aria-atomic="true">Week of {new Date(operationalWeek.week_start + "T00:00:00Z").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}</span>
-          <button type="button" onClick={() => shiftOperationalWeek(1)} disabled={timetableLoading} aria-label="Next week">›</button>
-        </div>}
-        <button type="button" className="timetable-refresh" onClick={() => void loadSchedule(yearID)} disabled={timetableLoading}><RefreshCw size={16}/> Refresh</button>
+        <div className="timetable-filter-primary-row">
+          <label>Academic year
+            <Select ariaLabel="Academic year" value={String(yearID || "")} placeholder="Select academic year" onChange={value => { const nextYearID = Number(value); if (nextYearID === yearID) return; referenceRequestRef.current?.abort(); setLoading(true); setError(""); setPeriods([]); setEntries([]); setOperationalWeek(null); setOperationalWeekOf(""); setSections([]); setAssignments([]); setYearID(nextYearID); setSectionID(0); setMyCoversPage(1); }} options={activeYears.map(year => ({ value: String(year.id), label: year.name + (year.is_current ? " · Current" : "") }))} />
+          </label>
+          {canManage && canReadSections && <label>Class / section
+            <Select ariaLabel="Class / section" value={String(sectionID || "")} placeholder="All sections" onChange={value => setSectionID(Number(value))} options={[{ value: "0", label: "All sections" }, ...sections.map(section => ({ value: String(section.id), label: `${section.class_name} · Section ${section.name}` }))]} />
+          </label>}
+          <button type="button" className="timetable-filter-toggle" aria-expanded={filtersExpanded} aria-controls="timetable-advanced-filters" onClick={() => setFiltersExpanded(value => !value)}><SlidersHorizontal size={15}/>{filtersExpanded ? "Hide advanced filters" : "Advanced filters"}</button>
+          <button type="button" className="timetable-refresh" onClick={() => void loadSchedule(yearID)} disabled={timetableLoading}><RefreshCw size={16}/> Refresh</button>
+        </div>
+        <div id="timetable-advanced-filters" className="timetable-filter-advanced" hidden={!filtersExpanded}>
+          <label className="timetable-day-filter">Show days
+            <Select ariaLabel="Show days" value={dayFilter} onChange={setDayFilter} options={[{ value: "all", label: "All days" }, ...weekdays.map((day, index) => ({ value: String(index + 1), label: day }))]} />
+          </label>
+          {operationalWeek?.week_start && <div className="timetable-week-navigation" role="group" aria-label="Timetable week">
+            <button type="button" onClick={() => shiftOperationalWeek(-1)} disabled={timetableLoading} aria-label="Previous week">‹</button>
+            <span aria-live="polite" aria-atomic="true">Week of {new Date(operationalWeek.week_start + "T00:00:00Z").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}</span>
+            <button type="button" onClick={() => shiftOperationalWeek(1)} disabled={timetableLoading} aria-label="Next week">›</button>
+          </div>}
+        </div>
       </div>
 
       <nav className="timetable-mobile-day-nav" aria-label="Choose timetable day">
@@ -983,6 +989,7 @@ export function TimetableManagementPage({ permissions }: Props) {
       </section>}
 
       <Modal
+        className="timetable-modal"
         open={Boolean(entryToRemove)}
         title="Remove timetable class?"
         description={entryToRemove
@@ -999,7 +1006,7 @@ export function TimetableManagementPage({ permissions }: Props) {
         </div>
       </Modal>
 
-      <Modal open={versionDialogOpen} title="Timetable versions" description="Configure draft schedules, review their effective-date impact, and publish only after all dependencies are clear." onClose={() => { if (!versionSaving && !publicationSaving) setVersionDialogOpen(false); }} closeDisabled={versionSaving || publicationSaving}>
+      <Modal className="timetable-modal" open={versionDialogOpen} title="Timetable versions" description="Configure draft schedules, review their effective-date impact, and publish only after all dependencies are clear." onClose={() => { if (!versionSaving && !publicationSaving) setVersionDialogOpen(false); }} closeDisabled={versionSaving || publicationSaving}>
         <div className="timetable-form">
           <section className="timetable-period-impact">
             <div><b>Existing versions</b><strong>{versions.length} {versions.length === 1 ? "version" : "versions"}</strong></div>
@@ -1038,9 +1045,9 @@ export function TimetableManagementPage({ permissions }: Props) {
                 {publicationPreview && <>
                   <p className="timetable-modal-summary"><span className="timetable-modal-value">{publicationPreview.version.name}</span> · Effective <span className="timetable-modal-value">{publicationPreview.effective_from}</span> through <span className="timetable-modal-value">{publicationPreview.effective_until_exclusive}</span> (exclusive)</p>
                   <p className="timetable-modal-summary"><span className="timetable-modal-value">{publicationPreview.affected_dates.length}</span> affected dates · Sections: <span className="timetable-modal-value">{publicationPreview.affected_sections.join(", ") || "None"}</span> · Teachers: <span className="timetable-modal-value">{publicationPreview.affected_teachers.join(", ") || "None"}</span> · Rooms: <span className="timetable-modal-value">{publicationPreview.affected_rooms.join(", ") || "None"}</span></p>
-                  {publicationPreview.conflicts.length > 0 && <div role="alert"><b>Schedule conflicts</b><ul>{publicationPreview.conflicts.map((item,index) => <li key={index}>{item.date}: allocation conflict</li>)}</ul></div>}
-                  {publicationPreview.blockers.length > 0 && <div role="alert"><b>Publication blockers</b><ul>{publicationPreview.blockers.map((item,index) => <li key={index}>{item.date} · {item.code}: {item.message}</li>)}</ul></div>}
-                  {publicationPreview.warnings.length > 0 && <div><b>Warnings</b><ul>{publicationPreview.warnings.map((item,index) => <li key={index}>{item}</li>)}</ul></div>}
+                  {publicationPreview.conflicts.length > 0 && <div className="timetable-modal-error" role="alert"><b>Schedule conflicts</b><ul>{publicationPreview.conflicts.map((item,index) => <li key={index}>{item.date}: allocation conflict</li>)}</ul></div>}
+                  {publicationPreview.blockers.length > 0 && <div className="timetable-modal-error" role="alert"><b>Publication blockers</b><ul>{publicationPreview.blockers.map((item,index) => <li key={index}>{item.date} · {item.code}: {item.message}</li>)}</ul></div>}
+                  {publicationPreview.warnings.length > 0 && <div className="timetable-modal-warning"><b>Warnings</b><ul>{publicationPreview.warnings.map((item,index) => <li key={index}>{item}</li>)}</ul></div>}
                   <label>Publication reason *
                     <textarea id="timetable-publication-reason" value={publicationReason} maxLength={500} rows={3} required aria-describedby="timetable-publication-reason-hint timetable-publication-reason-count" disabled={publicationSaving}
                       onChange={event => setPublicationReason(event.target.value)} placeholder="Explain why this timetable version is being published."/>
@@ -1052,8 +1059,8 @@ export function TimetableManagementPage({ permissions }: Props) {
                     {publicationSaving ? "Publishing…" : "Confirm publish"}
                   </button>
                 </>}
-                {publicationError && <p role="alert">{publicationError}</p>}
-                {publicationSuccess && <p role="status">{publicationSuccess}</p>}
+                {publicationError && <p className="timetable-modal-error" role="alert">{publicationError}</p>}
+                {publicationSuccess && <p className="timetable-modal-success" role="status">{publicationSuccess}</p>}
               </section>}
               <form onSubmit={submitTimingSet} className="timetable-form" noValidate>
                 <b>Timing sets</b>
@@ -1165,7 +1172,7 @@ export function TimetableManagementPage({ permissions }: Props) {
         </div>
       </Modal>
 
-      <Modal open={dialog === "period"} title={editingPeriod ? "Edit timetable period" : "Add timetable period"} description={editingPeriod ? "Review every class using this period before changing its shared timing." : "Define a school-wide teaching period or break for this academic year."} onClose={closeDialog} closeDisabled={saving}>
+      <Modal className="timetable-modal" open={dialog === "period"} title={editingPeriod ? "Edit timetable period" : "Add timetable period"} description={editingPeriod ? "Review every class using this period before changing its shared timing." : "Define a school-wide teaching period or break for this academic year."} onClose={closeDialog} closeDisabled={saving}>
         <form ref={formRef} className="timetable-form" onSubmit={submitPeriod} noValidate>
           <label>Period number *<input id="timetable-period-number" type="number" min="1" step="1" value={periodDraft.period_number} placeholder="e.g. 1" onChange={event => { setPeriodDraft(current => ({ ...current, period_number: event.target.value })); setFieldErrors(current => ({ ...current, period_number: "" })); }} aria-invalid={Boolean(fieldErrors.period_number)} aria-describedby={fieldErrors.period_number ? "timetable-period-number-error" : "timetable-period-number-help"} required/><small id="timetable-period-number-help">Enter 1 for the first period, 2 for the second, and so on.</small>{fieldErrors.period_number && <small className="app-field-error" id="timetable-period-number-error" role="alert">{fieldErrors.period_number}</small>}</label>
           <label>Period name *<input id="timetable-period-name" value={periodDraft.name} placeholder="e.g. Period 1 or Lunch Break" maxLength={80} onChange={event => { setPeriodDraft(current => ({ ...current, name: event.target.value })); setFieldErrors(current => ({ ...current, name: "" })); }} aria-invalid={Boolean(fieldErrors.name)} aria-describedby={fieldErrors.name ? "timetable-period-name-error" : undefined} required/>{fieldErrors.name && <small className="app-field-error" id="timetable-period-name-error" role="alert">{fieldErrors.name}</small>}</label>
@@ -1184,7 +1191,7 @@ export function TimetableManagementPage({ permissions }: Props) {
         </form>
       </Modal>
 
-      <Modal open={dialog === "entry"} title={editingEntry ? "Edit timetable class" : "Add class to timetable"} description={editingEntry ? "Update the assigned subject, teacher or slot. Existing substitution history is protected." : "Choose an active teacher-subject assignment and a free weekly slot."} onClose={closeDialog} closeDisabled={saving}>
+      <Modal className="timetable-modal" open={dialog === "entry"} title={editingEntry ? "Edit timetable class" : "Add class to timetable"} description={editingEntry ? "Update the assigned subject, teacher or slot. Existing substitution history is protected." : "Choose an active teacher-subject assignment and a free weekly slot."} onClose={closeDialog} closeDisabled={saving}>
         <form ref={formRef} className="timetable-form" onSubmit={submitEntry} noValidate>
           <label>Class / section *<Select required ariaLabel="Class / section" value={entryDraft.section_id} onChange={value => { setEntryDraft(current => ({ ...current, section_id: value, assignment_id: "" })); setAssignmentSearch(""); setFieldErrors(current => ({ ...current, section_id: "", assignment_id: "" })); }} options={sections.map(section => ({ value: String(section.id), label: `${section.class_name} · Section ${section.name}` }))} placeholder="Select section" invalid={Boolean(fieldErrors.section_id)} describedBy={fieldErrors.section_id ? "timetable-section-error" : undefined}/>{fieldErrors.section_id && <small className="app-field-error" id="timetable-section-error" role="alert">{fieldErrors.section_id}</small>}</label>
           <label>Find assigned teacher or subject<input aria-label="Search teacher or subject assignment" type="search" value={assignmentSearch} onChange={event => { setAssignmentSearch(event.target.value); setEntryDraft(current => ({ ...current, assignment_id: "" })); setFieldErrors(current => ({ ...current, assignment_id: "" })); }} placeholder="Type a subject or teacher name" disabled={!entryDraft.section_id}/></label>
@@ -1193,7 +1200,7 @@ export function TimetableManagementPage({ permissions }: Props) {
           <label>Day of week *<Select required ariaLabel="Day of week" value={entryDraft.day_of_week} onChange={value => { setEntryDraft(current => ({ ...current, day_of_week: value })); setFieldErrors(current => ({ ...current, day_of_week: "" })); }} options={weekdays.map((day,index) => ({ value: String(index+1), label: day }))} invalid={Boolean(fieldErrors.day_of_week)} describedBy={fieldErrors.day_of_week ? "timetable-day-error" : undefined}/>{fieldErrors.day_of_week && <small className="app-field-error" id="timetable-day-error" role="alert">{fieldErrors.day_of_week}</small>}</label>
           <label>Room (Optional)<input value={entryDraft.room} maxLength={80} onChange={event => setEntryDraft(current => ({ ...current, room: event.target.value }))} placeholder="e.g. Room 12"/></label>
           {selectedEntrySection && selectedEntryAssignment && selectedEntryPeriod && selectedEntryDay > 0 && <section className="timetable-slot-review" aria-live="polite">
-            <div className="timetable-slot-review-heading"><b>Slot review · {weekdays[selectedEntryDay - 1]} · Period {selectedEntryPeriod.period_number}</b><span>School-wide schedule check</span></div>
+            <div className="timetable-slot-review-heading"><b>Slot review · <span className="timetable-modal-value">{weekdays[selectedEntryDay - 1]}</span> · <span className="timetable-modal-value">Period {selectedEntryPeriod.period_number}</span></b><span>School-wide schedule check</span></div>
             <div className={"timetable-slot-review-result " + (teacherSlotConflict ? "conflict" : "clear")}>
               <strong>Teacher schedule</strong>
               <p>{teacherSlotConflict
@@ -1207,8 +1214,8 @@ export function TimetableManagementPage({ permissions }: Props) {
                 : "No existing class for this section in the selected slot."}</p>
             </div>
             {(teacherDayEntries.length > 0 || sectionDayEntries.length > 0) && <div className="timetable-slot-review-lists">
-              {teacherDayEntries.length > 0 && <div><b>Teacher's other classes on {weekdays[selectedEntryDay - 1]}</b><p>{teacherDayEntries.map((item,index) => <span key={"teacher-" + item.id}>{index > 0 ? " · " : ""}<span className="timetable-modal-value">P{item.period_number}</span> · {item.subject_name} · {item.class_name} {item.section_name}</span>)}</p></div>}
-              {sectionDayEntries.length > 0 && <div><b>Other classes in {selectedEntrySection.class_name} · {selectedEntrySection.name}</b><p>{sectionDayEntries.map((item,index) => <span key={"section-" + item.id}>{index > 0 ? " · " : ""}<span className="timetable-modal-value">P{item.period_number}</span> · {item.subject_name} · {item.teacher_username}</span>)}</p></div>}
+              {teacherDayEntries.length > 0 && <div><b>Teacher's other classes on {weekdays[selectedEntryDay - 1]}</b><p>{teacherDayEntries.map((item,index) => <span key={"teacher-" + item.id}>{index > 0 ? " · " : ""}<span className="timetable-modal-value">P{item.period_number}</span> · <span className="timetable-modal-value">{item.subject_name}</span> · <span className="timetable-modal-value">{item.class_name} {item.section_name}</span></span>)}</p></div>}
+              {sectionDayEntries.length > 0 && <div><b>Other classes in {selectedEntrySection.class_name} · {selectedEntrySection.name}</b><p>{sectionDayEntries.map((item,index) => <span key={"section-" + item.id}>{index > 0 ? " · " : ""}<span className="timetable-modal-value">P{item.period_number}</span> · <span className="timetable-modal-value">{item.subject_name}</span> · <span className="timetable-modal-value">{item.teacher_username}</span></span>)}</p></div>}
             </div>}
             <small>Only saved recurring timetable entries are shown. An empty slot does not establish staff availability. The database rechecks conflicts when you save.</small>
           </section>}
