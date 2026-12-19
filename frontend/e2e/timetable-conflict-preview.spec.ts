@@ -216,7 +216,8 @@ test("timetable conflict preview checks the teacher across all sections despite 
   expect(entryQueries.length).toBeGreaterThan(0);
   expect(entryQueries.every(query => !new URLSearchParams(query).has("section_id"))).toBe(true);
 
-  await page.getByRole("button", { name: "Add class", exact: true }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await page.getByRole("dialog", { name: "Add to timetable" }).getByRole("button", { name: "Add class" }).click();
   const form = page.locator("form.timetable-form");
   await expect(form.locator("label").filter({ hasText: "Class / section *" })).toBeVisible();
   await expect(form.locator("label").filter({ hasText: "Teacher and subject assignment *" })).toBeVisible();
@@ -269,7 +270,7 @@ test("timetable conflict preview checks the teacher across all sections despite 
 
   const timetable = page.getByRole("table");
   await expect(timetable).toHaveAccessibleName("2026–2027 weekly timetable for Class 6 · Section A");
-  const addPeriodAction = page.getByRole("button", { name: "Add period" });
+  const addPeriodAction = page.getByRole("button", { name: "Add", exact: true });
   await addPeriodAction.focus();
   // Switch Playwright's input modality to keyboard before checking :focus-visible.
   await page.keyboard.press("Tab");
@@ -310,7 +311,8 @@ test("timetable conflict preview checks the teacher across all sections despite 
   });
 
   await expect(periodDialog).toBeHidden();
-  await page.getByRole("button", { name: "Add period" }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await page.getByRole("dialog", { name: "Add to timetable" }).getByRole("button", { name: "Add period" }).click();
   const addPeriodDialog = page.getByRole("dialog", { name: "Add timetable period" });
   const periodNumber = addPeriodDialog.getByLabel("Period number");
   const periodName = addPeriodDialog.getByLabel("Period name");
@@ -475,6 +477,7 @@ test("timetable read-only permission exposes the schedule without mutation contr
   await expect(page.getByRole("status")).toContainText("Read-only view");
   await expect(page.getByText("Mathematics", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Refresh" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Add period" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Add class", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Edit Mathematics for Monday" })).toHaveCount(0);
