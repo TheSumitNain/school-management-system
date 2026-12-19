@@ -728,3 +728,11 @@ The proposal defines:
 - Replaced the browser-dependent checkbox tick with a consistent custom checked indicator, visible focus ring and disabled state while retaining the native checkbox input and keyboard interaction.
 - Removed the Type column from the period table because the same value is controlled by the Break checkbox in the row editor; the table now shows only editable period data plus actions.
 - No API, timetable data, validation, database, migration or publication behavior changed. Source-level markup/style review completed; browser Light/Dark and checked/unchecked visual acceptance remains pending.
+
+
+### Follow-up correction — preserve period row layout (2026-12-19)
+
+- Restored the Break checkbox to its own existing table cell; it is no longer nested under the period name. The editor uses the same `timetable-checkbox` treatment as Add period.
+- Removed the custom checkbox drawing and period-name wrapper styles that altered the prior layout. The native checkbox appearance is retained to match Add period.
+- Kept the non-editable Type column removed. Existing operational timetable period controls (Up, Down, Edit) were not changed by this patch.
+- Browser visual acceptance remains pending.
