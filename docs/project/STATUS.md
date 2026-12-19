@@ -10878,3 +10878,9 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **FIXED IN SOURCE:** Inline period-list Starts and Ends time-picker triggers now use the same small control height and horizontal padding as the No. and Period text inputs in the same row. Popup behavior, values, and save logic are unchanged.
 - **SCOPE:** Timetable version period-list inline edit controls only; no other page, API, backend, SQL, migration, role/ACL or database changes.
 - **VALIDATION:** CSS source update only; no automated tests/build or browser visual confirmation run.
+
+## CURRENT STATUS — Timetable version period time-picker value selection fix (2026-12-19)
+
+- **FIXED IN SOURCE:** The shared `VersionTimePicker` value parser used an over-escaped digit pattern, so valid `HH:mm` values were not recognized after selection. It now correctly parses two-digit hours and minutes. This preserves the selected hour, minute, and AM/PM while choosing the other columns.
+- **SCOPE:** Shared picker used by both Add period and period-list Edit Starts/Ends fields; no period data, timing-set data, save behavior, or database state was changed.
+- **VALIDATION:** Source fix committed. Browser verification and manual Add/Edit selection retest remain pending; do not mark the UI test PASS until observed in the running application.
