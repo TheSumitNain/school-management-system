@@ -979,7 +979,6 @@
 /* Version editor visual hierarchy: distinguish workflow stages without changing their content or behavior. */
 .app-modal.timetable-modal .timetable-version-list{
   border-color:var(--color-info-border);
-  border-left:3px solid var(--color-info);
   background:var(--color-info-soft);
 }
 .app-modal.timetable-modal .timetable-version-list>ul>li{
@@ -995,7 +994,6 @@
 }
 .app-modal.timetable-modal .timetable-version-configuration{
   border-color:var(--color-brand);
-  border-left:3px solid var(--color-brand);
   background:var(--color-surface);
   box-shadow:var(--shadow-sm);
 }
@@ -1008,13 +1006,11 @@
 }
 .app-modal.timetable-modal .timetable-version-readiness{
   border-color:var(--color-success-border);
-  border-left:3px solid var(--color-success);
   background:var(--color-success-soft);
 }
-.app-modal.timetable-modal .timetable-version-readiness.pending{border-color:var(--color-info-border);border-left-color:var(--color-info);background:var(--color-info-soft)}
+.app-modal.timetable-modal .timetable-version-readiness.pending{border-color:var(--color-info-border);background:var(--color-info-soft)}
 .app-modal.timetable-modal .timetable-version-readiness.blocked{
   border-color:var(--color-danger-border);
-  border-left-color:var(--color-danger);
   background:var(--color-danger-soft);
 }
 .app-modal.timetable-modal .timetable-version-readiness ul{
@@ -1026,7 +1022,6 @@
 }
 .app-modal.timetable-modal .timetable-publication-preview{
   border-color:var(--color-info-border);
-  border-left:3px solid var(--color-info);
   background:var(--color-info-soft);
 }
 .app-modal.timetable-modal .timetable-publication-preview>div:first-child{
@@ -1047,7 +1042,6 @@
 }
 .app-modal.timetable-modal .timetable-timing-set-card{
   border-color:var(--color-border-strong);
-  border-left:3px solid var(--color-brand);
   background:var(--color-surface);
   box-shadow:var(--shadow-sm);
 }
