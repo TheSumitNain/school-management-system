@@ -147,7 +147,7 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await priority.fill("1001");
   await dialog.getByRole("button", { name: "Create draft version" }).click();
   await expect(priority).toHaveAttribute("aria-invalid", "true");
-  await expect(priority).toHaveAttribute("aria-describedby", "timetable-version-priority-error");
+  await expect(priority).toHaveAttribute("aria-describedby", "timetable-version-priority-error timetable-version-priority-help");
   await expect(dialog.locator("#timetable-version-priority-error")).toHaveText("Priority must be a whole number between -1000 and 1000.");
   await priority.fill("0");
   await expect(priority).not.toHaveAttribute("aria-invalid", "true");
