@@ -336,7 +336,7 @@
 .app-modal.timetable-modal .timetable-period-impact>div:first-child{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);flex-wrap:wrap}
 .app-modal.timetable-modal .timetable-period-impact>div:first-child>b{color:var(--color-text);font-size:var(--font-size-sm)}
 .app-modal.timetable-modal .timetable-period-impact>div:first-child>strong{color:var(--color-text);font-size:var(--font-size-2sm)}
-.app-modal.timetable-modal .timetable-period-impact>ul{display:grid;gap:var(--space-2);margin:0;padding-left:var(--space-4)}
+.app-modal.timetable-modal .timetable-period-impact>ul{display:grid;gap:var(--space-2);margin:0}
 .app-modal.timetable-modal .timetable-slot-review{gap:var(--space-2);padding:var(--space-3);border:var(--border-width-thin) solid var(--color-border);border-radius:var(--radius-md);background:var(--color-surface-muted)}
 .app-modal.timetable-modal .timetable-slot-review-heading{display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:var(--space-1) var(--space-3);padding-bottom:var(--space-2);border-bottom:var(--border-width-thin) solid var(--color-border)}
 .app-modal.timetable-modal .timetable-slot-review-heading>b{color:var(--color-text);font-size:var(--font-size-sm);line-height:var(--line-height-normal)}
