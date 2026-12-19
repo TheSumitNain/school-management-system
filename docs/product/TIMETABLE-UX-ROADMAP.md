@@ -648,3 +648,9 @@ The proposal defines:
 - When a draft timing-set period fails client-side validation, keyboard focus now moves to the first relevant number, name or time field; duplicate period numbers and overlapping intervals return focus to the number/start-time field.
 - Invalid timing-set name/order and incomplete or conflicting version allocations now move focus to the field that needs correction. Existing validation messages, server checks, save rules and conflict detection remain unchanged.
 - Added stable input IDs only for focus targeting. No data, API, database, migration, permission or test behavior changed. Source-level checks completed; browser keyboard acceptance remains pending.
+
+### Timetable publication inputs — inline guidance (2026-12-19)
+
+- Clarified the effective-date field with required semantics and a concise explanation of what the date controls.
+- Clarified that a publication reason is mandatory and limited to 500 characters; the textarea now exposes required semantics and a live character count aligned to the end of the field.
+- Kept the existing disabled-state and publication guard conditions unchanged. No publication workflow, API, data, database, migration or tests changed. Source-level checks completed; browser/screen-reader acceptance remains pending.
