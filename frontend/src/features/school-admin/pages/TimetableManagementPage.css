@@ -251,3 +251,18 @@
 .timetable-operational-slot>div:last-child{display:grid;gap:var(--space-1);min-width:0}
 .timetable-operational-slot .timetable-entry{padding-right:var(--space-2);min-width:0}
 .timetable-operational-slot .timetable-entry b,.timetable-operational-slot .timetable-entry span,.timetable-operational-slot .timetable-entry small{overflow-wrap:anywhere}
+
+
+/* Timing-set editor cards keep their primary fields together and periods full-width. */
+.timetable-timing-set-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:var(--space-2);margin:0;padding:0;list-style:none}
+.timetable-timing-set-card{display:grid;grid-template-columns:minmax(0,1fr) minmax(92px,.55fr) auto;align-items:end;gap:var(--space-2);min-width:0;padding:var(--space-2);border:var(--border-width-thin) solid var(--color-border);border-radius:var(--radius-md);background:var(--color-surface)}
+.timetable-timing-set-card>label{min-width:0}
+.timetable-timing-set-card>.timetable-version-periods{grid-column:1/-1;min-width:0}
+.timetable-timing-set-card>.timetable-version-periods>div{min-width:0}
+.timetable-timing-set-card>.timetable-version-periods .timetable-version-period-row,.timetable-timing-set-card>.timetable-version-periods .timetable-version-period-new{min-width:0}
+.timetable-version-weekday-row{display:grid!important;grid-template-columns:minmax(104px,.7fr) minmax(150px,1fr) minmax(150px,1fr);align-items:center!important;justify-content:stretch!important;gap:var(--space-2)!important;min-width:0}
+.timetable-version-weekday-row strong{min-width:0}
+.timetable-version-weekday-row .app-select{width:100%;min-width:0}
+.timetable-version-weekday-row>span{grid-column:2/-1;min-width:0;overflow-wrap:anywhere}
+@media(max-width:700px){.timetable-timing-set-card{grid-template-columns:minmax(0,1fr) minmax(92px,.55fr)}.timetable-timing-set-card>button{grid-column:1/-1;justify-self:end}.timetable-version-weekday-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.timetable-version-weekday-row strong{grid-column:1/-1}}
+@media(max-width:420px){.timetable-timing-set-card{grid-template-columns:minmax(0,1fr)}.timetable-timing-set-card>button{grid-column:auto;justify-self:stretch}.timetable-version-weekday-row{grid-template-columns:minmax(0,1fr)}.timetable-version-weekday-row strong,.timetable-version-weekday-row>span{grid-column:auto}}
