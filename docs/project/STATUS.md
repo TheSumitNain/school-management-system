@@ -10819,3 +10819,10 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **DESIGN RULE:** Time-picker controls and their open popup must follow the same visual system as the shared DatePicker and the surrounding form controls: semantic surface/input backgrounds, theme-aware text and selected/hover/focus states, consistent control height, padding, typography, border, radius, spacing and shadow. Avoid browser-default black/white popup styling or mismatched blue selection surfaces. Portaled popups must use selectors that do not depend on an ancestor they render outside, and must layer above their owning modal.
 - **REFERENCE IMPLEMENTATION:** The custom Hours / Minutes / AM-PM picker in the timetable Version modal is the current visual reference. Preserve accessible labels, keyboard/focus visibility, disabled states and the existing stored time format when aligning other controls.
 - **FOLLOW-UP (PENDING):** Audit other pages that use native or custom time inputs/popups and apply this same UI rule consistently. This is a later cross-page UI batch; this commit documents the rule and does not change those other pages.
+
+
+## CURRENT STATUS — Timing-set save action alignment (2026-12-19)
+
+- **FIXED IN SOURCE:** Removed the previous downward translate from the timing-set Save action. It now aligns to the bottom edge of the name/order controls at the standard control height and uses the timetable primary-action treatment, with consistent spacing and shadow.
+- **SCOPE:** Timetable version timing-set card only; no behavior, API, database, or migration changes.
+- **VALIDATION:** CSS/JSX source change only. Automated tests/build and browser visual confirmation remain pending after pulling the branch.
