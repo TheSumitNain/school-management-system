@@ -3,12 +3,17 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
-	"strings"
+	"os"
 	"strconv"
+	"strings"
 	"testing"
+	"time"
 
+	"school-management-system/internal/config"
 	"school-management-system/internal/handlers"
 	"school-management-system/internal/models"
 	"school-management-system/internal/middleware"
@@ -235,7 +240,7 @@ func TestAuthMeWithValidToken(t *testing.T) {
 		},
 	}
 
-	router, err := setupTestRouter(fakeDatabase{}, nil, validator, fakePrincipalLoader{principal: &models.AuthPrincipal{ID: 10, Type: "staff", Status: "active", TokenVersion: 1, SchoolID: 2, Username: "tester"}}, fakePermissionLoader{permissions: []string{"users.read", "attendance.read"}})
+	router, err := setupTestRouter(fakeDatabase{}, nil, validator, fakePrincipalLoader{principal: &models.AuthPrincipal{ID: 10, Type: "staff", Status: "active", TokenVersion: 1, SchoolID: 2, SchoolTimezone: stringPointer("Asia/Kolkata"), Username: "tester"}}, fakePermissionLoader{permissions: []string{"users.read", "attendance.read"}})
 	if err != nil {
 		t.Fatalf("failed to setup router: %v", err)
 	}
@@ -251,11 +256,13 @@ func TestAuthMeWithValidToken(t *testing.T) {
 			http.StatusOK, rec.Code, rec.Body.String())
 	}
 
-	expectedBody := `{"must_change_password":false,"permissions":["attendance.read","users.read"],"principal_id":10,"principal_type":"staff","school_id":2,"status":"success","username":"tester"}`
+	expectedBody := `{"must_change_password":false,"permissions":["attendance.read","users.read"],"principal_id":10,"principal_type":"staff","school_id":2,"school_timezone":"Asia/Kolkata","school_timezone_configured":true,"status":"success","username":"tester"}`
 	if rec.Body.String() != expectedBody {
 		t.Fatalf("expected body %s, got %s", expectedBody, rec.Body.String())
 	}
 }
+
+func stringPointer(value string) *string { return &value }
 
 func TestAuthMeWithoutToken(t *testing.T) {
 	gin.SetMode(gin.TestMode)
@@ -1249,22 +1256,27 @@ func TestStaffLeaveAndSubstitutionRoutesEnforceDedicatedLivePermissions(t *testi
 		path        string
 		body        string
 		permission  string
+		otherPermission string
 	}{
-		{"leave types read", http.MethodGet, "/school/staff-leave/types", "", "staff.leave.read"},
-		{"leave types read from attendance", http.MethodGet, "/school/staff-leave/types", "", "staff.attendance.read"},
-		{"leave type create", http.MethodPost, "/school/staff-leave/types", `{"name":"Annual"}`, "staff.leave.manage_types"},
-		{"leave type update", http.MethodPatch, "/school/staff-leave/types/1", `{"name":"Annual"}`, "staff.leave.manage_types"},
-		{"leave requests read", http.MethodGet, "/school/staff-leave/requests", "", "staff.leave.read"},
-		{"leave request create", http.MethodPost, "/school/staff-leave/requests", `{"leave_type_id":1}`, "staff.leave.manage_requests"},
-		{"leave approve", http.MethodPost, "/school/staff-leave/requests/1/approve", `{}`, "staff.leave.decide"},
-		{"leave reject", http.MethodPost, "/school/staff-leave/requests/1/reject", `{"comment":"Not approved"}`, "staff.leave.decide"},
-		{"leave cancel", http.MethodPost, "/school/staff-leave/requests/1/cancel", "", "staff.leave.manage_requests"},
-		{"holidays read", http.MethodGet, "/school/holidays", "", "staff.holidays.read"},
-		{"holiday create", http.MethodPost, "/school/holidays", `{"name":"Holiday"}`, "staff.holidays.manage"},
-		{"holiday update", http.MethodPatch, "/school/holidays/1", `{"name":"Holiday"}`, "staff.holidays.manage"},
-		{"substitutions read", http.MethodGet, "/school/staff-substitutions", "", "staff.substitutions.read"},
-		{"substitution create", http.MethodPost, "/school/staff-substitutions", `{"original_teacher_id":41}`, "staff.substitutions.manage"},
-		{"substitution cancel", http.MethodPost, "/school/staff-substitutions/1/cancel", "", "staff.substitutions.manage"},
+		{"leave types read", http.MethodGet, "/school/staff-leave/types", "", "staff.leave.read", ""},
+		{"leave types read from attendance", http.MethodGet, "/school/staff-leave/types", "", "staff.attendance.read", ""},
+		{"leave type create", http.MethodPost, "/school/staff-leave/types", `{"name":"Annual"}`, "staff.leave.manage_types", ""},
+		{"leave type update", http.MethodPatch, "/school/staff-leave/types/1", `{"name":"Annual"}`, "staff.leave.manage_types", ""},
+		{"leave requests read", http.MethodGet, "/school/staff-leave/requests", "", "staff.leave.read", ""},
+		{"leave request create", http.MethodPost, "/school/staff-leave/requests", `{"leave_type_id":1}`, "staff.leave.manage_requests", ""},
+		{"leave approve", http.MethodPost, "/school/staff-leave/requests/1/approve", `{}`, "staff.leave.decide", ""},
+		{"leave reject", http.MethodPost, "/school/staff-leave/requests/1/reject", `{"comment":"Not approved"}`, "staff.leave.decide", ""},
+		{"leave cancel", http.MethodPost, "/school/staff-leave/requests/1/cancel", "", "staff.leave.manage_requests", ""},
+		{"holidays read", http.MethodGet, "/school/holidays", "", "staff.holidays.read", ""},
+		{"holiday create", http.MethodPost, "/school/holidays", `{"name":"Holiday"}`, "staff.holidays.manage", ""},
+		{"holiday update", http.MethodPatch, "/school/holidays/1", `{"name":"Holiday"}`, "staff.holidays.manage", ""},
+		{"substitutions read", http.MethodGet, "/school/staff-substitutions", "", "staff.substitutions.read", "staff.substitutions.manage"},
+		{"uncovered periods read", http.MethodGet, "/school/staff-substitutions/uncovered", "", "staff.substitutions.read", "staff.substitutions.manage"},
+		{"uncovered period mark", http.MethodPost, "/school/staff-substitutions/uncovered", `{"timetable_entry_id":1,"cover_date":"2026-12-11","reason":"No cover"}`, "staff.substitutions.manage", "staff.substitutions.read"},
+		{"eligible candidates", http.MethodGet, "/school/staff-substitutions/eligible-candidates?timetable_entry_id=1&cover_date=2026-12-11", "", "staff.substitutions.manage", "staff.substitutions.read"},
+		{"substitution create", http.MethodPost, "/school/staff-substitutions", `{"timetable_entry_id":1,"original_teacher_principal_id":41,"substitute_teacher_principal_id":42,"cover_date":"2026-12-11","reason":"Cover"}`, "staff.substitutions.manage", "staff.substitutions.read"},
+		{"substitution cancel", http.MethodPost, "/school/staff-substitutions/1/cancel", "", "staff.substitutions.manage", "staff.substitutions.read"},
+		{"substitution replace", http.MethodPost, "/school/staff-substitutions/1/replace", `{"substitute_teacher_principal_id":42,"reason":"Replacement"}`, "staff.substitutions.manage", "staff.substitutions.read"},
 	}
 
 	for _, tc := range cases {
@@ -1290,8 +1302,69 @@ func TestStaffLeaveAndSubstitutionRoutesEnforceDedicatedLivePermissions(t *testi
 			if denied := request(nil); denied.Code != http.StatusForbidden {
 				t.Fatalf("without %s status=%d body=%s want=403", tc.permission, denied.Code, denied.Body.String())
 			}
+			if tc.otherPermission != "" {
+				if denied := request([]string{tc.otherPermission}); denied.Code != http.StatusForbidden {
+					t.Fatalf("with only opposite permission %s status=%d body=%s want=403", tc.otherPermission, denied.Code, denied.Body.String())
+				}
+			}
 			if allowed := request([]string{tc.permission}); allowed.Code != http.StatusServiceUnavailable {
 				t.Fatalf("with %s route should reach unavailable handler, status=%d body=%s want=503", tc.permission, allowed.Code, allowed.Body.String())
+			}
+		})
+	}
+}
+
+
+func TestStaffSubstitutionRoutesRejectMissingAndInvalidAuthentication(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	cases := []struct {
+		name   string
+		method string
+		path   string
+		body   string
+	}{
+		{"substitutions read", http.MethodGet, "/school/staff-substitutions", ""},
+		{"uncovered periods read", http.MethodGet, "/school/staff-substitutions/uncovered", ""},
+		{"uncovered period mark", http.MethodPost, "/school/staff-substitutions/uncovered", `{"timetable_entry_id":1,"cover_date":"2026-12-11","reason":"No cover"}`},
+		{"eligible candidates", http.MethodGet, "/school/staff-substitutions/eligible-candidates?timetable_entry_id=1&cover_date=2026-12-11", ""},
+		{"substitution create", http.MethodPost, "/school/staff-substitutions", `{"timetable_entry_id":1,"original_teacher_principal_id":41,"substitute_teacher_principal_id":42,"cover_date":"2026-12-11","reason":"Cover"}`},
+		{"substitution cancel", http.MethodPost, "/school/staff-substitutions/1/cancel", ""},
+		{"substitution replace", http.MethodPost, "/school/staff-substitutions/1/replace", `{"substitute_teacher_principal_id":42,"reason":"Replacement"}`},
+	}
+
+	router, err := setupTestRouterWithHandlers(
+		fakeDatabase{}, nil, fakeTokenValidator{},
+		fakePrincipalLoader{}, fakePermissionLoader{},
+		nil, nil,
+		handlers.NewStaffLeaveHandler(nil),
+		handlers.NewStaffSubstitutionHandler(nil),
+	)
+	if err != nil {
+		t.Fatalf("setup unauthenticated substitution router: %v", err)
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			for _, auth := range []struct {
+				name  string
+				value string
+			}{
+				{name: "missing token", value: ""},
+				{name: "invalid token", value: "Bearer invalid-test-token"},
+			} {
+				t.Run(auth.name, func(t *testing.T) {
+					req := httptest.NewRequest(tc.method, tc.path, strings.NewReader(tc.body))
+					if auth.value != "" {
+						req.Header.Set("Authorization", auth.value)
+					}
+					req.Header.Set("Content-Type", "application/json")
+					rec := httptest.NewRecorder()
+					router.ServeHTTP(rec, req)
+					if rec.Code != http.StatusUnauthorized {
+						t.Fatalf("%s %s with %s: status=%d body=%s; want=401",
+							tc.method, tc.path, auth.name, rec.Code, rec.Body.String())
+					}
+				})
 			}
 		})
 	}
@@ -1387,6 +1460,8 @@ func TestStaffTimetableAndWorkloadRoutesEnforceLivePermissions(t *testing.T) {
 		{"period create", http.MethodPost, "/school/timetable/periods", `{"academic_year_id":1,"period_number":1,"name":"Period 1","starts_at":"09:00","ends_at":"09:40"}`, "timetable.manage"},
 		{"period update", http.MethodPatch, "/school/timetable/periods/1", `{"academic_year_id":1,"period_number":1,"name":"Period 1","starts_at":"09:00","ends_at":"09:40"}`, "timetable.manage"},
 		{"entries read", http.MethodGet, "/school/timetable/entries?academic_year_id=1", "", "timetable.read"},
+		{"publication preview", http.MethodPost, "/school/timetable/versions/502/publication-preview", `{"effective_from":"2026-12-21"}`, "timetable.manage"},
+		{"publish version", http.MethodPost, "/school/timetable/versions/502/publish", `{"effective_from":"2026-12-21","reason":"Approved timetable"}`, "timetable.manage"},
 		{"entry create", http.MethodPost, "/school/timetable/entries", `{"academic_year_id":1,"section_id":1,"subject_id":1,"teacher_principal_id":41,"period_id":1,"weekday":1}`, "timetable.manage"},
 		{"entry delete", http.MethodDelete, "/school/timetable/entries/1", "", "timetable.manage"},
 	}
@@ -1512,5 +1587,154 @@ func TestDashboardAcademicReadRoutesEnforceTheirLivePermissions(t *testing.T) {
 				t.Fatalf("with %s request should pass route authorization and reach unavailable handler, status=%d body=%s want=503", tc.permission, recorder.Code, recorder.Body.String())
 			}
 		})
+	}
+}
+
+
+func TestValidateTimetablePublisherStartupConfig(t *testing.T) {
+	tests := []struct {
+		name string
+		cfg  config.Config
+		wantErr bool
+	}{
+		{name: "publisher disabled", cfg: config.Config{}},
+		{name: "dedicated publisher identity and signing key", cfg: config.Config{
+				TimetablePublisherDBUser: "school_timetable_publisher",
+			TimetablePublisherDBPassword: "publisher-test-secret",
+			TimetablePublisherDBMaxConns: 3,
+			TimetablePublicationSigningKeyID: "test-publisher-2026",
+			TimetablePublicationSigningKey: []byte("0123456789abcdef0123456789abcdef"),
+		}},
+		{name: "publisher identity without signing key fails closed", cfg: config.Config{
+			TimetablePublisherDBUser: "school_timetable_publisher",
+			TimetablePublisherDBPassword: "publisher-test-secret",
+		}, wantErr: true},
+		{name: "partial credentials fail closed", cfg: config.Config{
+			TimetablePublisherDBUser: "school_timetable_publisher",
+		}, wantErr: true},
+		{name: "runtime identity rejected", cfg: config.Config{
+			TimetablePublisherDBUser: "school_runtime",
+			TimetablePublisherDBPassword: "runtime-test-secret",
+		}, wantErr: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := validateTimetablePublisherStartupConfig(tt.cfg)
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("validateTimetablePublisherStartupConfig() error = %v, wantErr %v", err, tt.wantErr)
+			}
+		})
+	}
+}
+
+
+func TestServeHTTPUntilShutdownWaitsForActiveRequestBeforeReturning(t *testing.T) {
+	started := make(chan struct{})
+	release := make(chan struct{})
+	server := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		close(started)
+		<-release
+		w.WriteHeader(http.StatusNoContent)
+	})}
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	stop := make(chan os.Signal, 1)
+	result := make(chan error, 1)
+	go func() {
+		result <- serveHTTPUntilShutdown(server, listener, stop, 2*time.Second)
+	}()
+
+	response := make(chan error, 1)
+	go func() {
+		resp, requestErr := http.Get("http://" + listener.Addr().String())
+		if requestErr != nil {
+			response <- requestErr
+			return
+		}
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusNoContent {
+			response <- fmt.Errorf("unexpected status: %d", resp.StatusCode)
+			return
+		}
+		response <- nil
+	}()
+	select {
+	case <-started:
+	case <-time.After(time.Second):
+		t.Fatal("request did not reach handler")
+	}
+	stop <- os.Interrupt
+	select {
+	case err := <-result:
+		t.Fatalf("server returned before active request drained: %v", err)
+	case <-time.After(50 * time.Millisecond):
+	}
+	close(release)
+	if err := <-response; err != nil {
+		t.Fatalf("request: %v", err)
+	}
+	if err := <-result; err != nil {
+		t.Fatalf("graceful shutdown: %v", err)
+	}
+}
+
+func TestServeHTTPUntilShutdownReturnsUnexpectedServeError(t *testing.T) {
+	started := make(chan struct{})
+	release := make(chan struct{})
+	server := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		close(started)
+		<-release
+		w.WriteHeader(http.StatusNoContent)
+	})}
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	address := listener.Addr().String()
+	stop := make(chan os.Signal)
+	result := make(chan error, 1)
+	go func() {
+		result <- serveHTTPUntilShutdown(server, listener, stop, 2*time.Second)
+	}()
+
+	response := make(chan error, 1)
+	go func() {
+		resp, requestErr := http.Get("http://" + address)
+		if requestErr != nil {
+			response <- requestErr
+			return
+		}
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusNoContent {
+			response <- fmt.Errorf("unexpected status: %d", resp.StatusCode)
+			return
+		}
+		response <- nil
+	}()
+	select {
+	case <-started:
+	case <-time.After(time.Second):
+		t.Fatal("request did not reach handler")
+	}
+
+	// An unexpected listener failure must not let run close its pools while
+	// an already accepted request is still using them.
+	if err := listener.Close(); err != nil {
+		t.Fatalf("close listener: %v", err)
+	}
+	select {
+	case err := <-result:
+		t.Fatalf("server returned before active request drained: %v", err)
+	case <-time.After(50 * time.Millisecond):
+	}
+	close(release)
+	if err := <-response; err != nil {
+		t.Fatalf("request: %v", err)
+	}
+	if err := <-result; err == nil || !strings.Contains(err.Error(), "HTTP server failed") {
+		t.Fatalf("expected wrapped Serve error after request drained, got %v", err)
 	}
 }

@@ -31,6 +31,13 @@ func TestStaffProfileRepositoryPostgresIntegration(t *testing.T) {
     `, actorUserID).Scan(&actorPrincipalID, &schoolID); err != nil {
         t.Fatalf("load School Admin fixture identity: %v", err)
     }
+    if _, err := tx.Exec(ctx, `UPDATE public.schools SET timezone='Asia/Kolkata' WHERE id=$1`, schoolID); err != nil {
+        t.Fatalf("configure staff profile fixture timezone: %v", err)
+    }
+    calendar, err := schooltime.NewCalendar("Asia/Kolkata")
+    if err != nil { t.Fatalf("create staff profile fixture calendar: %v", err) }
+    ctx, err = schooltime.WithCalendar(ctx, calendar)
+    if err != nil { t.Fatalf("attach staff profile fixture calendar: %v", err) }
 
     var platformAdminPrincipalID int64
     err = tx.QueryRow(ctx, `

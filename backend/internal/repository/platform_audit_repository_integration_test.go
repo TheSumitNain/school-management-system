@@ -59,6 +59,29 @@ VALUES ($1,'school.student.profile.read','student',$2,'success')`, actorID, reso
 	if found[resourceA].ActorEmail == nil {
 		t.Fatal("Platform Admin actor email should be included")
 	}
+
+	// Timezone audit responses expose only the three approved metadata fields.
+	if _, err := pool.Exec(ctx, `
+INSERT INTO audit_events(actor_principal_id, action, resource_type, resource_id, outcome, metadata)
+VALUES ($1, 'platform.school.timezone.updated', 'school', $2, 'success',
+        '{"previous_timezone":"Asia/Kolkata","new_timezone":"Asia/Dubai","reason":"Confirmed with School Admin on 2026-12-08","secret":"never expose"}'::jsonb)`, actorID, resourceA); err != nil {
+		t.Fatalf("insert timezone audit fixture: %v", err)
+	}
+	tzPage, err := repo.List(ctx, actorID, 100, 0)
+	if err != nil { t.Fatalf("list timezone audit event: %v", err) }
+	var timezoneEvent *PlatformAuditEvent
+	for i := range tzPage.Events {
+		if tzPage.Events[i].Action == "platform.school.timezone.updated" && tzPage.Events[i].ResourceID != nil && *tzPage.Events[i].ResourceID == resourceA {
+			timezoneEvent = &tzPage.Events[i]
+			break
+		}
+	}
+	if timezoneEvent == nil || timezoneEvent.TimezoneChange == nil { t.Fatal("timezone audit details were not exposed") }
+	if timezoneEvent.TimezoneChange.PreviousTimezone == nil || *timezoneEvent.TimezoneChange.PreviousTimezone != "Asia/Kolkata" ||
+		timezoneEvent.TimezoneChange.NewTimezone != "Asia/Dubai" ||
+		timezoneEvent.TimezoneChange.Reason != "Confirmed with School Admin on 2026-12-08" {
+		t.Fatalf("unexpected allowlisted timezone details: %+v", timezoneEvent.TimezoneChange)
+	}
 	if _, err := repo.List(ctx, actorID, 1, 0); err != nil {
 		t.Fatalf("first audit page failed: %v", err)
 	}

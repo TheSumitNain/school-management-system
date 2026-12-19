@@ -2,12 +2,23 @@ package services
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
 
 	"school-management-system/internal/models"
+	"school-management-system/internal/schooltime"
 )
+
+func staffTestCalendarContext(t *testing.T, timezone string) context.Context {
+	t.Helper()
+	calendar, err := schooltime.NewCalendar(timezone)
+	if err != nil { t.Fatal(err) }
+	ctx, err := schooltime.WithCalendar(context.Background(), calendar)
+	if err != nil { t.Fatal(err) }
+	return ctx
+}
 
 type fakeStaffAccountRepository struct {
 	user *models.User
@@ -220,25 +231,54 @@ func TestStaffAccountServiceHashesTemporaryPasswordBeforeReEnable(t *testing.T) 
 	}
 }
 
-func TestValidStaffJoiningDateUsesAsiaKolkataCalendarBoundary(t *testing.T) {
+func TestValidStaffJoiningDateUsesTenantCalendarBoundary(t *testing.T) {
 	now := time.Date(2026, time.November, 24, 20, 0, 0, 0, time.UTC) // 2026-11-25 in Asia/Kolkata
 	within := time.Date(2027, time.November, 25, 0, 0, 0, 0, time.UTC)
 	beyond := time.Date(2027, time.November, 26, 0, 0, 0, 0, time.UTC)
-	if !validStaffJoiningDate(nil, now) {
+	kolkata, _ := schooltime.NewCalendar("Asia/Kolkata")
+	if !validStaffJoiningDate(nil, now, kolkata) {
 		t.Fatal("nil joining date should be valid")
 	}
-	if !validStaffJoiningDate(&within, now) {
+	if !validStaffJoiningDate(&within, now, kolkata) {
 		t.Fatal("joining date on the school-local one-year boundary should be valid")
 	}
-	if validStaffJoiningDate(&beyond, now) {
+	if validStaffJoiningDate(&beyond, now, kolkata) {
 		t.Fatal("joining date after the school-local one-year boundary should be invalid")
 	}
 	leapNow := time.Date(2024, time.February, 29, 12, 0, 0, 0, time.FixedZone("IST", 5*60*60+30*60))
 	leapBoundary := time.Date(2025, time.February, 28, 0, 0, 0, 0, time.UTC)
 	leapBeyond := time.Date(2025, time.March, 1, 0, 0, 0, 0, time.UTC)
-	if !validStaffJoiningDate(&leapBoundary, leapNow) || validStaffJoiningDate(&leapBeyond, leapNow) {
+	if !validStaffJoiningDate(&leapBoundary, leapNow, kolkata) || validStaffJoiningDate(&leapBeyond, leapNow, kolkata) {
 		t.Fatal("leap-day anniversary should clamp to the final valid day of February")
 	}
+}
+
+func TestValidStaffJoiningDateDiffersByTenantTimezoneAtUtcBoundary(t *testing.T) {
+	now := time.Date(2026, time.November, 24, 23, 30, 0, 0, time.UTC)
+	joining := time.Date(2027, time.November, 25, 0, 0, 0, 0, time.UTC)
+	for _, tc := range []struct { zone string; want bool }{
+		{"Asia/Kolkata", true}, {"Asia/Dubai", true},
+		{"Europe/London", false}, {"America/Los_Angeles", false},
+	} {
+		calendar, err := schooltime.NewCalendar(tc.zone)
+		if err != nil { t.Fatal(err) }
+		if got := validStaffJoiningDate(&joining, now, calendar); got != tc.want {
+			t.Errorf("timezone %s: got %v, want %v", tc.zone, got, tc.want)
+		}
+	}
+}
+
+func TestStaffProfileServiceFailsClosedWithoutCalendarContext(t *testing.T) {
+	repo := &fakeStaffAccountRepository{user: &models.User{ID: 15, PrincipalID: 27, SchoolID: 8}}
+	service := NewStaffAccountService(repo, alwaysClearPasswordChecker{})
+	profile := models.StaffProfile{EmployeeCode:"EMP-27", FullName:"Teacher One", Designation:"Teacher", MobileNumber:"9876543210", StaffType:"teaching", EmploymentStatus:"active"}
+	if _, err := service.UpdateProfile(context.Background(), 31, 8, 27, profile); !errors.Is(err, schooltime.ErrCalendarContextMissing) {
+		t.Fatalf("missing calendar update error=%v, want ErrCalendarContextMissing", err)
+	}
+	if _, err := service.CreateWithProfile(context.Background(), 31, 8, "teacher.one", "A-Strong-Initial-Pass-123", profile); !errors.Is(err, schooltime.ErrCalendarContextMissing) {
+		t.Fatalf("missing calendar create error=%v, want ErrCalendarContextMissing", err)
+	}
+	if repo.profileCalls != 0 { t.Fatalf("missing calendar reached repository %d times", repo.profileCalls) }
 }
 
 func TestStaffAccountServiceRejectsJoiningDateBeyondOneYearOnProfileUpdate(t *testing.T) {
@@ -250,7 +290,7 @@ func TestStaffAccountServiceRejectsJoiningDateBeyondOneYearOnProfileUpdate(t *te
 	}
 	yearZero := time.Date(0, time.January, 1, 0, 0, 0, 0, time.UTC)
 	base.JoiningDate = &yearZero
-	if _, err := service.UpdateProfile(context.Background(), 31, 8, 27, base); err != ErrInvalidStaffAccount {
+	if _, err := service.UpdateProfile(staffTestCalendarContext(t, "Asia/Kolkata"), 31, 8, 27, base); err != ErrInvalidStaffAccount {
 		t.Fatalf("year-zero joining date update error = %v, want ErrInvalidStaffAccount", err)
 	}
 	if repo.profileCalls != 0 {
@@ -259,7 +299,7 @@ func TestStaffAccountServiceRejectsJoiningDateBeyondOneYearOnProfileUpdate(t *te
 
 	future := time.Now().AddDate(1, 0, 1)
 	base.JoiningDate = &future
-	if _, err := service.UpdateProfile(context.Background(), 31, 8, 27, base); err != ErrInvalidStaffAccount {
+	if _, err := service.UpdateProfile(staffTestCalendarContext(t, "Asia/Kolkata"), 31, 8, 27, base); err != ErrInvalidStaffAccount {
 		t.Fatalf("future joining date update error = %v, want ErrInvalidStaffAccount", err)
 	}
 	if repo.profileCalls != 0 {
@@ -268,7 +308,7 @@ func TestStaffAccountServiceRejectsJoiningDateBeyondOneYearOnProfileUpdate(t *te
 
 	valid := time.Now().AddDate(0, 6, 0)
 	base.JoiningDate = &valid
-	if _, err := service.UpdateProfile(context.Background(), 31, 8, 27, base); err != nil {
+	if _, err := service.UpdateProfile(staffTestCalendarContext(t, "Asia/Kolkata"), 31, 8, 27, base); err != nil {
 		t.Fatalf("valid upcoming joining date update returned error: %v", err)
 	}
 	if repo.profileCalls != 1 {
@@ -283,7 +323,7 @@ func TestStaffAccountServiceRejectsMissingEmploymentStatusOnProfileUpdate(t *tes
         EmployeeCode: "EMP-27", FullName: "Teacher One", Designation: "Teacher",
         MobileNumber: "9876543210", EmploymentStatus: "",
     }
-    if _, err := service.UpdateProfile(context.Background(), 31, 8, 27, profile); err != ErrInvalidStaffAccount {
+    if _, err := service.UpdateProfile(staffTestCalendarContext(t, "Asia/Kolkata"), 31, 8, 27, profile); err != ErrInvalidStaffAccount {
         t.Fatalf("missing employment status update error = %v, want ErrInvalidStaffAccount", err)
     }
     if repo.profileCalls != 0 {
@@ -298,7 +338,7 @@ func TestStaffProfileTextLimitsCountUnicodeCharacters(t *testing.T) {
 		EmployeeCode: "EMP-27", FullName: strings.Repeat("🔤", 160), Designation: strings.Repeat("📚", 100),
 		MobileNumber: "9876543210", StaffType: "teaching", EmploymentStatus: "active",
 	}
-	if _, err := service.UpdateProfile(context.Background(), 31, 8, 27, base); err != nil {
+	if _, err := service.UpdateProfile(staffTestCalendarContext(t, "Asia/Kolkata"), 31, 8, 27, base); err != nil {
 		t.Fatalf("valid Unicode profile update returned error: %v", err)
 	}
 	if repo.profileCalls != 1 {
@@ -306,12 +346,12 @@ func TestStaffProfileTextLimitsCountUnicodeCharacters(t *testing.T) {
 	}
 
 	base.FullName = strings.Repeat("🔤", 161)
-	if _, err := service.UpdateProfile(context.Background(), 31, 8, 27, base); err != ErrInvalidStaffAccount {
+	if _, err := service.UpdateProfile(staffTestCalendarContext(t, "Asia/Kolkata"), 31, 8, 27, base); err != ErrInvalidStaffAccount {
 		t.Fatalf("161-character full name error = %v, want ErrInvalidStaffAccount", err)
 	}
 	base.FullName = strings.Repeat("🔤", 160)
 	base.Designation = strings.Repeat("📚", 101)
-	if _, err := service.UpdateProfile(context.Background(), 31, 8, 27, base); err != ErrInvalidStaffAccount {
+	if _, err := service.UpdateProfile(staffTestCalendarContext(t, "Asia/Kolkata"), 31, 8, 27, base); err != ErrInvalidStaffAccount {
 		t.Fatalf("101-character designation error = %v, want ErrInvalidStaffAccount", err)
 	}
 	if repo.profileCalls != 1 {
@@ -326,7 +366,7 @@ func TestStaffProfileTextLimitsCountUnicodeCharactersOnCreate(t *testing.T) {
 		EmployeeCode: "EMP-27", FullName: strings.Repeat("🔤", 160), Designation: strings.Repeat("📚", 100),
 		MobileNumber: "9876543210", StaffType: "teaching", EmploymentStatus: "active",
 	}
-	user, err := service.CreateWithProfile(context.Background(), 31, 8, "teacher.one", "A-Strong-Initial-Pass-123", profile)
+	user, err := service.CreateWithProfile(staffTestCalendarContext(t, "Asia/Kolkata"), 31, 8, "teacher.one", "A-Strong-Initial-Pass-123", profile)
 	if err != nil {
 		t.Fatalf("valid Unicode profile creation returned error: %v", err)
 	}
@@ -337,12 +377,12 @@ func TestStaffProfileTextLimitsCountUnicodeCharactersOnCreate(t *testing.T) {
 	}
 
 	profile.FullName = strings.Repeat("🔤", 161)
-	if _, err := service.CreateWithProfile(context.Background(), 31, 8, "teacher.two", "A-Strong-Initial-Pass-123", profile); err != ErrInvalidStaffAccount {
+	if _, err := service.CreateWithProfile(staffTestCalendarContext(t, "Asia/Kolkata"), 31, 8, "teacher.two", "A-Strong-Initial-Pass-123", profile); err != ErrInvalidStaffAccount {
 		t.Fatalf("161-character full name creation error = %v, want ErrInvalidStaffAccount", err)
 	}
 	profile.FullName = strings.Repeat("🔤", 160)
 	profile.Designation = strings.Repeat("📚", 101)
-	if _, err := service.CreateWithProfile(context.Background(), 31, 8, "teacher.three", "A-Strong-Initial-Pass-123", profile); err != ErrInvalidStaffAccount {
+	if _, err := service.CreateWithProfile(staffTestCalendarContext(t, "Asia/Kolkata"), 31, 8, "teacher.three", "A-Strong-Initial-Pass-123", profile); err != ErrInvalidStaffAccount {
 		t.Fatalf("101-character designation creation error = %v, want ErrInvalidStaffAccount", err)
 	}
 	if repo.profileCalls != 1 {
@@ -360,7 +400,7 @@ func TestStaffProfileEmailValidationMatchesDatabaseCharacterConstraints(t *testi
 	}
 	validUnicodeEmail := strings.Repeat("é", 250) + "@x.y" // 254 Unicode characters, despite >254 UTF-8 bytes.
 	profile.Email = validUnicodeEmail
-	if _, err := service.UpdateProfile(context.Background(), 31, 8, 27, profile); err != nil {
+	if _, err := service.UpdateProfile(staffTestCalendarContext(t, "Asia/Kolkata"), 31, 8, 27, profile); err != nil {
 		t.Fatalf("254-character Unicode email update returned error: %v", err)
 	}
 	if repo.profileCalls != 1 {
@@ -369,7 +409,7 @@ func TestStaffProfileEmailValidationMatchesDatabaseCharacterConstraints(t *testi
 
 	for _, email := range []string{"a@", "@domain.com", "teacher@domain", "teacher@@domain.com", "teacher @domain.com", strings.Repeat("a", 251) + "@x.y"} {
 		profile.Email = email
-		if _, err := service.UpdateProfile(context.Background(), 31, 8, 27, profile); err != ErrInvalidStaffAccount {
+		if _, err := service.UpdateProfile(staffTestCalendarContext(t, "Asia/Kolkata"), 31, 8, 27, profile); err != ErrInvalidStaffAccount {
 			t.Errorf("UpdateProfile email %q error = %v, want ErrInvalidStaffAccount", email, err)
 		}
 	}
@@ -378,11 +418,11 @@ func TestStaffProfileEmailValidationMatchesDatabaseCharacterConstraints(t *testi
 	}
 
 	profile.Email = "a@"
-	if _, err := service.CreateWithProfile(context.Background(), 31, 8, "teacher.one", "A-Strong-Initial-Pass-123", profile); err != ErrInvalidStaffAccount {
+	if _, err := service.CreateWithProfile(staffTestCalendarContext(t, "Asia/Kolkata"), 31, 8, "teacher.one", "A-Strong-Initial-Pass-123", profile); err != ErrInvalidStaffAccount {
 		t.Fatalf("CreateWithProfile short email error = %v, want ErrInvalidStaffAccount", err)
 	}
 	profile.Email = validUnicodeEmail
-	if _, err := service.CreateWithProfile(context.Background(), 31, 8, "teacher.two", "A-Strong-Initial-Pass-123", profile); err != nil {
+	if _, err := service.CreateWithProfile(staffTestCalendarContext(t, "Asia/Kolkata"), 31, 8, "teacher.two", "A-Strong-Initial-Pass-123", profile); err != nil {
 		t.Fatalf("254-character Unicode email creation returned error: %v", err)
 	}
 	if repo.profileCalls != 2 {
@@ -390,7 +430,7 @@ func TestStaffProfileEmailValidationMatchesDatabaseCharacterConstraints(t *testi
 	}
 
 	profile.Email = "a@b.c"
-	if _, err := service.CreateWithProfile(context.Background(), 31, 8, "teacher.three", "A-Strong-Initial-Pass-123", profile); err != nil {
+	if _, err := service.CreateWithProfile(staffTestCalendarContext(t, "Asia/Kolkata"), 31, 8, "teacher.three", "A-Strong-Initial-Pass-123", profile); err != nil {
 		t.Fatalf("shortest frontend-valid email creation returned error: %v", err)
 	}
 	if repo.profileCalls != 3 {
@@ -399,7 +439,7 @@ func TestStaffProfileEmailValidationMatchesDatabaseCharacterConstraints(t *testi
 
 	for _, email := range []string{strings.Repeat("a", 252) + "@x.y", "teacher@@domain.com", "teacher @domain.com", "teacher@domain", "teacher@domain..com", "teacher@domain.com.", ".teacher@domain.com", "teacher..name@domain.com", "teacher@-domain.com", "teacher@domain-.com", "teacher@domain,com"} {
 		profile.Email = email
-		if _, err := service.CreateWithProfile(context.Background(), 31, 8, "invalid.teacher", "A-Strong-Initial-Pass-123", profile); err != ErrInvalidStaffAccount {
+		if _, err := service.CreateWithProfile(staffTestCalendarContext(t, "Asia/Kolkata"), 31, 8, "invalid.teacher", "A-Strong-Initial-Pass-123", profile); err != ErrInvalidStaffAccount {
 			t.Errorf("CreateWithProfile email %q error = %v, want ErrInvalidStaffAccount", email, err)
 		}
 	}
@@ -415,8 +455,8 @@ func TestStaffTypeIsRequiredForCreateAndProfileUpdate(t *testing.T) {
 	profile := models.StaffProfile{EmployeeCode: "EMP-27", FullName: "Teacher One", Designation: "Teacher", MobileNumber: "9876543210", EmploymentStatus: "active"}
 	for _, value := range []string{"", "admin"} {
 		profile.StaffType = value
-		if _, err := service.CreateWithProfile(context.Background(), 31, 8, "teacher.one", "A-Strong-Initial-Pass-123", profile); err != ErrInvalidStaffAccount { t.Fatalf("create with staff type %q error=%v, want ErrInvalidStaffAccount", value, err) }
-		if _, err := service.UpdateProfile(context.Background(), 31, 8, 27, profile); err != ErrInvalidStaffAccount { t.Fatalf("update with staff type %q error=%v, want ErrInvalidStaffAccount", value, err) }
+		if _, err := service.CreateWithProfile(staffTestCalendarContext(t, "Asia/Kolkata"), 31, 8, "teacher.one", "A-Strong-Initial-Pass-123", profile); err != ErrInvalidStaffAccount { t.Fatalf("create with staff type %q error=%v, want ErrInvalidStaffAccount", value, err) }
+		if _, err := service.UpdateProfile(staffTestCalendarContext(t, "Asia/Kolkata"), 31, 8, 27, profile); err != ErrInvalidStaffAccount { t.Fatalf("update with staff type %q error=%v, want ErrInvalidStaffAccount", value, err) }
 	}
 	if repo.profileCalls != 0 { t.Fatalf("invalid staff types reached repository %d times", repo.profileCalls) }
 }

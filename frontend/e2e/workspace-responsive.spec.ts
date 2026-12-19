@@ -51,6 +51,7 @@ test("school workspace pages stay within narrow, tablet, and desktop viewports",
     if (path === "/auth/me") {
       await route.fulfill({ json: {
         principal_id: 112, principal_type: "staff", school_id: 10,
+        school_timezone: "Asia/Kolkata", school_timezone_configured: true,
         username: "e2e-responsive-admin", permissions,
       } });
       return;

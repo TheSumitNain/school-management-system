@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"encoding/json"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
@@ -26,6 +27,13 @@ type PlatformAuditEvent struct {
 	ResourceID *string `json:"resource_id,omitempty"`
 	Outcome string `json:"outcome"`
 	CreatedAt time.Time `json:"created_at"`
+	TimezoneChange *PlatformAuditTimezoneChange `json:"timezone_change,omitempty"`
+}
+
+type PlatformAuditTimezoneChange struct {
+	PreviousTimezone *string `json:"previous_timezone"`
+	NewTimezone string `json:"new_timezone"`
+	Reason string `json:"reason"`
 }
 
 type PlatformAuditPage struct {
@@ -79,7 +87,7 @@ func (r *PlatformAuditRepository) List(ctx context.Context, actorID int64, limit
 	}
 	rows, err := r.db.Query(ctx, `
 SELECT ae.id, pa.email, ae.school_id, s.name, s.code,
-       ae.action, ae.resource_type, ae.resource_id, ae.outcome, ae.created_at
+       ae.action, ae.resource_type, ae.resource_id, ae.outcome, ae.created_at, ae.metadata
 FROM audit_events ae
 LEFT JOIN platform_admin_accounts pa ON pa.principal_id=ae.actor_principal_id
 LEFT JOIN schools s ON s.id=ae.school_id
@@ -95,8 +103,9 @@ LIMIT $1 OFFSET $2`, limit, offset)
 		var event PlatformAuditEvent
 		var actorEmail, schoolName, schoolCode, resourceID pgtype.Text
 		var schoolID pgtype.Int8
+		var metadata []byte
 		if err := rows.Scan(&event.ID, &actorEmail, &schoolID, &schoolName, &schoolCode,
-			&event.Action, &event.ResourceType, &resourceID, &event.Outcome, &event.CreatedAt); err != nil {
+			&event.Action, &event.ResourceType, &resourceID, &event.Outcome, &event.CreatedAt, &metadata); err != nil {
 			return nil, fmt.Errorf("scan Platform Admin audit event: %w", err)
 		}
 		if actorEmail.Valid { event.ActorEmail = &actorEmail.String }
@@ -104,6 +113,15 @@ LIMIT $1 OFFSET $2`, limit, offset)
 		if schoolName.Valid { event.SchoolName = &schoolName.String }
 		if schoolCode.Valid { event.SchoolCode = &schoolCode.String }
 		if resourceID.Valid { event.ResourceID = &resourceID.String }
+		if event.Action == "platform.school.timezone.updated" {
+			var fields struct {
+				PreviousTimezone *string `json:"previous_timezone"`
+				NewTimezone string `json:"new_timezone"`
+				Reason string `json:"reason"`
+			}
+			if err := json.Unmarshal(metadata, &fields); err != nil { return nil, fmt.Errorf("decode allowlisted timezone audit metadata: %w", err) }
+			event.TimezoneChange = &PlatformAuditTimezoneChange{PreviousTimezone: fields.PreviousTimezone, NewTimezone: fields.NewTimezone, Reason: fields.Reason}
+		}
 		page.Events = append(page.Events, event)
 	}
 	if err := rows.Err(); err != nil {

@@ -1,59 +1,1074 @@
-.timetable-page{display:flex;flex-direction:column;gap:20px;min-width:0}
+.timetable-page{display:flex;flex-direction:column;gap:var(--space-section);min-width:0}
 .timetable-page .heading{align-items:flex-start}
-.timetable-actions{display:flex;gap:9px;flex-wrap:wrap}
-.timetable-primary,.timetable-secondary,.timetable-refresh{min-height:40px;border-radius:var(--radius-md);padding:0 13px;display:inline-flex;align-items:center;justify-content:center;gap:8px;font:600 13px var(--font-family);cursor:pointer;transition:background .15s,border-color .15s,transform .15s}
-.timetable-primary{border:1px solid var(--color-brand);background:var(--color-brand);color:var(--color-on-brand)}
+.timetable-actions{display:flex;gap:var(--space-2);flex-wrap:wrap;margin-left:auto}
+.timetable-primary,.timetable-secondary,.timetable-refresh{min-height:var(--button-height-md);border-radius:var(--radius-md);padding:0 var(--space-3);display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);font:var(--font-weight-semibold) var(--form-control-font-size)/var(--form-control-line-height) var(--font-family);cursor:pointer;transition:background var(--motion-normal),border-color var(--motion-normal),transform var(--motion-normal)}
+.timetable-primary{border:var(--border-width-thin) solid var(--color-brand);background:var(--color-brand);color:var(--color-on-brand)}
 .timetable-primary:hover:not(:disabled){background:var(--color-brand-hover);border-color:var(--color-brand-hover)}
-.timetable-secondary,.timetable-refresh{border:1px solid var(--color-border);background:var(--color-surface);color:var(--color-text)}
-.timetable-secondary:hover:not(:disabled),.timetable-refresh:hover:not(:disabled){border-color:var(--color-brand-border);background:var(--color-brand-subtle)}
-.timetable-primary:disabled,.timetable-secondary:disabled,.timetable-refresh:disabled{opacity:.55;cursor:not-allowed}
-.timetable-filters{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap;padding:16px;background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-lg);box-shadow:var(--shadow-sm)}
-.timetable-filters label{display:flex;flex-direction:column;gap:7px;min-width:210px;color:var(--color-text);font-size:12px;font-weight:650}
+.timetable-secondary,.timetable-refresh{border:var(--border-width-thin) solid var(--color-border);background:var(--color-surface);color:var(--color-text)}
+.timetable-secondary:hover:not(:disabled),.timetable-refresh:hover:not(:disabled){border-color:var(--color-border);background:var(--color-surface-muted)}
+.timetable-primary:disabled,.timetable-secondary:disabled,.timetable-refresh:disabled{background:var(--color-disabled-soft);border-color:var(--color-border);color:var(--color-disabled);opacity:1;cursor:not-allowed}
+.timetable-filters{display:flex;align-items:flex-end;gap:var(--space-3);flex-wrap:wrap;padding:var(--space-4);background:var(--color-surface);border:var(--border-width-thin) solid var(--color-border);border-radius:var(--radius-lg);box-shadow:var(--shadow-sm)}
+.timetable-filters label{display:flex;flex-direction:column;gap:var(--form-label-control-gap);min-width:210px;color:var(--color-text);font-size:var(--form-label-font-size);font-weight:var(--form-label-font-weight)}
 .timetable-filters .app-select{width:100%}
 .timetable-refresh{margin-left:auto}
-.timetable-feedback{padding:11px 14px;border-radius:var(--radius-md);font-size:13px}
-.timetable-feedback.success{background:var(--color-success-soft);border:1px solid var(--color-success);color:var(--color-success)}
-.timetable-feedback.error,.timetable-state.error{background:var(--color-danger-soft);border:1px solid var(--color-danger-border);color:var(--color-danger)}
-.timetable-state{min-height:190px;padding:30px 20px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-lg);color:var(--color-text-muted)}
-.timetable-state b{color:var(--color-text);font-size:15px}
-.timetable-state span{font-size:13px;max-width:520px}
-.timetable-state button{border:1px solid var(--color-border);background:var(--color-surface);color:var(--color-text);border-radius:var(--radius-sm);padding:7px 12px;cursor:pointer}
-.timetable-spinner{width:22px;height:22px;border:2px solid var(--color-border);border-top-color:var(--color-brand);border-radius:50%;animation:timetable-spin .8s linear infinite}
+.timetable-feedback{padding:var(--space-3) var(--space-4);border-radius:var(--radius-md);font-size:var(--font-size-sm)}
+.timetable-feedback.success{background:var(--color-success-soft);border:var(--border-width-thin) solid var(--color-success-border);color:var(--color-success)}
+.timetable-feedback.error,.timetable-state.error{background:var(--color-danger-soft);border:var(--border-width-thin) solid var(--color-danger-border);color:var(--color-danger)}
+.timetable-state{min-height:190px;padding:var(--space-8) var(--space-5);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-2);text-align:center;background:var(--color-surface);border:var(--border-width-thin) solid var(--color-border);border-radius:var(--radius-lg);color:var(--color-text-muted)}
+.timetable-state b{color:var(--color-text);font-size:var(--font-size-md)}
+.timetable-state span{font-size:var(--font-size-sm);max-width:520px}
+.timetable-state button{min-height:var(--button-height-md);border:var(--border-width-thin) solid var(--color-border);background:var(--color-surface);color:var(--color-text);border-radius:var(--radius-sm);padding:0 var(--space-3);cursor:pointer}
+.timetable-spinner{width:var(--icon-size-xl);height:var(--icon-size-xl);border:2px solid var(--color-border);border-top-color:var(--color-brand);border-radius:50%;animation:timetable-spin .8s linear infinite}
 @keyframes timetable-spin{to{transform:rotate(360deg)}}
-.timetable-table-wrap{max-width:100%;overflow:auto;border:1px solid var(--color-border);border-radius:var(--radius-lg);background:var(--color-surface);box-shadow:var(--shadow-sm)}
+.timetable-table-wrap{max-width:100%;overflow:auto;border:var(--border-width-thin) solid var(--color-border);border-radius:var(--radius-lg);background:var(--color-surface);box-shadow:var(--shadow-sm)}
+.timetable-table-wrap:focus-visible{outline:var(--border-width-strong) solid var(--color-focus);outline-offset:2px}
 .timetable-grid{width:100%;min-width:980px;border-collapse:separate;border-spacing:0;table-layout:fixed}
-.timetable-grid th,.timetable-grid td{padding:10px;border-right:1px solid var(--color-border);border-bottom:1px solid var(--color-border);vertical-align:top}
+.timetable-grid th,.timetable-grid td{padding:var(--space-2);border-right:var(--border-width-thin) solid var(--color-border);border-bottom:var(--border-width-thin) solid var(--color-border);vertical-align:top}
 .timetable-grid tr:last-child th,.timetable-grid tr:last-child td{border-bottom:0}
 .timetable-grid th:last-child,.timetable-grid td:last-child{border-right:0}
-.timetable-grid thead th{position:sticky;top:0;z-index:1;background:var(--color-surface-muted);color:var(--color-text);font-size:11px;font-weight:750;text-align:center}
+.timetable-grid thead th{position:sticky;top:0;z-index:1;background:var(--color-surface-muted);color:var(--color-text);font-size:var(--font-size-2sm);font-weight:var(--font-weight-bold);text-align:center}
 .timetable-grid thead th:first-child{width:142px;text-align:left}
 .timetable-grid tbody th{background:var(--color-surface-muted);text-align:left}
-.timetable-grid tbody th b{display:block;color:var(--color-text);font-size:12px}
-.timetable-grid tbody th span{display:block;margin-top:5px;color:var(--color-text-muted);font-size:10px;font-weight:500}
+.timetable-grid tbody th b{display:block;color:var(--color-text);font-size:var(--font-size-sm)}
+.timetable-grid tbody th span{display:block;margin-top:var(--space-1);color:var(--color-text-muted);font-size:var(--font-size-xs);font-weight:var(--font-weight-medium)}
 .timetable-grid td{height:92px;background:var(--color-surface)}
-.timetable-entry{position:relative;display:flex;flex-direction:column;gap:4px;margin:0 0 6px;padding:8px 24px 8px 9px;border:1px solid var(--color-brand-border);border-left:3px solid var(--color-brand);border-radius:var(--radius-sm);background:var(--color-brand-subtle);text-align:left}
+.timetable-entry{position:relative;display:flex;flex-direction:column;gap:var(--space-1);margin:0 0 var(--space-1);padding:var(--space-2) var(--space-6) var(--space-2) var(--space-2);border:var(--border-width-thin) solid var(--color-border);border-left:3px solid var(--color-brand);border-radius:var(--radius-sm);background:var(--color-surface);text-align:left}
 .timetable-entry:last-child{margin-bottom:0}
-.timetable-entry b{color:var(--color-text);font-size:11px;line-height:1.35}
-.timetable-entry span,.timetable-entry small{color:var(--color-text-muted);font-size:10px;line-height:1.35}
-.timetable-entry button{position:absolute;top:6px;right:5px;width:22px;height:22px;display:grid;place-items:center;border:0;border-radius:5px;background:transparent;color:var(--color-danger);cursor:pointer}
-.timetable-entry button:hover{background:var(--color-danger-soft)}
+.timetable-entry b{color:var(--color-text);font-size:var(--font-size-2sm);line-height:var(--line-height-snug)}
+.timetable-entry span,.timetable-entry small{color:var(--color-text-muted);font-size:var(--font-size-xs);line-height:var(--line-height-snug)}
+/* Main weekly-grid actions: keep period controls below the period label and class actions together. */
+.timetable-grid .timetable-period-actions{display:flex;align-items:center;justify-content:flex-start;gap:var(--space-1);margin-top:var(--space-2);flex-wrap:nowrap}
+.timetable-grid .timetable-period-actions .timetable-period-move{flex:0 0 28px;width:28px;height:28px;padding:0}
+.timetable-grid .timetable-period-actions .timetable-period-edit{flex:0 0 28px;width:28px;height:28px;min-height:28px;justify-content:center;margin:0;padding:0;font-size:0;gap:0}
+.timetable-grid .timetable-entry{padding-right:var(--space-2)}
+.timetable-grid .timetable-entry-actions{display:flex;align-self:flex-end;align-items:center;justify-content:flex-end;gap:var(--space-1);margin-top:var(--space-1)}
+.timetable-grid .timetable-entry-actions button{position:static;inset:auto;flex:0 0 28px;width:28px;height:28px;min-width:28px;min-height:28px;display:inline-flex;align-items:center;justify-content:center;padding:0;border:var(--border-width-thin) solid var(--color-border);border-radius:var(--radius-sm);background:var(--color-surface);color:var(--color-text-muted);cursor:pointer;pointer-events:auto;transition:background var(--motion-normal),border-color var(--motion-normal),color var(--motion-normal)}
+.timetable-grid .timetable-entry-actions button svg,.timetable-grid .timetable-period-actions button svg{width:13px;height:13px}
+.timetable-grid .timetable-entry-actions button:hover{border-color:var(--color-brand);background:var(--color-surface-muted);color:var(--color-brand)}
+.timetable-grid .timetable-entry-actions button:last-child{color:var(--color-action-danger)}
+.timetable-grid .timetable-entry-actions button:last-child:hover{border-color:var(--color-action-danger-hover);background:var(--color-danger-soft);color:var(--color-action-danger)}
+.timetable-grid .timetable-entry-actions button:disabled{opacity:1;cursor:not-allowed;border-color:var(--color-border);background:var(--color-disabled-soft);color:var(--color-disabled)}
+.timetable-grid .timetable-entry-actions button:disabled:hover{border-color:var(--color-border);background:var(--color-disabled-soft);color:var(--color-disabled)}
+.timetable-grid .timetable-period-actions button:focus-visible,.timetable-grid .timetable-entry-actions button:focus-visible{outline:var(--border-width-strong) solid var(--color-focus);outline-offset:2px}
 .timetable-grid .break-row td,.timetable-grid .break-row th{background:var(--color-surface-muted)}
-.break-label{display:block;padding:8px;text-align:center;color:var(--color-text-muted);font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
-.timetable-note{padding:11px 14px;border-left:3px solid var(--color-brand);background:var(--color-brand-subtle);color:var(--color-text-muted);font-size:12px;line-height:1.5}
-.timetable-form{display:flex;flex-direction:column;gap:14px}
-.timetable-form label{display:flex;flex-direction:column;gap:6px;color:var(--color-text);font-size:12px;font-weight:650}
-.timetable-form input:not([type=checkbox]){width:100%;min-height:40px;padding:9px 11px;border:1px solid var(--color-border);border-radius:var(--radius-md);background:var(--color-input-bg);color:var(--color-text);font:400 13px var(--font-family)}
-.timetable-form input:focus{outline:2px solid var(--color-focus);outline-offset:1px}
+.break-label{display:block;padding:var(--space-2);text-align:center;color:var(--color-text-muted);font-size:var(--font-size-xs);font-weight:var(--font-weight-bold);letter-spacing:var(--letter-spacing-wide);text-transform:uppercase}
+.timetable-note{padding:var(--space-3) var(--space-3);border:var(--border-width-thin) solid var(--color-info-border);border-left:3px solid var(--color-info);border-radius:var(--radius-md);background:var(--color-info-soft);color:var(--color-text-muted);font-size:var(--font-size-sm);line-height:var(--line-height-normal)}
+.timetable-form{display:flex;flex-direction:column;gap:var(--form-row-gap)}
+.timetable-form label{display:flex;flex-direction:column;gap:var(--form-label-control-gap);color:var(--color-text);font-size:var(--form-label-font-size);font-weight:var(--form-label-font-weight);line-height:var(--form-label-line-height)}
+.timetable-form input:not([type=checkbox]){box-sizing:border-box;width:100%;min-height:var(--control-height-md);padding:0 var(--space-3);border:var(--border-width-thin) solid var(--color-border);border-radius:var(--radius-md);background:var(--color-input-bg);color:var(--color-text);font:var(--font-weight-regular) var(--form-control-font-size)/var(--form-control-line-height) var(--font-family)}
+.timetable-form input:focus-visible{outline:var(--border-width-strong) solid var(--color-focus);outline-offset:1px}
 .timetable-form input[aria-invalid=true]{border-color:var(--color-danger)}
-.timetable-form label small{color:var(--color-danger);font-size:11px;font-weight:500}
-.timetable-time-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.timetable-checkbox{display:flex!important;flex-direction:row!important;align-items:center;gap:9px!important}
-.timetable-checkbox input{width:16px;height:16px;accent-color:var(--color-brand)}
-.timetable-form-actions{display:flex;justify-content:flex-end;gap:9px;padding-top:8px;border-top:1px solid var(--color-border)}
+.timetable-form label small{color:var(--color-text-muted);font-size:var(--form-helper-font-size);font-weight:var(--font-weight-regular);line-height:var(--line-height-normal)}.timetable-form label small.app-field-error{color:var(--color-danger);font-size:var(--form-error-font-size);font-weight:var(--font-weight-medium)}
+.timetable-time-fields{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-3)}
+.timetable-checkbox{display:flex!important;flex-direction:row!important;align-items:center;gap:var(--space-2)!important}
+.timetable-checkbox input{width:var(--checkbox-size);height:var(--checkbox-size);accent-color:var(--color-brand)}
+.timetable-form-actions{display:flex;justify-content:flex-end;gap:var(--space-2);padding-top:var(--space-2);border-top:var(--border-width-thin) solid var(--color-border)}
 .timetable-form .app-select{width:100%}
-@media(max-width:760px){.timetable-page .heading{flex-direction:column;align-items:stretch}.timetable-actions{width:100%}.timetable-actions button{flex:1}.timetable-filters{align-items:stretch}.timetable-filters label{min-width:100%;}.timetable-refresh{margin-left:0;width:100%}.timetable-time-fields{grid-template-columns:1fr}}
+@media(max-width:820px){.timetable-page .heading{flex-direction:column;align-items:stretch}.timetable-actions{width:100%;margin-left:0}.timetable-actions button{flex:1}.timetable-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end}.timetable-filters label{min-width:0}.timetable-refresh{width:auto;margin-left:0;justify-self:end}.timetable-time-fields{grid-template-columns:1fr}}@media(max-width:560px){.timetable-filters{grid-template-columns:minmax(0,1fr)}.timetable-filters label{min-width:0}.timetable-week-navigation,.timetable-refresh{width:100%;justify-self:stretch}.timetable-refresh{margin-left:0}}
 
 /* Timetable filters and editor fields use the shared project form scale. */
 .timetable-filters label,.timetable-form > label{gap:var(--form-label-control-gap);color:var(--color-text);font-family:var(--font-family);font-size:var(--form-label-font-size);font-weight:var(--form-label-font-weight);line-height:var(--form-label-line-height)}
 .timetable-form input:not([type="checkbox"]):not([type="radio"]),.timetable-form select,.timetable-form textarea,.timetable-filters input,.timetable-filters select{box-sizing:border-box;min-height:var(--control-height-md);font-family:var(--font-family);font-size:var(--form-control-font-size);font-weight:var(--form-control-font-weight);line-height:var(--form-control-line-height)}
-.timetable-form label small{font-size:var(--form-error-font-size);line-height:1.45}
+.timetable-form label small{line-height:var(--line-height-normal)}
+
+
+/* A focused single-day view avoids the full weekly grid width on smaller screens. */
+.timetable-grid.single-day{min-width:560px}
+@media(max-width:820px){.timetable-grid.single-day{min-width:100%;table-layout:auto}.timetable-grid.single-day th:first-child{width:112px}.timetable-grid.single-day th,.timetable-grid.single-day td{padding:var(--space-2) var(--space-1)}.timetable-grid.single-day td{min-width:0}}
+
+.timetable-empty-slot{width:100%;min-height:var(--control-height-lg);display:flex;align-items:center;justify-content:center;gap:var(--space-1);border:1px dashed var(--color-border);border-radius:var(--radius-sm);background:var(--color-surface-muted);color:var(--color-brand);font:var(--font-weight-semibold) var(--font-size-xs)/var(--form-control-line-height) var(--font-family);cursor:pointer;opacity:.8;transition:background var(--motion-normal),border-color var(--motion-normal),opacity var(--motion-normal)}
+.timetable-empty-slot:hover{background:var(--color-surface-muted);border-color:var(--color-brand);opacity:1}
+.timetable-empty-slot-hint{display:block;padding:var(--space-2) var(--space-1);color:var(--color-text-muted);font-size:var(--font-size-xs);text-align:center}
+.timetable-form input[type="search"]{width:100%;min-height:var(--control-height-md);padding:0 var(--space-3);border:var(--border-width-thin) solid var(--color-border);border-radius:var(--radius-md);background:var(--color-surface);color:var(--color-text);font:var(--font-weight-regular) var(--form-control-font-size)/var(--form-control-line-height) var(--font-family)}
+.timetable-form input[type="search"]:focus-visible{outline:var(--border-width-strong) solid var(--color-focus);outline-offset:1px;border-color:var(--color-brand)}
+
+.timetable-search-empty{color:var(--color-text-muted);font-size:var(--font-size-2sm);font-weight:var(--font-weight-medium)}
+
+.timetable-entry-actions{position:relative;display:flex;align-self:flex-end;align-items:center;justify-content:flex-end;gap:var(--space-1);margin-top:var(--space-1)}
+.timetable-entry-actions button{position:static;inset:auto;width:var(--button-height-md);height:var(--button-height-md);min-width:var(--button-height-md);min-height:var(--button-height-md);flex:0 0 var(--button-height-md);display:inline-flex;align-items:center;justify-content:center;border:var(--border-width-thin) solid var(--color-border);border-radius:var(--radius-sm);background:var(--color-surface);color:var(--color-text-muted);cursor:pointer;pointer-events:auto;transition:background var(--motion-normal),border-color var(--motion-normal),color var(--motion-normal)}
+.timetable-entry-actions button:hover{background:var(--color-surface-muted);border-color:var(--color-brand);color:var(--color-brand)}
+.timetable-entry-actions button:last-child{color:var(--color-action-danger)}
+.timetable-entry-actions button:last-child:hover{background:var(--color-danger-soft);border-color:var(--color-action-danger-hover);color:var(--color-action-danger)}
+.timetable-entry-actions button:disabled{opacity:1;cursor:not-allowed;background:var(--color-disabled-soft);border-color:var(--color-border);color:var(--color-disabled)}
+.timetable-entry-actions button:disabled:hover{background:var(--color-disabled-soft);border-color:var(--color-border);color:var(--color-disabled)}
+
+.timetable-period-edit{display:inline-flex;align-items:center;min-height:var(--button-height-md);gap:var(--space-1);margin-top:var(--space-2);padding:0 var(--space-2);border:var(--border-width-thin) solid var(--color-border);border-radius:var(--radius-sm);background:var(--color-surface);color:var(--color-text-muted);font:var(--font-weight-semibold) var(--font-size-xs)/var(--form-control-line-height) var(--font-family);cursor:pointer}.timetable-period-edit:hover{border-color:var(--color-brand);background:var(--color-surface-muted);color:var(--color-brand)}
+.timetable-period-impact{display:flex;flex-direction:column;gap:var(--space-2);padding:var(--space-3);border:var(--border-width-thin) solid var(--color-border);border-radius:var(--radius-md);background:var(--color-surface-muted)}.timetable-period-impact>div{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);color:var(--color-text);font-size:var(--font-size-sm)}.timetable-period-impact strong{color:var(--color-brand);font-size:var(--font-size-sm)}.timetable-period-impact ul{display:flex;flex-direction:column;gap:var(--space-1);margin:0;padding:0;list-style:none}.timetable-period-impact li{display:grid;grid-template-columns:90px minmax(110px,1fr) minmax(120px,1fr);gap:var(--space-2);padding:var(--space-2) var(--space-2);border:var(--border-width-thin) solid var(--color-border);border-radius:var(--radius-sm);background:var(--color-surface);font-size:var(--font-size-xs)}.timetable-period-impact li b{color:var(--color-text)}.timetable-period-impact li span{color:var(--color-text-muted)}.timetable-period-impact p,.timetable-period-impact small{margin:0;color:var(--color-text-muted);font-size:var(--font-size-2sm);line-height:var(--line-height-normal)}@media(max-width:560px){.timetable-period-impact li{grid-template-columns:1fr;gap:var(--space-1)}}
+
+.timetable-period-actions{display:flex;align-items:center;gap:var(--space-1);margin-top:var(--space-2);flex-wrap:wrap}
+.timetable-period-actions .timetable-period-edit{margin-top:0}
+.timetable-period-move{width:var(--button-height-md);height:var(--button-height-md);display:inline-flex;align-items:center;justify-content:center;border:var(--border-width-thin) solid var(--color-border);border-radius:var(--radius-sm);background:var(--color-surface);color:var(--color-text-muted);cursor:pointer;transition:background var(--motion-normal),border-color var(--motion-normal),color var(--motion-normal)}
+.timetable-period-move:hover:not(:disabled){border-color:var(--color-brand);background:var(--color-surface-muted);color:var(--color-brand)}
+.timetable-period-move:disabled{opacity:1;cursor:not-allowed;background:var(--color-disabled-soft);border-color:var(--color-border);color:var(--color-disabled)}
+
+
+/* Mobile day navigation keeps weekday selection reachable without widening the weekly grid. */
+.timetable-mobile-day-nav{display:none;align-items:center;gap:var(--space-1);overflow-x:auto;padding:var(--space-1) 0 var(--space-1);scrollbar-width:thin}
+.timetable-mobile-day-nav button{flex:0 0 auto;min-width:42px;min-height:var(--control-height-sm);padding:0 var(--space-2);border:var(--border-width-thin) solid var(--color-border);border-radius:var(--radius-full);background:var(--color-surface);color:var(--color-text-muted);font:var(--font-weight-semibold) var(--font-size-2sm)/var(--form-control-line-height) var(--font-family);cursor:pointer}
+.timetable-mobile-day-nav button.active{border-color:var(--color-brand);background:var(--color-surface-muted);color:var(--color-brand)}
+.timetable-mobile-day-nav button:focus-visible{outline:var(--border-width-strong) solid var(--color-focus);outline-offset:2px}
+.timetable-section-empty{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);padding:var(--space-3) var(--space-4);border:var(--border-width-thin) solid var(--color-info-border);border-left:3px solid var(--color-info);border-radius:var(--radius-md);background:var(--color-info-soft)}
+.timetable-section-empty>div{display:flex;flex-direction:column;gap:var(--space-1);min-width:0}
+.timetable-section-empty b{color:var(--color-text);font-size:var(--font-size-sm)}
+.timetable-section-empty span{color:var(--color-text-muted);font-size:var(--font-size-2sm);line-height:var(--line-height-normal)}
+.timetable-section-empty button{flex:0 0 auto;min-height:var(--control-height-sm);font-size:var(--font-size-2sm)}
+@media(max-width:820px){
+  .timetable-mobile-day-nav{display:flex}
+  .timetable-filters .timetable-day-filter{display:none}
+  .timetable-section-empty{align-items:stretch;flex-direction:column}
+  .timetable-section-empty button{width:100%}
+}
+
+
+/* Give every custom timetable action a visible keyboard focus indicator. */
+.timetable-primary:focus-visible,
+.timetable-secondary:focus-visible,
+.timetable-week-navigation button:focus-visible,
+.timetable-refresh:focus-visible,
+.timetable-state button:focus-visible,
+.timetable-entry-actions button:focus-visible,
+.timetable-period-edit:focus-visible,
+.timetable-period-move:focus-visible,
+.timetable-empty-slot:focus-visible {
+  outline: var(--border-width-strong) solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* Keep the table caption available to assistive technology without changing the visual grid. */
+.timetable-visually-hidden{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
+
+
+/* Respect the operating-system reduced-motion preference in the timetable workspace. */
+@media (prefers-reduced-motion: reduce) {
+  .timetable-spinner { animation: none; }
+  .timetable-primary,
+  .timetable-secondary,
+  .timetable-refresh,
+  .timetable-empty-slot,
+  .timetable-entry-actions button,
+  .timetable-period-move { transition: none; }
+}
+
+/* Teacher-owned dated cover assignments stay visually distinct from the recurring weekly grid. */
+.timetable-my-covers{display:flex;flex-direction:column;gap:var(--space-3);margin-top:var(--space-4);padding:var(--space-4);border:var(--border-width-thin) solid var(--color-info-border);border-radius:var(--radius-lg);background:var(--color-surface)}
+.timetable-my-covers-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--space-3)}
+.timetable-my-covers-heading h2{margin:0;color:var(--color-text);font-size:var(--font-size-md);font-weight:var(--font-weight-bold)}
+.timetable-my-covers-heading p,.timetable-my-covers-state,.timetable-my-covers-error{margin:var(--space-1) 0 0;color:var(--color-text-muted);font-size:var(--font-size-2sm);line-height:var(--line-height-normal)}
+.timetable-my-covers-error{color:var(--color-danger)}
+.timetable-my-covers-error button{margin-left:var(--space-1);border:0;background:transparent;color:var(--color-brand);font:var(--font-weight-semibold) var(--font-size-2sm)/var(--form-control-line-height) var(--font-family);text-decoration:underline;cursor:pointer}
+.timetable-my-covers-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:var(--space-2)}
+.timetable-my-cover{display:flex;flex-direction:column;gap:var(--space-2);min-width:0;padding:var(--space-3);border:var(--border-width-thin) solid var(--color-border);border-left:3px solid var(--color-info);border-radius:var(--radius-md);background:var(--color-surface-muted)}
+.timetable-my-cover>div{display:flex;flex-direction:column;gap:var(--space-1)}
+.timetable-my-cover strong{color:var(--color-info);font-size:var(--font-size-2sm)}
+.timetable-my-cover b{color:var(--color-text);font-size:var(--font-size-2sm)}
+.timetable-my-cover span,.timetable-my-cover small{color:var(--color-text-muted);font-size:var(--font-size-xs);line-height:var(--line-height-normal);overflow-wrap:anywhere}
+.timetable-my-covers button:focus-visible{outline:var(--border-width-strong) solid var(--color-focus);outline-offset:2px}
+
+.timetable-my-covers-pagination{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);padding-top:var(--space-2);border-top:var(--border-width-thin) solid var(--color-border);color:var(--color-text-muted);font-size:var(--font-size-2sm)}
+.timetable-my-covers-pagination>div{display:flex;gap:var(--space-2)}
+.timetable-my-covers-pagination button{min-height:var(--button-height-md);padding:0 var(--space-2);border:var(--border-width-thin) solid var(--color-border);border-radius:var(--radius-sm);background:var(--color-surface);color:var(--color-text);font:var(--font-weight-semibold) var(--font-size-2sm)/var(--form-control-line-height) var(--font-family);cursor:pointer}
+.timetable-my-covers-pagination button:hover:not(:disabled){border-color:var(--color-brand);background:var(--color-surface-muted);color:var(--color-brand)}
+.timetable-my-covers-pagination button:disabled{background:var(--color-disabled-soft);border-color:var(--color-border);color:var(--color-disabled);opacity:1;cursor:not-allowed}
+@media(max-width:420px){.timetable-my-covers-pagination{align-items:flex-start;flex-direction:column}.timetable-my-covers-pagination>div{width:100%}.timetable-my-covers-pagination button{flex:1}}
+
+
+.timetable-version-weekdays{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-2) var(--space-3);margin:0;padding:var(--space-3);border:var(--border-width-thin) solid var(--color-border);border-radius:var(--radius-md);min-width:0}
+.timetable-version-weekdays legend{padding:0 var(--space-1);color:var(--color-text);font-size:var(--form-label-font-size);font-weight:var(--form-label-font-weight)}
+.timetable-version-weekdays .timetable-checkbox{min-width:0}
+.timetable-version-note{margin:0;color:var(--color-text-muted);font-size:var(--font-size-2sm);line-height:var(--line-height-normal)}
+@media(max-width:420px){.timetable-version-weekdays{grid-template-columns:1fr}}
+
+.timetable-version-readiness{display:flex;flex-direction:column;gap:var(--space-2);padding:var(--space-3);border:var(--border-width-thin) solid var(--color-border);border-radius:var(--radius-md);background:var(--color-surface-muted)}
+.timetable-version-readiness>div{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);color:var(--color-text);font-size:var(--font-size-sm)}
+.timetable-version-readiness strong{font-size:var(--font-size-sm)}
+.timetable-version-readiness strong.ready{color:var(--color-success)}
+.timetable-version-readiness strong.blocked{color:var(--color-danger)}
+.timetable-version-readiness p,.timetable-version-readiness small{margin:0;color:var(--color-text-muted);font-size:var(--font-size-2sm);line-height:var(--line-height-normal)}
+.timetable-version-readiness ul{margin:0;padding-left:var(--space-4);color:var(--color-text);font-size:var(--font-size-2sm);line-height:var(--line-height-normal)}
+
+.timetable-version-periods{display:flex;flex-direction:column;gap:var(--space-2);margin-top:var(--space-2);padding:var(--space-2);border:var(--border-width-thin) solid var(--color-border);border-radius:var(--radius-md);background:var(--color-surface-muted)}
+.timetable-version-periods>b,.timetable-version-period-new>b{color:var(--color-text);font-size:var(--font-size-sm)}
+.timetable-version-period-row,.timetable-version-period-new{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));align-items:end;gap:var(--space-2);padding:var(--space-2);border:var(--border-width-thin) solid var(--color-border);border-radius:var(--radius-sm);background:var(--color-surface)}
+.timetable-version-period-row label,.timetable-version-period-new label{min-width:0}
+.timetable-version-period-row .timetable-secondary,.timetable-version-period-new .timetable-primary{min-height:var(--control-height-sm);padding:0 var(--space-2);font-size:var(--form-label-font-size)}
+.timetable-version-period-new{background:var(--color-surface)}
+@media(max-width:560px){.timetable-version-period-row,.timetable-version-period-new{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.timetable-version-entry-panel{display:flex;flex-direction:column;gap:var(--space-2);padding:var(--space-3);border:var(--border-width-thin) solid var(--color-border);border-radius:var(--radius-md);background:var(--color-surface)}
+.timetable-version-entry-heading{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2)}
+.timetable-version-entry-heading b{font-size:var(--font-size-sm);color:var(--color-text)}
+.timetable-version-entry-heading span,.timetable-version-entry-list span{font-size:var(--font-size-2sm);color:var(--color-text-muted)}
+.timetable-version-entry-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:var(--space-2);align-items:end}
+.timetable-version-entry-form label{min-width:0}
+.timetable-version-entry-actions{display:flex;flex-wrap:wrap;gap:var(--space-1);align-items:center}
+.timetable-version-entry-actions button{min-height:var(--control-height-sm);padding:0 var(--space-2);font-size:var(--font-size-2sm)}
+.timetable-version-entry-list{display:flex;flex-direction:column;gap:var(--space-2);margin:0;padding:0;list-style:none}
+.timetable-version-entry-list li{display:flex;justify-content:space-between;align-items:center;gap:var(--space-2);padding:var(--space-2);border:var(--border-width-thin) solid var(--color-border);border-radius:var(--radius-sm)}
+.timetable-version-entry-list li>div:first-child{display:flex;flex-direction:column;gap:var(--space-1);min-width:0}
+.timetable-version-entry-list li>div:first-child b{font-size:var(--font-size-sm);color:var(--color-text)}
+@media(max-width:560px){.timetable-version-entry-list li{align-items:flex-start;flex-direction:column}}
+
+
+/* Published operational schedules use day-specific timing sets, so render
+   each day independently instead of forcing different periods into one grid. */
+.timetable-operational-week{display:grid;gap:var(--space-3);min-width:0}
+.timetable-operational-day{min-width:0;padding:var(--space-3);border:var(--border-width-thin) solid var(--color-border);border-radius:var(--radius-lg);background:var(--color-surface);box-shadow:var(--shadow-sm)}
+.timetable-operational-day h3{display:flex;align-items:baseline;gap:var(--space-2);margin:0 0 var(--space-2);color:var(--color-text);font-size:var(--font-size-md)}
+.timetable-operational-day h3 span{color:var(--color-text-muted);font-size:var(--font-size-xs);font-weight:var(--font-weight-medium)}
+.timetable-operational-slots{display:grid;gap:var(--space-2)}
+.timetable-operational-slot{display:grid;grid-template-columns:minmax(112px,160px) minmax(0,1fr);gap:var(--space-2);align-items:start;padding:var(--space-2);border:var(--border-width-thin) solid var(--color-border);border-radius:var(--radius-sm);background:var(--color-surface-muted)}
+.timetable-operational-slot>div:first-child b,.timetable-operational-slot>div:first-child span{display:block}
+.timetable-operational-slot>div:first-child b{color:var(--color-text);font-size:var(--font-size-2sm)}
+.timetable-operational-slot>div:first-child span{margin-top:var(--space-1);color:var(--color-text-muted);font-size:var(--font-size-xs)}
+.timetable-operational-slot.break-row{background:var(--color-surface-muted)}
+.timetable-operational-slot .timetable-entry{margin:0 0 var(--space-1)}
+.timetable-operational-slot .timetable-entry:last-child{margin-bottom:0}
+@media(max-width:640px){.timetable-operational-slot{grid-template-columns:minmax(0,1fr);gap:var(--space-1)}}
+
+.timetable-week-navigation{display:flex;align-items:center;gap:var(--space-2);padding:var(--space-1) var(--space-2);border:var(--border-width-thin) solid var(--color-border);border-radius:var(--radius-md);background:var(--color-surface)}
+.timetable-week-navigation span{color:var(--color-text-muted);font-size:var(--font-size-xs);font-weight:var(--font-weight-semibold);white-space:nowrap}
+.timetable-week-navigation button{width:var(--button-height-md);height:var(--button-height-md);display:grid;place-items:center;border:0;border-radius:var(--radius-xs);background:var(--color-surface-muted);color:var(--color-text);font-size:var(--font-size-lg);cursor:pointer}
+.timetable-week-navigation button:disabled{background:var(--color-disabled-soft);color:var(--color-disabled);cursor:not-allowed}
+
+
+.timetable-add-choice-list{display:grid;grid-template-columns:1fr;gap:var(--space-2)}
+.timetable-add-choice-list button{width:100%;min-height:var(--control-height-md);justify-content:flex-start}
+.timetable-add-choice-help{margin:0;color:var(--color-text-muted);font-size:var(--form-helper-font-size);line-height:var(--line-height-normal)}
+
+
+/* Keep dynamic timetable details inline in dialogs; distinguish values without stacking each field. */
+.timetable-modal-summary{display:block;margin:0;color:var(--color-text-muted);font-size:var(--font-size-2sm);line-height:var(--line-height-normal);overflow-wrap:anywhere}
+.timetable-modal-summary b{color:var(--color-text);font-weight:var(--font-weight-semibold)}
+.timetable-modal-value{display:inline;color:var(--color-text);font-weight:var(--font-weight-semibold)}
+.timetable-period-impact li>.timetable-modal-summary{min-width:0}
+.timetable-version-entry-list li>div:first-child{display:block;min-width:0}
+
+.timetable-period-impact li{display:flex;align-items:center;flex-wrap:wrap;gap:var(--space-1) var(--space-2);overflow-wrap:anywhere}
+.timetable-period-impact li>.timetable-modal-summary{flex:1 1 100%}
+
+
+/* Preserve period context while the full weekly grid is scrolled horizontally. */
+.timetable-grid thead th:first-child{position:sticky;left:0;z-index:3;box-shadow:var(--shadow-sm)}
+.timetable-grid tbody th{position:sticky;left:0;z-index:2;box-shadow:var(--shadow-sm)}
+
+
+/* Slot review content stays in flowing paragraphs instead of stacking every class as a list row. */
+.timetable-slot-review-result p,.timetable-slot-review-lists p{margin:0;min-width:0;color:var(--color-text-muted);font-size:var(--font-size-2sm);line-height:var(--line-height-normal);overflow-wrap:anywhere}
+.timetable-slot-review-lists{display:grid;gap:var(--space-2);min-width:0}
+.timetable-slot-review-lists>div{min-width:0}
+.timetable-slot-review-lists>div>b{display:block;margin-bottom:var(--space-1);color:var(--color-text);font-size:var(--font-size-xs);font-weight:var(--font-weight-semibold)}
+.timetable-slot-review-result .timetable-modal-value,.timetable-slot-review-lists .timetable-modal-value{color:var(--color-text);font-weight:var(--font-weight-semibold)}
+
+
+/* Published operational cards are read-only, so use the space reserved for edit actions as content width. */
+.timetable-operational-slot>div:last-child{display:grid;gap:var(--space-1);min-width:0}
+.timetable-operational-slot .timetable-entry{padding-right:var(--space-2);min-width:0}
+.timetable-operational-slot .timetable-entry b,.timetable-operational-slot .timetable-entry span,.timetable-operational-slot .timetable-entry small{overflow-wrap:anywhere}
+
+
+/* Timing-set editor cards keep their primary fields together and periods full-width. */
+.timetable-timing-set-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:var(--space-2);margin:0;padding:0;list-style:none}
+.timetable-timing-set-card{display:grid;grid-template-columns:minmax(0,1fr) minmax(92px,.55fr) auto;align-items:end;gap:var(--space-2);min-width:0;padding:var(--space-2);border:var(--border-width-thin) solid var(--color-border);border-radius:var(--radius-md);background:var(--color-surface)}
+.timetable-timing-set-card>label{min-width:0}
+.timetable-timing-set-card>.timetable-timing-set-save{align-self:end;min-height:var(--control-height-md);margin:0;padding:0 var(--space-3);white-space:nowrap;box-shadow:var(--shadow-sm)}
+.timetable-timing-set-card>.timetable-version-periods{grid-column:1/-1;min-width:0}
+.timetable-timing-set-card>.timetable-version-periods>div{min-width:0}
+.timetable-timing-set-card>.timetable-version-periods .timetable-version-period-row,.timetable-timing-set-card>.timetable-version-periods .timetable-version-period-new{min-width:0}
+.app-modal.timetable-modal .timetable-slot-review-result.timetable-version-weekday-row{border:0;box-shadow:none}
+.timetable-version-weekday-row{display:grid!important;grid-template-columns:minmax(104px,.7fr) minmax(150px,1fr) minmax(150px,1fr);align-items:center!important;justify-content:stretch!important;gap:var(--space-2)!important;min-width:0}
+.timetable-version-weekday-row strong{min-width:0}
+.timetable-version-weekday-row .app-select{width:100%;min-width:0}
+.timetable-version-weekday-row>span{grid-column:2/-1;min-width:0;overflow-wrap:anywhere}
+@media(max-width:700px){.timetable-timing-set-card{grid-template-columns:minmax(0,1fr) minmax(92px,.55fr)}.timetable-timing-set-card>button{grid-column:1/-1;justify-self:end}.timetable-version-weekday-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.timetable-version-weekday-row strong{grid-column:1/-1}}
+@media(max-width:420px){.timetable-timing-set-card{grid-template-columns:minmax(0,1fr)}.timetable-timing-set-card>button{grid-column:auto;justify-self:stretch}.timetable-version-weekday-row{grid-template-columns:minmax(0,1fr)}.timetable-version-weekday-row strong,.timetable-version-weekday-row>span{grid-column:auto}}
+
+
+/* Allocation records keep their descriptive text flexible and actions easy to reach on phones. */
+.timetable-version-entry-list li>div:first-child{flex:1 1 0;min-width:0}
+.timetable-version-entry-list .timetable-modal-summary{overflow-wrap:anywhere}
+@media(max-width:560px){.timetable-version-entry-list li{width:100%;box-sizing:border-box}.timetable-version-entry-actions{width:100%}.timetable-version-entry-actions button{flex:1 1 auto}}
+
+.timetable-entry-lock-note{color:var(--color-text-muted);font-size:var(--font-size-xs);font-weight:var(--font-weight-medium)}
+
+.timetable-config-progress{margin:0;padding:var(--space-2) var(--space-3);border-left:3px solid var(--color-info);border-radius:var(--radius-sm);background:var(--color-info-soft);color:var(--color-text-muted);font-size:var(--font-size-sm);line-height:var(--line-height-normal)}
+.timetable-config-empty{margin:0;padding:var(--space-3);border:var(--border-width-thin) dashed var(--color-border);border-radius:var(--radius-sm);background:var(--color-surface-muted);color:var(--color-text-muted);font-size:var(--font-size-2sm);line-height:var(--line-height-normal)}
+.timetable-config-empty.compact{padding:var(--space-2)}
+
+.timetable-publication-character-count{display:block;text-align:end;color:var(--color-text-muted);font-size:var(--font-size-xs);font-variant-numeric:tabular-nums}
+
+
+/* Timetable controls: keep the first filter row compact and reveal date/day context on demand. */
+.timetable-filter-primary-row{display:grid;grid-template-columns:minmax(180px,1.1fr) minmax(180px,1.1fr) auto auto;align-items:end;gap:var(--space-3);width:100%;min-width:0}
+.timetable-filter-primary-row>label{min-width:0}
+.timetable-filter-primary-row .timetable-refresh{margin-left:0}
+.timetable-filter-toggle{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:var(--button-height-md);padding:0 var(--space-3);border:var(--border-width-thin) solid var(--color-border);border-radius:var(--radius-md);background:var(--color-surface);color:var(--color-text);font:var(--font-weight-semibold) var(--form-control-font-size)/var(--form-control-line-height) var(--font-family);white-space:nowrap;cursor:pointer}
+.timetable-filter-toggle:hover{border-color:var(--color-border);background:var(--color-surface-muted)}
+.timetable-filter-advanced{display:grid;grid-template-columns:minmax(180px,240px) minmax(0,1fr);align-items:end;gap:var(--space-3);width:100%;padding-top:var(--space-2);border-top:0}
+.timetable-filter-advanced[hidden]{display:none}
+.timetable-filter-advanced>label{min-width:0}
+.timetable-filter-advanced .timetable-week-navigation{justify-self:start}
+.timetable-filter-toggle:focus-visible{outline:var(--border-width-strong) solid var(--color-focus);outline-offset:2px}
+@media(max-width:820px){.timetable-filter-primary-row{grid-template-columns:repeat(2,minmax(0,1fr))}.timetable-filter-toggle,.timetable-filter-primary-row .timetable-refresh{width:100%;margin:0}.timetable-filter-advanced{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.timetable-filter-primary-row,.timetable-filter-advanced{grid-template-columns:minmax(0,1fr)}.timetable-filter-toggle,.timetable-filter-primary-row .timetable-refresh{width:100%}.timetable-filter-advanced .timetable-week-navigation{width:100%;justify-content:space-between}}
+
+/* A focused single-day timetable keeps a readable column width instead of stretching every period card across the page. */
+.timetable-grid.single-day{width:min(100%,760px);min-width:0;table-layout:fixed}
+.timetable-grid.single-day td>.timetable-entry{width:min(100%,440px);box-sizing:border-box}
+@media(max-width:820px){.timetable-grid.single-day{width:min(100%,680px);min-width:0;table-layout:fixed}.timetable-grid.single-day th:first-child{width:112px}.timetable-grid.single-day td>.timetable-entry{width:min(100%,420px)}}
+
+/* Modal treatment is scoped to the timetable dialogs; the shared shell remains unchanged for other modules. */
+.app-modal.timetable-modal .app-modal-content{display:flex;flex-direction:column;gap:var(--space-3);color:var(--color-text);font-family:var(--font-family);font-size:var(--font-size-sm);line-height:var(--line-height-normal)}
+.app-modal.timetable-modal .app-modal-content p,
+.app-modal.timetable-modal .app-modal-content li,
+.app-modal.timetable-modal .app-modal-content small{font-family:var(--font-family);font-size:var(--font-size-2sm);line-height:var(--line-height-normal)}
+.app-modal.timetable-modal .app-modal-content p{color:var(--color-text-muted)}
+.app-modal.timetable-modal .app-modal-content b,
+.app-modal.timetable-modal .app-modal-content strong{color:var(--color-text);font-weight:var(--font-weight-semibold)}
+.app-modal.timetable-modal .app-modal-content label{color:var(--color-text);font-size:var(--form-label-font-size);font-weight:var(--form-label-font-weight);line-height:var(--form-label-line-height)}
+.app-modal.timetable-modal .app-modal-content label small{color:var(--color-text-muted);font-size:var(--form-helper-font-size);font-weight:var(--font-weight-regular)}
+.app-modal.timetable-modal .app-modal-content .app-field-error{color:var(--color-danger);font-size:var(--form-error-font-size);font-weight:var(--font-weight-medium)}
+.app-modal.timetable-modal .timetable-form{gap:var(--space-3)}
+.app-modal.timetable-modal .timetable-form-actions{align-items:center}
+.app-modal.timetable-modal .timetable-modal-summary{color:var(--color-text-muted);font-size:var(--font-size-2sm);line-height:var(--line-height-normal)}
+.app-modal.timetable-modal .timetable-modal-value{display:inline;padding:0;color:var(--color-info);font-size:inherit;font-weight:var(--font-weight-semibold);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.app-modal.timetable-modal .timetable-period-impact,
+.app-modal.timetable-modal .timetable-version-entry-panel,
+.app-modal.timetable-modal .timetable-slot-review{min-width:0}
+.app-modal.timetable-modal .timetable-period-impact{gap:var(--space-2)}
+.app-modal.timetable-modal .timetable-period-impact>div:first-child{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);flex-wrap:wrap}
+.app-modal.timetable-modal .timetable-period-impact>div:first-child>b{color:var(--color-text);font-size:var(--font-size-sm)}
+.app-modal.timetable-modal .timetable-period-impact>div:first-child>strong{color:var(--color-text);font-size:var(--font-size-2sm)}
+.app-modal.timetable-modal .timetable-period-impact>ul{display:grid;gap:var(--space-2);margin:0}
+.app-modal.timetable-modal .timetable-slot-review{gap:var(--space-2);padding:var(--space-3);border:var(--border-width-thin) solid var(--color-border);border-radius:var(--radius-md);background:var(--color-surface-muted)}
+.app-modal.timetable-modal .timetable-slot-review-heading{display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:var(--space-1) var(--space-3);padding-bottom:var(--space-2);border-bottom:var(--border-width-thin) solid var(--color-border)}
+.app-modal.timetable-modal .timetable-slot-review-heading>b{color:var(--color-text);font-size:var(--font-size-sm);line-height:var(--line-height-normal)}
+.app-modal.timetable-modal .timetable-slot-review-heading>span{color:var(--color-text-muted);font-size:var(--font-size-xs);font-weight:var(--font-weight-medium)}
+.app-modal.timetable-modal .timetable-slot-review-result{display:grid;gap:var(--space-1);padding:var(--space-2) var(--space-3);border:var(--border-width-thin) solid var(--color-border);border-left:3px solid var(--color-info);border-radius:var(--radius-sm);background:var(--color-info-soft)}
+.app-modal.timetable-modal .timetable-slot-review-result>strong{color:var(--color-info);font-size:var(--font-size-2sm)}
+.app-modal.timetable-modal .timetable-slot-review-result.clear{border-color:var(--color-success-border);border-left-color:var(--color-success);background:var(--color-success-soft)}
+.app-modal.timetable-modal .timetable-slot-review-result.clear>strong{color:var(--color-success)}
+.app-modal.timetable-modal .timetable-slot-review-result.conflict{border-color:var(--color-danger-border);border-left-color:var(--color-danger);background:var(--color-danger-soft)}
+.app-modal.timetable-modal .timetable-slot-review-result.conflict>strong{color:var(--color-danger)}
+.app-modal.timetable-modal .timetable-slot-review-result p{margin:0;color:var(--color-text);font-size:var(--font-size-2sm);line-height:var(--line-height-normal)}
+.app-modal.timetable-modal .timetable-slot-review-lists{display:grid;gap:var(--space-3);margin-top:var(--space-2);padding-top:var(--space-2);border-top:var(--border-width-thin) solid var(--color-border)}
+.app-modal.timetable-modal .timetable-slot-review-lists>div{min-width:0;padding-top:var(--space-2);border-top:var(--border-width-thin) solid var(--color-border)}
+.app-modal.timetable-modal .timetable-slot-review-lists>div:first-child{padding-top:0;border-top:0}
+.app-modal.timetable-modal .timetable-slot-review-lists>div>b{margin-bottom:var(--space-1);font-size:var(--font-size-2sm)}
+.app-modal.timetable-modal .timetable-slot-review-lists p{color:var(--color-text);font-size:var(--font-size-2sm);line-height:var(--line-height-normal)}
+.app-modal.timetable-modal .timetable-slot-review>small{display:block;padding-top:var(--space-2);border-top:var(--border-width-thin) solid var(--color-border);color:var(--color-text-muted);font-size:var(--font-size-xs);line-height:var(--line-height-normal)}
+.app-modal.timetable-modal .timetable-modal-error{margin:0;padding:var(--space-2) var(--space-3);border:var(--border-width-thin) solid var(--color-danger-border);border-left:3px solid var(--color-danger);border-radius:var(--radius-sm);background:var(--color-danger-soft);color:var(--color-danger);font-size:var(--font-size-2sm);line-height:var(--line-height-normal)}
+.app-modal.timetable-modal .timetable-modal-success{margin:0;padding:var(--space-2) var(--space-3);border:var(--border-width-thin) solid var(--color-success-border);border-left:3px solid var(--color-success);border-radius:var(--radius-sm);background:var(--color-success-soft);color:var(--color-success);font-size:var(--font-size-2sm);line-height:var(--line-height-normal)}
+.app-modal.timetable-modal .timetable-modal-warning{margin:0;padding:var(--space-2) var(--space-3);border:var(--border-width-thin) solid var(--color-warning-border);border-left:3px solid var(--color-warning);border-radius:var(--radius-sm);background:var(--color-warning-soft);color:var(--color-warning);font-size:var(--font-size-2sm);line-height:var(--line-height-normal)}
+.app-modal.timetable-modal .timetable-modal-warning b{color:var(--color-warning)}
+.app-modal.timetable-modal .timetable-config-progress{color:var(--color-info);font-size:var(--font-size-2sm)}
+.app-modal.timetable-modal .timetable-config-empty{font-size:var(--font-size-2sm)}
+.app-modal.timetable-modal .timetable-version-readiness strong.ready{color:var(--color-success)}
+.app-modal.timetable-modal .timetable-version-readiness strong.blocked{color:var(--color-danger)}
+.app-modal.timetable-modal .timetable-entry-lock-note{color:var(--color-text-muted)}
+@media(max-width:600px){.app-modal.timetable-modal .timetable-slot-review{padding:var(--space-2)}.app-modal.timetable-modal .timetable-slot-review-heading{flex-direction:column}}
+
+/* Keep Versions, Add Period and Add Class visually aligned as one action group. */
+.timetable-actions .timetable-secondary{min-width:132px}
+.timetable-actions .timetable-secondary:last-child{background:var(--color-surface);border-color:var(--color-border);color:var(--color-text)}
+.timetable-actions .timetable-secondary:last-child:hover:not(:disabled){background:var(--color-surface-muted);border-color:var(--color-border);color:var(--color-text)}
+.app-modal.timetable-modal .app-modal-header p{font-size:var(--font-size-2sm);line-height:var(--line-height-normal);color:var(--color-text-muted)}
+.app-modal.timetable-modal .app-modal-header .timetable-modal-value{display:inline;padding:0;color:var(--color-info);font-size:inherit;font-weight:var(--font-weight-semibold);overflow-wrap:anywhere}
+.app-modal.timetable-modal .app-modal-content>p,
+.app-modal.timetable-modal .app-modal-content>div>p{font-size:var(--font-size-2sm);line-height:var(--line-height-normal)}
+.app-modal.timetable-modal .timetable-slot-review-result{align-content:start;min-width:0}
+.app-modal.timetable-modal .timetable-slot-review-result p{overflow-wrap:anywhere}
+@media(max-width:820px){.timetable-actions .timetable-secondary{min-width:0}}
+
+/* Version period editors use the full timing-set card width and a predictable two-column form. */
+.app-modal.timetable-modal .timetable-version-periods{display:grid;grid-column:1/-1;gap:var(--space-3);width:100%;min-width:0}
+.app-modal.timetable-modal .timetable-version-periods> b{color:var(--color-text);font-size:var(--font-size-sm)}
+.app-modal.timetable-modal .timetable-version-period-row,
+.app-modal.timetable-modal .timetable-version-period-new{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;gap:var(--space-3);width:100%;min-width:0;box-sizing:border-box;padding:var(--space-3);border:var(--border-width-thin) solid var(--color-border);border-radius:var(--radius-md);background:var(--color-surface-muted)}
+.app-modal.timetable-modal .timetable-version-period-row>label,
+.app-modal.timetable-modal .timetable-version-period-new>label{display:flex;flex-direction:column;gap:var(--form-label-control-gap);min-width:0;color:var(--color-text);font-size:var(--form-label-font-size);font-weight:var(--form-label-font-weight)}
+.app-modal.timetable-modal .timetable-version-period-row input:not([type=checkbox]),
+.app-modal.timetable-modal .timetable-version-period-new input:not([type=checkbox]){box-sizing:border-box;width:100%;min-width:0;min-height:var(--control-height-md);padding:0 var(--space-3);border:var(--border-width-thin) solid var(--color-border);border-radius:var(--radius-md);background:var(--color-input-bg);color:var(--color-text);font:var(--font-weight-regular) var(--form-control-font-size)/var(--form-control-line-height) var(--font-family);color-scheme:light dark}
+.app-modal.timetable-modal .timetable-version-period-row input:focus-visible,
+.app-modal.timetable-modal .timetable-version-period-new input:focus-visible{outline:var(--border-width-strong) solid var(--color-focus);outline-offset:1px;border-color:var(--color-brand)}
+.app-modal.timetable-modal .timetable-version-period-row input[aria-invalid=true],
+.app-modal.timetable-modal .timetable-version-period-new input[aria-invalid=true]{border-color:var(--color-danger)}
+.app-modal.timetable-modal .timetable-version-period-row .timetable-checkbox,
+.app-modal.timetable-modal .timetable-version-period-new .timetable-checkbox{display:flex;flex-direction:row;align-items:center;align-self:center;gap:var(--space-2);min-height:var(--control-height-md);margin:0}
+.app-modal.timetable-modal .timetable-version-period-row .timetable-checkbox input,
+.app-modal.timetable-modal .timetable-version-period-new .timetable-checkbox input{width:var(--checkbox-size);height:var(--checkbox-size);accent-color:var(--color-brand)}
+.app-modal.timetable-modal .timetable-version-period-new>b{grid-column:1/-1;color:var(--color-text);font-size:var(--font-size-sm)}
+.app-modal.timetable-modal .timetable-version-period-row>.timetable-period-move,
+.app-modal.timetable-modal .timetable-version-period-row>.timetable-secondary,
+.app-modal.timetable-modal .timetable-version-period-new>.timetable-primary{align-self:center;justify-self:start}
+.app-modal.timetable-modal .timetable-version-period-row>.timetable-secondary,
+.app-modal.timetable-modal .timetable-version-period-new>.timetable-primary{grid-column:1/-1;justify-self:end;min-width:132px}
+.app-modal.timetable-modal .timetable-version-period-row>.timetable-period-move{grid-row:3;width:var(--button-height-md);height:var(--button-height-md)}
+.app-modal.timetable-modal .timetable-version-period-row>.timetable-period-move[aria-label*="down"]{grid-column:2;justify-self:start}
+.app-modal.timetable-modal .timetable-version-period-row>.timetable-period-move[aria-label*="up"]{grid-column:1;justify-self:end}
+.app-modal.timetable-modal .timetable-version-period-row>.timetable-secondary{grid-row:4}
+.app-modal.timetable-modal input[type="date"],
+.app-modal.timetable-modal input[type="time"]{color-scheme:light dark;accent-color:var(--color-brand)}
+.app-modal.timetable-modal input[type="date"]::-webkit-calendar-picker-indicator,
+.app-modal.timetable-modal input[type="time"]::-webkit-calendar-picker-indicator{cursor:pointer;opacity:.78}
+.app-modal.timetable-modal input[type="date"]:focus-visible,
+.app-modal.timetable-modal input[type="time"]:focus-visible{outline:var(--border-width-strong) solid var(--color-focus);outline-offset:1px;border-color:var(--color-brand)}
+
+/* Keep the existing-period controls on distinct, non-overlapping grid cells. */
+.app-modal.timetable-modal .timetable-version-period-row>.timetable-period-move[aria-label*="up"]{grid-row:3;grid-column:2;justify-self:start}
+.app-modal.timetable-modal .timetable-version-period-row>.timetable-period-move[aria-label*="down"]{grid-row:4;grid-column:1;justify-self:end}
+.app-modal.timetable-modal .timetable-version-period-row>.timetable-secondary{grid-row:4;grid-column:2}
+.app-modal.timetable-modal input[type="date"],
+.app-modal.timetable-modal input[type="time"]{box-sizing:border-box;min-height:var(--control-height-md);padding:0 var(--space-3);border:var(--border-width-thin) solid var(--color-border);border-radius:var(--radius-md);background:var(--color-input-bg);color:var(--color-text);font:var(--font-weight-regular) var(--form-control-font-size)/var(--form-control-line-height) var(--font-family)}
+
+
+/* Keep period actions directly below the break option and align reorder controls as a pair. */
+.app-modal.timetable-modal .timetable-version-period-new{grid-template-columns:repeat(2,minmax(0,1fr))}
+.app-modal.timetable-modal .timetable-version-period-new>b{grid-column:1/-1;grid-row:1}
+.app-modal.timetable-modal .timetable-version-period-new>label:nth-of-type(1),
+.app-modal.timetable-modal .timetable-version-period-new>label:nth-of-type(2){grid-row:2}
+.app-modal.timetable-modal .timetable-version-period-new>label:nth-of-type(3),
+.app-modal.timetable-modal .timetable-version-period-new>label:nth-of-type(4){grid-row:3}
+.app-modal.timetable-modal .timetable-version-period-new>.timetable-checkbox{grid-column:1;grid-row:4;justify-self:start}
+.app-modal.timetable-modal .timetable-version-period-new>.timetable-primary{grid-column:1;grid-row:5;justify-self:start;min-width:132px}
+.app-modal.timetable-modal .timetable-version-period-row{grid-template-columns:repeat(2,minmax(0,1fr))}
+.app-modal.timetable-modal .timetable-version-period-row>label:nth-of-type(1),
+.app-modal.timetable-modal .timetable-version-period-row>label:nth-of-type(2){grid-row:1}
+.app-modal.timetable-modal .timetable-version-period-row>label:nth-of-type(3),
+.app-modal.timetable-modal .timetable-version-period-row>label:nth-of-type(4){grid-row:2}
+.app-modal.timetable-modal .timetable-version-period-row>.timetable-checkbox{grid-column:1;grid-row:3;justify-self:start}
+.app-modal.timetable-modal .timetable-version-period-order-actions{display:flex;grid-column:2;grid-row:3;align-items:center;justify-self:end;gap:var(--space-2)}
+.app-modal.timetable-modal .timetable-version-period-order-actions .timetable-period-move{width:var(--button-height-md);height:var(--button-height-md)}
+.app-modal.timetable-modal .timetable-version-period-row>.timetable-secondary{grid-column:1;grid-row:4;justify-self:start;min-width:132px}
+.app-modal.timetable-modal .timetable-version-period-new>.timetable-primary{grid-column:1;grid-row:5;justify-self:start}
+.app-modal.timetable-modal .app-date-picker{width:100%;min-width:0}
+.app-modal.timetable-modal .app-date-trigger{min-height:var(--control-height-md);border-color:var(--color-border);background:var(--color-input-bg);color:var(--color-text)}
+.app-modal.timetable-modal .app-date-trigger:hover:not(:disabled){border-color:var(--color-focus);background:var(--color-surface)}
+.app-modal.timetable-modal .app-date-trigger:focus-visible{outline:var(--border-width-strong) solid var(--color-focus);outline-offset:2px}
+@media(max-width:560px){
+  .app-modal.timetable-modal .timetable-version-period-new,
+  .app-modal.timetable-modal .timetable-version-period-row{grid-template-columns:minmax(0,1fr)}
+  .app-modal.timetable-modal .timetable-version-period-new>b{grid-column:1;grid-row:1}
+  .app-modal.timetable-modal .timetable-version-period-new>label:nth-of-type(1){grid-column:1;grid-row:2}
+  .app-modal.timetable-modal .timetable-version-period-new>label:nth-of-type(2){grid-column:1;grid-row:3}
+  .app-modal.timetable-modal .timetable-version-period-new>label:nth-of-type(3){grid-column:1;grid-row:4}
+  .app-modal.timetable-modal .timetable-version-period-new>label:nth-of-type(4){grid-column:1;grid-row:5}
+  .app-modal.timetable-modal .timetable-version-period-new>.timetable-checkbox{grid-column:1;grid-row:6}
+  .app-modal.timetable-modal .timetable-version-period-new>.timetable-primary{grid-column:1;grid-row:7;width:auto}
+  .app-modal.timetable-modal .timetable-version-period-row>label:nth-of-type(1){grid-column:1;grid-row:1}
+  .app-modal.timetable-modal .timetable-version-period-row>label:nth-of-type(2){grid-column:1;grid-row:2}
+  .app-modal.timetable-modal .timetable-version-period-row>label:nth-of-type(3){grid-column:1;grid-row:3}
+  .app-modal.timetable-modal .timetable-version-period-row>label:nth-of-type(4){grid-column:1;grid-row:4}
+  .app-modal.timetable-modal .timetable-version-period-row>.timetable-checkbox{grid-column:1;grid-row:5}
+  .app-modal.timetable-modal .timetable-version-period-order-actions{grid-column:1;grid-row:6;justify-self:start}
+  .app-modal.timetable-modal .timetable-version-period-row>.timetable-secondary{grid-column:1;grid-row:7}
+}
+
+
+/* Version timing-set periods: compact catalogue with one-row editing. */
+.app-modal.timetable-modal .timetable-version-period-table-wrap{width:100%;min-width:0;overflow-x:auto;border:var(--border-width-thin) solid var(--color-border);border-radius:var(--radius-md);background:var(--color-surface)}
+.app-modal.timetable-modal .timetable-version-period-table{width:100%;min-width:620px;border-collapse:collapse;font-size:var(--font-size-sm);color:var(--color-text)}
+.app-modal.timetable-modal .timetable-version-period-table th{padding:var(--space-2) var(--space-3);background:var(--color-surface-muted);color:var(--color-text-muted);font-size:var(--font-size-xs);font-weight:var(--font-weight-semibold);text-align:left;white-space:nowrap}
+.app-modal.timetable-modal .timetable-version-period-table td{padding:var(--space-2) var(--space-3);border-top:var(--border-width-thin) solid var(--color-border);vertical-align:middle;white-space:nowrap}
+.app-modal.timetable-modal .timetable-version-period-table tbody tr.is-editing{background:var(--color-surface-muted)}
+.app-modal.timetable-modal .timetable-version-period-table .timetable-period-number-cell{font-weight:var(--font-weight-semibold);font-variant-numeric:tabular-nums}
+.app-modal.timetable-modal .timetable-version-period-table input:not([type=checkbox]){box-sizing:border-box;width:100%;min-width:76px;min-height:var(--control-height-sm);padding:0 var(--space-2);border:var(--border-width-thin) solid var(--color-border);border-radius:var(--radius-sm);background:var(--color-input-bg);color:var(--color-text);font:var(--font-weight-regular) var(--form-control-font-size)/var(--form-control-line-height) var(--font-family);color-scheme:light dark}
+.app-modal.timetable-modal .timetable-version-period-table input:focus-visible{outline:var(--border-width-strong) solid var(--color-focus);outline-offset:1px;border-color:var(--color-brand)}
+.app-modal.timetable-modal .timetable-version-period-table input[type=number]{max-width:72px}
+.app-modal.timetable-modal .timetable-period-edit-cell-label{display:block;min-width:0}
+.app-modal.timetable-modal .timetable-period-break-cell{display:flex;align-items:center;gap:var(--space-1);font-size:var(--font-size-xs)}
+.app-modal.timetable-modal .timetable-period-break-cell input{width:var(--checkbox-size);height:var(--checkbox-size);accent-color:var(--color-brand)}
+.app-modal.timetable-modal .timetable-version-period-table-actions{display:flex;align-items:center;justify-content:flex-start;gap:var(--space-1)}
+.app-modal.timetable-modal .timetable-version-period-table-actions>button{min-height:var(--control-height-sm);padding:0 var(--space-2);font-size:var(--font-size-xs)}
+.app-modal.timetable-modal .timetable-version-period-table-actions .timetable-version-period-order-actions{display:flex;align-items:center;gap:var(--space-1)}
+.app-modal.timetable-modal .timetable-version-period-table-actions .timetable-period-move{width:var(--button-height-md);height:var(--button-height-md)}
+.app-modal.timetable-modal .timetable-version-period-table .timetable-period-break-cell input[type=checkbox]{appearance:none;-webkit-appearance:none;display:inline-grid;place-content:center;flex:0 0 17px;width:17px;height:17px;min-width:17px;margin:0;padding:0;border:1.5px solid var(--color-border-strong);border-radius:4px;background:var(--color-input-bg);color:var(--color-text);cursor:pointer;vertical-align:middle;transition:background-color .12s ease,border-color .12s ease,box-shadow .12s ease}
+.app-modal.timetable-modal .timetable-version-period-table .timetable-period-break-cell input[type=checkbox]::before{content:"";width:9px;height:6px;border:solid #26320f;border-width:0 0 2px 2px;transform:rotate(-45deg) scale(0);transform-origin:center;transition:transform .12s ease}
+.app-modal.timetable-modal .timetable-version-period-table .timetable-period-break-cell input[type=checkbox]:checked{background:var(--color-brand);border-color:var(--color-brand)}
+.app-modal.timetable-modal .timetable-version-period-table .timetable-period-break-cell input[type=checkbox]:checked::before{transform:rotate(-45deg) scale(1)}
+.app-modal.timetable-modal .timetable-version-period-table .timetable-period-break-cell input[type=checkbox]:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}
+.app-modal.timetable-modal .timetable-version-period-table .timetable-period-break-cell input[type=checkbox]:disabled{cursor:not-allowed;opacity:.55}
+
+
+/* Version modal: keep Add period form visually distinct and aligned to shared form tokens.
+   Deliberately scoped to the Add period card; saved period list/edit rows are untouched. */
+.app-modal.timetable-modal .timetable-version-period-new{
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  align-items:end;
+  gap:var(--space-3);
+  margin-top:var(--space-1);
+  padding:var(--space-4);
+  border-color:var(--color-border);
+  border-radius:var(--radius-md);
+  background:var(--color-surface-muted);
+}
+.app-modal.timetable-modal .timetable-version-period-new>b{
+  grid-column:1/-1;
+  margin:0 0 var(--space-1);
+  color:var(--color-text);
+  font-size:var(--font-size-sm);
+  font-weight:var(--font-weight-bold);
+  line-height:var(--line-height-normal);
+}
+.app-modal.timetable-modal .timetable-version-period-new>label{
+  display:flex;
+  flex-direction:column;
+  align-self:stretch;
+  gap:var(--form-label-control-gap);
+  min-width:0;
+  margin:0;
+  color:var(--color-text);
+  font-family:var(--font-family);
+  font-size:var(--form-label-font-size);
+  font-weight:var(--form-label-font-weight);
+  line-height:var(--form-label-line-height);
+}
+.app-modal.timetable-modal .timetable-version-period-new>label:nth-of-type(1),
+.app-modal.timetable-modal .timetable-version-period-new>label:nth-of-type(2){grid-row:2}
+.app-modal.timetable-modal .timetable-version-period-new>label:nth-of-type(3),
+.app-modal.timetable-modal .timetable-version-period-new>label:nth-of-type(4){grid-row:3}
+.app-modal.timetable-modal .timetable-version-period-new>label:not(.timetable-checkbox) input{
+  width:100%;
+  min-width:0;
+  min-height:var(--control-height-md);
+  box-sizing:border-box;
+  padding:0 var(--space-3);
+  border:var(--border-width-thin) solid var(--color-border);
+  border-radius:var(--radius-md);
+  background:var(--color-input-bg);
+  color:var(--color-text);
+  font:var(--font-weight-regular) var(--form-control-font-size)/var(--form-control-line-height) var(--font-family);
+}
+.app-modal.timetable-modal .timetable-version-period-new>label:not(.timetable-checkbox) input:focus-visible{
+  outline:var(--border-width-strong) solid var(--color-focus);
+  outline-offset:1px;
+  border-color:var(--color-brand);
+}
+.app-modal.timetable-modal .timetable-version-period-new>.timetable-checkbox{
+  grid-column:1;
+  grid-row:4;
+  justify-self:start;
+  align-self:center;
+  flex-direction:row;
+  align-items:center;
+  gap:var(--space-2);
+  min-height:var(--control-height-md);
+  margin:0;
+  color:var(--color-text);
+  font-size:var(--form-label-font-size);
+  font-weight:var(--form-label-font-weight);
+}
+.app-modal.timetable-modal .timetable-version-period-new>.timetable-checkbox input{
+  flex:0 0 auto;
+  width:var(--checkbox-size);
+  height:var(--checkbox-size);
+  margin:0;
+  accent-color:var(--color-brand);
+}
+.app-modal.timetable-modal .timetable-version-period-new>.timetable-primary{
+  grid-column:2;
+  grid-row:4;
+  justify-self:end;
+  align-self:center;
+  min-width:132px;
+  min-height:var(--control-height-md);
+  margin:0;
+  padding:0 var(--space-3);
+  font-size:var(--font-size-sm);
+}
+@media(max-width:560px){
+  .app-modal.timetable-modal .timetable-version-period-new{
+    grid-template-columns:minmax(0,1fr);
+    gap:var(--space-3);
+    padding:var(--space-3);
+  }
+  .app-modal.timetable-modal .timetable-version-period-new>b{grid-column:1;grid-row:1}
+  .app-modal.timetable-modal .timetable-version-period-new>label:nth-of-type(1){grid-column:1;grid-row:2}
+  .app-modal.timetable-modal .timetable-version-period-new>label:nth-of-type(2){grid-column:1;grid-row:3}
+  .app-modal.timetable-modal .timetable-version-period-new>label:nth-of-type(3){grid-column:1;grid-row:4}
+  .app-modal.timetable-modal .timetable-version-period-new>label:nth-of-type(4){grid-column:1;grid-row:5}
+  .app-modal.timetable-modal .timetable-version-period-new>.timetable-checkbox{grid-column:1;grid-row:6}
+  .app-modal.timetable-modal .timetable-version-period-new>.timetable-primary{
+    grid-column:1;
+    grid-row:7;
+    justify-self:stretch;
+    width:100%;
+  }
+}
+
+
+/* Follow-up correction: retain the Add period action's original placement and tighten
+   only the Break row spacing. Native time controls follow the active page color scheme. */
+.app-modal.timetable-modal .timetable-version-period-new{
+  row-gap:var(--space-2);
+}
+.app-modal.timetable-modal .timetable-version-period-new>.timetable-checkbox{
+  grid-column:1;
+  grid-row:4;
+  align-self:center;
+  min-height:0;
+  padding:0;
+  margin:0;
+  line-height:var(--form-control-line-height);
+}
+.app-modal.timetable-modal .timetable-version-period-new>.timetable-primary{
+  grid-column:1;
+  grid-row:5;
+  justify-self:start;
+  align-self:center;
+  min-width:132px;
+}
+.app-modal.timetable-modal .timetable-version-period-new input[type="time"]{
+  color-scheme:light dark;
+  accent-color:var(--color-brand);
+  background-color:var(--color-input-bg);
+  color:var(--color-text);
+}
+.app-modal.timetable-modal .timetable-version-period-new input[type="time"]::-webkit-calendar-picker-indicator{
+  background-color:transparent;
+  cursor:pointer;
+  opacity:.8;
+}
+.app-modal.timetable-modal .timetable-version-period-new input[type="time"]::-webkit-inner-spin-button{
+  background-color:transparent;
+  filter:none;
+  opacity:.8;
+}
+@media(max-width:560px){
+  .app-modal.timetable-modal .timetable-version-period-new>.timetable-primary{
+    grid-column:1;
+    grid-row:7;
+    justify-self:stretch;
+    width:100%;
+  }
+}
+
+
+/* Version modal controls: keep native number/time widgets on the active app theme.
+   The native time picker uses the input's inherited color-scheme (root data-theme). */
+.app-modal.timetable-modal .timetable-version-period-new input[type="number"],
+.app-modal.timetable-modal .timetable-version-period-new input[type="time"],
+.app-modal.timetable-modal .timetable-version-period-table input[type="number"],
+.app-modal.timetable-modal .timetable-version-period-table input[type="time"]{
+  color-scheme:inherit;
+  background-color:var(--color-input-bg);
+  color:var(--color-text);
+}
+.app-modal.timetable-modal .timetable-version-period-new input[type="number"]::-webkit-inner-spin-button,
+.app-modal.timetable-modal .timetable-version-period-table input[type="number"]::-webkit-inner-spin-button{
+  -webkit-appearance:inner-spin-button;
+  appearance:auto;
+  background:transparent!important;
+  background-color:transparent!important;
+  box-shadow:none!important;
+  filter:none!important;
+  opacity:.78;
+}
+.app-modal.timetable-modal .timetable-version-period-new input[type="number"]::-webkit-inner-spin-button:hover,
+.app-modal.timetable-modal .timetable-version-period-table input[type="number"]::-webkit-inner-spin-button:hover{
+  opacity:1;
+}
+.app-modal.timetable-modal .timetable-version-period-new>.timetable-primary{
+  min-width:116px;
+  padding-inline:var(--space-2);
+}
+.app-modal.timetable-modal .timetable-version-period-table-actions>button.timetable-secondary{
+  min-height:30px;
+  min-width:54px;
+  padding:0 var(--space-2);
+  border-radius:var(--radius-sm);
+  background:var(--color-surface);
+  color:var(--color-text);
+  font:var(--font-weight-semibold) var(--font-size-xs)/var(--form-control-line-height) var(--font-family);
+  transition:background var(--motion-normal),border-color var(--motion-normal),color var(--motion-normal);
+}
+.app-modal.timetable-modal .timetable-version-period-table-actions>button.timetable-secondary:hover:not(:disabled){
+  border-color:var(--color-brand);
+  background:var(--color-brand-soft);
+  color:var(--color-brand);
+}
+.app-modal.timetable-modal .timetable-version-period-table-actions>button.timetable-secondary:focus-visible{
+  outline:var(--border-width-strong) solid var(--color-focus);
+  outline-offset:2px;
+}
+.app-modal.timetable-modal .timetable-version-period-table-actions>button.timetable-secondary:disabled{
+  background:var(--color-disabled-soft);
+  border-color:var(--color-border);
+  color:var(--color-disabled);
+  opacity:1;
+}
+
+/* Version-modal time selector: mirror the shared DatePicker popover surface and rhythm. */
+.timetable-version-time-picker{
+  position:relative;
+  width:100%;
+  min-width:0;
+}
+.timetable-version-time-trigger{
+   display:flex;
+   align-items:center;
+   justify-content:space-between;
+   gap:var(--space-2);
+   width:100%;
+   min-width:0;
+   height:var(--control-height-sm);
+   min-height:var(--control-height-sm);
+   padding:0 var(--space-2);
+  border:1px solid var(--color-border);
+  border-radius:8px;
+  background:var(--color-input-bg);
+  color:var(--color-text);
+  font-family:var(--font-family);
+  font-size:var(--form-control-font-size);
+  font-weight:var(--form-control-font-weight);
+  line-height:var(--form-control-line-height);
+  text-align:left;
+  cursor:pointer;
+}
+.timetable-version-time-trigger:hover:not(:disabled){
+  border-color:var(--color-focus);
+  background:var(--color-surface-muted);
+}
+.timetable-version-time-trigger:disabled{
+  opacity:.55;
+  cursor:not-allowed;
+}
+.timetable-version-time-trigger svg{
+  flex:0 0 auto;
+  color:var(--color-text-muted);
+}
+.timetable-version-time-trigger:focus-visible,
+.timetable-version-time-popover button:focus-visible{
+  outline:2px solid var(--color-focus);
+  outline-offset:2px;
+}
+.timetable-version-time-popover{
+  position:absolute;
+  z-index:1200;
+  top:calc(100% + 5px);
+  left:0;
+  width:min(296px,calc(100vw - 32px));
+  padding:12px;
+  border:1px solid var(--color-border);
+  border-radius:var(--radius-lg,12px);
+  background:var(--color-surface);
+  color:var(--color-text);
+  box-shadow:var(--shadow-md);
+}
+.timetable-version-time-popover-heading{
+  margin:0 0 10px;
+  color:var(--color-text);
+  font-size:13px;
+  font-weight:var(--font-weight-bold);
+}
+.timetable-version-time-columns{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,.9fr);
+  gap:7px;
+}
+.timetable-version-time-column{
+  display:flex;
+  flex-direction:column;
+  gap:3px;
+  min-width:0;
+  max-height:190px;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  scrollbar-width:thin;
+  scrollbar-color:var(--color-border) transparent;
+}
+.timetable-version-time-column>span{
+  position:sticky;
+  top:0;
+  z-index:1;
+  display:grid;
+  min-height:27px;
+  place-items:center;
+  background:var(--color-surface);
+  color:var(--color-text-muted);
+  font-size:10px;
+  font-weight:var(--font-weight-bold);
+}
+.timetable-version-time-column>button{
+  display:grid;
+  flex:0 0 auto;
+  min-width:0;
+  min-height:30px;
+  place-items:center;
+  padding:3px 4px;
+  border:1px solid transparent;
+  border-radius:7px;
+  background:transparent;
+  color:var(--color-text);
+  font:var(--font-weight-medium) 12px/1.2 var(--font-family);
+  cursor:pointer;
+}
+.timetable-version-time-column>button:hover{
+  background:var(--color-surface-muted);
+}
+.timetable-version-time-column>button.selected{
+  border-color:var(--color-action);
+  background:var(--color-action);
+  color:var(--color-on-brand);
+  font-weight:var(--font-weight-bold);
+}
+.timetable-version-time-footer{
+  display:flex;
+  justify-content:flex-end;
+  gap:8px;
+  margin-top:10px;
+  padding-top:9px;
+  border-top:1px solid var(--color-border);
+}
+.timetable-version-time-footer>button{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-width:54px;
+  min-height:30px;
+  padding:5px 10px;
+  border:1px solid var(--color-border);
+  border-radius:7px;
+  background:var(--color-surface-muted);
+  color:var(--color-text);
+  font:var(--font-weight-semibold) 11px/1.2 var(--font-family);
+  cursor:pointer;
+}
+.timetable-version-time-footer>button:hover{
+  border-color:var(--color-focus);
+  background:var(--color-brand-soft);
+  color:var(--color-brand);
+}
+
+/* Keep the three version-period reorder controls optically equal in size. */
+.app-modal.timetable-modal .timetable-version-period-table-actions>button.timetable-secondary{
+  min-height:30px;
+}
+.app-modal.timetable-modal .timetable-version-period-table-actions .timetable-period-move{
+  display:inline-grid;
+  flex:0 0 30px;
+  place-items:center;
+  width:30px;
+  height:30px;
+  min-width:30px;
+  min-height:30px;
+  max-width:30px;
+  max-height:30px;
+  padding:0;
+  border-radius:var(--radius-sm);
+}
+.app-modal.timetable-modal .timetable-version-period-table-actions .timetable-period-move svg{
+  width:14px;
+  height:14px;
+}
+
+/* Configure weekdays is a compact, icon-led secondary action. */
+.app-modal.timetable-modal .timetable-configure-weekdays{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:var(--space-2);
+  min-height:var(--control-height-sm);
+  padding:0 var(--space-3);
+  border:var(--border-width-thin) solid var(--color-border);
+  border-radius:var(--radius-md);
+  background:var(--color-surface);
+  color:var(--color-text);
+  font-size:var(--font-size-xs);
+  font-weight:var(--font-weight-semibold);
+  line-height:1.2;
+}
+.app-modal.timetable-modal .timetable-configure-weekdays:hover:not(:disabled){
+  border-color:var(--color-brand);
+  background:var(--color-brand-soft);
+  color:var(--color-brand);
+}
+.app-modal.timetable-modal .timetable-configure-weekdays svg{
+  flex:0 0 auto;
+  color:var(--color-brand);
+}
+
+/* Allocation action stays below Room and aligned to the left of that field. */
+.app-modal.timetable-modal .timetable-version-entry-room{
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  align-content:end;
+  justify-items:start;
+  gap:var(--space-2);
+  min-width:0;
+}
+.app-modal.timetable-modal .timetable-version-entry-room>label{
+  display:flex;
+  flex-direction:column;
+  gap:var(--form-label-control-gap);
+  width:100%;
+  min-width:0;
+}
+.app-modal.timetable-modal .timetable-version-entry-room .timetable-version-entry-actions{
+  justify-content:flex-start;
+  align-self:start;
+  width:100%;
+}
+@media(max-width:560px){
+  .timetable-version-time-popover{
+    width:min(296px,calc(100vw - 40px));
+  }
+  .app-modal.timetable-modal .timetable-version-entry-room{
+    width:100%;
+  }
+}
+
+
+/* Timetable version modal: align version cards and form rows with the page grid. */
+.app-modal.timetable-modal .timetable-version-list{
+  margin-left:0;
+}
+.app-modal.timetable-modal .timetable-version-create-form .timetable-form-actions{
+  padding-top:0;
+  border-top:0;
+}
+.app-modal.timetable-modal .timetable-version-create-form{
+  display:flex;
+  flex-direction:column;
+  gap:var(--form-row-gap);
+}
+.app-modal.timetable-modal .timetable-version-form-row{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  align-items:start;
+  gap:var(--space-3);
+}
+.app-modal.timetable-modal .timetable-version-form-row>label{
+  display:flex;
+  flex-direction:column;
+  min-width:0;
+  gap:var(--form-label-control-gap);
+}
+.app-modal.timetable-modal .timetable-version-period-table-actions>button.timetable-version-period-edit{
+  display:inline-grid;
+  flex:0 0 30px;
+  place-items:center;
+  width:30px;
+  height:30px;
+  min-width:30px;
+  min-height:30px;
+  max-width:30px;
+  max-height:30px;
+  padding:0;
+  border-radius:var(--radius-sm);
+  background:var(--color-surface);
+  color:var(--color-text-muted);
+}
+.app-modal.timetable-modal .timetable-version-period-table-actions>button.timetable-version-period-edit:hover:not(:disabled){
+  border-color:var(--color-brand);
+  background:var(--color-brand-soft);
+  color:var(--color-brand);
+}
+.app-modal.timetable-modal .timetable-version-period-table-actions>button.timetable-version-period-edit:focus-visible{
+  outline:var(--border-width-strong) solid var(--color-focus);
+  outline-offset:2px;
+}
+.app-modal.timetable-modal .timetable-version-period-table-actions>button.timetable-version-period-edit:disabled{
+  background:var(--color-disabled-soft);
+  color:var(--color-disabled);
+}
+@media(max-width:560px){
+  .app-modal.timetable-modal .timetable-version-form-row{
+    grid-template-columns:minmax(0,1fr);
+  }
+}
+
+
+/* Version editor visual hierarchy: distinguish workflow stages without changing their content or behavior. */
+.app-modal.timetable-modal .timetable-version-list{
+  background:var(--color-info-soft);
+}
+.app-modal.timetable-modal .timetable-version-list>ul>li{
+  background:var(--color-surface);
+  box-shadow:var(--shadow-sm);
+}
+.app-modal.timetable-modal .timetable-version-list>ul>li>b{
+  display:block;
+  margin-bottom:var(--space-1);
+  color:var(--color-text);
+  font-size:var(--font-size-sm);
+}
+.app-modal.timetable-modal .timetable-version-configuration{
+  background:var(--color-surface);
+  box-shadow:var(--shadow-sm);
+}
+.app-modal.timetable-modal .timetable-version-configuration>div:first-child{
+  padding-bottom:var(--space-2);
+  border-bottom:var(--border-width-thin) solid var(--color-border);
+}
+.app-modal.timetable-modal .timetable-version-configuration>div:first-child>strong{
+  color:var(--color-brand);
+}
+.app-modal.timetable-modal .timetable-version-readiness{
+  background:var(--color-success-soft);
+}
+.app-modal.timetable-modal .timetable-version-readiness.pending{background:var(--color-info-soft)}
+.app-modal.timetable-modal .timetable-version-readiness.blocked{
+  background:var(--color-danger-soft);
+}
+.app-modal.timetable-modal .timetable-version-readiness ul{
+  padding:var(--space-2) var(--space-3) var(--space-2) calc(var(--space-4) + var(--space-2));
+  border-radius:var(--radius-sm);
+  background:var(--color-danger-soft);
+  color:var(--color-danger);
+}
+.app-modal.timetable-modal .timetable-publication-preview{
+  background:var(--color-info-soft);
+}
+.app-modal.timetable-modal .timetable-publication-preview>div:first-child{
+  padding-bottom:var(--space-2);
+}
+.app-modal.timetable-modal .timetable-publication-preview>div:first-child>strong.ready{color:var(--color-success)}
+.app-modal.timetable-modal .timetable-publication-preview>div:first-child>strong.blocked{color:var(--color-danger)}
+.app-modal.timetable-modal .timetable-publication-preview>div:first-child>strong.pending{color:var(--color-info)}
+.app-modal.timetable-modal .timetable-publication-preview>.timetable-modal-summary{
+  padding:var(--space-2);
+  border-radius:var(--radius-sm);
+  background:var(--color-surface);
+}
+.app-modal.timetable-modal .timetable-timing-set-list{
+  gap:var(--space-3);
+}
+.app-modal.timetable-modal .timetable-timing-set-card{
+  background:var(--color-surface);
+  box-shadow:var(--shadow-sm);
+}
+.app-modal.timetable-modal .timetable-timing-set-card>.timetable-version-periods{
+  background:var(--color-surface-muted);
+}
+.app-modal.timetable-modal .timetable-version-periods>b{
+  padding-bottom:var(--space-1);
+  border-bottom:var(--border-width-thin) solid var(--color-border);
+}
+.app-modal.timetable-modal .timetable-version-period-new{
+  background:var(--color-info-soft);
+}
+.app-modal.timetable-modal .timetable-version-entry-panel{
+  background:var(--color-surface);
+  box-shadow:var(--shadow-sm);
+}
+.app-modal.timetable-modal .timetable-version-entry-heading{
+  padding-bottom:var(--space-2);
+  border-bottom:var(--border-width-thin) solid var(--color-border);
+}
+.app-modal.timetable-modal .timetable-version-entry-heading span{
+  padding:var(--space-1) var(--space-2);
+  border:var(--border-width-thin) solid var(--color-info-border);
+  border-radius:var(--radius-full);
+  background:var(--color-info-soft);
+  color:var(--color-info);
+  font-weight:var(--font-weight-semibold);
+}
+.app-modal.timetable-modal .timetable-version-configuration .timetable-config-empty{
+  background:var(--color-surface);
+}
+@media(max-width:560px){
+  .app-modal.timetable-modal .timetable-version-list,
+  .app-modal.timetable-modal .timetable-version-configuration,
+  .app-modal.timetable-modal .timetable-publication-preview,
+  .app-modal.timetable-modal .timetable-version-entry-panel{padding:var(--space-2)}
+}

@@ -9,7 +9,8 @@ import {
 import type { StudentEnrollment, StudentProfile } from "../api";
 import { Select } from "../../../shared/components/Select";
 import { DatePicker } from "../../../shared/components/DatePicker";
-import { schoolDateValue } from "../../../shared/date/schoolDate";
+import { formatSchoolDateOnly, schoolDateValueForTimezone } from "../../../shared/date/schoolDate";
+import { useSchoolTimezone } from "../../../shared/date/SchoolTimezoneContext";
 import { Modal } from "../../../shared/components/Modal";
 import { ConfirmDialog } from "../../../shared/components/ConfirmDialog";
 import { notifyToast } from "../../../shared/notifications";
@@ -29,25 +30,9 @@ type Tab = "students" | "enrollments";
 
 const STUDENT_DIRECTORY_PAGE_SIZE = 20;
 
-function localDateValue() {
-  return schoolDateValue();
-}
-
-function dateLabel(value: string, calendarDate = false) {
-  // PostgreSQL DATE values scanned into Go time.Time may be JSON timestamps at
-  // midnight UTC. Keep the stored calendar day stable in every browser timezone.
-  const dateOnly = calendarDate
-    ? /^(\d{4})-(\d{2})-(\d{2})(?:T00:00:00(?:\.0+)?(?:Z|\+00:00))?$/.exec(value)
-    : null;
-  const parsed = dateOnly
-    ? new Date(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3]))
-    : new Date(value);
-  return Number.isNaN(parsed.getTime())
-    ? value
-    : new Intl.DateTimeFormat("en-IN", { dateStyle: "medium" }).format(parsed);
-}
-
 export function StudentManagementPage({ permissions }: Props) {
+  const { timeZone, configured } = useSchoolTimezone();
+  const todayDate = configured && timeZone ? schoolDateValueForTimezone(timeZone) : "";
   const canReadStudents = permissions.includes("students.read_sensitive");
   const canReadEnrollments = permissions.includes("students.read_basic");
   const canReadGuardians = permissions.includes("guardians.read");
@@ -78,7 +63,7 @@ export function StudentManagementPage({ permissions }: Props) {
   const [selectedStudentID, setSelectedStudentID] = useState("");
   const [academicYearID, setAcademicYearID] = useState(0);
   const [selectedSectionID, setSelectedSectionID] = useState("");
-  const [enrolledAt, setEnrolledAt] = useState(localDateValue);
+  const [enrolledAt, setEnrolledAt] = useState("");
   const [feedback, setFeedback] = useState<{ kind: "success" | "error"; message: string } | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [studentToArchive, setStudentToArchive] = useState<StudentProfile | null>(null);
@@ -126,13 +111,17 @@ export function StudentManagementPage({ permissions }: Props) {
   }, [enrollmentQuery.data, enrollmentQuery.isFetching, enrollmentOffset]);
 
   useEffect(() => {
+    if (todayDate && !enrolledAt && (action === "create" || showEnrollment)) setEnrolledAt(todayDate);
+  }, [todayDate, enrolledAt, action, showEnrollment]);
+
+  useEffect(() => {
     if ((action === "create" || showEnrollment) && academicYearID === 0 && activeYears.length > 0) {
       setAcademicYearID(activeYears.find(year => year.is_current)?.id ?? activeYears[0].id);
     }
   }, [action, showEnrollment, academicYearID, activeYears]);
 
   useEffect(() => {
-    if ((action !== "create" && !showEnrollment) || !academicYearStart || !academicYearEnd) return;
+    if ((action !== "create" && !showEnrollment) || !enrolledAt || !academicYearStart || !academicYearEnd) return;
     setEnrolledAt(current => current < academicYearStart ? academicYearStart : current > academicYearEnd ? academicYearEnd : current);
   }, [action, showEnrollment, academicYearID, academicYearStart, academicYearEnd]);
   const busy = createStudent.isPending || archiveStudent.isPending || createEnrollment.isPending;
@@ -144,7 +133,7 @@ export function StudentManagementPage({ permissions }: Props) {
     if (next === "create") {
       setAcademicYearID(activeYears.find(year => year.is_current)?.id ?? activeYears[0]?.id ?? 0);
       setSelectedSectionID("");
-      setEnrolledAt(localDateValue());
+      setEnrolledAt(todayDate);
     }
   }
   async function submitStudent(event: FormEvent<HTMLFormElement>) {
@@ -160,7 +149,8 @@ export function StudentManagementPage({ permissions }: Props) {
     if (action === "create" && Array.from(rollNumber).length > 30) errors.roll_number = "Roll number must be 30 characters or fewer.";
     if (action === "create" && !academicYearID) errors.academic_year_id = "Select an active academic year.";
     if (action === "create" && !selectedSectionID) errors.section_id = "Select a section for this academic year.";
-    if (action === "create" && !enrolledAt) errors.admission_date = "Choose the admission date.";
+    if (action === "create" && !configured) errors.admission_date = "School timezone is not configured. Ask a Platform Admin to configure it before admitting students.";
+    else if (action === "create" && !enrolledAt) errors.admission_date = "Choose the admission date.";
     else if (action === "create" && academicYearStart && enrolledAt < academicYearStart) errors.admission_date = "Admission date cannot be earlier than the selected academic year.";
     else if (action === "create" && academicYearEnd && enrolledAt > academicYearEnd) errors.admission_date = "Admission date must fall within the selected academic year.";
     if (Array.from(fullName).length < 2) errors.full_name = "Student name must contain at least 2 characters.";
@@ -224,7 +214,8 @@ export function StudentManagementPage({ permissions }: Props) {
     if (!admissionNumber) errors.admission_number = "Enter the admission number for this academic year.";
     else if (Array.from(admissionNumber).length > 50) errors.admission_number = "Admission number must be 50 characters or fewer.";
     if (Array.from(rollNumber).length > 30) errors.roll_number = "Roll number must be 30 characters or fewer.";
-    if (!enrolledAt) errors.enrolled_at = "Choose the admission date.";
+    if (!configured) errors.enrolled_at = "School timezone is not configured. Ask a Platform Admin to configure it before enrolling students.";
+    else if (!enrolledAt) errors.enrolled_at = "Choose the admission date.";
     else if (academicYearStart && enrolledAt < academicYearStart) errors.enrolled_at = "Admission date cannot be earlier than the selected academic year.";
     else if (academicYearEnd && enrolledAt > academicYearEnd) errors.enrolled_at = "Admission date must fall within the selected academic year.";
     setFieldErrors(errors);
@@ -244,7 +235,7 @@ export function StudentManagementPage({ permissions }: Props) {
       setStudentSearch("");
       setSelectedStudentID("");
       setSelectedSectionID("");
-      setEnrolledAt(localDateValue());
+      setEnrolledAt(todayDate);
       notifyToast("success", "Student enrolled successfully.");
       setFeedback(null);
     } catch (error) {
@@ -268,11 +259,12 @@ export function StudentManagementPage({ permissions }: Props) {
   const pageCount = Math.max(1, Math.ceil(total / STUDENT_DIRECTORY_PAGE_SIZE));
 
   return <div className="content student-page">
+    {!configured && <div className="student-feedback error" role="status">This school's timezone is not configured. Admission, enrollment and archive date validation require a Platform Admin to configure an IANA timezone. No IST or browser-time fallback is used.</div>}
     <div className="heading">
       <div><span className="eyebrow">PEOPLE & LEARNING</span><h1>Students</h1><p>Manage student records and school-year enrollments.</p></div>
       <div className="student-heading-actions">
         {canCreate && canReadStudents && canReadYears && canReadSections && tab === "students" && <button className="primary" type="button" onClick={() => openStudent("create")}><Plus size={16}/> New admission</button>}
-        {canCreate && canReadStudents && canReadEnrollments && canReadYears && canReadSections && tab === "enrollments" && <button className="primary" type="button" onClick={() => {setFieldErrors({});setFeedback(null);setStudentSearch("");setSelectedStudentID("");setAcademicYearID(activeYears.find(year=>year.is_current)?.id??activeYears[0]?.id??0);setSelectedSectionID("");setEnrolledAt(localDateValue());setShowEnrollment(true);}}><Plus size={16}/> Enroll student</button>}
+        {canCreate && canReadStudents && canReadEnrollments && canReadYears && canReadSections && tab === "enrollments" && <button className="primary" type="button" onClick={() => {setFieldErrors({});setFeedback(null);setStudentSearch("");setSelectedStudentID("");setAcademicYearID(activeYears.find(year=>year.is_current)?.id??activeYears[0]?.id??0);setSelectedSectionID("");setEnrolledAt(todayDate);setShowEnrollment(true);}}><Plus size={16}/> Enroll student</button>}
       </div>
     </div>
     <div className="student-tabs" role="group" aria-label="Student management views">
@@ -334,7 +326,7 @@ export function StudentManagementPage({ permissions }: Props) {
        enrollmentQuery.isError ? <div className="student-state error" role="alert"><p>{enrollmentQuery.error.message}</p><button className="student-secondary" onClick={() => void enrollmentQuery.refetch()}>Try again</button></div> :
        enrollments.length === 0 ? <div className="student-state"><GraduationCap size={28}/><b>No enrollments found</b><span>Enrollments appear here after students are assigned to a class section.</span></div> :
        <section className="student-table-wrap"><table className="student-table"><thead><tr><th>Student</th><th>Admission no.</th><th>Class / section</th><th>Roll number</th><th>Status</th><th>Enrolled on</th><th>Actions</th></tr></thead><tbody>
-        {enrollments.map(item => <tr key={item.id}><td data-label="Student"><b>{item.student_name || (item.student_id ? `Student #${item.student_id}` : "Assigned student")}</b></td><td data-label="Admission no.">{item.admission_number || "—"}</td><td data-label="Class / section">{item.class_name_snapshot} · {item.section_name_snapshot}</td><td data-label="Roll number">{item.roll_number || "—"}</td><td data-label="Status"><span className={"student-status " + item.status}>{item.status}</span></td><td data-label="Enrolled on">{dateLabel(item.enrolled_at, true)}</td><td data-label="Actions">{canUpdate && canReadYears && canReadSections && item.status === "active" && item.student_status === "active" && item.student_id && item.academic_year_id ? <button type="button" className="student-secondary" onClick={() => setPromotionEnrollment(item)}>Promote</button> : "—"}</td></tr>)}
+        {enrollments.map(item => <tr key={item.id}><td data-label="Student"><b>{item.student_name || (item.student_id ? `Student #${item.student_id}` : "Assigned student")}</b></td><td data-label="Admission no.">{item.admission_number || "—"}</td><td data-label="Class / section">{item.class_name_snapshot} · {item.section_name_snapshot}</td><td data-label="Roll number">{item.roll_number || "—"}</td><td data-label="Status"><span className={"student-status " + item.status}>{item.status}</span></td><td data-label="Enrolled on">{formatSchoolDateOnly(item.enrolled_at)}</td><td data-label="Actions">{canUpdate && canReadYears && canReadSections && item.status === "active" && item.student_status === "active" && item.student_id && item.academic_year_id ? <button type="button" className="student-secondary" onClick={() => setPromotionEnrollment(item)}>Promote</button> : "—"}</td></tr>)}
        </tbody></table></section>}
        {enrollmentTotal > 0 && <div className="student-pagination"><span>{`Showing ${enrollmentOffset + 1}–${Math.min(enrollmentOffset + STUDENT_DIRECTORY_PAGE_SIZE, enrollmentTotal)} of ${enrollmentTotal}`}</span>{enrollmentPageCount > 1 && <div><button type="button" className="student-secondary" disabled={enrollmentOffset === 0 || enrollmentQuery.isFetching} onClick={() => setEnrollmentOffset(Math.max(0, enrollmentOffset - STUDENT_DIRECTORY_PAGE_SIZE))}>Previous</button><span>Page {Math.floor(enrollmentOffset / STUDENT_DIRECTORY_PAGE_SIZE) + 1} of {enrollmentPageCount}</span><button type="button" className="student-secondary" disabled={enrollmentOffset + STUDENT_DIRECTORY_PAGE_SIZE >= enrollmentTotal || enrollmentQuery.isFetching} onClick={() => setEnrollmentOffset(enrollmentOffset + STUDENT_DIRECTORY_PAGE_SIZE)}>Next</button></div>}</div>}
     </>}

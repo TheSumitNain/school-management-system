@@ -46,6 +46,22 @@ The backend is **not yet the complete school product and is not production-ready
 5. Keep credentials, encryption keys, `.env` files and real student data out of Git.
 6. Verify changes with automated tests and `go vet`; do not claim production readiness from compilation or tests alone.
 
+## AI-assisted development execution rules
+
+When continuing implementation with an AI coding assistant, follow this workflow in order:
+
+1. **Establish the current checkpoint:** verify the active branch and latest commit; read the authoritative project status and the relevant feature documents. Treat each document's CURRENT STATUS, DONE, RUNNING, PENDING and BLOCKED sections as the source of truth. Do not repeat work already marked DONE.
+2. **Keep one active workstream:** select the next actionable, unblocked PENDING task and stay on that feature/page until its scoped work is complete or a genuine blocker is reached. Do not switch to unrelated work mid-batch.
+3. **Inspect before changing:** trace the existing UI, API, service, repository, database schema/migrations, authorization and tests relevant to the task. Follow established architecture and product decisions; do not create parallel implementations.
+4. **Implement, do not just report:** make the necessary code, API, UI, database (when authorized), and test-intent changes. Complete a coherent batch of related work rather than stopping after status checks or a trivial isolated edit.
+5. **Validate only changed intent:** run focused tests and required checks after relevant code/test changes or to investigate a new failure. For an existing RUNNING CI workflow, inspect that same run; never start duplicate workflows or rerun unchanged successful checks without a reason.
+6. **Respect safety gates:** perform the documented safety preflight before migrations, database-role, grant or persistent-environment changes. Never touch the persistent `school_management` database without explicit approval. Do not bypass deployment, authorization, concurrency or runtime-evidence gates.
+7. **Record evidence in existing documentation:** update the relevant existing status/spec/audit document with the change, commit or PR reference, test/CI evidence, remaining work and blockers. Avoid creating a new document when an existing one is the right home.
+8. **Control scope and claims:** do not reopen DONE work, add unrelated refactors, duplicate tests, or invent progress/percentages. Distinguish source review, disposable CI evidence, local manual acceptance and production/deployment evidence.
+9. **Close each batch with accountability:** report concrete completed changes and evidence, remaining items, exact blockers, and the next actionable task. If the next item is blocked, look for a genuinely independent unblocked task within the same workstream; otherwise stop and state why. Never claim background work is continuing.
+
+The assistant's priority is sustained, evidence-backed feature completion—not repeated status narration or GitHub activity for its own sake.
+
 ## Local backend checks
 
 From `backend\` on Windows:

@@ -15,9 +15,10 @@ type Props = {
   labelledBy?: string;
   closeDisabled?: boolean;
   initialFocusSelector?: string;
+  className?: string;
 };
 
-export function Modal({ open, title, description, onClose, children, closeDisabled = false, initialFocusSelector }: Props) {
+export function Modal({ open, title, description, onClose, children, closeDisabled = false, initialFocusSelector, className }: Props) {
   const modalID = useId();
   const titleID = useId();
   const descriptionID = useId();
@@ -96,7 +97,7 @@ export function Modal({ open, title, description, onClose, children, closeDisabl
     <div className="app-modal-backdrop" onMouseDown={event => {
       if (event.target === event.currentTarget && !closeDisabled && openModalStack[openModalStack.length - 1] === modalID) onClose();
     }}>
-      <div ref={dialogRef} className="app-modal" role="dialog" tabIndex={-1} aria-modal="true" aria-labelledby={titleID} aria-describedby={description ? descriptionID : undefined}>
+      <div ref={dialogRef} className={["app-modal", className].filter(Boolean).join(" ")} role="dialog" tabIndex={-1} aria-modal="true" aria-labelledby={titleID} aria-describedby={description ? descriptionID : undefined}>
         <header className="app-modal-header">
           <div><h2 id={titleID}>{title}</h2>{description && <p id={descriptionID}>{description}</p>}</div>
           <button type="button" className="app-modal-close" aria-label="Close dialog" onClick={onClose} disabled={closeDisabled}><X size={18}/></button>

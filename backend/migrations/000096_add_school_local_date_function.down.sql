@@ -1,0 +1,1 @@
+DROP FUNCTION IF EXISTS public.school_local_date(BIGINT, TIMESTAMPTZ);

@@ -28,6 +28,72 @@ type databasePinger interface {
 	Ping(ctx context.Context) error
 }
 
+// validateTimetablePublisherStartupConfig keeps optional publisher credentials
+// fail-closed at the API boundary without opening or activating a publisher pool.
+func validateTimetablePublisherStartupConfig(cfg config.Config) error {
+	if err := cfg.ValidateTimetablePublisherDatabase(); err != nil {
+		return fmt.Errorf("invalid timetable publisher database configuration: %w", err)
+	}
+	if err := cfg.ValidateTimetablePublicationKeys(); err != nil {
+		return fmt.Errorf("invalid timetable publication key configuration: %w", err)
+	}
+	return nil
+}
+
+// serveHTTPUntilShutdown owns the HTTP listener lifecycle. Database pools remain
+// owned by run and are closed only after this function has drained or closed the server.
+func serveHTTPUntilShutdown(server *http.Server, listener net.Listener, stop <-chan os.Signal, shutdownTimeout time.Duration) error {
+	serverErr := make(chan error, 1)
+	go func() {
+		serverErr <- server.Serve(listener)
+	}()
+
+	select {
+	case err := <-serverErr:
+		if err == nil || errors.Is(err, http.ErrServerClosed) {
+			return nil
+		}
+
+		// Serve can fail while accepted connections are still running handlers.
+		// Drain those handlers before run closes the database pools.
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+		shutdownErr := server.Shutdown(shutdownCtx)
+		cancel()
+		var closeErr error
+		if shutdownErr != nil {
+			closeErr = server.Close()
+		}
+		if shutdownErr != nil || closeErr != nil {
+			return fmt.Errorf("HTTP server failed: %w (shutdown: %v, force close: %v)", err, shutdownErr, closeErr)
+		}
+		return fmt.Errorf("HTTP server failed: %w", err)
+	case <-stop:
+	}
+
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+	shutdownErr := server.Shutdown(shutdownCtx)
+	cancel()
+
+	var closeErr error
+	if shutdownErr != nil {
+		closeErr = server.Close()
+	}
+
+	// Always drain Serve before returning so run can safely close its database
+	// pools without leaving the HTTP goroutine alive.
+	serveErr := <-serverErr
+	if errors.Is(serveErr, http.ErrServerClosed) {
+		serveErr = nil
+	}
+	if errors.Is(closeErr, net.ErrClosed) {
+		closeErr = nil
+	}
+	if shutdownErr != nil || closeErr != nil || (serveErr != nil && !errors.Is(serveErr, http.ErrServerClosed)) {
+		return fmt.Errorf("HTTP shutdown failed (shutdown: %v, force close: %v, serve: %v)", shutdownErr, closeErr, serveErr)
+	}
+	return nil
+}
+
 func setupRouter(
 	db databasePinger,
 	authHandler *handlers.AuthHandler,
@@ -118,6 +184,7 @@ func setupRouterWithHandlers(
 
 	if schoolOnboardingHandler != nil {
 		router.GET("/platform/schools", authMiddleware(), middleware.RequirePermission("platform.schools.read"), schoolOnboardingHandler.List)
+		router.PATCH("/platform/schools/:schoolID/metadata/timezone", authMiddleware(), middleware.RequirePermission("platform.schools.update"), schoolOnboardingHandler.UpdateTimezone)
 		router.POST("/platform/schools",
 			authMiddleware(),
 			middleware.RequirePermission("platform.schools.create"),
@@ -301,10 +368,15 @@ func setupRouterWithHandlers(
 			academic.ListEligibleTeachers,
 		)
 		router.GET("/school/teacher-assignments", academicAuth, middleware.RequirePermission("teacher_assignments.read"), academic.ListTeacherSubjectAssignments)
+		router.GET("/school/teacher-assignments/qualification-review", academicAuth, middleware.RequirePermission("teacher_assignments.manage"), academic.ReviewTeacherSubjectQualification)
 		router.POST("/school/teacher-assignments", academicAuth, middleware.RequirePermission("teacher_assignments.manage"), academic.CreateTeacherSubjectAssignment)
+		router.POST("/school/teacher-assignments/:assignmentID/end", academicAuth, middleware.RequirePermission("teacher_assignments.manage"), academic.EndTeacherSubjectAssignment)
 		router.DELETE("/school/teacher-assignments/:assignmentID", academicAuth, middleware.RequirePermission("teacher_assignments.manage"), academic.RevokeTeacherSubjectAssignment)
+		router.GET("/school/teacher-assignments/:assignmentID/dependencies", academicAuth, middleware.RequirePermission("teacher_assignments.manage"), academic.PreviewTeacherSubjectAssignmentDependencies)
 		router.GET("/school/class-incharge-assignments", academicAuth, middleware.RequirePermission("class_incharge_assignments.read"), academic.ListClassInchargeAssignments)
 		router.POST("/school/class-incharge-assignments", academicAuth, middleware.RequirePermission("class_incharge_assignments.manage"), academic.CreateClassInchargeAssignment)
+		router.POST("/school/class-incharge-assignments/:assignmentID/end", academicAuth, middleware.RequirePermission("class_incharge_assignments.manage"), academic.EndClassInchargeAssignment)
+		router.POST("/school/class-incharge-assignments/:assignmentID/replace", academicAuth, middleware.RequirePermission("class_incharge_assignments.manage"), academic.ReplaceClassInchargeAssignment)
 		router.DELETE("/school/class-incharge-assignments/:assignmentID", academicAuth, middleware.RequirePermission("class_incharge_assignments.manage"), academic.RevokeClassInchargeAssignment)
 		router.GET("/school/students", academicAuth, middleware.RequirePermission("students.read_sensitive"), academic.ListStudents)
 		router.POST("/school/students", academicAuth, middleware.RequirePermission("students.create"), academic.CreateStudentAdmission)
@@ -371,10 +443,34 @@ func setupRouterWithHandlers(
 	if timetableHandler != nil {
 		timetableAuth := authMiddleware()
 		router.GET("/school/timetable/current-year", timetableAuth, middleware.RequirePermission("timetable.read"), timetableHandler.CurrentYear)
+		router.GET("/school/timetable/versions", timetableAuth, middleware.RequirePermission("timetable.read"), timetableHandler.ListVersions)
+		router.POST("/school/timetable/versions", timetableAuth, middleware.RequirePermission("timetable.manage"), timetableHandler.CreateVersion)
+		router.POST("/school/timetable/versions/:versionID/publication-preview", timetableAuth, middleware.RequirePermission("timetable.manage"), timetableHandler.PublicationImpact)
+		router.POST("/school/timetable/versions/:versionID/publish", timetableAuth, middleware.RequirePermission("timetable.manage"), timetableHandler.PublishVersion)
+		router.GET("/school/timetable/timing-sets", timetableAuth, middleware.RequirePermission("timetable.read"), timetableHandler.ListTimingSets)
+		router.POST("/school/timetable/versions/:versionID/timing-sets", timetableAuth, middleware.RequirePermission("timetable.manage"), timetableHandler.CreateTimingSet)
+		router.PATCH("/school/timetable/versions/:versionID/timing-sets/:timingSetID", timetableAuth, middleware.RequirePermission("timetable.manage"), timetableHandler.UpdateTimingSet)
+		router.GET("/school/timetable/version-weekdays", timetableAuth, middleware.RequirePermission("timetable.read"), timetableHandler.ListVersionWeekdays)
+		router.GET("/school/timetable/version-readiness", timetableAuth, middleware.RequirePermission("timetable.read"), timetableHandler.GetVersionReadiness)
+		router.GET("/school/timetable/version-periods", timetableAuth, middleware.RequirePermission("timetable.read"), timetableHandler.ListVersionPeriods)
+		router.GET("/school/timetable/version-entries", timetableAuth, middleware.RequirePermission("timetable.read"), timetableHandler.ListVersionEntries)
+		router.POST("/school/timetable/versions/:versionID/entries", timetableAuth, middleware.RequirePermission("timetable.manage"), timetableHandler.SaveVersionEntry)
+		router.PATCH("/school/timetable/versions/:versionID/entries/:entryID", timetableAuth, middleware.RequirePermission("timetable.manage"), timetableHandler.SaveVersionEntry)
+		router.DELETE("/school/timetable/versions/:versionID/entries/:entryID", timetableAuth, middleware.RequirePermission("timetable.manage"), timetableHandler.DeleteVersionEntry)
+		router.POST("/school/timetable/versions/:versionID/timing-sets/:timingSetID/periods", timetableAuth, middleware.RequirePermission("timetable.manage"), timetableHandler.SaveTimingSetPeriod)
+		router.PATCH("/school/timetable/versions/:versionID/timing-sets/:timingSetID/periods/:periodID", timetableAuth, middleware.RequirePermission("timetable.manage"), timetableHandler.SaveTimingSetPeriod)
+		router.POST("/school/timetable/versions/:versionID/timing-sets/:timingSetID/periods/:periodID/reorder", timetableAuth, middleware.RequirePermission("timetable.manage"), timetableHandler.ReorderTimingSetPeriod)
+		router.PATCH("/school/timetable/versions/:versionID/weekdays/:weekday", timetableAuth, middleware.RequirePermission("timetable.manage"), timetableHandler.SetVersionWeekday)
 		router.GET("/school/timetable/workload-report", timetableAuth, middleware.RequirePermission("timetable.read"), timetableHandler.WorkloadReport)
 		router.GET("/school/timetable/periods", timetableAuth, middleware.RequirePermission("timetable.read"), timetableHandler.ListPeriods)
 		router.POST("/school/timetable/periods", timetableAuth, middleware.RequirePermission("timetable.manage"), timetableHandler.SavePeriod)
 		router.PATCH("/school/timetable/periods/:periodID", timetableAuth, middleware.RequirePermission("timetable.manage"), timetableHandler.SavePeriod)
+		router.POST("/school/timetable/periods/:periodID/reorder", timetableAuth, middleware.RequirePermission("timetable.manage"), timetableHandler.ReorderPeriod)
+		router.GET("/school/timetable/my-substitution-covers", timetableAuth, middleware.RequirePermission("timetable.read"), timetableHandler.MySubstitutionCovers)
+		router.GET("/school/timetable/substitution-lesson-options", timetableAuth, middleware.RequirePermission("timetable.read"), timetableHandler.SubstitutionLessonOptions)
+		router.GET("/school/timetable/operational-workload-report", timetableAuth, middleware.RequirePermission("timetable.read"), timetableHandler.OperationalWorkloadReport)
+		router.GET("/school/timetable/operational-week", timetableAuth, middleware.RequirePermission("timetable.read"), timetableHandler.OperationalWeek)
+		router.GET("/school/timetable/resolved-entries", timetableAuth, middleware.RequirePermission("timetable.read"), timetableHandler.ResolvedEntriesForDate)
 		router.GET("/school/timetable/entries", timetableAuth, middleware.RequirePermission("timetable.read"), timetableHandler.ListEntries)
 		router.POST("/school/timetable/entries", timetableAuth, middleware.RequirePermission("timetable.manage"), timetableHandler.SaveEntry)
 		router.PATCH("/school/timetable/entries/:entryID", timetableAuth, middleware.RequirePermission("timetable.manage"), timetableHandler.SaveEntry)
@@ -384,8 +480,12 @@ func setupRouterWithHandlers(
 	if staffSubstitutionHandler != nil {
 		substitutionAuth := authMiddleware()
 		router.GET("/school/staff-substitutions", substitutionAuth, middleware.RequirePermission("staff.substitutions.read"), staffSubstitutionHandler.List)
+		router.GET("/school/staff-substitutions/uncovered", substitutionAuth, middleware.RequirePermission("staff.substitutions.read"), staffSubstitutionHandler.ListUncovered)
+		router.POST("/school/staff-substitutions/uncovered", substitutionAuth, middleware.RequirePermission("staff.substitutions.manage"), staffSubstitutionHandler.MarkUncovered)
+		router.GET("/school/staff-substitutions/eligible-candidates", substitutionAuth, middleware.RequirePermission("staff.substitutions.manage"), staffSubstitutionHandler.EligibleCandidates)
 		router.POST("/school/staff-substitutions", substitutionAuth, middleware.RequirePermission("staff.substitutions.manage"), staffSubstitutionHandler.Create)
 		router.POST("/school/staff-substitutions/:substitutionID/cancel", substitutionAuth, middleware.RequirePermission("staff.substitutions.manage"), staffSubstitutionHandler.Cancel)
+		router.POST("/school/staff-substitutions/:substitutionID/replace", substitutionAuth, middleware.RequirePermission("staff.substitutions.manage"), staffSubstitutionHandler.Replace)
 	}
 
 	if guardianHandler != nil {
@@ -433,6 +533,8 @@ func setupRouterWithHandlers(
 		principalID, _ := c.Get(middleware.ContextPrincipalIDKey)
 		principalType, _ := c.Get(middleware.ContextPrincipalTypeKey)
 		schoolID, _ := c.Get(middleware.ContextSchoolIDKey)
+		schoolTimezone, _ := c.Get(middleware.ContextSchoolTimezoneKey)
+		schoolTimezoneConfigured, _ := c.Get(middleware.ContextSchoolTimezoneConfiguredKey)
 		username, _ := c.Get(middleware.ContextUsernameKey)
 		mustChangePassword, _ := c.Get(middleware.ContextMustChangePasswordKey)
 
@@ -460,6 +562,8 @@ func setupRouterWithHandlers(
 		// accounts. Do not serialize empty/zero staff-only fields for them.
 		if principalType == "staff" {
 			response["school_id"] = schoolID
+			response["school_timezone"] = schoolTimezone
+			response["school_timezone_configured"] = schoolTimezoneConfigured
 			response["username"] = username
 			response["must_change_password"] = mustChangePassword
 		}
@@ -508,6 +612,11 @@ func run() error {
 		return fmt.Errorf("invalid database configuration: %w", err)
 	}
 
+	// Validate optional publisher credentials without opening a publisher pool.
+	if err := validateTimetablePublisherStartupConfig(cfg); err != nil {
+		return err
+	}
+
 	if err := cfg.ValidateJWT(); err != nil {
 		return fmt.Errorf("invalid JWT configuration: %w", err)
 	}
@@ -527,6 +636,19 @@ func run() error {
 		return fmt.Errorf("database connection failed: %w", err)
 	}
 	defer db.Close()
+
+	// The dedicated publisher pool is opt-in and never falls back to runtime
+	// credentials. It is opened only when its complete identity and keyring
+	// have been explicitly provisioned by deployment.
+	publisherCtx, publisherCancel := context.WithTimeout(context.Background(), 5*time.Second)
+	publisherDB, publisherErr := database.ConnectTimetablePublisher(publisherCtx, cfg)
+	publisherCancel()
+	if publisherErr != nil {
+		return fmt.Errorf("timetable publisher database connection failed: %w", publisherErr)
+	}
+	if publisherDB != nil {
+		defer publisherDB.Close()
+	}
 
 	log.Println("PostgreSQL connected successfully")
 
@@ -608,7 +730,9 @@ func run() error {
 	roleRepo := repository.NewRoleRepository(db)
 	roleService := services.NewRoleService(roleRepo)
 	roleHandler := handlers.NewRoleHandler(roleService)
-	academicRepo := repository.NewAcademicRepository(db)
+	academicRepo := repository.NewAcademicRepositoryWithPublicationSecurity(
+		db, publisherDB, cfg.TimetablePublicationSigningKeyID, cfg.TimetablePublicationSigningKey,
+	)
 	academicService := services.NewAcademicService(academicRepo)
 	academicHandler := handlers.NewAcademicHandler(academicService)
 	guardianService := services.NewGuardianService(academicRepo)
@@ -658,41 +782,8 @@ func run() error {
 
 	log.Printf("Starting API in %s mode on port %s", cfg.AppEnv, cfg.AppPort)
 
-	serverErr := make(chan error, 1)
-
-	go func() {
-		serverErr <- server.Serve(listener)
-	}()
-
-	select {
-	case err := <-serverErr:
-		if err != nil && !errors.Is(err, http.ErrServerClosed) {
-			return fmt.Errorf("HTTP server failed: %w", err)
-		}
-		return nil
-
-	case <-stop:
-		log.Println("Shutting down API server...")
-	}
-
-	shutdownCtx, cancel := context.WithTimeout(
-		context.Background(),
-		10*time.Second,
-	)
-	defer cancel()
-
-	if err := server.Shutdown(shutdownCtx); err != nil {
-		log.Printf("Graceful shutdown failed: %v", err)
-
-		if closeErr := server.Close(); closeErr != nil &&
-			!errors.Is(closeErr, net.ErrClosed) {
-			log.Printf("Failed to force close server: %v", closeErr)
-		}
-	}
-
-	err = <-serverErr
-	if err != nil && !errors.Is(err, http.ErrServerClosed) {
-		return fmt.Errorf("HTTP server stopped unexpectedly: %w", err)
+	if err := serveHTTPUntilShutdown(server, listener, stop, 10*time.Second); err != nil {
+		return err
 	}
 
 	log.Println("API server stopped")

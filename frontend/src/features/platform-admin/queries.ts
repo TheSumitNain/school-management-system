@@ -10,10 +10,12 @@ import {
   grantPlatformSchoolPermissionDelegation,
   revokePlatformSchoolPermissionDelegation,
   onboardSchool,
+  updatePlatformSchoolTimezone,
   type CreatePlatformAdminInput,
   type CreateSchoolInput,
   type PlatformSchool,
   type PlatformSchoolsResponse,
+  type UpdatePlatformSchoolTimezoneInput,
 } from "./api";
 
 export const platformAdminQueryKeys = {
@@ -72,6 +74,17 @@ export function usePlatformSchoolsQuery(enabled = true) {
     queryFn: ({ signal }) => getPlatformSchools(signal),
     enabled,
     staleTime: 30_000,
+  });
+}
+
+export function useUpdatePlatformSchoolTimezoneMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { schoolID: number } & UpdatePlatformSchoolTimezoneInput) => {
+      const { schoolID, ...body } = input;
+      return updatePlatformSchoolTimezone(schoolID, body);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: platformAdminQueryKeys.schools() }),
   });
 }
 

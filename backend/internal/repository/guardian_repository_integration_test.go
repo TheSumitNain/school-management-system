@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"school-management-system/internal/models"
+	"school-management-system/internal/schooltime"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -33,6 +34,19 @@ func TestGuardianRepositoryPostgresIntegration(t *testing.T) {
 	`, actorUserID).Scan(&actorPrincipalID, &schoolID); err != nil {
 		t.Fatalf("load School Admin fixture identity: %v", err)
 	}
+
+    var timezone string
+    if err := tx.QueryRow(ctx, `SELECT timezone FROM schools WHERE id=$1`, schoolID).Scan(&timezone); err != nil {
+        t.Fatalf("load School Admin fixture timezone: %v", err)
+    }
+    calendar, err := schooltime.NewCalendar(timezone)
+    if err != nil {
+        t.Fatalf("create School Admin fixture calendar: %v", err)
+    }
+    ctx, err = schooltime.WithCalendar(ctx, calendar)
+    if err != nil {
+        t.Fatalf("attach School Admin fixture calendar: %v", err)
+    }
 
 	// Resolve a Platform Admin capable of granting school permission
 	// delegations. A bootstrap created here exists only inside this transaction.

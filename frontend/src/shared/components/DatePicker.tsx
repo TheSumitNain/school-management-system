@@ -1,7 +1,8 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
-import { schoolDateValue } from "../date/schoolDate";
+import { useSchoolTimezone } from "../date/SchoolTimezoneContext";
+import { schoolDateValueForTimezone } from "../date/schoolDate";
 import "./DatePicker.css";
 
 type Props = {
@@ -23,11 +24,11 @@ type CalendarView = "days" | "months" | "years";
 const pad = (value: number) => String(value).padStart(2, "0");
 const makeDate = (year: number, monthIndex: number, day = 1) => {
   const date = new Date(0);
-  date.setHours(0, 0, 0, 0);
-  date.setFullYear(year, monthIndex, day);
+  date.setUTCHours(0, 0, 0, 0);
+  date.setUTCFullYear(year, monthIndex, day);
   return date;
 };
-const toISO = (date: Date) => `${String(date.getFullYear()).padStart(4, "0")}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+const toISO = (date: Date) => `${String(date.getUTCFullYear()).padStart(4, "0")}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}`;
 const fromISO = (value: string) => {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
   if (!match) return null;
@@ -36,12 +37,16 @@ const fromISO = (value: string) => {
   const date = makeDate(year, Number(match[2]) - 1, Number(match[3]));
   return toISO(date) === value ? date : null;
 };
-const todayAsDate = () => fromISO(schoolDateValue()) ?? new Date();
-const startOfMonth = (date: Date) => makeDate(date.getFullYear(), date.getMonth(), 1);
-const addMonths = (date: Date, amount: number) => makeDate(date.getFullYear(), date.getMonth() + amount, 1);
-const daysInMonth = (year: number, monthIndex: number) => makeDate(year, monthIndex + 1, 0).getDate();
+const todayAsDate = (todayValue: string | null) => {
+  if (todayValue) { const parsed = fromISO(todayValue); if (parsed) return parsed; }
+  const browserDate = new Date();
+  return makeDate(browserDate.getFullYear(), browserDate.getMonth(), browserDate.getDate());
+};
+const startOfMonth = (date: Date) => makeDate(date.getUTCFullYear(), date.getUTCMonth(), 1);
+const addMonths = (date: Date, amount: number) => makeDate(date.getUTCFullYear(), date.getUTCMonth() + amount, 1);
+const daysInMonth = (year: number, monthIndex: number) => makeDate(year, monthIndex + 1, 0).getUTCDate();
 const withDayInMonth = (month: Date, day: number) =>
-  makeDate(month.getFullYear(), month.getMonth(), Math.min(day, daysInMonth(month.getFullYear(), month.getMonth())));
+  makeDate(month.getUTCFullYear(), month.getUTCMonth(), Math.min(day, daysInMonth(month.getUTCFullYear(), month.getUTCMonth())));
 const isWithinBounds = (date: Date, min?: string, max?: string) => {
   const iso = toISO(date);
   return (!min || iso >= min) && (!max || iso <= max);
@@ -54,7 +59,7 @@ const clampToBounds = (date: Date, min?: string, max?: string) => {
 };
 const monthHasAvailableDate = (month: Date, min?: string, max?: string) => {
   const first = toISO(startOfMonth(month));
-  const last = toISO(makeDate(month.getFullYear(), month.getMonth() + 1, 0));
+  const last = toISO(makeDate(month.getUTCFullYear(), month.getUTCMonth() + 1, 0));
   return (!min || last >= min) && (!max || first <= max);
 };
 const yearHasAvailableDate = (year: number, min?: string, max?: string) =>
@@ -62,6 +67,8 @@ const yearHasAvailableDate = (year: number, min?: string, max?: string) =>
 
 export function DatePicker({ value, onChange, ariaLabel, max, min, disabled = false, invalid = false, describedBy, placeholder = "Choose date", displayMode = "date", withinModal = false }: Props) {
   const selected = fromISO(value);
+  const { timeZone, configured } = useSchoolTimezone();
+  const today = configured && timeZone ? schoolDateValueForTimezone(timeZone) : null;
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
@@ -77,16 +84,15 @@ export function DatePicker({ value, onChange, ariaLabel, max, min, disabled = fa
   const gridId = useId();
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<CalendarView>("days");
-  const [visibleMonth, setVisibleMonth] = useState(() => startOfMonth(selected ?? todayAsDate()));
-  const [activeDate, setActiveDate] = useState(() => toISO(clampToBounds(selected ?? todayAsDate(), min, max)));
-  const year = visibleMonth.getFullYear();
-  const monthLabel = visibleMonth.toLocaleDateString(undefined, { month: "long" });
+  const [visibleMonth, setVisibleMonth] = useState(() => startOfMonth(selected ?? todayAsDate(today)));
+  const [activeDate, setActiveDate] = useState(() => toISO(clampToBounds(selected ?? todayAsDate(today), min, max)));
+  const year = visibleMonth.getUTCFullYear();
+  const monthLabel = visibleMonth.toLocaleDateString(undefined, { month: "long", timeZone: "UTC" });
   const yearRangeStart = Math.floor(year / 10) * 10;
   const minYear = min ? Number(min.slice(0, 4)) : 1;
   const maxYear = max ? Number(max.slice(0, 4)) : 2100;
-  const firstWeekday = (visibleMonth.getDay() + 6) % 7;
-  const visibleDaysInMonth = daysInMonth(year, visibleMonth.getMonth());
-  const today = schoolDateValue();
+  const firstWeekday = (visibleMonth.getUTCDay() + 6) % 7;
+  const visibleDaysInMonth = daysInMonth(year, visibleMonth.getUTCMonth());
   const weeks = useMemo(() => {
     const days = [
       ...Array.from({ length: firstWeekday }, () => null as number | null),
@@ -150,7 +156,7 @@ export function DatePicker({ value, onChange, ariaLabel, max, min, disabled = fa
       shouldFocusActiveYear.current = false;
     }
     if (shouldFocusActiveMonth.current) {
-      monthRefs.current.get(visibleMonth.getMonth())?.focus();
+      monthRefs.current.get(visibleMonth.getUTCMonth())?.focus();
       shouldFocusActiveMonth.current = false;
     }
     if (shouldFocusActiveDate.current) {
@@ -185,7 +191,7 @@ export function DatePicker({ value, onChange, ariaLabel, max, min, disabled = fa
   }, [open]);
 
   function openCalendar() {
-    const initial = clampToBounds(selected ?? todayAsDate(), min, max);
+    const initial = clampToBounds(selected ?? todayAsDate(today), min, max);
     setVisibleMonth(startOfMonth(initial));
     setActiveDate(toISO(initial));
     setView("days");
@@ -196,7 +202,7 @@ export function DatePicker({ value, onChange, ariaLabel, max, min, disabled = fa
   function changeMonth(offset: number) {
     const nextMonth = addMonths(visibleMonth, offset);
     if (!monthHasAvailableDate(nextMonth, min, max)) return;
-    const preferredDay = fromISO(activeDate)?.getDate() ?? 1;
+    const preferredDay = fromISO(activeDate)?.getUTCDate() ?? 1;
     const nextDate = clampToBounds(withDayInMonth(nextMonth, preferredDay), min, max);
     setVisibleMonth(nextMonth);
     setActiveDate(toISO(nextDate));
@@ -205,8 +211,8 @@ export function DatePicker({ value, onChange, ariaLabel, max, min, disabled = fa
 
   function changeYear(nextYear: number) {
     if (!yearHasAvailableDate(nextYear, min, max)) return;
-    const nextMonth = makeDate(nextYear, visibleMonth.getMonth(), 1);
-    const nextDate = clampToBounds(withDayInMonth(nextMonth, fromISO(activeDate)?.getDate() ?? 1), min, max);
+    const nextMonth = makeDate(nextYear, visibleMonth.getUTCMonth(), 1);
+    const nextDate = clampToBounds(withDayInMonth(nextMonth, fromISO(activeDate)?.getUTCDate() ?? 1), min, max);
     setVisibleMonth(startOfMonth(nextDate));
     setActiveDate(toISO(nextDate));
     setView("days");
@@ -218,8 +224,8 @@ export function DatePicker({ value, onChange, ariaLabel, max, min, disabled = fa
     if (nextStart + 9 < minYear || nextStart > maxYear) return;
     const firstAvailable = Math.max(nextStart, minYear);
     const nextYear = Math.min(Math.max(year, firstAvailable), Math.min(nextStart + 9, maxYear));
-    const nextMonth = makeDate(nextYear, visibleMonth.getMonth(), 1);
-    const nextDate = clampToBounds(withDayInMonth(nextMonth, fromISO(activeDate)?.getDate() ?? 1), min, max);
+    const nextMonth = makeDate(nextYear, visibleMonth.getUTCMonth(), 1);
+    const nextDate = clampToBounds(withDayInMonth(nextMonth, fromISO(activeDate)?.getUTCDate() ?? 1), min, max);
     setVisibleMonth(startOfMonth(nextDate));
     setActiveDate(toISO(nextDate));
     setView("years");
@@ -240,14 +246,14 @@ export function DatePicker({ value, onChange, ariaLabel, max, min, disabled = fa
   function handleDayKeyDown(event: ReactKeyboardEvent<HTMLButtonElement>, date: Date) {
     let next: Date | null = null;
     switch (event.key) {
-      case "ArrowLeft": next = makeDate(date.getFullYear(), date.getMonth(), date.getDate() - 1); break;
-      case "ArrowRight": next = makeDate(date.getFullYear(), date.getMonth(), date.getDate() + 1); break;
-      case "ArrowUp": next = makeDate(date.getFullYear(), date.getMonth(), date.getDate() - 7); break;
-      case "ArrowDown": next = makeDate(date.getFullYear(), date.getMonth(), date.getDate() + 7); break;
-      case "Home": next = makeDate(date.getFullYear(), date.getMonth(), date.getDate() - ((date.getDay() + 6) % 7)); break;
-      case "End": next = makeDate(date.getFullYear(), date.getMonth(), date.getDate() + (6 - ((date.getDay() + 6) % 7))); break;
-      case "PageUp": next = withDayInMonth(addMonths(date, event.shiftKey ? -12 : -1), date.getDate()); break;
-      case "PageDown": next = withDayInMonth(addMonths(date, event.shiftKey ? 12 : 1), date.getDate()); break;
+      case "ArrowLeft": next = makeDate(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() - 1); break;
+      case "ArrowRight": next = makeDate(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() + 1); break;
+      case "ArrowUp": next = makeDate(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() - 7); break;
+      case "ArrowDown": next = makeDate(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() + 7); break;
+      case "Home": next = makeDate(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() - ((date.getUTCDay() + 6) % 7)); break;
+      case "End": next = makeDate(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() + (6 - ((date.getUTCDay() + 6) % 7))); break;
+      case "PageUp": next = withDayInMonth(addMonths(date, event.shiftKey ? -12 : -1), date.getUTCDate()); break;
+      case "PageDown": next = withDayInMonth(addMonths(date, event.shiftKey ? 12 : 1), date.getUTCDate()); break;
       default: return;
     }
     event.preventDefault();
@@ -295,7 +301,7 @@ export function DatePicker({ value, onChange, ariaLabel, max, min, disabled = fa
                 <div className="app-date-row" role="row" key={weekIndex}>
                   {week.map((day, dayIndex) => {
                     if (day === null) return <span key={`empty-${weekIndex}-${dayIndex}`} className="app-date-empty" role="gridcell" aria-disabled="true" />;
-                    const date = makeDate(year, visibleMonth.getMonth(), day);
+                    const date = makeDate(year, visibleMonth.getUTCMonth(), day);
                     const iso = toISO(date);
                     const unavailable = !isWithinBounds(date, min, max);
                     const isSelected = iso === value;
@@ -305,7 +311,7 @@ export function DatePicker({ value, onChange, ariaLabel, max, min, disabled = fa
                           ref={element => { if (element) dayRefs.current.set(iso, element); else dayRefs.current.delete(iso); }}
                           type="button"
                           tabIndex={iso === activeDate && !unavailable ? 0 : -1}
-                          aria-label={date.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
+                          aria-label={date.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })}
                           aria-current={iso === today ? "date" : undefined}
                           disabled={unavailable}
                           className="app-date-day"
@@ -325,9 +331,9 @@ export function DatePicker({ value, onChange, ariaLabel, max, min, disabled = fa
               {Array.from({ length: 12 }, (_, monthIndex) => {
                 const monthDate = makeDate(year, monthIndex, 1);
                 const unavailable = !monthHasAvailableDate(monthDate, min, max);
-                return <button key={monthIndex} ref={element => { if (element) monthRefs.current.set(monthIndex, element); else monthRefs.current.delete(monthIndex); }} type="button" className="app-date-choice" disabled={unavailable} aria-pressed={monthIndex === visibleMonth.getMonth()} onClick={() => {
+                return <button key={monthIndex} ref={element => { if (element) monthRefs.current.set(monthIndex, element); else monthRefs.current.delete(monthIndex); }} type="button" className="app-date-choice" disabled={unavailable} aria-pressed={monthIndex === visibleMonth.getUTCMonth()} onClick={() => {
                   const nextMonth = makeDate(year, monthIndex, 1);
-                  const nextDate = clampToBounds(withDayInMonth(nextMonth, fromISO(activeDate)?.getDate() ?? 1), min, max);
+                  const nextDate = clampToBounds(withDayInMonth(nextMonth, fromISO(activeDate)?.getUTCDate() ?? 1), min, max);
                   setVisibleMonth(startOfMonth(nextDate));
                   setActiveDate(toISO(nextDate));
                   if (displayMode === "month") {
@@ -337,7 +343,7 @@ export function DatePicker({ value, onChange, ariaLabel, max, min, disabled = fa
                     setView("days");
                     shouldFocusActiveDate.current = true;
                   }
-                }}>{monthDate.toLocaleDateString(undefined, { month: "short" })}</button>;
+                }}>{monthDate.toLocaleDateString(undefined, { month: "short", timeZone: "UTC" })}</button>;
               })}
             </div>
           )}
@@ -353,7 +359,7 @@ export function DatePicker({ value, onChange, ariaLabel, max, min, disabled = fa
 
           {displayMode === "date" && <div className="app-date-footer">
             <button type="button" onClick={() => { onChange(""); closeAndRestoreFocus(); }} disabled={!value}>Clear date</button>
-            <button type="button" onClick={() => { const current = todayAsDate(); if (isWithinBounds(current, min, max)) onChange(today); setVisibleMonth(startOfMonth(current)); setView("days"); closeAndRestoreFocus(); }} disabled={!isWithinBounds(todayAsDate(), min, max)}>Today</button>
+            {today && <button type="button" onClick={() => { const current = todayAsDate(today); if (isWithinBounds(current, min, max)) onChange(today); setVisibleMonth(startOfMonth(current)); setView("days"); closeAndRestoreFocus(); }} disabled={!isWithinBounds(todayAsDate(today), min, max)}>Today</button>}
           </div>}
         </div>
   ) : null;
@@ -374,7 +380,7 @@ export function DatePicker({ value, onChange, ariaLabel, max, min, disabled = fa
         disabled={disabled}
         onClick={() => open ? setOpen(false) : openCalendar()}
       >
-        <span className={selected ? "" : "app-date-placeholder"}>{selected ? selected.toLocaleDateString("en-IN", displayMode === "month" ? { month: "short", year: "numeric" } : { day: "2-digit", month: "short", year: "numeric" }) : placeholder}</span>
+        <span className={selected ? "" : "app-date-placeholder"}>{selected ? selected.toLocaleDateString("en-IN", displayMode === "month" ? { month: "short", year: "numeric", timeZone: "UTC" } : { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" }) : placeholder}</span>
         <CalendarDays size={16} aria-hidden="true" />
       </button>
       {open && !withinModal && calendarPopover}

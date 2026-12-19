@@ -53,6 +53,7 @@ test("appearance, visual theme style, accent palette and schedule persist indepe
     trigger.type = "button";
     trigger.textContent = "Native title tooltip test";
     trigger.setAttribute("title", "Project-styled native tooltip");
+    Object.assign(trigger.style, { position: "fixed", right: "24px", bottom: "24px", zIndex: "10000" });
     document.body.appendChild(trigger);
   });
   const nativeTitleTrigger = page.getByRole("button", { name: "Native title tooltip test" });
@@ -67,13 +68,13 @@ test("appearance, visual theme style, accent palette and schedule persist indepe
   await nativeTitleTrigger.evaluate(element => element.remove());
 
   await page.setViewportSize({ width: 844, height: 390 });
-  const collapsedNavItem = page.getByRole("button", { name: "Students", exact: true });
+  const collapsedNavItem = page.getByRole("button", { name: "Settings", exact: true });
   await expect(collapsedNavItem).toHaveAttribute("data-tooltip-placement", "right");
   await collapsedNavItem.hover();
-  await expect(globalTooltip).toHaveText("Students");
+  await expect(globalTooltip).toHaveText("Settings");
   const navTooltipPosition = await globalTooltip.evaluate(element => {
     const tooltipRect = element.getBoundingClientRect();
-    const triggerRect = document.querySelector<HTMLButtonElement>(".nav-item[data-tooltip='Students']")!.getBoundingClientRect();
+    const triggerRect = document.querySelector<HTMLButtonElement>(".nav-item[data-tooltip='Settings']")!.getBoundingClientRect();
     return tooltipRect.left >= triggerRect.right;
   });
   expect(navTooltipPosition, "Collapsed sidebar tooltip should appear to the right of its icon").toBe(true);

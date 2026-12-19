@@ -502,3 +502,37 @@ func TestLoginDoesNotDiscloseInactiveAccountOrSchool(t *testing.T) {
 		})
 	}
 }
+
+
+// TestRefreshRotationFailureStageDoesNotExposeUnderlyingError verifies that
+// refresh diagnostics return only an allow-listed stage, never DB error text.
+func TestRefreshRotationFailureStageDoesNotExposeUnderlyingError(t *testing.T) {
+	tests := []struct {
+		name string
+		err error
+		want string
+	}{
+		{
+			name: "known repository stage",
+			err: errors.New("load refresh-session family: sensitive database detail"),
+			want: "load refresh-session family",
+		},
+		{
+			name: "unknown error is redacted",
+			err: errors.New("password=secret SQLSTATE 42501"),
+			want: "unclassified",
+		},
+		{
+			name: "nil error",
+			err: nil,
+			want: "none",
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if got := refreshRotationFailureStage(test.err); got != test.want {
+				t.Fatalf("refreshRotationFailureStage() = %q, want %q", got, test.want)
+			}
+		})
+	}
+}

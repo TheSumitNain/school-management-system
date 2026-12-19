@@ -14,13 +14,14 @@ type Props = {
   ariaLabel: string;
   className?: string;
   invalid?: boolean;
+  required?: boolean;
   describedBy?: string;
   dropdownFooter?: ReactNode;
 };
 
 export function Select({
   value, options, onChange, placeholder = "Select an option", disabled = false,
-  ariaLabel, className = "", invalid = false, describedBy, dropdownFooter,
+  ariaLabel, className = "", invalid = false, required = false, describedBy, dropdownFooter,
 }: Props) {
   const generatedID = useId();
   const [open, setOpen] = useState(false);
@@ -173,6 +174,7 @@ export function Select({
         className="app-select-trigger"
         aria-label={ariaLabel}
         aria-invalid={invalid || undefined}
+        aria-required={required || undefined}
         aria-describedby={describedBy}
         aria-haspopup="listbox"
         aria-expanded={open}

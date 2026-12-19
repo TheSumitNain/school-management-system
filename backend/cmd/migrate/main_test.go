@@ -1,0 +1,195 @@
+package main
+
+import (
+	"crypto/rand"
+	"database/sql"
+	"encoding/hex"
+	"fmt"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"school-management-system/internal/config"
+
+	"github.com/golang-migrate/migrate/v4"
+)
+
+func migrationTestConfig() config.Config {
+	return config.Config{
+		AppEnv:     "test",
+		DBHost:     "127.0.0.1",
+		DBPort:     "5432",
+		DBUser:     "school_migrator",
+		DBName:     "school_runtime_lab",
+		DBPassword: "test-password",
+		DBSSLMode:  "disable",
+	}
+}
+
+func TestMigrationDatabaseURLWithoutOwnerRole(t *testing.T) {
+	cfg := migrationTestConfig()
+	dbURL, err := migrationDatabaseURL(cfg, "")
+	if err != nil {
+		t.Fatalf("migrationDatabaseURL() error = %v", err)
+	}
+	if got := dbURL.Query().Get("sslmode"); got != cfg.DBSSLMode {
+		t.Fatalf("sslmode = %q, want %q", got, cfg.DBSSLMode)
+	}
+	if got := dbURL.Query().Get("options"); got != "" {
+		t.Fatalf("options = %q, want empty when migration role is unset", got)
+	}
+	if got := dbURL.User.Username(); got != cfg.DBUser {
+		t.Fatalf("database user = %q, want %q", got, cfg.DBUser)
+	}
+}
+
+func TestMigrationDatabaseURLSetsOnlyMigrationStartupRole(t *testing.T) {
+	cfg := migrationTestConfig()
+	dbURL, err := migrationDatabaseURL(cfg, "school_owner")
+	if err != nil {
+		t.Fatalf("migrationDatabaseURL() error = %v", err)
+	}
+	if got, want := dbURL.Query().Get("options"), "-c role=school_owner"; got != want {
+		t.Fatalf("startup options = %q, want %q", got, want)
+	}
+	if got := dbURL.User.Username(); got != cfg.DBUser {
+		t.Fatalf("login user = %q, want migrator login %q", got, cfg.DBUser)
+	}
+}
+
+func TestMigrationDatabaseURLRejectsUnsafeRoleNames(t *testing.T) {
+	cfg := migrationTestConfig()
+	for _, role := range []string{
+		"School_Owner",
+		"owner role",
+		"owner;DROP SCHEMA public",
+		"owner' ",
+		strings.Repeat("a", 64),
+	} {
+		t.Run(role, func(t *testing.T) {
+			if _, err := migrationDatabaseURL(cfg, role); err == nil {
+				t.Fatalf("migrationDatabaseURL() accepted unsafe role %q", role)
+			}
+		})
+	}
+}
+
+func TestMigrationStartupRoleEndToEnd(t *testing.T) {
+	if os.Getenv("RUN_MIGRATION_ROLE_INTEGRATION_TESTS") != "1" {
+		t.Skip("set RUN_MIGRATION_ROLE_INTEGRATION_TESTS=1 for an isolated PostgreSQL role test")
+	}
+
+	cfg := config.Load()
+	role := os.Getenv("DB_MIGRATION_ROLE")
+	if role == "" {
+		t.Fatal("DB_MIGRATION_ROLE is required for the migration-role integration test")
+	}
+	dbURL, err := migrationDatabaseURL(cfg, role)
+	if err != nil {
+		t.Fatalf("build migration database URL: %v", err)
+	}
+
+	random := make([]byte, 6)
+	if _, err := rand.Read(random); err != nil {
+		t.Fatalf("generate isolated probe identifier: %v", err)
+	}
+	suffix := hex.EncodeToString(random)
+	probeSchema := "migration_role_probe_" + suffix
+	migrationsTable := "migration_role_versions_" + suffix
+
+	migrationsDir := t.TempDir()
+	schemaMigration := filepath.Join(migrationsDir, "000001_create_role_probe_schema.up.sql")
+	if err := os.WriteFile(schemaMigration, []byte(fmt.Sprintf("CREATE SCHEMA %s;\n", probeSchema)), 0600); err != nil {
+		t.Fatalf("write probe schema migration: %v", err)
+	}
+	tableMigration := filepath.Join(migrationsDir, "000002_create_role_probe_table.up.sql")
+	if err := os.WriteFile(
+		tableMigration,
+		[]byte(fmt.Sprintf("CREATE TABLE %s.ownership_probe (id integer PRIMARY KEY);\n", probeSchema)),
+		0600,
+	); err != nil {
+		t.Fatalf("write probe table migration: %v", err)
+	}
+
+	migrationURL := *dbURL
+	query := migrationURL.Query()
+	query.Set("x-migrations-table", migrationsTable)
+	migrationURL.RawQuery = query.Encode()
+
+	sourceURL := "file:" + filepath.ToSlash(migrationsDir)
+	m, err := migrate.New(sourceURL, migrationURL.String())
+	if err != nil {
+		t.Fatalf("initialize golang-migrate with startup role: %v", err)
+	}
+	upErr := m.Up()
+	sourceErr, databaseErr := m.Close()
+	if upErr != nil {
+		t.Fatalf("run probe migration as owner role: %v", upErr)
+	}
+	if sourceErr != nil {
+		t.Errorf("close migration source: %v", sourceErr)
+	}
+	if databaseErr != nil {
+		t.Errorf("close migration database: %v", databaseErr)
+	}
+
+	verificationURL := migrationURL
+	verificationQuery := verificationURL.Query()
+	verificationQuery.Del("x-migrations-table")
+	verificationURL.RawQuery = verificationQuery.Encode()
+
+	db, err := sql.Open("postgres", verificationURL.String())
+	if err != nil {
+		t.Fatalf("open verification connection: %v", err)
+	}
+	defer db.Close()
+	defer func() {
+		_, _ = db.Exec("DROP SCHEMA IF EXISTS " + probeSchema + " CASCADE")
+		_, _ = db.Exec("DROP TABLE IF EXISTS public." + migrationsTable)
+	}()
+
+	var currentUser, sessionUser string
+	if err := db.QueryRow("SELECT current_user, session_user").Scan(&currentUser, &sessionUser); err != nil {
+		t.Fatalf("read PostgreSQL session identity: %v", err)
+	}
+	if currentUser != role {
+		t.Errorf("current_user = %q, want migration owner role %q", currentUser, role)
+	}
+	if sessionUser != cfg.DBUser {
+		t.Errorf("session_user = %q, want authenticated migrator %q", sessionUser, cfg.DBUser)
+	}
+
+	assertObjectOwner := func(schemaName, objectName string) {
+		t.Helper()
+		var owner string
+		err := db.QueryRow(
+			`SELECT pg_catalog.pg_get_userbyid(c.relowner)
+			 FROM pg_catalog.pg_class c
+			 JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+			 WHERE n.nspname = $1 AND c.relname = $2`,
+			schemaName,
+			objectName,
+		).Scan(&owner)
+		if err != nil {
+			t.Errorf("read owner of %s.%s: %v", schemaName, objectName, err)
+			return
+		}
+		if owner != role {
+			t.Errorf("owner of %s.%s = %q, want %q", schemaName, objectName, owner, role)
+		}
+	}
+
+	assertObjectOwner(probeSchema, "ownership_probe")
+	assertObjectOwner("public", migrationsTable)
+
+	var parsed *url.URL
+	parsed, err = url.Parse(migrationURL.String())
+	if err != nil {
+		t.Fatalf("parse migration URL for assertion: %v", err)
+	}
+	if got := parsed.Query().Get("options"); got != "-c role="+role {
+		t.Errorf("migration startup options = %q, want owner role", got)
+	}
+}

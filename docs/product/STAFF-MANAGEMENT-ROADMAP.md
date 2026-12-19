@@ -430,7 +430,7 @@ Open from Overview → Add Staff or Staff Directory → Add Staff. Use the share
 |---|---|---|
 | Designation | Required | Select from school designation master; controlled setup if catalogue is absent |
 | Department | Optional initially | Select from school department master; avoid duplicate free text |
-| Joining Date | Optional | Shared IST-aware DatePicker; store date-only value |
+| Joining Date | Optional | Shared school-timezone-aware DatePicker; store date-only value |
 | Employment Type | Optional initially | Permanent, Contract, Part-time, Temporary, Internship, Visiting Faculty; keep machine values separate from labels |
 | Employment Status | Required | Active / Inactive; default Active for new employee |
 | Reporting Manager | Optional | Active staff in same school; prevent self-reference/cycles |
@@ -590,7 +590,7 @@ Daily register is primary; avoid an individual modal for every employee.
 
 | Field | Required? | Rules |
 |---|---|---|
-| Attendance Date | Required | Shared IST-aware date-only picker |
+| Attendance Date | Required | Shared school-timezone-aware date-only picker |
 | Department | Optional | Filter |
 | Staff Type | Optional | Filter |
 | Staff Search | Optional | Filter |
@@ -854,7 +854,7 @@ Non-negotiable acceptance:
 - Visible labels and Required/Optional indicators; helper text for non-obvious formats.
 - Validate all applicable fields on submit; show each error directly below its field and associate it with the input. Map structured server errors to fields.
 - Preserve non-secret values after recoverable failures; do not overwrite unsaved drafts during background refetch.
-- Use shared DatePicker for editable dates and shared Select for app-owned select menus. Use IST-aware date-only values in Asia/Kolkata.
+- Use shared DatePicker for editable dates and shared Select for app-owned select menus. Use school-local date-only values from the authenticated school timezone; do not fall back to IST when the school timezone is unresolved.
 - Use shared modal/dialog patterns for focused forms and destructive/security-sensitive confirmations; no page-specific modal implementations.
 - Global success toast plus actionable inline validation/error feedback. Prevent duplicate submissions.
 - Explicit impact preview and confirmation before deactivation, assignment removal, employment termination or other consequential operations.
@@ -2050,3 +2050,21 @@ Permanent Class In-charge effective dates are now implemented in source on `work
 - PostgreSQL integration assertions for adjacent successor periods, inclusive overlap and out-of-year rejection.
 
 **Not yet verified:** local V89 migration application, backend tests/vet, frontend typecheck/build and focused Playwright. Batch 2 remains in progress until these pass. Timetable integration and Acting Class In-charge remain later phases.
+
+
+## 2026-12-06 — Academic Assignments permanent lifecycle implemented; acceptance pending
+
+- Implemented the permanent Academic Assignments lifecycle on `feature/academic-assignment-lifecycle`: Subject Teacher and Class In-charge effective dates, inclusive overlap protection, effective-date authorization, history retention, dependency preview, transactional end operations, explicit atomic timetable replacement/removal, and one-step atomic permanent Class In-charge replacement.
+- Latest backend CI [47619722367](https://github.com/TheSumitNain/school-management-system/actions/runs/47619722367) passed migrations, full Go/PostgreSQL integration tests and `go vet`.
+- Frontend production build passed in CI. Full Playwright suite reported 197 passed, 11 failed and 1 flaky; all Academic Assignment-related scenarios passed, including the legacy Staff Management assignment workflow and dedicated end/replacement flows. Failures are in other Staff/Leave/Attendance/Settings/report/responsive scenarios and remain visible as broader-suite failures.
+- PR #8 remains Draft. User can begin authenticated manual testing from the feature branch; local Windows validation and manual acceptance are still required before marking the tab complete or merging.
+- Acting/temporary Class In-charge remains deferred Phase 4. Do not apply migrations to the persistent `school_management` database during validation.
+
+
+## 2026-12-06 — Academic Assignments latest local verification checkpoint
+
+- Supersedes the earlier “Not yet verified” / “acceptance pending” wording above for the implementation and automated validation listed here; those entries remain as chronological history.
+- User-run Windows checks passed on the latest feature branch: backend full PostgreSQL integration suite, `go vet`, frontend typecheck/design-token check, production build, and dedicated Academic Assignments Playwright (**6/6**).
+- The End Assignment empty dependency-preview UI was corrected and covered by Playwright. User manually confirmed the empty-state message in the actual app and cancelled without changing the assignment.
+- Qualification mismatch advisory was manually verified for both mismatch and missing-specialization cases.
+- Remaining authenticated acceptance: inspect a Subject Teacher assignment that actually has linked weekly timetable entries, verify the dependency preview and resolution choices without committing a timetable change, and finish read-only/no-manage access-scope review. PR #8 remains Draft; no merge approval has been given.

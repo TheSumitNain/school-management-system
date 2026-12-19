@@ -80,6 +80,14 @@ The `GET /school/timetable/current-year` endpoint returns the active current aca
 - Weekly timetable entries require an assignment effective today with no Effective To because weekly entries have no calendar occurrence date.
 - Substitute-teacher coverage requires a matching Subject Teacher assignment effective on the requested `cover_date`.
 
+### Subject Teacher assignment dependency preview
+
+- `GET /school/teacher-assignments/:assignmentID/dependencies` requires `teacher_assignments.manage` and returns the selected active assignment plus all linked weekly timetable entries in one school-scoped read.
+- The response includes day, period, section, subject and room details so the admin can review the complete impact without issuing one request per period.
+- The preview is read-only and creates no audit event. It does not distinguish past from future lesson occurrences because weekly timetable entries do not store calendar dates.
+- The preview endpoint does not itself end or modify an assignment or timetable entry. Final end/replacement mutation must revalidate dependencies and conflicts transactionally.
+
+
 ## Permanent Class In-charge assignment dates
 
 `POST /school/class-incharge-assignments` requires:
@@ -94,3 +102,28 @@ Both effective dates are inclusive and must fall within the selected Academic Ye
 A section cannot have overlapping unrevoked permanent Class In-charge date ranges. A successor may begin the calendar day after the previous Effective To. An overlap returns HTTP 409 with a `section_id` field error. Revocation remains one-way and preserves the assignment row and audit history.
 
 `GET /school/class-incharge-assignments` returns effective date fields for both current and historical records. Effective dates also govern the teacher's current student roster and attendance access using the school's Asia/Kolkata date. V89 migration must be applied before deploying this API/UI version.
+
+
+### Ending permanent academic assignments
+
+- POST /school/teacher-assignments/:assignmentID/end requires teacher_assignments.manage and accepts an inclusive effective_to date in YYYY-MM-DD format.
+- POST /school/class-incharge-assignments/:assignmentID/end requires class_incharge_assignments.manage and accepts the same date format.
+- Both operations update only an active assignment whose Effective To is still open-ended. The assignment identity and Effective From are immutable; the date cannot be cleared or changed after it is set.
+- The date must be within the assignment's Academic Year and cannot precede Effective From. Existing database triggers enforce the range and overlap rules.
+- The update and audit event are committed in one transaction. A repeated or stale request does not silently overwrite an existing end date.
+- POST /school/teacher-assignments/:assignmentID/end also accepts an optional `resolutions` array. When weekly timetable dependencies exist, every live entry must appear exactly once with either `replacement_assignment_id` (a different, currently effective, open-ended Subject Teacher assignment for the same school/year/section/subject) or `remove: true`.
+- Resolving linked entries requires both `teacher_assignments.manage` and `timetable.manage`; ending an assignment with no linked entries requires only `teacher_assignments.manage`.
+- When linked weekly entries exist, Effective To must equal today's Asia/Kolkata date. The weekly template has no occurrence dates, so a past/future end cannot be applied safely to its current recurring schedule; date-aware future timetable scheduling remains a later phase.
+- A replacement must be a different active Teaching teacher's assignment that is effective today and has no Effective To.
+- The repository locks the assignment and live timetable rows, compares the submitted resolution set with the current dependency set, revalidates replacement teacher eligibility and assignment scope, and then updates/deletes each explicitly selected weekly entry. Every timetable mutation has an audit event. The assignment Effective To and its audit event are written in the same transaction.
+- Any stale/partial resolution, permission failure, replacement validation failure or timetable slot conflict rolls back the complete operation. Weekly timetable entries have no occurrence dates, so this changes the recurring weekly template; it does not claim to identify historical lesson occurrences.
+- Backend integration coverage exercises explicit replacement, explicit removal, incomplete-resolution rejection and transactional rollback. User-run local backend PostgreSQL integration tests and `go vet` passed; frontend/browser validation is tracked in the Academic Assignments specification and project status. PR #8 remains Draft pending the remaining authenticated manual acceptance.
+
+
+### Permanent Class In-charge replacement
+
+- `POST /school/class-incharge-assignments/:assignmentID/replace` accepts `teacher_principal_id` and `effective_from`.
+- The endpoint requires `class_incharge_assignments.manage`. The successor must be a different active Teaching staff member with the system Teacher role in the same school.
+- The successor start must be later than the previous assignment's Effective From and within the same Academic Year. The previous assignment is ended on the calendar day immediately before the successor starts.
+- The previous end date, successor assignment and both audit events are written in one transaction. A validation, overlap or audit failure rolls back both records.
+- Assignment history is retained; the operation does not revoke or delete the previous record.
