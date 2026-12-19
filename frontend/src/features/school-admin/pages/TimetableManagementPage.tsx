@@ -1205,7 +1205,7 @@ export function TimetableManagementPage({ permissions }: Props) {
                             </>}
                             <td><div className="timetable-version-period-table-actions">
                               {isEditing ? <>
-                                <button type="button" className="timetable-primary" onClick={() => void saveVersionPeriod(period)} disabled={!draftChanged || configurationSaving || draftStatus !== "draft"}>Save</button>
+                                <button type="button" className="timetable-secondary" onClick={() => void saveVersionPeriod(period)} disabled={!draftChanged || configurationSaving || draftStatus !== "draft"}>Save</button>
                                 <button type="button" className="timetable-secondary" onClick={cancelVersionPeriodEdit} disabled={configurationSaving}>Cancel</button>
                               </> : <>
                                 <button type="button" className="timetable-secondary timetable-version-period-edit" aria-label={`Edit ${period.name}`} title="Edit period" onClick={() => beginVersionPeriodEdit(period)} disabled={configurationSaving || draftStatus !== "draft" || editingVersionPeriodID !== null}><Pencil size={14} aria-hidden="true"/></button>
