@@ -719,3 +719,5 @@ The proposal defines:
 - Each row has its own Edit action. Only the selected row opens inline fields with Save and Cancel; other rows stay read-only. Up/Down reorder controls remain available on read-only rows and are temporarily disabled while a row is being edited.
 - Save is disabled until one of that period's values actually changes. The save handler also compares the draft to the persisted values and exits without an API request if there is no difference.
 - No API contract, timetable data model, database, migration, publication rule or permission changed. Source-level review completed; browser visual/interaction acceptance and focused frontend validation remain pending.
+
+- Follow-up: period-row edit mode keeps the Break checkbox and its caption side-by-side on one horizontal line, vertically centered, rather than stacking the caption below the checkbox.
