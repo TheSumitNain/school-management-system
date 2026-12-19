@@ -639,3 +639,58 @@
     width:100%;
   }
 }
+
+
+/* Version modal controls: keep native number/time widgets on the active app theme.
+   The native time picker uses the input's inherited color-scheme (root data-theme). */
+.app-modal.timetable-modal .timetable-version-period-new input[type="number"],
+.app-modal.timetable-modal .timetable-version-period-new input[type="time"],
+.app-modal.timetable-modal .timetable-version-period-table input[type="number"],
+.app-modal.timetable-modal .timetable-version-period-table input[type="time"]{
+  color-scheme:inherit;
+  background-color:var(--color-input-bg);
+  color:var(--color-text);
+}
+.app-modal.timetable-modal .timetable-version-period-new input[type="number"]::-webkit-inner-spin-button,
+.app-modal.timetable-modal .timetable-version-period-table input[type="number"]::-webkit-inner-spin-button{
+  -webkit-appearance:inner-spin-button;
+  appearance:auto;
+  background:transparent!important;
+  background-color:transparent!important;
+  box-shadow:none!important;
+  filter:none!important;
+  opacity:.78;
+}
+.app-modal.timetable-modal .timetable-version-period-new input[type="number"]::-webkit-inner-spin-button:hover,
+.app-modal.timetable-modal .timetable-version-period-table input[type="number"]::-webkit-inner-spin-button:hover{
+  opacity:1;
+}
+.app-modal.timetable-modal .timetable-version-period-new>.timetable-primary{
+  min-width:116px;
+  padding-inline:var(--space-2);
+}
+.app-modal.timetable-modal .timetable-version-period-table-actions>button.timetable-secondary{
+  min-height:30px;
+  min-width:54px;
+  padding:0 var(--space-2);
+  border-radius:var(--radius-sm);
+  background:var(--color-surface);
+  color:var(--color-text);
+  font:var(--font-weight-semibold) var(--font-size-xs)/var(--form-control-line-height) var(--font-family);
+  transition:background var(--motion-normal),border-color var(--motion-normal),color var(--motion-normal);
+}
+.app-modal.timetable-modal .timetable-version-period-table-actions>button.timetable-secondary:hover:not(:disabled){
+  border-color:var(--color-brand);
+  background:var(--color-brand-soft);
+  color:var(--color-brand);
+}
+.app-modal.timetable-modal .timetable-version-period-table-actions>button.timetable-secondary:focus-visible{
+  outline:var(--border-width-strong) solid var(--color-focus);
+  outline-offset:2px;
+}
+.app-modal.timetable-modal .timetable-version-period-table-actions>button.timetable-secondary:disabled{
+  background:var(--color-disabled-soft);
+  border-color:var(--color-border);
+  color:var(--color-disabled);
+  opacity:1;
+}
