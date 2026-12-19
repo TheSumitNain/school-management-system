@@ -245,3 +245,9 @@
 .timetable-slot-review-lists>div{min-width:0}
 .timetable-slot-review-lists>div>b{display:block;margin-bottom:var(--space-1);color:var(--color-text);font-size:var(--font-size-xs);font-weight:var(--font-weight-semibold)}
 .timetable-slot-review-result .timetable-modal-value,.timetable-slot-review-lists .timetable-modal-value{color:var(--color-brand);font-weight:var(--font-weight-semibold)}
+
+
+/* Published operational cards are read-only, so use the space reserved for edit actions as content width. */
+.timetable-operational-slot>div:last-child{display:grid;gap:var(--space-1);min-width:0}
+.timetable-operational-slot .timetable-entry{padding-right:var(--space-2);min-width:0}
+.timetable-operational-slot .timetable-entry b,.timetable-operational-slot .timetable-entry span,.timetable-operational-slot .timetable-entry small{overflow-wrap:anywhere}
