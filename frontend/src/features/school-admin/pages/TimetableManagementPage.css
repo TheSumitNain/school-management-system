@@ -274,6 +274,7 @@
 .timetable-timing-set-card>.timetable-version-periods{grid-column:1/-1;min-width:0}
 .timetable-timing-set-card>.timetable-version-periods>div{min-width:0}
 .timetable-timing-set-card>.timetable-version-periods .timetable-version-period-row,.timetable-timing-set-card>.timetable-version-periods .timetable-version-period-new{min-width:0}
+.app-modal.timetable-modal .timetable-slot-review-result.timetable-version-weekday-row{border:0;box-shadow:none}
 .timetable-version-weekday-row{display:grid!important;grid-template-columns:minmax(104px,.7fr) minmax(150px,1fr) minmax(150px,1fr);align-items:center!important;justify-content:stretch!important;gap:var(--space-2)!important;min-width:0}
 .timetable-version-weekday-row strong{min-width:0}
 .timetable-version-weekday-row .app-select{width:100%;min-width:0}
