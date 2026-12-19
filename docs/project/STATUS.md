@@ -10826,3 +10826,11 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **FIXED IN SOURCE:** Removed the previous downward translate from the timing-set Save action. It now aligns to the bottom edge of the name/order controls at the standard control height and uses the timetable primary-action treatment, with consistent spacing and shadow.
 - **SCOPE:** Timetable version timing-set card only; no behavior, API, database, or migration changes.
 - **VALIDATION:** CSS/JSX source change only. Automated tests/build and browser visual confirmation remain pending after pulling the branch.
+
+
+## CURRENT STATUS — Timetable version modal visual hierarchy (2026-12-19)
+
+- **DONE (source):** Added distinct semantic visual treatments to the existing-version list, selected-version configuration, readiness state, publication preview, timing-set cards, add-period area and allocation panel. Uses existing theme tokens for info/success/danger/brand borders and soft surfaces, with restrained left accents, section separators and subtle shadows. Publication preview status now has explicit ready/blocked/pending styling.
+- **CONTENT / BEHAVIOR:** No workflow, validation, publishing, data, or API behavior changed. Existing content remains visible; no information was hidden or converted into collapsible sections.
+- **SCOPE:** Timetable Versions modal only. No weekly grid, staff-substitution, backend, SQL, migration, role/ACL or database changes.
+- **VALIDATION:** JSX/CSS source inspection only; automated build/browser tests and live visual confirmation remain pending after pulling the branch.
