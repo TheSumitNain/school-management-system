@@ -873,9 +873,9 @@ export function TimetableManagementPage({ permissions }: Props) {
         {canManage && canReadSections && <label>Class / section
           <Select ariaLabel="Class / section" value={String(sectionID || "")} placeholder="All sections" onChange={value => setSectionID(Number(value))} options={[{ value: "0", label: "All sections" }, ...sections.map(section => ({ value: String(section.id), label: `${section.class_name} · Section ${section.name}` }))]} />
         </label>}
-        {operationalWeek?.week_start && <div className="timetable-week-navigation" aria-label="Timetable week">
+        {operationalWeek?.week_start && <div className="timetable-week-navigation" role="group" aria-label="Timetable week">
           <button type="button" onClick={() => shiftOperationalWeek(-1)} disabled={timetableLoading} aria-label="Previous week">‹</button>
-          <span>Week of {new Date(operationalWeek.week_start + "T00:00:00Z").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}</span>
+          <span aria-live="polite" aria-atomic="true">Week of {new Date(operationalWeek.week_start + "T00:00:00Z").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}</span>
           <button type="button" onClick={() => shiftOperationalWeek(1)} disabled={timetableLoading} aria-label="Next week">›</button>
         </div>}
         <button type="button" className="timetable-refresh" onClick={() => void loadSchedule(yearID)} disabled={timetableLoading}><RefreshCw size={16}/> Refresh</button>
