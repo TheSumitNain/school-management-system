@@ -16,6 +16,14 @@ import "./TimetableManagementPage.css";
 type Props = { permissions: string[] };
 type Dialog = "period" | "entry" | null;
 const weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+const formatTimeWithMeridiem = (value: string) => {
+  const match = /^(\\d{2}):(\\d{2})$/.exec(value);
+  if (!match) return value;
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  const hour12 = hours % 12 || 12;
+  return `${String(hour12).padStart(2, "0")}:${String(minutes).padStart(2, "0")} ${hours >= 12 ? "PM" : "AM"}`;
+};
 const errorText = (error: unknown) => error instanceof Error ? error.message : "The timetable request could not be completed.";
 
 
@@ -1201,7 +1209,7 @@ export function TimetableManagementPage({ permissions }: Props) {
                               <td><VersionTimePicker ariaLabel={`Period ${period.name} ends`} value={editDraft.ends_at} disabled={configurationSaving || draftStatus !== "draft"} onChange={value => setVersionPeriodEditDraft(current => current ? { ...current, ends_at: value } : current)}/></td>
                               <td><label className="timetable-checkbox"><input type="checkbox" checked={editDraft.is_break} disabled={configurationSaving || draftStatus !== "draft"} onChange={event => setVersionPeriodEditDraft(current => current ? { ...current, is_break: event.target.checked } : current)}/>Break</label></td>
                               </> : <>
-                              <td className="timetable-period-number-cell">{period.period_number}</td><td>{period.name}</td><td>{period.starts_at}</td><td>{period.ends_at}</td>
+                              <td className="timetable-period-number-cell">{period.period_number}</td><td>{period.name}</td><td>{formatTimeWithMeridiem(period.starts_at)}</td><td>{formatTimeWithMeridiem(period.ends_at)}</td>
                             </>}
                             <td><div className="timetable-version-period-table-actions">
                               {isEditing ? <>
