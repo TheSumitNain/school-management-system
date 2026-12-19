@@ -142,6 +142,36 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await expect(versionNameField.getByRole("alert")).toHaveText("Enter a version name between 1 and 120 characters.");
   await versionName.fill("Regular");
   await expect(versionName).not.toHaveAttribute("aria-invalid", "true");
+
+  const priority = dialog.getByLabel("Priority");
+  await priority.fill("1001");
+  await dialog.getByRole("button", { name: "Create draft version" }).click();
+  await expect(priority).toHaveAttribute("aria-invalid", "true");
+  await expect(priority).toHaveAttribute("aria-describedby", "timetable-version-priority-error");
+  await expect(dialog.locator("#timetable-version-priority-error")).toHaveText("Priority must be a whole number between -1000 and 1000.");
+  await priority.fill("0");
+  await expect(priority).not.toHaveAttribute("aria-invalid", "true");
+
+  await dialog.getByRole("button", { name: "Version scope" }).click();
+  await page.getByRole("option", { name: "Complete section override" }).click();
+  await dialog.getByRole("button", { name: "Create draft version" }).click();
+  const sectionSelect = dialog.getByRole("button", { name: "Version section" });
+  await expect(sectionSelect).toHaveAttribute("aria-invalid", "true");
+  await expect(dialog.locator("#timetable-version-section-error")).toHaveText("Choose the section for this complete timetable override.");
+  await dialog.getByRole("button", { name: "Version scope" }).click();
+  await page.getByRole("option", { name: "School-wide default" }).click();
+
+  await dialog.getByRole("button", { name: "Version weekday scope" }).click();
+  await page.getByRole("option", { name: "Selected weekdays only" }).click();
+  await dialog.getByRole("button", { name: "Create draft version" }).click();
+  const weekdayFieldset = dialog.locator(".timetable-version-weekdays");
+  await expect(weekdayFieldset).toHaveAttribute("aria-invalid", "true");
+  await expect(dialog.locator("#timetable-version-weekdays-error")).toHaveText("Choose at least one, but not all seven, weekdays for a selected-weekday version.");
+  await weekdayFieldset.getByLabel("Sunday").uncheck();
+  await expect(weekdayFieldset).not.toHaveAttribute("aria-invalid", "true");
+  await dialog.getByRole("button", { name: "Version weekday scope" }).click();
+  await page.getByRole("option", { name: "All seven days" }).click();
+
   await dialog.getByRole("button", { name: "Create draft version" }).click();
 
   await expect(dialog).toContainText("Regular · Rev 1");
