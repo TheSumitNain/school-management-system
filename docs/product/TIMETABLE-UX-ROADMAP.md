@@ -611,3 +611,8 @@ The proposal defines:
 
 - Removed the fixed-height nested scroll area from version-impact, readiness and publication-detail lists. Long blocker/conflict details now wrap and remain in the modal's single content scroll region.
 - This avoids nested scroll traps while preserving the shared modal's sticky header and content scrolling. No publication behavior, data, API, database, migration or tests changed; source-level CSS check completed and narrow-screen visual acceptance remains pending.
+
+### Timetable allocations — explain history-locked removal (2026-12-19)
+
+- When an allocation has dated substitution history, the allocation summary now states why removal is locked; the disabled Remove control also exposes a descriptive accessible name and hover title.
+- This makes the existing safety restriction understandable without changing its condition or removal behavior. No timetable data, API, database, migration or tests changed; source-level markup/style checks completed and browser visual acceptance remains pending.
