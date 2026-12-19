@@ -221,3 +221,11 @@
 .timetable-add-choice-list{display:grid;grid-template-columns:1fr;gap:var(--space-2)}
 .timetable-add-choice-list button{width:100%;min-height:var(--control-height-md);justify-content:flex-start}
 .timetable-add-choice-help{margin:0;color:var(--color-text-muted);font-size:var(--form-helper-font-size);line-height:var(--line-height-normal)}
+
+
+/* Keep dynamic timetable details inline in dialogs; distinguish values without stacking each field. */
+.timetable-modal-summary{display:block;margin:0;color:var(--color-text-muted);font-size:var(--font-size-2sm);line-height:var(--line-height-normal);overflow-wrap:anywhere}
+.timetable-modal-summary b{color:var(--color-text);font-weight:var(--font-weight-semibold)}
+.timetable-modal-value{display:inline;color:var(--color-brand);font-weight:var(--font-weight-semibold)}
+.timetable-period-impact li>.timetable-modal-summary{min-width:0}
+.timetable-version-entry-list li>div:first-child{display:block;min-width:0}
