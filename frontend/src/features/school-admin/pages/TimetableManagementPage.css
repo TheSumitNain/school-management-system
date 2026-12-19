@@ -485,3 +485,110 @@
 .app-modal.timetable-modal .timetable-version-period-table .timetable-period-break-cell input[type=checkbox]:checked::before{transform:rotate(-45deg) scale(1)}
 .app-modal.timetable-modal .timetable-version-period-table .timetable-period-break-cell input[type=checkbox]:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}
 .app-modal.timetable-modal .timetable-version-period-table .timetable-period-break-cell input[type=checkbox]:disabled{cursor:not-allowed;opacity:.55}
+
+
+/* Version modal: keep Add period form visually distinct and aligned to shared form tokens.
+   Deliberately scoped to the Add period card; saved period list/edit rows are untouched. */
+.app-modal.timetable-modal .timetable-version-period-new{
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  align-items:end;
+  gap:var(--space-3);
+  margin-top:var(--space-1);
+  padding:var(--space-4);
+  border-color:var(--color-border);
+  border-radius:var(--radius-md);
+  background:var(--color-surface-muted);
+}
+.app-modal.timetable-modal .timetable-version-period-new>b{
+  grid-column:1/-1;
+  margin:0 0 var(--space-1);
+  color:var(--color-text);
+  font-size:var(--font-size-sm);
+  font-weight:var(--font-weight-bold);
+  line-height:var(--line-height-normal);
+}
+.app-modal.timetable-modal .timetable-version-period-new>label{
+  display:flex;
+  flex-direction:column;
+  align-self:stretch;
+  gap:var(--form-label-control-gap);
+  min-width:0;
+  margin:0;
+  color:var(--color-text);
+  font-family:var(--font-family);
+  font-size:var(--form-label-font-size);
+  font-weight:var(--form-label-font-weight);
+  line-height:var(--form-label-line-height);
+}
+.app-modal.timetable-modal .timetable-version-period-new>label:nth-of-type(1),
+.app-modal.timetable-modal .timetable-version-period-new>label:nth-of-type(2){grid-row:2}
+.app-modal.timetable-modal .timetable-version-period-new>label:nth-of-type(3),
+.app-modal.timetable-modal .timetable-version-period-new>label:nth-of-type(4){grid-row:3}
+.app-modal.timetable-modal .timetable-version-period-new>label:not(.timetable-checkbox) input{
+  width:100%;
+  min-width:0;
+  min-height:var(--control-height-md);
+  box-sizing:border-box;
+  padding:0 var(--space-3);
+  border:var(--border-width-thin) solid var(--color-border);
+  border-radius:var(--radius-md);
+  background:var(--color-input-bg);
+  color:var(--color-text);
+  font:var(--font-weight-regular) var(--form-control-font-size)/var(--form-control-line-height) var(--font-family);
+}
+.app-modal.timetable-modal .timetable-version-period-new>label:not(.timetable-checkbox) input:focus-visible{
+  outline:var(--border-width-strong) solid var(--color-focus);
+  outline-offset:1px;
+  border-color:var(--color-brand);
+}
+.app-modal.timetable-modal .timetable-version-period-new>.timetable-checkbox{
+  grid-column:1;
+  grid-row:4;
+  justify-self:start;
+  align-self:center;
+  flex-direction:row;
+  align-items:center;
+  gap:var(--space-2);
+  min-height:var(--control-height-md);
+  margin:0;
+  color:var(--color-text);
+  font-size:var(--form-label-font-size);
+  font-weight:var(--form-label-font-weight);
+}
+.app-modal.timetable-modal .timetable-version-period-new>.timetable-checkbox input{
+  flex:0 0 auto;
+  width:var(--checkbox-size);
+  height:var(--checkbox-size);
+  margin:0;
+  accent-color:var(--color-brand);
+}
+.app-modal.timetable-modal .timetable-version-period-new>.timetable-primary{
+  grid-column:2;
+  grid-row:4;
+  justify-self:end;
+  align-self:center;
+  min-width:132px;
+  min-height:var(--control-height-md);
+  margin:0;
+  padding:0 var(--space-3);
+  font-size:var(--font-size-sm);
+}
+@media(max-width:560px){
+  .app-modal.timetable-modal .timetable-version-period-new{
+    grid-template-columns:minmax(0,1fr);
+    gap:var(--space-3);
+    padding:var(--space-3);
+  }
+  .app-modal.timetable-modal .timetable-version-period-new>b{grid-column:1;grid-row:1}
+  .app-modal.timetable-modal .timetable-version-period-new>label:nth-of-type(1){grid-column:1;grid-row:2}
+  .app-modal.timetable-modal .timetable-version-period-new>label:nth-of-type(2){grid-column:1;grid-row:3}
+  .app-modal.timetable-modal .timetable-version-period-new>label:nth-of-type(3){grid-column:1;grid-row:4}
+  .app-modal.timetable-modal .timetable-version-period-new>label:nth-of-type(4){grid-column:1;grid-row:5}
+  .app-modal.timetable-modal .timetable-version-period-new>.timetable-checkbox{grid-column:1;grid-row:6}
+  .app-modal.timetable-modal .timetable-version-period-new>.timetable-primary{
+    grid-column:1;
+    grid-row:7;
+    justify-self:stretch;
+    width:100%;
+  }
+}
