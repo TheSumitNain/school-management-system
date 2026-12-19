@@ -272,3 +272,5 @@
 .timetable-version-entry-list li>div:first-child{flex:1 1 0;min-width:0}
 .timetable-version-entry-list .timetable-modal-summary{overflow-wrap:anywhere}
 @media(max-width:560px){.timetable-version-entry-list li{width:100%;box-sizing:border-box}.timetable-version-entry-actions{width:100%}.timetable-version-entry-actions button{flex:1 1 auto}}
+
+.timetable-entry-lock-note{color:var(--color-text-muted);font-size:var(--font-size-xs);font-weight:var(--font-weight-medium)}
