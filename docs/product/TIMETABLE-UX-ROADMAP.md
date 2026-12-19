@@ -601,3 +601,8 @@ The proposal defines:
 
 - Added a polite, atomic live announcement to the publication-preview readiness label so the transition between preview-required, blocked and ready states is exposed to assistive technology.
 - Conflict and blocker details remain in their existing alert regions. No publication rules, actions, data, API, database, migration or tests changed; source-level markup check completed and screen-reader acceptance remains pending.
+
+### Timetable filters — semantic responsive hook (2026-12-19)
+
+- Replaced the tablet breakpoint's positional second-label selector with a dedicated day-filter class. The day selector still yields to the compact weekday navigation at tablet/phone widths, but unrelated future filter insertions can no longer hide the wrong control.
+- No filter state, layout outside the existing breakpoint, timetable behavior, data, API, database, migration or tests changed. Source review confirms the semantic hook and responsive rule; browser visual acceptance remains pending.
