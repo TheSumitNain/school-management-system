@@ -711,3 +711,11 @@ The proposal defines:
 - Replaced the publication Effective from native date input with the shared DatePicker component, including the modal-aware calendar popover and the standard formatted date display.
 - All timetable time inputs now open the browser's native time picker when clicked. Existing keyboard input and native accessibility behavior are retained.
 - CSS/interaction changes only; no timetable rules, API, data, database, migration or tests changed. Source-level verification completed; browser visual and picker interaction acceptance remains pending.
+
+
+### Timetable version periods — compact table and change-aware editing (2026-12-19)
+
+- Replaced the stack of expanded period forms with a compact table: one row per saved period, showing number, name, start/end time and whether it is a break or teaching period. The list remains compact as the timing set grows; narrow screens can scroll the table horizontally inside its own wrapper.
+- Each row has its own Edit action. Only the selected row opens inline fields with Save and Cancel; other rows stay read-only. Up/Down reorder controls remain available on read-only rows and are temporarily disabled while a row is being edited.
+- Save is disabled until one of that period's values actually changes. The save handler also compares the draft to the persisted values and exits without an API request if there is no difference.
+- No API contract, timetable data model, database, migration, publication rule or permission changed. Source-level review completed; browser visual/interaction acceptance and focused frontend validation remain pending.
