@@ -266,3 +266,9 @@
 .timetable-version-weekday-row>span{grid-column:2/-1;min-width:0;overflow-wrap:anywhere}
 @media(max-width:700px){.timetable-timing-set-card{grid-template-columns:minmax(0,1fr) minmax(92px,.55fr)}.timetable-timing-set-card>button{grid-column:1/-1;justify-self:end}.timetable-version-weekday-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.timetable-version-weekday-row strong{grid-column:1/-1}}
 @media(max-width:420px){.timetable-timing-set-card{grid-template-columns:minmax(0,1fr)}.timetable-timing-set-card>button{grid-column:auto;justify-self:stretch}.timetable-version-weekday-row{grid-template-columns:minmax(0,1fr)}.timetable-version-weekday-row strong,.timetable-version-weekday-row>span{grid-column:auto}}
+
+
+/* Allocation records keep their descriptive text flexible and actions easy to reach on phones. */
+.timetable-version-entry-list li>div:first-child{flex:1 1 0;min-width:0}
+.timetable-version-entry-list .timetable-modal-summary{overflow-wrap:anywhere}
+@media(max-width:560px){.timetable-version-entry-list li{width:100%;box-sizing:border-box}.timetable-version-entry-actions{width:100%}.timetable-version-entry-actions button{flex:1 1 auto}}
