@@ -167,6 +167,11 @@ test("timetable conflict preview checks the teacher across all sections despite 
   await page.getByRole("button", { name: /Continue/ }).click();
   await page.evaluate(() => { window.history.pushState({}, "", "/timetable"); window.dispatchEvent(new PopStateEvent("popstate")); });
   await expect(page.getByRole("heading", { level: 1, name: "Timetable" })).toBeVisible();
+  const previousWeekAction = page.getByRole("button", { name: "Previous week" });
+  const previousWeekBounds = await previousWeekAction.boundingBox();
+  expect(previousWeekBounds).not.toBeNull();
+  expect(previousWeekBounds!.width).toBeGreaterThanOrEqual(32);
+  expect(previousWeekBounds!.height).toBeGreaterThanOrEqual(32);
   await expect(page.getByText("Mathematics", { exact: true }).first()).toBeVisible();
   await page.getByRole("button", { name: "Academic year" }).click();
   await page.getByRole("option", { name: "2025–2026" }).click();
@@ -352,6 +357,10 @@ test("timetable conflict preview checks the teacher across all sections despite 
   expect(editBounds).not.toBeNull();
   expect(removeBounds).not.toBeNull();
   expect(editBounds!.x + editBounds!.width).toBeLessThanOrEqual(removeBounds!.x);
+  expect(editBounds!.width).toBeGreaterThanOrEqual(32);
+  expect(editBounds!.height).toBeGreaterThanOrEqual(32);
+  expect(removeBounds!.width).toBeGreaterThanOrEqual(32);
+  expect(removeBounds!.height).toBeGreaterThanOrEqual(32);
   await editAction.click();
   const editDialog = page.getByRole("dialog", { name: "Edit timetable class" });
   const editForm = editDialog.locator("form.timetable-form");
