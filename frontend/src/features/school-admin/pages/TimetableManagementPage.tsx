@@ -1010,7 +1010,7 @@ export function TimetableManagementPage({ permissions }: Props) {
                 <small>Readiness checks weekday and period prerequisites. The publication preview also checks effective allocations and operational dependencies; publishing always revalidates inside the locked transaction.</small>
               </section>
               {versions.find(version => version.id === selectedVersionID)?.status === "draft" && <section className="timetable-period-impact" aria-label="Timetable publication preview">
-                <div><b>Publication preview</b><strong>{publicationPreview?.can_publish ? "Ready to publish" : publicationPreview ? "Blocked" : "Preview required"}</strong></div>
+                <div><b>Publication preview</b><strong aria-live="polite" aria-atomic="true">{publicationPreview?.can_publish ? "Ready to publish" : publicationPreview ? "Blocked" : "Preview required"}</strong></div>
                 <label>Effective from *
                   <input type="date" value={publicationEffectiveFrom} disabled={publicationPreviewLoading || publicationSaving}
                     onChange={event => { setPublicationEffectiveFrom(event.target.value); setPublicationPreview(null); setPublicationError(""); setPublicationSuccess(""); }}/>
