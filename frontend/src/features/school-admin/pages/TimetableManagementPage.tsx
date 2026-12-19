@@ -40,6 +40,7 @@ export function TimetableManagementPage({ permissions }: Props) {
   const [versionSaving, setVersionSaving] = useState(false);
   const [versionError, setVersionError] = useState("");
   const [versionNameError, setVersionNameError] = useState("");
+  const [versionFieldErrors, setVersionFieldErrors] = useState<Record<string, string>>({});
   const [versionDraft, setVersionDraft] = useState({ name: "", scope_type: "school_default" as "school_default" | "section_override", section_id: "", day_scope_type: "all_week" as "all_week" | "selected_weekdays", weekdays: [1, 2, 3, 4, 5, 6, 7] as number[], priority: "0" });
   const [selectedVersionID, setSelectedVersionID] = useState(0);
   const [timingSets, setTimingSets] = useState<TimetableTimingSet[]>([]);
@@ -674,18 +675,12 @@ export function TimetableManagementPage({ permissions }: Props) {
       return;
     }
     setVersionNameError("");
-    if (!Number.isInteger(priority) || priority < -1000 || priority > 1000) {
-      setVersionError("Priority must be a whole number between -1000 and 1000.");
-      return;
-    }
-    if (versionDraft.scope_type === "section_override" && !versionDraft.section_id) {
-      setVersionError("Choose the section for this complete timetable override.");
-      return;
-    }
-    if (versionDraft.day_scope_type === "selected_weekdays" && (weekdayMask < 1 || weekdayMask > 126)) {
-      setVersionError("Choose at least one, but not all seven, weekdays for a selected-weekday version.");
-      return;
-    }
+    const fieldErrors: Record<string, string> = {};
+    if (!Number.isInteger(priority) || priority < -1000 || priority > 1000) fieldErrors.priority = "Priority must be a whole number between -1000 and 1000.";
+    if (versionDraft.scope_type === "section_override" && !versionDraft.section_id) fieldErrors.section_id = "Choose the section for this complete timetable override.";
+    if (versionDraft.day_scope_type === "selected_weekdays" && (weekdayMask < 1 || weekdayMask > 126)) fieldErrors.weekdays = "Choose at least one, but not all seven, weekdays for a selected-weekday version.";
+    setVersionFieldErrors(fieldErrors);
+    if (Object.keys(fieldErrors).length) return;
     setVersionSaving(true);
     setVersionError("");
     try {
@@ -700,6 +695,7 @@ export function TimetableManagementPage({ permissions }: Props) {
       });
       setVersions(current => [result.version, ...current]);
       setVersionDraft({ name: "", scope_type: "school_default", section_id: "", day_scope_type: "all_week", weekdays: [1, 2, 3, 4, 5, 6, 7], priority: "0" });
+      setVersionFieldErrors({});
       notifyToast("success", "Timetable draft version created.");
     } catch (reason) {
       const message = errorText(reason);
@@ -1127,17 +1123,20 @@ export function TimetableManagementPage({ permissions }: Props) {
               <Select ariaLabel="Version scope" value={versionDraft.scope_type} onChange={value => setVersionDraft(current => ({ ...current, scope_type: value as "school_default" | "section_override", section_id: value === "school_default" ? "" : current.section_id }))} options={[{value:"school_default",label:"School-wide default"},{value:"section_override",label:"Complete section override"}]}/>
             </label>
             {versionDraft.scope_type === "section_override" && <label>Section *
-              <Select ariaLabel="Version section" value={versionDraft.section_id} onChange={value => setVersionDraft(current => ({ ...current, section_id: value }))} options={sections.map(section => ({value:String(section.id),label:section.class_name + " · Section " + section.name}))} placeholder="Choose section" disabled={!sections.length}/>
+              <Select ariaLabel="Version section" value={versionDraft.section_id} onChange={value => { setVersionDraft(current => ({ ...current, section_id: value })); setVersionFieldErrors(current => ({ ...current, section_id: "" })); }} options={sections.map(section => ({value:String(section.id),label:section.class_name + " · Section " + section.name}))} placeholder="Choose section" disabled={!sections.length} invalid={Boolean(versionFieldErrors.section_id)} describedBy={versionFieldErrors.section_id ? "timetable-version-section-error" : undefined}/>
+              {versionFieldErrors.section_id && <small className="app-field-error" id="timetable-version-section-error" role="alert">{versionFieldErrors.section_id}</small>}
             </label>}
             <label>Weekly scope *
-              <Select ariaLabel="Version weekday scope" value={versionDraft.day_scope_type} onChange={value => setVersionDraft(current => ({ ...current, day_scope_type: value as "all_week" | "selected_weekdays" }))} options={[{value:"all_week",label:"All seven days"},{value:"selected_weekdays",label:"Selected weekdays only"}]}/>
+              <Select ariaLabel="Version weekday scope" value={versionDraft.day_scope_type} onChange={value => { setVersionDraft(current => ({ ...current, day_scope_type: value as "all_week" | "selected_weekdays" })); setVersionFieldErrors(current => ({ ...current, weekdays: "" })); }} options={[{value:"all_week",label:"All seven days"},{value:"selected_weekdays",label:"Selected weekdays only"}]}/>
             </label>
-            {versionDraft.day_scope_type === "selected_weekdays" && <fieldset className="timetable-version-weekdays">
+            {versionDraft.day_scope_type === "selected_weekdays" && <fieldset className="timetable-version-weekdays" aria-invalid={Boolean(versionFieldErrors.weekdays)} aria-describedby={versionFieldErrors.weekdays ? "timetable-version-weekdays-error" : undefined}>
               <legend>Included weekdays *</legend>
-              {weekdays.map((day,index) => <label key={day} className="timetable-checkbox"><input type="checkbox" checked={versionDraft.weekdays.includes(index + 1)} onChange={event => setVersionDraft(current => ({ ...current, weekdays: event.target.checked ? [...current.weekdays, index + 1].sort((a,b) => a-b) : current.weekdays.filter(value => value !== index + 1) }))}/>{day}</label>)}
+              {weekdays.map((day,index) => <label key={day} className="timetable-checkbox"><input type="checkbox" checked={versionDraft.weekdays.includes(index + 1)} onChange={event => { setVersionDraft(current => ({ ...current, weekdays: event.target.checked ? [...current.weekdays, index + 1].sort((a,b) => a-b) : current.weekdays.filter(value => value !== index + 1) })); setVersionFieldErrors(current => ({ ...current, weekdays: "" })); }}/>{day}</label>)}
+              {versionFieldErrors.weekdays && <small className="app-field-error" id="timetable-version-weekdays-error" role="alert">{versionFieldErrors.weekdays}</small>}
             </fieldset>}
             <label>Priority
-              <input type="number" step="1" min="-1000" max="1000" value={versionDraft.priority} onChange={event => setVersionDraft(current => ({ ...current, priority: event.target.value }))}/>
+              <input id="timetable-version-priority" type="number" step="1" min="-1000" max="1000" value={versionDraft.priority} onChange={event => { setVersionDraft(current => ({ ...current, priority: event.target.value })); setVersionFieldErrors(current => ({ ...current, priority: "" })); }} aria-invalid={Boolean(versionFieldErrors.priority)} aria-describedby={versionFieldErrors.priority ? "timetable-version-priority-error" : undefined}/>
+              {versionFieldErrors.priority && <small className="app-field-error" id="timetable-version-priority-error" role="alert">{versionFieldErrors.priority}</small>}
               <small>Higher priority wins when published weekday scopes overlap.</small>
             </label>
             {versionError && <div className="timetable-feedback error" role="alert">{versionError}</div>}
