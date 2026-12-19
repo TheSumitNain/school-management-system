@@ -520,3 +520,11 @@ The proposal defines:
 - New versioned timing sets make V61/V63/V72 period-ID slot locks insufficient: the same teacher may have distinct period IDs whose clock intervals overlap. Timetable writes, dated substitution, leave approval and publication must share a date-resolved interval-aware conflict key/predicate.
 - Current branch does not yet have a forced assignment-end/replacement versus substitution-creation concurrency test. That is the critical missing deadlock test because assignment-end locks assignment then entries, while substitution creation locks entry then shared slot and eligibility rows.
 - **No application, API, schema or migration change.** Updated the detailed schema design and retained all concurrency scenarios as pre-DDL exit gates.
+
+
+### Timetable UI — shared motion and border token alignment (2026-12-19)
+
+- Replaced page-local 150ms transition timings with the shared `--motion-normal` token across timetable actions and interactive states.
+- Replaced one-pixel border declarations with `--border-width-thin` and two-pixel keyboard focus outlines with `--border-width-strong`; retained the spinner's distinct two-pixel ring and layout-specific dimensions.
+- No markup, behavior, API, data, database, migration or test changes.
+- Validation: source-level token scan confirms no remaining `.15s`, `1px solid` or hard-coded two-pixel focus-outline declarations in the timetable stylesheet. CI remains running for the current branch head; visual acceptance in the local app remains pending.
