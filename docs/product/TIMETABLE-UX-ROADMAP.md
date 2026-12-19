@@ -721,3 +721,10 @@ The proposal defines:
 - No API contract, timetable data model, database, migration, publication rule or permission changed. Source-level review completed; browser visual/interaction acceptance and focused frontend validation remain pending.
 
 - Follow-up: period-row edit mode keeps the Break checkbox and its caption side-by-side on one horizontal line, vertically centered, rather than stacking the caption below the checkbox.
+
+
+### Timetable version periods — Break checkbox and editable columns (2026-12-19)
+
+- Replaced the browser-dependent checkbox tick with a consistent custom checked indicator, visible focus ring and disabled state while retaining the native checkbox input and keyboard interaction.
+- Removed the Type column from the period table because the same value is controlled by the Break checkbox in the row editor; the table now shows only editable period data plus actions.
+- No API, timetable data, validation, database, migration or publication behavior changed. Source-level markup/style review completed; browser Light/Dark and checked/unchecked visual acceptance remains pending.
