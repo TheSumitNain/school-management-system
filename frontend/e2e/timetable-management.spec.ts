@@ -179,4 +179,10 @@ test("published operational timetable renders date-effective periods and navigat
   await expect(page.getByText("10:00–10:40")).toBeVisible();
   await page.getByRole("button", { name: "Previous week" }).click();
   await expect(page.getByText("Mathematics", { exact: true })).toBeVisible();
+  const operationalWeek = page.locator(".timetable-operational-week");
+  for (const width of [320, 360, 390, 768, 1024, 1270, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await expect.poll(() => operationalWeek.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
+  }
 });
