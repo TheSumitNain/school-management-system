@@ -606,3 +606,8 @@ The proposal defines:
 
 - Replaced the tablet breakpoint's positional second-label selector with a dedicated day-filter class. The day selector still yields to the compact weekday navigation at tablet/phone widths, but unrelated future filter insertions can no longer hide the wrong control.
 - No filter state, layout outside the existing breakpoint, timetable behavior, data, API, database, migration or tests changed. Source review confirms the semantic hook and responsive rule; browser visual acceptance remains pending.
+
+### Timetable version modal — single scroll surface (2026-12-19)
+
+- Removed the fixed-height nested scroll area from version-impact, readiness and publication-detail lists. Long blocker/conflict details now wrap and remain in the modal's single content scroll region.
+- This avoids nested scroll traps while preserving the shared modal's sticky header and content scrolling. No publication behavior, data, API, database, migration or tests changed; source-level CSS check completed and narrow-screen visual acceptance remains pending.
