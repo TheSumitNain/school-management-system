@@ -596,3 +596,8 @@ The proposal defines:
 
 - Scoped the timetable form and assignment-search input focus outlines to `:focus-visible`, matching the keyboard-focused treatment used by the page's action controls and shared modal fields.
 - Mouse clicks no longer leave a prominent keyboard ring on these inputs; keyboard navigation retains a visible focus indicator. No form behavior, data, API, database, migration or tests changed. Source-level selector check completed; browser keyboard acceptance remains pending.
+
+### Timetable publication preview — status announcements (2026-12-19)
+
+- Added a polite, atomic live announcement to the publication-preview readiness label so the transition between preview-required, blocked and ready states is exposed to assistive technology.
+- Conflict and blocker details remain in their existing alert regions. No publication rules, actions, data, API, database, migration or tests changed; source-level markup check completed and screen-reader acceptance remains pending.
