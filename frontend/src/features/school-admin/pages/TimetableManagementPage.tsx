@@ -1105,7 +1105,7 @@ export function TimetableManagementPage({ permissions }: Props) {
                     <b>Periods in {set.name}</b>
                     {versionPeriods.filter(period => period.timing_set_id === set.id).length > 0 && <div className="timetable-version-period-table-wrap">
                       <table className="timetable-version-period-table">
-                        <thead><tr><th scope="col">No.</th><th scope="col">Period</th><th scope="col">Starts</th><th scope="col">Ends</th><th scope="col">Type</th><th scope="col">Actions</th></tr></thead>
+                        <thead><tr><th scope="col">No.</th><th scope="col">Period</th><th scope="col">Starts</th><th scope="col">Ends</th><th scope="col">Actions</th></tr></thead>
                         <tbody>{versionPeriods.filter(period => period.timing_set_id === set.id).map((period, periodIndex, setPeriods) => {
                           const isEditing = editingVersionPeriodID === period.id && versionPeriodEditDraft !== null;
                           const editDraft = isEditing ? versionPeriodEditDraft : null;
@@ -1119,7 +1119,7 @@ export function TimetableManagementPage({ permissions }: Props) {
                               <td><input aria-label={`Period ${period.name} ends`} id={"timetable-version-period-" + period.id + "-end"} type="time" onClick={event => event.currentTarget.showPicker?.()} required value={editDraft.ends_at} disabled={configurationSaving || draftStatus !== "draft"} onChange={event => setVersionPeriodEditDraft(current => current ? { ...current, ends_at: event.target.value } : current)}/></td>
                               <td><label className="timetable-period-break-cell"><input type="checkbox" checked={editDraft.is_break} disabled={configurationSaving || draftStatus !== "draft"} onChange={event => setVersionPeriodEditDraft(current => current ? { ...current, is_break: event.target.checked } : current)}/>Break</label></td>
                             </> : <>
-                              <td className="timetable-period-number-cell">{period.period_number}</td><td>{period.name}</td><td>{period.starts_at}</td><td>{period.ends_at}</td><td>{period.is_break ? "Break" : "Teaching"}</td>
+                              <td className="timetable-period-number-cell">{period.period_number}</td><td>{period.name}</td><td>{period.starts_at}</td><td>{period.ends_at}</td>
                             </>}
                             <td><div className="timetable-version-period-table-actions">
                               {isEditing ? <>
