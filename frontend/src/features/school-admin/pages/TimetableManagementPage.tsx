@@ -1186,19 +1186,19 @@ export function TimetableManagementPage({ permissions }: Props) {
             <div className="timetable-slot-review-heading"><b>Slot review · {weekdays[selectedEntryDay - 1]} · Period {selectedEntryPeriod.period_number}</b><span>School-wide schedule check</span></div>
             <div className={"timetable-slot-review-result " + (teacherSlotConflict ? "conflict" : "clear")}>
               <strong>Teacher schedule</strong>
-              <span>{teacherSlotConflict
-                ? "Already scheduled: " + teacherSlotConflictEntry?.subject_name + " · " + teacherSlotConflictEntry?.class_name + " " + teacherSlotConflictEntry?.section_name
-                : "No existing recurring class for this teacher in the selected slot."}</span>
+              <p>{teacherSlotConflict
+                ? <>Already scheduled: <span className="timetable-modal-value">{teacherSlotConflictEntry?.subject_name}</span> · <span className="timetable-modal-value">{teacherSlotConflictEntry?.class_name} {teacherSlotConflictEntry?.section_name}</span></>
+                : "No existing recurring class for this teacher in the selected slot."}</p>
             </div>
             <div className={"timetable-slot-review-result " + (sectionSlotConflict ? "conflict" : "clear")}>
               <strong>Section schedule</strong>
-              <span>{sectionSlotConflict
-                ? "Already scheduled: " + sectionSlotConflictEntry?.subject_name
-                : "No existing class for this section in the selected slot."}</span>
+              <p>{sectionSlotConflict
+                ? <>Already scheduled: <span className="timetable-modal-value">{sectionSlotConflictEntry?.subject_name}</span></>
+                : "No existing class for this section in the selected slot."}</p>
             </div>
             {(teacherDayEntries.length > 0 || sectionDayEntries.length > 0) && <div className="timetable-slot-review-lists">
-              {teacherDayEntries.length > 0 && <div><b>Teacher's other classes on {weekdays[selectedEntryDay - 1]}</b><ul>{teacherDayEntries.map(item => <li key={"teacher-" + item.id}>P{item.period_number} · {item.subject_name} · {item.class_name} {item.section_name}</li>)}</ul></div>}
-              {sectionDayEntries.length > 0 && <div><b>Other classes in {selectedEntrySection.class_name} · {selectedEntrySection.name}</b><ul>{sectionDayEntries.map(item => <li key={"section-" + item.id}>P{item.period_number} · {item.subject_name} · {item.teacher_username}</li>)}</ul></div>}
+              {teacherDayEntries.length > 0 && <div><b>Teacher's other classes on {weekdays[selectedEntryDay - 1]}</b><p>{teacherDayEntries.map((item,index) => <span key={"teacher-" + item.id}>{index > 0 ? " · " : ""}<span className="timetable-modal-value">P{item.period_number}</span> · {item.subject_name} · {item.class_name} {item.section_name}</span>)}</p></div>}
+              {sectionDayEntries.length > 0 && <div><b>Other classes in {selectedEntrySection.class_name} · {selectedEntrySection.name}</b><p>{sectionDayEntries.map((item,index) => <span key={"section-" + item.id}>{index > 0 ? " · " : ""}<span className="timetable-modal-value">P{item.period_number}</span> · {item.subject_name} · {item.teacher_username}</span>)}</p></div>}
             </div>}
             <small>Only saved recurring timetable entries are shown. An empty slot does not establish staff availability. The database rechecks conflicts when you save.</small>
           </section>}
