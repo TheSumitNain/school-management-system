@@ -654,3 +654,9 @@ The proposal defines:
 - Clarified the effective-date field with required semantics and a concise explanation of what the date controls.
 - Clarified that a publication reason is mandatory and limited to 500 characters; the textarea now exposes required semantics and a live character count aligned to the end of the field.
 - Kept the existing disabled-state and publication guard conditions unchanged. No publication workflow, API, data, database, migration or tests changed. Source-level checks completed; browser/screen-reader acceptance remains pending.
+
+### Timetable version configuration — required field cues (2026-12-19)
+
+- Added visible required markers to the four period properties (number, name, start and end) in both existing-period editing and new-period entry; matching native required semantics are now exposed on those inputs.
+- Marked class/section, teacher/subject, working weekday and teaching period as required in the version-allocation editor. Room remains explicitly optional.
+- This is form-guidance/accessibility-only: validation rules, focus handling, save actions, allocation logic, API, data, database, migrations and tests are unchanged. Source-level checks completed; browser and assistive-technology acceptance remains pending.
