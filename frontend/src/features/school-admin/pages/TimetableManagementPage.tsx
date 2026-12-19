@@ -993,8 +993,7 @@ export function TimetableManagementPage({ permissions }: Props) {
             {versionsLoading ? <p role="status">Loading versions…</p>
               : versions.length ? <ul>{versions.map(version => <li key={version.id}>
                 <b>{version.name} · Rev {version.revision_number}</b>
-                <span>{version.scope_type === "section_override" ? "Section override" : "School default"}{version.section_id ? " · Section " + version.section_id : ""}</span>
-                <span>{version.day_scope_type === "all_week" ? "All week" : "Selected weekdays · mask " + version.weekday_mask} · Priority {version.priority} · {version.status}</span>
+                <p className="timetable-modal-summary">{version.scope_type === "section_override" ? "Section override" : "School default"}{version.section_id ? <> · Section <span className="timetable-modal-value">{version.section_id}</span></> : ""} · {version.day_scope_type === "all_week" ? "All week" : <>Selected weekdays · mask <span className="timetable-modal-value">{version.weekday_mask}</span></>} · Priority <span className="timetable-modal-value">{version.priority}</span> · <span className="timetable-modal-value">{version.status}</span></p>
                 <button type="button" className="timetable-secondary" onClick={() => void loadVersionConfiguration(version)} disabled={configurationLoading}>Configure weekdays</button>
               </li>)}</ul>
               : <p>No timetable versions have been created for this academic year.</p>}
@@ -1005,7 +1004,7 @@ export function TimetableManagementPage({ permissions }: Props) {
               <section className="timetable-version-readiness" aria-live="polite" aria-label="Publication prerequisites">
                 <div><b>Publication prerequisites</b><strong className={versionReadiness?.is_ready ? "ready" : "blocked"}>{versionReadiness?.is_ready ? "Configuration ready" : "Blocked"}</strong></div>
                 {versionReadiness ? <>
-                  <p>{versionReadiness.weekday_count}/7 weekdays · {versionReadiness.working_weekday_count} working · {versionReadiness.missing_period_count} working days without a teaching period</p>
+                  <p className="timetable-modal-summary"><span className="timetable-modal-value">{versionReadiness.weekday_count}/7</span> weekdays · <span className="timetable-modal-value">{versionReadiness.working_weekday_count}</span> working · <span className="timetable-modal-value">{versionReadiness.missing_period_count}</span> working days without a teaching period</p>
                   {versionReadiness.blockers.length > 0 && <ul>{versionReadiness.blockers.map((blocker,index) => <li key={index}>{blocker}</li>)}</ul>}
                 </> : <p>Readiness could not be evaluated. Refresh the version configuration.</p>}
                 <small>Readiness checks weekday and period prerequisites. The publication preview also checks effective allocations and operational dependencies; publishing always revalidates inside the locked transaction.</small>
@@ -1021,8 +1020,8 @@ export function TimetableManagementPage({ permissions }: Props) {
                   {publicationPreviewLoading ? "Checking impact…" : "Preview publication impact"}
                 </button>
                 {publicationPreview && <>
-                  <p>{publicationPreview.version.name} · Effective {publicationPreview.effective_from} through {publicationPreview.effective_until_exclusive} (exclusive)</p>
-                  <p>{publicationPreview.affected_dates.length} affected dates · Sections: {publicationPreview.affected_sections.join(", ") || "None"} · Teachers: {publicationPreview.affected_teachers.join(", ") || "None"} · Rooms: {publicationPreview.affected_rooms.join(", ") || "None"}</p>
+                  <p className="timetable-modal-summary"><span className="timetable-modal-value">{publicationPreview.version.name}</span> · Effective <span className="timetable-modal-value">{publicationPreview.effective_from}</span> through <span className="timetable-modal-value">{publicationPreview.effective_until_exclusive}</span> (exclusive)</p>
+                  <p className="timetable-modal-summary"><span className="timetable-modal-value">{publicationPreview.affected_dates.length}</span> affected dates · Sections: <span className="timetable-modal-value">{publicationPreview.affected_sections.join(", ") || "None"}</span> · Teachers: <span className="timetable-modal-value">{publicationPreview.affected_teachers.join(", ") || "None"}</span> · Rooms: <span className="timetable-modal-value">{publicationPreview.affected_rooms.join(", ") || "None"}</span></p>
                   {publicationPreview.conflicts.length > 0 && <div role="alert"><b>Schedule conflicts</b><ul>{publicationPreview.conflicts.map((item,index) => <li key={index}>{item.date}: allocation conflict</li>)}</ul></div>}
                   {publicationPreview.blockers.length > 0 && <div role="alert"><b>Publication blockers</b><ul>{publicationPreview.blockers.map((item,index) => <li key={index}>{item.date} · {item.code}: {item.message}</li>)}</ul></div>}
                   {publicationPreview.warnings.length > 0 && <div><b>Warnings</b><ul>{publicationPreview.warnings.map((item,index) => <li key={index}>{item}</li>)}</ul></div>}
@@ -1094,7 +1093,7 @@ export function TimetableManagementPage({ permissions }: Props) {
                   </div>
                 </div>
                 {versionEntries.length > 0 ? <ul className="timetable-version-entry-list">{versionEntries.map(entry => <li key={entry.id}>
-                  <div><b>{weekdays[entry.day_of_week - 1]} · {entry.period_name}</b><span>{entry.class_name} · {entry.section_name} · {entry.subject_name} · {entry.teacher_username}{entry.room ? " · " + entry.room : ""}</span></div>
+                  <div><p className="timetable-modal-summary"><b>{weekdays[entry.day_of_week - 1]} · {entry.period_name}</b> · <span className="timetable-modal-value">{entry.class_name}</span> · <span className="timetable-modal-value">{entry.section_name}</span> · <span className="timetable-modal-value">{entry.subject_name}</span> · <span className="timetable-modal-value">{entry.teacher_username}</span>{entry.room ? <> · <span className="timetable-modal-value">{entry.room}</span></> : ""}</p></div>
                   <div className="timetable-version-entry-actions">
                     <button type="button" className="timetable-secondary" onClick={() => editVersionEntry(entry)} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"}>Edit</button>
                     <button type="button" className="timetable-secondary" onClick={() => void removeVersionEntry(entry)} disabled={configurationSaving || entry.has_substitution_history || versions.find(version => version.id === selectedVersionID)?.status !== "draft"}>Remove</button>
