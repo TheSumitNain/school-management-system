@@ -1134,7 +1134,7 @@ export function TimetableManagementPage({ permissions }: Props) {
               </li>)}</ul>
               : <p className="timetable-config-empty" role="status">No timetable versions have been created for this academic year.</p>}
           </section>
-          {selectedVersionID > 0 && <section className="timetable-period-impact" aria-label="Timing set and weekday configuration">
+          {selectedVersionID > 0 && <section className="timetable-period-impact timetable-version-configuration" aria-label="Timing set and weekday configuration">
             <div><b>Version configuration</b><strong>{versions.find(version => version.id === selectedVersionID)?.name ?? "Selected version"}</strong></div>
             {configurationLoading ? <p role="status">Loading timing sets and weekday calendar…</p> : <>
               {configurationSaving && <p className="timetable-config-progress" role="status" aria-live="polite">Saving timetable configuration…</p>}
@@ -1146,8 +1146,8 @@ export function TimetableManagementPage({ permissions }: Props) {
                 </> : <p>Readiness could not be evaluated. Refresh the version configuration.</p>}
                 <small>Readiness checks weekday and period prerequisites. The publication preview also checks effective allocations and operational dependencies; publishing always revalidates inside the locked transaction.</small>
               </section>
-              {versions.find(version => version.id === selectedVersionID)?.status === "draft" && <section className="timetable-period-impact" aria-label="Timetable publication preview">
-                <div><b>Publication preview</b><strong aria-live="polite" aria-atomic="true">{publicationPreview?.can_publish ? "Ready to publish" : publicationPreview ? "Blocked" : "Preview required"}</strong></div>
+              {versions.find(version => version.id === selectedVersionID)?.status === "draft" && <section className="timetable-period-impact timetable-publication-preview" aria-label="Timetable publication preview">
+                <div><b>Publication preview</b><strong className={publicationPreview?.can_publish ? "ready" : publicationPreview ? "blocked" : "pending"} aria-live="polite" aria-atomic="true">{publicationPreview?.can_publish ? "Ready to publish" : publicationPreview ? "Blocked" : "Preview required"}</strong></div>
                 <label>Effective from *
                   <DatePicker ariaLabel="Effective from" value={publicationEffectiveFrom} placeholder="Choose effective date" withinModal disabled={publicationPreviewLoading || publicationSaving} describedBy="timetable-publication-date-hint" onChange={value => { setPublicationEffectiveFrom(value); setPublicationPreview(null); setPublicationError(""); setPublicationSuccess(""); }}/>
                   <small id="timetable-publication-date-hint">Choose the first date this version should take effect.</small>
