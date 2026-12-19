@@ -1026,8 +1026,9 @@ export function TimetableManagementPage({ permissions }: Props) {
               {versions.find(version => version.id === selectedVersionID)?.status === "draft" && <section className="timetable-period-impact" aria-label="Timetable publication preview">
                 <div><b>Publication preview</b><strong aria-live="polite" aria-atomic="true">{publicationPreview?.can_publish ? "Ready to publish" : publicationPreview ? "Blocked" : "Preview required"}</strong></div>
                 <label>Effective from *
-                  <input type="date" value={publicationEffectiveFrom} disabled={publicationPreviewLoading || publicationSaving}
+                  <input id="timetable-publication-effective-from" type="date" value={publicationEffectiveFrom} required aria-describedby="timetable-publication-date-hint" disabled={publicationPreviewLoading || publicationSaving}
                     onChange={event => { setPublicationEffectiveFrom(event.target.value); setPublicationPreview(null); setPublicationError(""); setPublicationSuccess(""); }}/>
+                  <small id="timetable-publication-date-hint">Choose the first date this version should take effect.</small>
                 </label>
                 <button type="button" className="timetable-secondary" onClick={() => void loadPublicationPreview()}
                   disabled={!publicationEffectiveFrom || !versionReadiness?.is_ready || publicationPreviewLoading || publicationSaving}>
@@ -1041,8 +1042,10 @@ export function TimetableManagementPage({ permissions }: Props) {
                   {publicationPreview.blockers.length > 0 && <div role="alert"><b>Publication blockers</b><ul>{publicationPreview.blockers.map((item,index) => <li key={index}>{item.date} · {item.code}: {item.message}</li>)}</ul></div>}
                   {publicationPreview.warnings.length > 0 && <div><b>Warnings</b><ul>{publicationPreview.warnings.map((item,index) => <li key={index}>{item}</li>)}</ul></div>}
                   <label>Publication reason *
-                    <textarea value={publicationReason} maxLength={500} rows={3} disabled={publicationSaving}
+                    <textarea id="timetable-publication-reason" value={publicationReason} maxLength={500} rows={3} required aria-describedby="timetable-publication-reason-hint timetable-publication-reason-count" disabled={publicationSaving}
                       onChange={event => setPublicationReason(event.target.value)} placeholder="Explain why this timetable version is being published."/>
+                    <small id="timetable-publication-reason-hint">A reason is required before publishing; maximum 500 characters.</small>
+                    <small id="timetable-publication-reason-count" className="timetable-publication-character-count" aria-live="polite">{publicationReason.length}/500 characters</small>
                   </label>
                   <button type="button" className="timetable-primary" onClick={() => void confirmPublication()}
                     disabled={!publicationPreview.can_publish || !publicationReason.trim() || publicationReason.trim().length > 500 || publicationSaving}>
