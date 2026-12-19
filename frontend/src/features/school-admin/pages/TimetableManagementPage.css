@@ -270,6 +270,7 @@
 .timetable-timing-set-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:var(--space-2);margin:0;padding:0;list-style:none}
 .timetable-timing-set-card{display:grid;grid-template-columns:minmax(0,1fr) minmax(92px,.55fr) auto;align-items:end;gap:var(--space-2);min-width:0;padding:var(--space-2);border:var(--border-width-thin) solid var(--color-border);border-radius:var(--radius-md);background:var(--color-surface)}
 .timetable-timing-set-card>label{min-width:0}
+.timetable-timing-set-card>button{align-self:end;margin:0;transform:translateY(var(--space-1))}
 .timetable-timing-set-card>.timetable-version-periods{grid-column:1/-1;min-width:0}
 .timetable-timing-set-card>.timetable-version-periods>div{min-width:0}
 .timetable-timing-set-card>.timetable-version-periods .timetable-version-period-row,.timetable-timing-set-card>.timetable-version-periods .timetable-version-period-new{min-width:0}
