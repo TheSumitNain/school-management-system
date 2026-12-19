@@ -36,8 +36,19 @@
 .timetable-entry:last-child{margin-bottom:0}
 .timetable-entry b{color:var(--color-text);font-size:var(--font-size-2sm);line-height:var(--line-height-snug)}
 .timetable-entry span,.timetable-entry small{color:var(--color-text-muted);font-size:var(--font-size-xs);line-height:var(--line-height-snug)}
-.timetable-entry button{position:absolute;top:var(--space-1);right:var(--space-1);width:var(--button-height-md);height:var(--button-height-md);display:grid;place-items:center;border:0;border-radius:var(--radius-xs);background:transparent;color:var(--color-action-danger);cursor:pointer}
-.timetable-entry button:hover{background:var(--color-danger-soft)}
+/* Main weekly-grid actions: keep period controls below the period label and class actions together. */
+.timetable-grid .timetable-period-actions{display:flex;align-items:center;justify-content:flex-start;gap:var(--space-1);margin-top:var(--space-2);flex-wrap:nowrap}
+.timetable-grid .timetable-period-actions .timetable-period-move{flex:0 0 var(--button-height-md);width:var(--button-height-md);height:var(--button-height-md);padding:0}
+.timetable-grid .timetable-period-actions .timetable-period-edit{flex:0 0 auto;min-height:var(--button-height-md);margin:0;padding:0 var(--space-2);white-space:nowrap}
+.timetable-grid .timetable-entry{padding-right:var(--space-2)}
+.timetable-grid .timetable-entry-actions{display:flex;align-self:flex-end;align-items:center;justify-content:flex-end;gap:var(--space-1);margin-top:var(--space-1)}
+.timetable-grid .timetable-entry-actions button{position:static;inset:auto;flex:0 0 var(--button-height-md);width:var(--button-height-md);height:var(--button-height-md);min-width:var(--button-height-md);min-height:var(--button-height-md);display:inline-flex;align-items:center;justify-content:center;padding:0;border:var(--border-width-thin) solid var(--color-border);border-radius:var(--radius-sm);background:var(--color-surface);color:var(--color-text-muted);cursor:pointer;pointer-events:auto;transition:background var(--motion-normal),border-color var(--motion-normal),color var(--motion-normal)}
+.timetable-grid .timetable-entry-actions button:hover{border-color:var(--color-brand);background:var(--color-surface-muted);color:var(--color-brand)}
+.timetable-grid .timetable-entry-actions button:last-child{color:var(--color-action-danger)}
+.timetable-grid .timetable-entry-actions button:last-child:hover{border-color:var(--color-action-danger-hover);background:var(--color-danger-soft);color:var(--color-action-danger)}
+.timetable-grid .timetable-entry-actions button:disabled{opacity:1;cursor:not-allowed;border-color:var(--color-border);background:var(--color-disabled-soft);color:var(--color-disabled)}
+.timetable-grid .timetable-entry-actions button:disabled:hover{border-color:var(--color-border);background:var(--color-disabled-soft);color:var(--color-disabled)}
+.timetable-grid .timetable-period-actions button:focus-visible,.timetable-grid .timetable-entry-actions button:focus-visible{outline:var(--border-width-strong) solid var(--color-focus);outline-offset:2px}
 .timetable-grid .break-row td,.timetable-grid .break-row th{background:var(--color-surface-muted)}
 .break-label{display:block;padding:var(--space-2);text-align:center;color:var(--color-text-muted);font-size:var(--font-size-xs);font-weight:var(--font-weight-bold);letter-spacing:var(--letter-spacing-wide);text-transform:uppercase}
 .timetable-note{padding:var(--space-3) var(--space-3);border:var(--border-width-thin) solid var(--color-info-border);border-left:3px solid var(--color-info);border-radius:var(--radius-md);background:var(--color-info-soft);color:var(--color-text-muted);font-size:var(--font-size-sm);line-height:var(--line-height-normal)}
