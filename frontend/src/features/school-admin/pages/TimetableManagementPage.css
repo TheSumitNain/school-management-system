@@ -237,3 +237,11 @@
 /* Preserve period context while the full weekly grid is scrolled horizontally. */
 .timetable-grid thead th:first-child{position:sticky;left:0;z-index:3;box-shadow:var(--shadow-sm)}
 .timetable-grid tbody th{position:sticky;left:0;z-index:2;box-shadow:var(--shadow-sm)}
+
+
+/* Slot review content stays in flowing paragraphs instead of stacking every class as a list row. */
+.timetable-slot-review-result p,.timetable-slot-review-lists p{margin:0;min-width:0;color:var(--color-text-muted);font-size:var(--font-size-2sm);line-height:var(--line-height-normal);overflow-wrap:anywhere}
+.timetable-slot-review-lists{display:grid;gap:var(--space-2);min-width:0}
+.timetable-slot-review-lists>div{min-width:0}
+.timetable-slot-review-lists>div>b{display:block;margin-bottom:var(--space-1);color:var(--color-text);font-size:var(--font-size-xs);font-weight:var(--font-weight-semibold)}
+.timetable-slot-review-result .timetable-modal-value,.timetable-slot-review-lists .timetable-modal-value{color:var(--color-brand);font-weight:var(--font-weight-semibold)}
