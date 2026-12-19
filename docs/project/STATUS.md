@@ -10862,3 +10862,9 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **DONE (source):** Removed the border, radius and boxed background from inline dynamic values throughout timetable modals/dialogs, including modal headers. Dynamic values remain visually distinct through the semantic info text colour and semibold weight; numeric alignment and wrapping are preserved.
 - **SCOPE:** Shared `.timetable-modal-value` treatment across the timetable section's modal/dialog UI. Structural card outlines, table dividers, form-control borders and semantic alert containers are unchanged.
 - **VALIDATION:** CSS and status-document source update only; no automated tests/build or live browser visual confirmation run.
+
+
+## CURRENT STATUS — Timetable timing-set break-period wording (2026-12-19)
+- Updated only the new-period form inside timetable version timing-set configuration: the checkbox label now reads “This is a break period” instead of “Break”.
+- Existing period-list and timetable display labels remain “Break” for concise scanning; the separate general timetable-period dialog already uses the descriptive checkbox wording.
+- No data model, API, validation, or save behaviour changed. No tests/build or browser visual check run for this text-only UI change.
