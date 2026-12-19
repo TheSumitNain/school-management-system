@@ -696,12 +696,12 @@
 }
 
 /* Version-modal time selector: mirror the shared DatePicker popover surface and rhythm. */
-.app-modal.timetable-modal .timetable-version-time-picker{
+.timetable-version-time-picker{
   position:relative;
   width:100%;
   min-width:0;
 }
-.app-modal.timetable-modal .timetable-version-time-trigger{
+.timetable-version-time-trigger{
   display:flex;
   align-items:center;
   justify-content:space-between;
@@ -721,19 +721,19 @@
   text-align:left;
   cursor:pointer;
 }
-.app-modal.timetable-modal .timetable-version-time-trigger:hover:not(:disabled){
+.timetable-version-time-trigger:hover:not(:disabled){
   border-color:var(--color-focus);
   background:var(--color-surface-muted);
 }
-.app-modal.timetable-modal .timetable-version-time-trigger:disabled{
+.timetable-version-time-trigger:disabled{
   opacity:.55;
   cursor:not-allowed;
 }
-.app-modal.timetable-modal .timetable-version-time-trigger svg{
+.timetable-version-time-trigger svg{
   flex:0 0 auto;
   color:var(--color-text-muted);
 }
-.app-modal.timetable-modal .timetable-version-time-trigger:focus-visible,
+.timetable-version-time-trigger:focus-visible,
 .timetable-version-time-popover button:focus-visible{
   outline:2px solid var(--color-focus);
   outline-offset:2px;
@@ -757,12 +757,12 @@
   font-size:13px;
   font-weight:var(--font-weight-bold);
 }
-.app-modal.timetable-modal .timetable-version-time-columns{
+.timetable-version-time-columns{
   display:grid;
   grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,.9fr);
   gap:7px;
 }
-.app-modal.timetable-modal .timetable-version-time-column{
+.timetable-version-time-column{
   display:flex;
   flex-direction:column;
   gap:3px;
@@ -773,7 +773,7 @@
   scrollbar-width:thin;
   scrollbar-color:var(--color-border) transparent;
 }
-.app-modal.timetable-modal .timetable-version-time-column>span{
+.timetable-version-time-column>span{
   position:sticky;
   top:0;
   z-index:1;
@@ -785,7 +785,7 @@
   font-size:10px;
   font-weight:var(--font-weight-bold);
 }
-.app-modal.timetable-modal .timetable-version-time-column>button{
+.timetable-version-time-column>button{
   display:grid;
   flex:0 0 auto;
   min-width:0;
@@ -799,16 +799,16 @@
   font:var(--font-weight-medium) 12px/1.2 var(--font-family);
   cursor:pointer;
 }
-.app-modal.timetable-modal .timetable-version-time-column>button:hover{
+.timetable-version-time-column>button:hover{
   background:var(--color-surface-muted);
 }
-.app-modal.timetable-modal .timetable-version-time-column>button.selected{
+.timetable-version-time-column>button.selected{
   border-color:var(--color-action);
   background:var(--color-action);
   color:var(--color-on-brand);
   font-weight:var(--font-weight-bold);
 }
-.app-modal.timetable-modal .timetable-version-time-footer{
+.timetable-version-time-footer{
   display:flex;
   justify-content:flex-end;
   gap:8px;
@@ -816,7 +816,7 @@
   padding-top:9px;
   border-top:1px solid var(--color-border);
 }
-.app-modal.timetable-modal .timetable-version-time-footer>button{
+.timetable-version-time-footer>button{
   display:inline-flex;
   align-items:center;
   justify-content:center;
@@ -830,7 +830,7 @@
   font:var(--font-weight-semibold) 11px/1.2 var(--font-family);
   cursor:pointer;
 }
-.app-modal.timetable-modal .timetable-version-time-footer>button:hover{
+.timetable-version-time-footer>button:hover{
   border-color:var(--color-focus);
   background:var(--color-brand-soft);
   color:var(--color-brand);
