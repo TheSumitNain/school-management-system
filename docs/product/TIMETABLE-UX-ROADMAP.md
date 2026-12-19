@@ -635,3 +635,10 @@ The proposal defines:
 - Exposed the horizontally scrollable weekly timetable as a labelled region that can receive keyboard focus, allowing keyboard users to scroll the full seven-day grid without relying on a pointer or switching to the single-day filter.
 - Added a visible semantic focus outline to the scroll region. Grid dimensions, sticky period context, cell actions and responsive single-day behavior are unchanged.
 - Accessibility/presentation-only change; no timetable behavior, data, API, database, migration or tests changed. Source-level markup/style check completed; browser keyboard acceptance remains pending.
+
+
+### Timetable version configuration — announce asynchronous progress (2026-12-19)
+
+- Added a concise polite status message while draft timing-set, period, weekday or allocation changes are saving, rather than relying only on changing button labels/toasts.
+- Added a matching live status while publication impact preview is being checked. Existing errors, blockers, saving guards and publication rules are unchanged.
+- Presentation/accessibility-only change; no data, API, database, migration or test behavior changed. Source-level markup/token check completed; browser and screen-reader acceptance remains pending.
