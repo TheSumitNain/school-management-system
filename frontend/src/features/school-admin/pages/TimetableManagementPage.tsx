@@ -986,17 +986,17 @@ export function TimetableManagementPage({ permissions }: Props) {
           <thead><tr><th scope="col">Period</th>{visibleWeekdays.map(({ day }) => <th key={day} scope="col">{day}</th>)}</tr></thead>
           <tbody>{orderedPeriods.map((period, periodIndex) => <tr key={period.id} className={period.is_break ? "break-row" : ""}>
             <th scope="row"><b>{period.name}</b><span>{period.starts_at}–{period.ends_at}</span>{canManage && <div className="timetable-period-actions">
-              <button type="button" className="timetable-period-move" aria-label={`Move ${period.name} up`} title="Move period up" disabled={periodIndex === 0 || reorderingPeriodID !== null} onClick={() => void movePeriod(period, "up")}><ArrowUp size={14}/></button>
-              <button type="button" className="timetable-period-move" aria-label={`Move ${period.name} down`} title="Move period down" disabled={periodIndex === orderedPeriods.length - 1 || reorderingPeriodID !== null} onClick={() => void movePeriod(period, "down")}><ArrowDown size={14}/></button>
-              <button type="button" className="timetable-period-edit" aria-label={`Edit ${period.name}`} onClick={() => openPeriodDialog(period)}><Pencil size={14}/> Edit</button>
+              <button type="button" className="timetable-period-move" aria-label={`Move ${period.name} up`} title="Move up" disabled={periodIndex === 0 || reorderingPeriodID !== null} onClick={() => void movePeriod(period, "up")}><ArrowUp size={14}/></button>
+              <button type="button" className="timetable-period-move" aria-label={`Move ${period.name} down`} title="Move down" disabled={periodIndex === orderedPeriods.length - 1 || reorderingPeriodID !== null} onClick={() => void movePeriod(period, "down")}><ArrowDown size={14}/></button>
+              <button type="button" className="timetable-period-edit" aria-label={`Edit ${period.name}`} title="Edit period" onClick={() => openPeriodDialog(period)}><Pencil size={14}/></button>
             </div>}</th>
             {visibleWeekdays.map(({ day, index }) => {
               const cell = visibleEntries.filter(entry => entry.period_id === period.id && entry.day_of_week === index + 1);
               return <td key={day}>{period.is_break ? <span className="break-label">Break</span> : cell.length ? cell.map(entry => <article className="timetable-entry" key={entry.id}>
                 <b>{entry.subject_name}</b><span>{entry.class_name} · {entry.section_name}</span><small>{entry.teacher_username}{entry.room ? ` · ${entry.room}` : ""}</small>
                 {canManage && <div className="timetable-entry-actions">
-                  <button type="button" aria-label={`Edit ${entry.subject_name} for ${day}`} onClick={() => openEntryDialog(undefined, entry)}><Pencil size={14}/></button>
-                  <button type="button" aria-label={entry.has_substitution_history ? `Cannot remove ${entry.subject_name} from ${day}: substitution history exists` : `Remove ${entry.subject_name} from ${day}`} title={entry.has_substitution_history ? "This class has substitution history and must be kept for historical records." : "Remove class"} disabled={entry.has_substitution_history || removingEntryID !== null} onClick={() => requestRemoveEntry(entry)}><Trash2 size={14}/></button>
+                  <button type="button" aria-label={`Edit ${entry.subject_name} for ${day}`} title="Edit class" onClick={() => openEntryDialog(undefined, entry)}><Pencil size={13}/></button>
+                  <button type="button" aria-label={entry.has_substitution_history ? `Cannot remove ${entry.subject_name} from ${day}: substitution history exists` : `Remove ${entry.subject_name} from ${day}`} title={entry.has_substitution_history ? "Cannot delete: substitution history exists" : "Delete class"} disabled={entry.has_substitution_history || removingEntryID !== null} onClick={() => requestRemoveEntry(entry)}><Trash2 size={14}/></button>
                 </div>}
               </article>) : canManage && sectionID ? <button type="button" className="timetable-empty-slot" aria-label={`Add class to ${day}, ${period.name}`} onClick={() => openEntryDialog({ day: index + 1, periodID: period.id })}><Plus size={14}/> Add class</button> : <span className="timetable-empty-slot-hint">{canManage ? "Select a section to add a class" : "—"}</span>}</td>;
             })}
