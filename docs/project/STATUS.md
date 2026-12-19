@@ -10855,3 +10855,10 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **DONE (source):** Removed the coloured left strip, card outline and shadow from the Monday–Sunday weekday configuration rows. Their existing semantic background and readable status text remain; layout and weekday configuration behaviour are unchanged.
 - **SCOPE:** Timetable Version modal weekday rows only. No other slot-review cards or timetable workflows changed; no API, backend, SQL, migration, role/ACL or database changes.
 - **VALIDATION:** CSS and status-document source update only; no automated tests/build or live browser visual confirmation run.
+
+
+## CURRENT STATUS — Timetable modal dynamic-value border removal (2026-12-19)
+
+- **DONE (source):** Removed the border, radius and boxed background from inline dynamic values throughout timetable modals/dialogs, including modal headers. Dynamic values remain visually distinct through the semantic info text colour and semibold weight; numeric alignment and wrapping are preserved.
+- **SCOPE:** Shared `.timetable-modal-value` treatment across the timetable section's modal/dialog UI. Structural card outlines, table dividers, form-control borders and semantic alert containers are unchanged.
+- **VALIDATION:** CSS and status-document source update only; no automated tests/build or live browser visual confirmation run.
