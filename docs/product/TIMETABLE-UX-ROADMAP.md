@@ -678,3 +678,12 @@ The proposal defines:
 - Replaced the combined Add/chooser flow with two direct header actions: **Add Class** opens the recurring class editor and **Add Period** opens the period editor.
 - Kept both actions aligned in the timetable header. Add Class retains its existing prerequisite guard for teaching periods, active sections and teacher-subject assignments; Add Period remains available whenever an academic year is selected.
 - Removed the intermediate chooser dialog. No timetable validation, save, conflict, API, data, database, migration or test behavior changed. Source-level checks confirm both direct actions, the class prerequisite guard and removal of the chooser; browser visual acceptance remains pending.
+
+
+### Timetable modal, header and filter consistency — 2026-12-19
+
+- Added a timetable-only modal variant using shared modal typography and semantic design tokens; applied consistent spacing, readable Slot review hierarchy, darker highlighted dynamic values, and info/success/error/warning treatments across the timetable's class, period, removal and version dialogs.
+- Aligned the three header actions to the same secondary button system and order: Versions (with icon), Add Period, Add Class.
+- Reorganized filters into an always-visible first row (Academic year, Class/section, Advanced filters toggle, Refresh) and a collapsed-by-default second row (Show days and week navigation). The toggle exposes/hides the second row without changing filter values.
+- Constrained the single-day grid width so filtering to Monday or another day does not stretch each period card across the entire workspace; narrow screens retain a predictable horizontal scroll width.
+- Source-level edits only; no timetable rules, data, permissions, API, database, migration or tests changed. Browser Light/Dark and responsive visual acceptance remains pending.
