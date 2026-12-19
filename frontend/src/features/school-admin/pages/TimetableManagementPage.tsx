@@ -1005,6 +1005,7 @@ export function TimetableManagementPage({ permissions }: Props) {
           {selectedVersionID > 0 && <section className="timetable-period-impact" aria-label="Timing set and weekday configuration">
             <div><b>Version configuration</b><strong>{versions.find(version => version.id === selectedVersionID)?.name ?? "Selected version"}</strong></div>
             {configurationLoading ? <p role="status">Loading timing sets and weekday calendar…</p> : <>
+              {configurationSaving && <p className="timetable-config-progress" role="status" aria-live="polite">Saving timetable configuration…</p>}
               <section className="timetable-version-readiness" aria-live="polite" aria-label="Publication prerequisites">
                 <div><b>Publication prerequisites</b><strong className={versionReadiness?.is_ready ? "ready" : "blocked"}>{versionReadiness?.is_ready ? "Configuration ready" : "Blocked"}</strong></div>
                 {versionReadiness ? <>
@@ -1023,6 +1024,7 @@ export function TimetableManagementPage({ permissions }: Props) {
                   disabled={!publicationEffectiveFrom || !versionReadiness?.is_ready || publicationPreviewLoading || publicationSaving}>
                   {publicationPreviewLoading ? "Checking impact…" : "Preview publication impact"}
                 </button>
+                {publicationPreviewLoading && <p className="timetable-config-progress" role="status" aria-live="polite">Checking publication impact and schedule conflicts…</p>}
                 {publicationPreview && <>
                   <p className="timetable-modal-summary"><span className="timetable-modal-value">{publicationPreview.version.name}</span> · Effective <span className="timetable-modal-value">{publicationPreview.effective_from}</span> through <span className="timetable-modal-value">{publicationPreview.effective_until_exclusive}</span> (exclusive)</p>
                   <p className="timetable-modal-summary"><span className="timetable-modal-value">{publicationPreview.affected_dates.length}</span> affected dates · Sections: <span className="timetable-modal-value">{publicationPreview.affected_sections.join(", ") || "None"}</span> · Teachers: <span className="timetable-modal-value">{publicationPreview.affected_teachers.join(", ") || "None"}</span> · Rooms: <span className="timetable-modal-value">{publicationPreview.affected_rooms.join(", ") || "None"}</span></p>
