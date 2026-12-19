@@ -10884,3 +10884,9 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **FIXED IN SOURCE:** The shared `VersionTimePicker` value parser used an over-escaped digit pattern, so valid `HH:mm` values were not recognized after selection. It now correctly parses two-digit hours and minutes. This preserves the selected hour, minute, and AM/PM while choosing the other columns.
 - **SCOPE:** Shared picker used by both Add period and period-list Edit Starts/Ends fields; no period data, timing-set data, save behavior, or database state was changed.
 - **VALIDATION:** Source fix committed. Browser verification and manual Add/Edit selection retest remain pending; do not mark the UI test PASS until observed in the running application.
+
+## CURRENT STATUS — Timetable version period-list 12-hour display (2026-12-19)
+
+- **FIXED IN SOURCE:** Read-only Starts and Ends cells in the version timing-set period list now display the same 12-hour clock with AM/PM as the Add period and Edit period picker (for example, `09:00 AM`, `02:50 PM`).
+- **DATA/VALIDATION:** Stored and submitted values remain 24-hour `HH:mm`; only the period-list presentation changes. Sorting, overlap checks, comparisons, and save behavior are unchanged.
+- **VALIDATION:** Source committed. Browser visual verification remains pending.
