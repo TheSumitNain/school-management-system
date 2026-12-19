@@ -561,3 +561,11 @@ The proposal defines:
 - Changed each teacher-day and section-day schedule list into a flowing paragraph separated by compact middle dots; period numbers use the same dynamic-value treatment.
 - Kept the review headings and explanatory safety note intact. No conflict calculation, validation, save behavior, API, database, migration or tests changed.
 - Source review confirms slot-review class details render in paragraphs rather than repeated list rows. Browser visual acceptance remains pending.
+
+
+### Published operational timetable — read-only card spacing (2026-12-19)
+
+- Removed the unused action-button right padding from published operational class cards, which are read-only in this view.
+- Kept each slot's class cards in a compact grid with consistent spacing and safe wrapping for long subject, section, teacher and room values.
+- The shared editable weekly-grid card spacing is unchanged. No timetable data, permissions, interactions, API, database, migration or tests changed.
+- Source review confirms the override is scoped only to .timetable-operational-slot; browser visual acceptance remains pending.
