@@ -68,6 +68,14 @@ test("timetable period form validates every required field inline without browse
   await expect(disabledAddClass).toHaveCSS("cursor", "not-allowed");
   await addChooser.getByRole("button", { name: "Add period" }).click();
   const form = page.locator("form.timetable-form");
+  const periodDialog = page.getByRole("dialog", { name: "Add timetable period" });
+  for (const width of [320, 360, 390, 768, 1024]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await expect.poll(() => periodDialog.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
+    await expect.poll(() => form.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
+  }
+  await page.setViewportSize({ width: 1280, height: 900 });
   await expect(form).toHaveAttribute("novalidate", "");
   const helper = page.getByText("Enter 1 for the first period, 2 for the second, and so on.");
   await expect(helper).toHaveCSS("font-size", "10px");
