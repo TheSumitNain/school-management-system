@@ -10781,3 +10781,10 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **FRONTEND CI PASS:** PR run `50043909161` completed successfully on the same exact head; TypeScript/Vite production build and all Playwright shards passed.
 - **NEXT:** Continue with the next source-level PENDING item in this status document. Production publisher pool sizing/activation remains deployment-gated until replica count, PostgreSQL connection budget and separate explicit approval are available.
 - **SAFETY:** CI used disposable PostgreSQL only. No local or production database, migration execution, persistent role/ACL, secret, publisher activation or deployment was changed. PR #8 remains open and draft.
+
+
+## CURRENT STATUS — Timetable version modal period-control polish (2026-12-19)
+
+- **DONE (source):** Scoped the follow-up styling to the timetable version modal only. Number-field spinner controls now use a transparent native control surface, time/number controls inherit the active root light/dark color scheme, Add period button horizontal padding is compact, and saved-period Edit/secondary actions use the shared compact button treatment with hover/focus/disabled states.
+- **SCOPE:** No weekly timetable grid, staff-substitution page, backend, SQL, migration, role/ACL or database changes.
+- **VALIDATION:** CSS-only change; automated tests/build not run. Browser visual confirmation remains pending after pulling the branch.
