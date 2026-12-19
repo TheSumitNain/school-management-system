@@ -536,3 +536,11 @@ The proposal defines:
 - Kept phone widths (≤560px) as a single-column stack with full-width week navigation and refresh; the existing compact mobile weekday navigation remains unchanged.
 - CSS-only presentation change; no filter state, responsive behavior outside the panel, timetable data, API, database, migration or tests changed.
 - Validation: source review confirms tablet and phone breakpoints are explicit. Browser visual acceptance remains pending.
+
+
+### Timetable modal content — inline dynamic values (2026-12-19)
+
+- Updated the timetable-version modal so version scope, section, weekday mask, priority and status read as one compact paragraph instead of separate dynamic-data lines.
+- Kept readiness counts, publication-impact metadata and each version allocation's class/section/subject/teacher/room details inline; dynamic values use the shared brand text token and semibold weight for quick scanning.
+- This is presentation-only: no state, data, API, database, migration, permission or test behavior changed. Shared modal shell/scroll behavior was reviewed and left unchanged.
+- Validation: source-level review confirms the targeted modal summaries are single paragraphs with inline value styling. Browser visual acceptance remains pending.
