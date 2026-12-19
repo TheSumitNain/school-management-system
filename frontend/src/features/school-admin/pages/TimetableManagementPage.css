@@ -592,3 +592,50 @@
     width:100%;
   }
 }
+
+
+/* Follow-up correction: retain the Add period action's original placement and tighten
+   only the Break row spacing. Native time controls follow the active page color scheme. */
+.app-modal.timetable-modal .timetable-version-period-new{
+  row-gap:var(--space-2);
+}
+.app-modal.timetable-modal .timetable-version-period-new>.timetable-checkbox{
+  grid-column:1;
+  grid-row:4;
+  align-self:center;
+  min-height:0;
+  padding:0;
+  margin:0;
+  line-height:var(--form-control-line-height);
+}
+.app-modal.timetable-modal .timetable-version-period-new>.timetable-primary{
+  grid-column:1;
+  grid-row:5;
+  justify-self:start;
+  align-self:center;
+  min-width:132px;
+}
+.app-modal.timetable-modal .timetable-version-period-new input[type="time"]{
+  color-scheme:light dark;
+  accent-color:var(--color-brand);
+  background-color:var(--color-input-bg);
+  color:var(--color-text);
+}
+.app-modal.timetable-modal .timetable-version-period-new input[type="time"]::-webkit-calendar-picker-indicator{
+  background-color:transparent;
+  cursor:pointer;
+  opacity:.8;
+}
+.app-modal.timetable-modal .timetable-version-period-new input[type="time"]::-webkit-inner-spin-button{
+  background-color:transparent;
+  filter:none;
+  opacity:.8;
+}
+@media(max-width:560px){
+  .app-modal.timetable-modal .timetable-version-period-new>.timetable-primary{
+    grid-column:1;
+    grid-row:7;
+    justify-self:stretch;
+    width:100%;
+  }
+}
