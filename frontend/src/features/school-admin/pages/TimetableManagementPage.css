@@ -274,3 +274,6 @@
 @media(max-width:560px){.timetable-version-entry-list li{width:100%;box-sizing:border-box}.timetable-version-entry-actions{width:100%}.timetable-version-entry-actions button{flex:1 1 auto}}
 
 .timetable-entry-lock-note{color:var(--color-text-muted);font-size:var(--font-size-xs);font-weight:var(--font-weight-medium)}
+
+.timetable-config-empty{margin:0;padding:var(--space-3);border:var(--border-width-thin) dashed var(--color-border);border-radius:var(--radius-sm);background:var(--color-surface-muted);color:var(--color-text-muted);font-size:var(--font-size-2sm);line-height:var(--line-height-normal)}
+.timetable-config-empty.compact{padding:var(--space-2)}
