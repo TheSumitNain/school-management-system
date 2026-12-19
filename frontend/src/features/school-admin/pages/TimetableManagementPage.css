@@ -43,7 +43,7 @@
 .timetable-form{display:flex;flex-direction:column;gap:var(--form-row-gap)}
 .timetable-form label{display:flex;flex-direction:column;gap:var(--form-label-control-gap);color:var(--color-text);font-size:var(--form-label-font-size);font-weight:var(--form-label-font-weight);line-height:var(--form-label-line-height)}
 .timetable-form input:not([type=checkbox]){box-sizing:border-box;width:100%;min-height:var(--control-height-md);padding:0 var(--space-3);border:var(--border-width-thin) solid var(--color-border);border-radius:var(--radius-md);background:var(--color-input-bg);color:var(--color-text);font:var(--font-weight-regular) var(--form-control-font-size)/var(--form-control-line-height) var(--font-family)}
-.timetable-form input:focus{outline:var(--border-width-strong) solid var(--color-focus);outline-offset:1px}
+.timetable-form input:focus-visible{outline:var(--border-width-strong) solid var(--color-focus);outline-offset:1px}
 .timetable-form input[aria-invalid=true]{border-color:var(--color-danger)}
 .timetable-form label small{color:var(--color-text-muted);font-size:var(--form-helper-font-size);font-weight:var(--font-weight-regular);line-height:var(--line-height-normal)}.timetable-form label small.app-field-error{color:var(--color-danger);font-size:var(--form-error-font-size);font-weight:var(--font-weight-medium)}
 .timetable-time-fields{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-3)}
@@ -67,7 +67,7 @@
 .timetable-empty-slot:hover{background:var(--color-brand-subtle);border-color:var(--color-brand);opacity:1}
 .timetable-empty-slot-hint{display:block;padding:var(--space-2) var(--space-1);color:var(--color-text-muted);font-size:var(--font-size-xs);text-align:center}
 .timetable-form input[type="search"]{width:100%;min-height:var(--control-height-md);padding:0 var(--space-3);border:var(--border-width-thin) solid var(--color-border);border-radius:var(--radius-md);background:var(--color-surface);color:var(--color-text);font:var(--font-weight-regular) var(--form-control-font-size)/var(--form-control-line-height) var(--font-family)}
-.timetable-form input[type="search"]:focus{outline:var(--border-width-strong) solid var(--color-focus);outline-offset:1px;border-color:var(--color-brand)}
+.timetable-form input[type="search"]:focus-visible{outline:var(--border-width-strong) solid var(--color-focus);outline-offset:1px;border-color:var(--color-brand)}
 
 .timetable-search-empty{color:var(--color-text-muted);font-size:var(--font-size-2sm);font-weight:var(--font-weight-medium)}
 
