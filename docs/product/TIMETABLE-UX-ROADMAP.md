@@ -672,3 +672,9 @@ The proposal defines:
 - Applied the shared Select control's required accessibility semantics to Class / section, Teacher and subject assignment, Period and Day of week in the recurring timetable Add/Edit Class dialog.
 - The visible required markers and existing client-side validation remain unchanged; the custom controls now also expose `aria-required` consistently with their required status. Room remains optional. No selection, validation, save, conflict, API, data, database, migration or test behavior changed.
 - Source-level checks completed; browser and screen-reader acceptance remains pending.
+
+### Timetable header — separate add actions (2026-12-19)
+
+- Replaced the combined Add/chooser flow with two direct header actions: **Add Class** opens the recurring class editor and **Add Period** opens the period editor.
+- Kept both actions aligned in the timetable header. Add Class retains its existing prerequisite guard for teaching periods, active sections and teacher-subject assignments; Add Period remains available whenever an academic year is selected.
+- Removed the intermediate chooser dialog. No timetable validation, save, conflict, API, data, database, migration or test behavior changed. Source-level checks confirm both direct actions, the class prerequisite guard and removal of the chooser; browser visual acceptance remains pending.
