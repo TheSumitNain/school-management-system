@@ -57,7 +57,8 @@ test("timetable period form validates every required field inline without browse
   await page.evaluate(() => { window.history.pushState({}, "", "/timetable"); window.dispatchEvent(new PopStateEvent("popstate")); });
   await expect(page.getByRole("heading", { level: 1, name: "Timetable" })).toBeVisible();
 
-  await page.getByRole("button", { name: "Add period" }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await page.getByRole("dialog", { name: "Add to timetable" }).getByRole("button", { name: "Add period" }).click();
   const form = page.locator("form.timetable-form");
   await expect(form).toHaveAttribute("novalidate", "");
   const helper = page.getByText("Enter 1 for the first period, 2 for the second, and so on.");
