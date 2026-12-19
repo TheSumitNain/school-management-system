@@ -673,6 +673,15 @@ The proposal defines:
 - The visible required markers and existing client-side validation remain unchanged; the custom controls now also expose `aria-required` consistently with their required status. Room remains optional. No selection, validation, save, conflict, API, data, database, migration or test behavior changed.
 - Source-level checks completed; browser and screen-reader acceptance remains pending.
 
+### Timetable modal, action and filter polish — 2026-12-19
+
+- Applied consistent shared-token typography and semantic status colours to timetable modal content and confirmation descriptions; Remove timetable class now highlights the class, section and weekday values inline.
+- Slot review keeps teacher/section status panels separated, gives the lower other-classes groups additional spacing and a spaced divider, and renders dynamic period/subject/teacher values in a stronger neutral text colour.
+- Normalized Versions, Add Period and Add Class header actions, retained icon cues and the requested order. Add Class remains last.
+- Advanced filters remain collapsed by default; the expanded row has no separator line and keeps Show days beside the week navigation.
+- A single-day grid now has a bounded width and its timetable entry cards no longer stretch across the full available column.
+- Source-level review only; browser visual acceptance remains pending.
+
 ### Timetable header — separate add actions (2026-12-19)
 
 - Replaced the combined Add/chooser flow with two direct header actions: **Add Class** opens the recurring class editor and **Add Period** opens the period editor.
