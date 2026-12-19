@@ -731,11 +731,11 @@
   color:var(--color-text-muted);
 }
 .app-modal.timetable-modal .timetable-version-time-trigger:focus-visible,
-.app-modal.timetable-modal .timetable-version-time-popover button:focus-visible{
+.timetable-version-time-popover button:focus-visible{
   outline:2px solid var(--color-focus);
   outline-offset:2px;
 }
-.app-modal.timetable-modal .timetable-version-time-popover{
+.timetable-version-time-popover{
   position:absolute;
   z-index:1200;
   top:calc(100% + 5px);
@@ -748,7 +748,7 @@
   color:var(--color-text);
   box-shadow:var(--shadow-md);
 }
-.app-modal.timetable-modal .timetable-version-time-popover-heading{
+.timetable-version-time-popover-heading{
   margin:0 0 10px;
   color:var(--color-text);
   font-size:13px;
@@ -903,7 +903,7 @@
   width:100%;
 }
 @media(max-width:560px){
-  .app-modal.timetable-modal .timetable-version-time-popover{
+  .timetable-version-time-popover{
     width:min(296px,calc(100vw - 40px));
   }
   .app-modal.timetable-modal .timetable-version-entry-room{
