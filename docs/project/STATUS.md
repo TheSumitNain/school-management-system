@@ -10868,3 +10868,8 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - Updated only the new-period form inside timetable version timing-set configuration: the checkbox label now reads “This is a break period” instead of “Break”.
 - Existing period-list and timetable display labels remain “Break” for concise scanning; the separate general timetable-period dialog already uses the descriptive checkbox wording.
 - No data model, API, validation, or save behaviour changed. No tests/build or browser visual check run for this text-only UI change.
+
+
+## CURRENT STATUS — Timetable period-list Save button styling (2026-12-19)
+- Changed the inline period-list edit “Save” button to use the same secondary button styling as “Cancel”.
+- Save enable/disable conditions and period-save behaviour are unchanged. No tests/build or browser visual check run for this styling-only change.
