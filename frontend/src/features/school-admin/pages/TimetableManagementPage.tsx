@@ -1152,6 +1152,7 @@ export function TimetableManagementPage({ permissions }: Props) {
         <div className="timetable-add-choice-list">
           <button type="button" className="timetable-secondary" onClick={() => openPeriodDialog()}><CalendarClock size={16}/> Add period</button>
           <button type="button" className="timetable-secondary" onClick={() => openEntryDialog()} disabled={!periods.some(period => !period.is_break) || !sections.length || !assignments.length}><Plus size={16}/> Add class</button>
+          {(!periods.some(period => !period.is_break) || !sections.length || !assignments.length) && <p className="timetable-add-choice-help">Add classes after the academic year has teaching periods, sections and active teacher-subject assignments.</p>}
         </div>
       </Modal>
 
