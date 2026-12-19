@@ -1138,7 +1138,7 @@ export function TimetableManagementPage({ permissions }: Props) {
             <div><b>Version configuration</b><strong>{versions.find(version => version.id === selectedVersionID)?.name ?? "Selected version"}</strong></div>
             {configurationLoading ? <p role="status">Loading timing sets and weekday calendar…</p> : <>
               {configurationSaving && <p className="timetable-config-progress" role="status" aria-live="polite">Saving timetable configuration…</p>}
-              <section className="timetable-version-readiness" aria-live="polite" aria-label="Publication prerequisites">
+              <section className={"timetable-version-readiness " + (versionReadiness?.is_ready ? "ready" : "blocked")} aria-live="polite" aria-label="Publication prerequisites">
                 <div><b>Publication prerequisites</b><strong className={versionReadiness?.is_ready ? "ready" : "blocked"}>{versionReadiness?.is_ready ? "Configuration ready" : "Blocked"}</strong></div>
                 {versionReadiness ? <>
                   <p className="timetable-modal-summary"><span className="timetable-modal-value">{versionReadiness.weekday_count}/7</span> weekdays · <span className="timetable-modal-value">{versionReadiness.working_weekday_count}</span> working · <span className="timetable-modal-value">{versionReadiness.missing_period_count}</span> working days without a teaching period</p>
