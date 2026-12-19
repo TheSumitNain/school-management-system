@@ -666,3 +666,9 @@ The proposal defines:
 - Extended the shared Select control with an optional `required` accessibility prop that exposes `aria-required` without changing selection behavior or affecting callers that omit it.
 - Applied required semantics to the version scope, weekday scope, section and allocation selectors. The weekday calendar now marks each weekday state as required, and a working day's timing-set selector is explicitly identified as required.
 - Added the required marker to the weekday label and clarified the timing-set placeholder. No validation, save, allocation, publication, API, data, database, migration or test behavior changed. Source-level checks completed; browser and screen-reader acceptance remains pending.
+
+### Timetable class editor — required custom-select semantics (2026-12-19)
+
+- Applied the shared Select control's required accessibility semantics to Class / section, Teacher and subject assignment, Period and Day of week in the recurring timetable Add/Edit Class dialog.
+- The visible required markers and existing client-side validation remain unchanged; the custom controls now also expose `aria-required` consistently with their required status. Room remains optional. No selection, validation, save, conflict, API, data, database, migration or test behavior changed.
+- Source-level checks completed; browser and screen-reader acceptance remains pending.
