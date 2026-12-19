@@ -1039,7 +1039,7 @@ export function TimetableManagementPage({ permissions }: Props) {
               </section>}
               <form onSubmit={submitTimingSet} className="timetable-form" noValidate>
                 <b>Timing sets</b>
-                {timingSets.length ? <ul>{timingSets.map(set => <li key={set.id}>
+                {timingSets.length ? <ul className="timetable-timing-set-list">{timingSets.map(set => <li className="timetable-timing-set-card" key={set.id}>
                   <label>Timing-set name<input aria-label={"Timing set " + set.id + " name"} value={set.name} maxLength={80} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"} onChange={event => setTimingSets(current => current.map(item => item.id === set.id ? { ...item, name: event.target.value } : item))}/></label>
                   <label>Display order<input aria-label={"Timing set " + set.id + " order"} type="number" min="1" step="1" value={String(set.sort_order)} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"} onChange={event => setTimingSets(current => current.map(item => item.id === set.id ? { ...item, sort_order: Number(event.target.value) } : item))}/></label>
                   <button type="button" className="timetable-secondary" onClick={() => void saveTimingSet(set)} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"}>Save timing set</button>
@@ -1102,7 +1102,7 @@ export function TimetableManagementPage({ permissions }: Props) {
               </section>
               <div className="timetable-period-impact">
                 <b>Weekday calendar</b>
-                {versionWeekdays.map(day => <div key={day.iso_weekday} className="timetable-slot-review-result">
+                {versionWeekdays.map(day => <div key={day.iso_weekday} className="timetable-slot-review-result timetable-version-weekday-row">
                   <strong>{weekdays[day.iso_weekday - 1]}</strong>
                   {day.day_state === "out_of_scope" ? <span>Outside this version's selected weekday scope</span> : <>
                     <Select ariaLabel={weekdays[day.iso_weekday - 1] + " state"} value={day.day_state} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"} onChange={value => void changeVersionWeekday(day, value as TimetableVersionWeekday["day_state"], value === "working" ? timingSets[0]?.id : undefined)} options={[
