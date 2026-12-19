@@ -703,3 +703,11 @@ The proposal defines:
 - Separated Break, period move controls and Save/Add actions into predictable lower rows; narrow screens stack fields and make the primary action full width.
 - Applied shared form tokens, semantic borders/surfaces, focus treatment and native date/time picker styling to timetable modal calendar/time controls.
 - CSS-only presentation change. No timetable validation, period ordering, save behavior, API, data, database, migration or tests changed. Source-level CSS review completed; browser Light/Dark and responsive visual acceptance remains pending.
+
+### Timetable version period actions and date/time pickers — 2026-12-19
+
+- Moved the Add period action to the left directly beneath the Break checkbox. Existing period Save now follows the same left-aligned placement.
+- Kept the Up/Down controls because they reorder a saved period within its timing set; grouped them together on the Break row, opposite the checkbox, with boundary states disabled for the first/last period.
+- Replaced the publication Effective from native date input with the shared DatePicker component, including the modal-aware calendar popover and the standard formatted date display.
+- All timetable time inputs now open the browser's native time picker when clicked. Existing keyboard input and native accessibility behavior are retained.
+- CSS/interaction changes only; no timetable rules, API, data, database, migration or tests changed. Source-level verification completed; browser visual and picker interaction acceptance remains pending.
