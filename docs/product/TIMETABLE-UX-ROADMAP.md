@@ -642,3 +642,9 @@ The proposal defines:
 - Added a concise polite status message while draft timing-set, period, weekday or allocation changes are saving, rather than relying only on changing button labels/toasts.
 - Added a matching live status while publication impact preview is being checked. Existing errors, blockers, saving guards and publication rules are unchanged.
 - Presentation/accessibility-only change; no data, API, database, migration or test behavior changed. Source-level markup/token check completed; browser and screen-reader acceptance remains pending.
+
+### Timetable configuration — focus invalid fields (2026-12-19)
+
+- When a draft timing-set period fails client-side validation, keyboard focus now moves to the first relevant number, name or time field; duplicate period numbers and overlapping intervals return focus to the number/start-time field.
+- Invalid timing-set name/order and incomplete or conflicting version allocations now move focus to the field that needs correction. Existing validation messages, server checks, save rules and conflict detection remain unchanged.
+- Added stable input IDs only for focus targeting. No data, API, database, migration, permission or test behavior changed. Source-level checks completed; browser keyboard acceptance remains pending.
