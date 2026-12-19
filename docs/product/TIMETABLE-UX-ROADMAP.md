@@ -1,6 +1,6 @@
 # Timetable UX Roadmap
 
-**Updated:** 2026-12-08  
+**Updated:** 2026-12-19  
 **Product direction:** Make timetable setup and daily understanding simple for school administrators, teachers and staff.  
 **Source of truth:** `docs/product/TIMETABLE-SPECIFICATION.md`
 
@@ -32,7 +32,7 @@
 
 **Progress: Complete (2026-12-08).** Day filtering, empty-slot editor launch, local assignment search, responsive weekday navigation (including tablet portrait), selected-section empty state, accessible table headers/caption, and loading/error/empty-state announcements are implemented. The focused Playwright spec covers phone/tablet keyboard navigation, tablet and phone horizontal-overflow checks, accessible table semantics, reduced-motion behavior, field-validation focus/associations, and the removal-confirmation flow. The user-confirmed focused suite passed all 4 tests, including conflict preview, read-only permission boundaries, timetable load recovery and initial academic-year retry. Frontend typecheck/design-token check and production build had passed in the preceding application-code validation batch; the latest retry-fixture batch changed only tests and documentation. Phase 0 exit criteria are met; proceed to Phase 1 with a data-contract and existing-period compatibility audit before implementation.
 
-**UI consistency follow-up (2026-12-19):** Re-audited the complete timetable workspace against `docs/design/DESIGN-TOKENS.md`. The header now exposes one right-aligned Add action with period/class choices; helper text and field errors use the shared form typography/semantic colors; version-name, priority, section and weekday validation is inline and accessible; disabled/destructive/info states use their semantic tokens; page typography and spacing use the shared scales. Added responsive checks for the period editor and published operational week, minimum action target checks, Add chooser coverage and version-field validation assertions. Await exact-head Frontend CI before marking this follow-up validated. Manual Light/Dark visual acceptance remains a separate local acceptance gate.
+**UI consistency follow-up (2026-12-19):** Re-audited the timetable workspace against `docs/design/DESIGN-TOKENS.md`. The header uses one right-aligned Add action with period/class choices; version-name, priority, section and weekday validation is inline and accessible; helper text and errors use shared form typography/semantic colors; disabled/destructive/info states use semantic tokens. A second CSS pass aligned remaining timetable spinner, action, pagination, empty-state and mobile spacing/geometry with shared tokens. Responsive checks cover the period editor and published operational week, minimum action targets, Add chooser and version-field validation. Latest CSS commit: `9cccd062e328bf164309509fb538d215c618d665`. Exact-head Frontend CI is running; do not mark validated until it completes. Manual Light/Dark visual acceptance remains a separate local acceptance gate.
 
 Do this before adding complex version-management controls:
 - Keep the weekly grid as the default desktop view.
