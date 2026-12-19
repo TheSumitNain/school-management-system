@@ -996,7 +996,7 @@ export function TimetableManagementPage({ permissions }: Props) {
                 <p className="timetable-modal-summary">{version.scope_type === "section_override" ? "Section override" : "School default"}{version.section_id ? <> · Section <span className="timetable-modal-value">{version.section_id}</span></> : ""} · {version.day_scope_type === "all_week" ? "All week" : <>Selected weekdays · mask <span className="timetable-modal-value">{version.weekday_mask}</span></>} · Priority <span className="timetable-modal-value">{version.priority}</span> · <span className="timetable-modal-value">{version.status}</span></p>
                 <button type="button" className="timetable-secondary" onClick={() => void loadVersionConfiguration(version)} disabled={configurationLoading}>Configure weekdays</button>
               </li>)}</ul>
-              : <p>No timetable versions have been created for this academic year.</p>}
+              : <p className="timetable-config-empty" role="status">No timetable versions have been created for this academic year.</p>}
           </section>
           {selectedVersionID > 0 && <section className="timetable-period-impact" aria-label="Timing set and weekday configuration">
             <div><b>Version configuration</b><strong>{versions.find(version => version.id === selectedVersionID)?.name ?? "Selected version"}</strong></div>
@@ -1055,7 +1055,7 @@ export function TimetableManagementPage({ permissions }: Props) {
                       <button type="button" className="timetable-period-move" aria-label={`Move ${period.name} down`} title="Move period down" disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft" || periodIndex === setPeriods.length - 1} onClick={() => void moveVersionPeriod(set.id, period, "down")}><ArrowDown size={14}/></button>
                       <button type="button" className="timetable-secondary" onClick={() => void saveVersionPeriod(period)} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"}>Save</button>
                     </div>)}
-                    {!versionPeriods.some(period => period.timing_set_id === set.id) && <p>No periods in this timing set yet.</p>}
+                    {!versionPeriods.some(period => period.timing_set_id === set.id) && <p className="timetable-config-empty compact" role="status">No periods in this timing set yet.</p>}
                     {(() => { const draft = getVersionPeriodDraft(set.id); return <div className="timetable-version-period-new">
                       <b>Add period</b>
                       <label>Number<input type="number" min="1" step="1" value={draft.period_number} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"} onChange={event => updateVersionPeriodDraft(set.id,"period_number",event.target.value)}/></label>
@@ -1066,7 +1066,7 @@ export function TimetableManagementPage({ permissions }: Props) {
                       <button type="button" className="timetable-primary" onClick={() => void createVersionPeriod(set.id)} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"}>{configurationSaving ? "Saving…" : "Add period"}</button>
                     </div>; })()}
                   </div>
-                </li>)}</ul> : <p>No timing sets created for this draft.</p>}
+                </li>)}</ul> : <p className="timetable-config-empty" role="status">No timing sets created for this draft.</p>}
                 <label>New timing-set name *<input value={timingSetName} maxLength={80} onChange={event => setTimingSetName(event.target.value)} placeholder="e.g. Summer timings" required/></label>
                 <label>Display order *<input type="number" min="1" step="1" value={timingSetSortOrder} onChange={event => setTimingSetSortOrder(event.target.value)} required/></label>
                 <button type="submit" className="timetable-primary" disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"}>{configurationSaving ? "Saving…" : "Add timing set"}</button>
@@ -1098,7 +1098,7 @@ export function TimetableManagementPage({ permissions }: Props) {
                     <button type="button" className="timetable-secondary" onClick={() => editVersionEntry(entry)} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"}>Edit</button>
                     <button type="button" className="timetable-secondary" title={entry.has_substitution_history ? "Cannot remove an allocation with dated substitution history" : undefined} aria-label={entry.has_substitution_history ? "Remove allocation unavailable: dated substitution history exists" : "Remove allocation"} onClick={() => void removeVersionEntry(entry)} disabled={configurationSaving || entry.has_substitution_history || versions.find(version => version.id === selectedVersionID)?.status !== "draft"}>Remove</button>
                   </div>
-                </li>)}</ul> : <p>No timetable allocations have been added to this version.</p>}
+                </li>)}</ul> : <p className="timetable-config-empty" role="status">No timetable allocations have been added to this version.</p>}
               </section>
               <div className="timetable-period-impact">
                 <b>Weekday calendar</b>
