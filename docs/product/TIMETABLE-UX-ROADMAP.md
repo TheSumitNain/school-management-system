@@ -696,3 +696,10 @@ The proposal defines:
 - Reorganized filters into an always-visible first row (Academic year, Class/section, Advanced filters toggle, Refresh) and a collapsed-by-default second row (Show days and week navigation). The toggle exposes/hides the second row without changing filter values.
 - Constrained the single-day grid width so filtering to Monday or another day does not stretch each period card across the entire workspace; narrow screens retain a predictable horizontal scroll width.
 - Source-level edits only; no timetable rules, data, permissions, API, database, migration or tests changed. Browser Light/Dark and responsive visual acceptance remains pending.
+
+### Timetable version period editor — full-width responsive fields (2026-12-19)
+
+- Expanded the existing-period and add-period editors to use the full timing-set card width, with Number and Period name paired on the first row and Starts and Ends paired on the second row.
+- Separated Break, period move controls and Save/Add actions into predictable lower rows; narrow screens stack fields and make the primary action full width.
+- Applied shared form tokens, semantic borders/surfaces, focus treatment and native date/time picker styling to timetable modal calendar/time controls.
+- CSS-only presentation change. No timetable validation, period ordering, save behavior, API, data, database, migration or tests changed. Source-level CSS review completed; browser Light/Dark and responsive visual acceptance remains pending.
