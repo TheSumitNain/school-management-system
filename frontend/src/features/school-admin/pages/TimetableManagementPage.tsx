@@ -369,6 +369,8 @@ export function TimetableManagementPage({ permissions }: Props) {
     setVersionDialogOpen(true);
     setVersionsLoading(true);
     setVersionError("");
+    setVersionNameError("");
+    setVersionFieldErrors({});
     try {
       const result = await getTimetableVersions(yearID);
       const available = result.versions ?? [];
