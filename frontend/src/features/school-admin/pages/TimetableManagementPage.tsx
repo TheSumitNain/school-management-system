@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { createPortal } from "react-dom";
 import { notifyToast } from "../../../shared/notifications";
 import { ArrowDown, ArrowUp, CalendarClock, Layers3, Pencil, Plus, RefreshCw, SlidersHorizontal, Trash2 } from "lucide-react";
 import { Modal } from "../../../shared/components/Modal";
@@ -22,7 +23,9 @@ type VersionTimePickerProps = { value: string; onChange: (value: string) => void
 
 function VersionTimePicker({ value, onChange, ariaLabel, disabled = false }: VersionTimePickerProps) {
   const [open, setOpen] = useState(false);
+  const [popoverPosition, setPopoverPosition] = useState<{ top: number; left: number; width: number } | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
   const match = /^(\\d{2}):(\\d{2})$/.exec(value);
   const currentHour = match ? Number(match[1]) : 9;
   const hour12 = currentHour % 12 || 12;
@@ -33,7 +36,7 @@ function VersionTimePicker({ value, onChange, ariaLabel, disabled = false }: Ver
   useEffect(() => {
     if (!open) return;
     const closeOutside = (event: PointerEvent) => {
-      if (event.target instanceof Node && !rootRef.current?.contains(event.target)) setOpen(false);
+      if (event.target instanceof Node && !rootRef.current?.contains(event.target) && !popoverRef.current?.contains(event.target)) setOpen(false);
     };
     const closeEscape = (event: KeyboardEvent) => { if (event.key === "Escape") setOpen(false); };
     document.addEventListener("pointerdown", closeOutside);
@@ -41,6 +44,28 @@ function VersionTimePicker({ value, onChange, ariaLabel, disabled = false }: Ver
     return () => {
       document.removeEventListener("pointerdown", closeOutside);
       document.removeEventListener("keydown", closeEscape);
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const updatePosition = () => {
+      const rect = rootRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      const width = Math.min(296, window.innerWidth - 32);
+      const left = Math.max(16, Math.min(rect.left, window.innerWidth - width - 16));
+      const estimatedHeight = 260;
+      const top = rect.bottom + 5 + estimatedHeight > window.innerHeight && rect.top > estimatedHeight
+        ? rect.top - estimatedHeight
+        : rect.bottom + 5;
+      setPopoverPosition({ top, left, width });
+    };
+    updatePosition();
+    window.addEventListener("resize", updatePosition);
+    window.addEventListener("scroll", updatePosition, true);
+    return () => {
+      window.removeEventListener("resize", updatePosition);
+      window.removeEventListener("scroll", updatePosition, true);
     };
   }, [open]);
 
@@ -53,7 +78,7 @@ function VersionTimePicker({ value, onChange, ariaLabel, disabled = false }: Ver
     <button type="button" className="timetable-version-time-trigger" aria-label={ariaLabel} aria-haspopup="dialog" aria-expanded={open} disabled={disabled} onClick={() => setOpen(current => !current)}>
       <span>{display}</span><CalendarClock size={15} aria-hidden="true"/>
     </button>
-    {open && <div className="timetable-version-time-popover" role="dialog" aria-label={`Choose ${ariaLabel.toLowerCase()}`}>
+    {open && popoverPosition && createPortal(<div ref={popoverRef} className="timetable-version-time-popover" style={{ position: "fixed", top: popoverPosition.top, left: popoverPosition.left, width: popoverPosition.width }} role="dialog" aria-label={`Choose ${ariaLabel.toLowerCase()}`}>
       <div className="timetable-version-time-popover-heading">Choose time</div>
       <div className="timetable-version-time-columns">
         <div className="timetable-version-time-column" role="listbox" aria-label="Hours">
@@ -70,7 +95,7 @@ function VersionTimePicker({ value, onChange, ariaLabel, disabled = false }: Ver
         </div>
       </div>
       <div className="timetable-version-time-footer"><button type="button" onClick={() => setOpen(false)}>Done</button></div>
-    </div>}
+    </div>, document.body)}
   </div>;
 }
 
