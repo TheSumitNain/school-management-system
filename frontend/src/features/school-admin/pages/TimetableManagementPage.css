@@ -6,13 +6,13 @@
 .timetable-primary:hover:not(:disabled){background:var(--color-brand-hover);border-color:var(--color-brand-hover)}
 .timetable-secondary,.timetable-refresh{border:1px solid var(--color-border);background:var(--color-surface);color:var(--color-text)}
 .timetable-secondary:hover:not(:disabled),.timetable-refresh:hover:not(:disabled){border-color:var(--color-brand-border);background:var(--color-brand-subtle)}
-.timetable-primary:disabled,.timetable-secondary:disabled,.timetable-refresh:disabled{opacity:.55;cursor:not-allowed}
+.timetable-primary:disabled,.timetable-secondary:disabled,.timetable-refresh:disabled{background:var(--color-disabled-soft);border-color:var(--color-border);color:var(--color-disabled);opacity:1;cursor:not-allowed}
 .timetable-filters{display:flex;align-items:flex-end;gap:var(--space-3);flex-wrap:wrap;padding:var(--space-4);background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-lg);box-shadow:var(--shadow-sm)}
 .timetable-filters label{display:flex;flex-direction:column;gap:var(--form-label-control-gap);min-width:210px;color:var(--color-text);font-size:var(--form-label-font-size);font-weight:var(--form-label-font-weight)}
 .timetable-filters .app-select{width:100%}
 .timetable-refresh{margin-left:auto}
 .timetable-feedback{padding:var(--space-3) var(--space-4);border-radius:var(--radius-md);font-size:var(--font-size-sm)}
-.timetable-feedback.success{background:var(--color-success-soft);border:1px solid var(--color-success);color:var(--color-success)}
+.timetable-feedback.success{background:var(--color-success-soft);border:1px solid var(--color-success-border);color:var(--color-success)}
 .timetable-feedback.error,.timetable-state.error{background:var(--color-danger-soft);border:1px solid var(--color-danger-border);color:var(--color-danger)}
 .timetable-state{min-height:190px;padding:30px 20px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-lg);color:var(--color-text-muted)}
 .timetable-state b{color:var(--color-text);font-size:var(--font-size-md)}
@@ -154,7 +154,7 @@
 .timetable-my-covers-pagination>div{display:flex;gap:7px}
 .timetable-my-covers-pagination button{min-height:32px;padding:0 10px;border:1px solid var(--color-border);border-radius:var(--radius-sm);background:var(--color-surface);color:var(--color-text);font:600 var(--font-size-2sm) var(--font-family);cursor:pointer}
 .timetable-my-covers-pagination button:hover:not(:disabled){border-color:var(--color-brand);background:var(--color-brand-subtle);color:var(--color-brand)}
-.timetable-my-covers-pagination button:disabled{opacity:.45;cursor:not-allowed}
+.timetable-my-covers-pagination button:disabled{background:var(--color-disabled-soft);border-color:var(--color-border);color:var(--color-disabled);opacity:1;cursor:not-allowed}
 @media(max-width:420px){.timetable-my-covers-pagination{align-items:flex-start;flex-direction:column}.timetable-my-covers-pagination>div{width:100%}.timetable-my-covers-pagination button{flex:1}}
 
 
@@ -214,7 +214,7 @@
 .timetable-week-navigation{display:flex;align-items:center;gap:8px;padding:4px 8px;border:1px solid var(--color-border);border-radius:var(--radius-md);background:var(--color-surface)}
 .timetable-week-navigation span{color:var(--color-text-muted);font-size:var(--font-size-xs);font-weight:var(--font-weight-semibold);white-space:nowrap}
 .timetable-week-navigation button{width:26px;height:26px;display:grid;place-items:center;border:0;border-radius:5px;background:var(--color-surface-muted);color:var(--color-text);font-size:var(--font-size-lg);cursor:pointer}
-.timetable-week-navigation button:disabled{opacity:.45;cursor:not-allowed}
+.timetable-week-navigation button:disabled{background:var(--color-disabled-soft);color:var(--color-disabled);cursor:not-allowed}
 
 
 .timetable-add-choice-list{display:grid;grid-template-columns:1fr;gap:var(--space-2)}
