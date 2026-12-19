@@ -470,4 +470,9 @@
 
 /* Keep the Break checkbox and its caption on one horizontal line while editing a period. */
 .app-modal.timetable-modal .timetable-version-period-table .timetable-period-break-cell{display:inline-flex!important;flex-direction:row!important;align-items:center;justify-content:flex-start;gap:var(--space-2);width:max-content;min-height:var(--control-height-sm);margin:0;white-space:nowrap;vertical-align:middle}
-.app-modal.timetable-modal .timetable-version-period-table .timetable-period-break-cell input[type=checkbox]{display:inline-block;flex:0 0 var(--checkbox-size);width:var(--checkbox-size);height:var(--checkbox-size);margin:0;vertical-align:middle}
+.app-modal.timetable-modal .timetable-version-period-table .timetable-period-break-cell input[type=checkbox]{appearance:none;-webkit-appearance:none;display:inline-grid;place-content:center;flex:0 0 17px;width:17px;height:17px;min-width:17px;margin:0;padding:0;border:1.5px solid var(--color-border-strong);border-radius:4px;background:var(--color-input-bg);color:var(--color-text);cursor:pointer;vertical-align:middle;transition:background-color .12s ease,border-color .12s ease,box-shadow .12s ease}
+.app-modal.timetable-modal .timetable-version-period-table .timetable-period-break-cell input[type=checkbox]::before{content:"";width:9px;height:6px;border:solid #26320f;border-width:0 0 2px 2px;transform:rotate(-45deg) scale(0);transform-origin:center;transition:transform .12s ease}
+.app-modal.timetable-modal .timetable-version-period-table .timetable-period-break-cell input[type=checkbox]:checked{background:var(--color-brand);border-color:var(--color-brand)}
+.app-modal.timetable-modal .timetable-version-period-table .timetable-period-break-cell input[type=checkbox]:checked::before{transform:rotate(-45deg) scale(1)}
+.app-modal.timetable-modal .timetable-version-period-table .timetable-period-break-cell input[type=checkbox]:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}
+.app-modal.timetable-modal .timetable-version-period-table .timetable-period-break-cell input[type=checkbox]:disabled{cursor:not-allowed;opacity:.55}
