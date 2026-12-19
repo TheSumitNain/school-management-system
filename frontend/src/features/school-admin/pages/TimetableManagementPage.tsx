@@ -25,6 +25,7 @@ const formatTimeWithMeridiem = (value: string) => {
   return `${String(hour12).padStart(2, "0")}:${String(minutes).padStart(2, "0")} ${hours >= 12 ? "PM" : "AM"}`;
 };
 const errorText = (error: unknown) => error instanceof Error ? error.message : "The timetable request could not be completed.";
+const isOngoingTimetableAssignment = (assignment: TeacherSubjectAssignment) => !assignment.revoked_at && assignment.effective_to == null;
 
 
 type VersionTimePickerProps = { value: string; onChange: (value: string) => void; ariaLabel: string; disabled?: boolean };
@@ -221,11 +222,11 @@ export function TimetableManagementPage({ permissions }: Props) {
   const periodImpactEntries = useMemo(() => editingPeriod ? entries.filter(entry => entry.period_id === editingPeriod.id).sort((a,b) => a.day_of_week-b.day_of_week || a.class_name.localeCompare(b.class_name) || a.section_name.localeCompare(b.section_name)) : [], [entries, editingPeriod]);
   const visibleWeekdays = weekdays.map((day, index) => ({ day, index })).filter(({ index }) => dayFilter === "all" || Number(dayFilter) === index + 1);
   const filteredAssignments = useMemo(
-    () => assignments.filter(item => !item.revoked_at && (!entryDraft.section_id || item.section_id === Number(entryDraft.section_id)) && (!assignmentSearch.trim() || `${item.subject_name} ${item.teacher_username}`.toLowerCase().includes(assignmentSearch.trim().toLowerCase()))),
+    () => assignments.filter(item => isOngoingTimetableAssignment(item) && (!entryDraft.section_id || item.section_id === Number(entryDraft.section_id)) && (!assignmentSearch.trim() || `${item.subject_name} ${item.teacher_username}`.toLowerCase().includes(assignmentSearch.trim().toLowerCase()))),
     [assignments, entryDraft.section_id, assignmentSearch],
   );
   const selectedEntrySection = sections.find(item => item.id === Number(entryDraft.section_id));
-  const selectedEntryAssignment = assignments.find(item => item.id === Number(entryDraft.assignment_id) && !item.revoked_at);
+  const selectedEntryAssignment = assignments.find(item => item.id === Number(entryDraft.assignment_id) && isOngoingTimetableAssignment(item));
   const selectedEntryPeriod = periods.find(item => item.id === Number(entryDraft.period_id));
   const selectedEntryDay = Number(entryDraft.day_of_week);
   const teacherDayEntries = useMemo(
@@ -671,7 +672,7 @@ export function TimetableManagementPage({ permissions }: Props) {
     if (!selectedVersionID || configurationSaving) return;
     const version = versions.find(item => item.id === selectedVersionID);
     const sectionIDValue = Number(versionEntryDraft.section_id);
-    const assignment = assignments.find(item => item.id === Number(versionEntryDraft.assignment_id) && !item.revoked_at);
+    const assignment = assignments.find(item => item.id === Number(versionEntryDraft.assignment_id) && isOngoingTimetableAssignment(item));
     const day = Number(versionEntryDraft.day_of_week);
     const period = versionPeriods.find(item => item.id === Number(versionEntryDraft.period_id));
     const weekday = versionWeekdays.find(item => item.iso_weekday === day);
@@ -1250,7 +1251,7 @@ export function TimetableManagementPage({ permissions }: Props) {
                     <Select required ariaLabel="Version entry section" value={versionEntryDraft.section_id} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft" || versions.find(version => version.id === selectedVersionID)?.scope_type === "section_override"} onChange={value => setVersionEntryDraft(current => ({ ...current, section_id: value, assignment_id: "" }))} options={sections.filter(section => versions.find(version => version.id === selectedVersionID)?.scope_type !== "section_override" || section.id === versions.find(version => version.id === selectedVersionID)?.section_id).map(section => ({ value: String(section.id), label: section.class_name + " · " + section.name }))} placeholder="Choose section"/>
                   </label>
                   <label>Teacher and subject *
-                    <Select required ariaLabel="Version entry teacher and subject" value={versionEntryDraft.assignment_id} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft" || !versionEntryDraft.section_id} onChange={value => setVersionEntryDraft(current => ({ ...current, assignment_id: value }))} options={assignments.filter(item => !item.revoked_at && item.section_id === Number(versionEntryDraft.section_id)).map(item => ({ value: String(item.id), label: item.subject_name + " · " + item.teacher_username }))} placeholder="Choose assignment"/>
+                    <Select required ariaLabel="Version entry teacher and subject" value={versionEntryDraft.assignment_id} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft" || !versionEntryDraft.section_id} onChange={value => setVersionEntryDraft(current => ({ ...current, assignment_id: value }))} options={assignments.filter(item => isOngoingTimetableAssignment(item) && item.section_id === Number(versionEntryDraft.section_id)).map(item => ({ value: String(item.id), label: item.subject_name + " · " + item.teacher_username }))} placeholder="Choose assignment"/>
                   </label>
                   <label>Working weekday *
                     <Select required ariaLabel="Version entry weekday" value={versionEntryDraft.day_of_week} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"} onChange={value => setVersionEntryDraft(current => ({ ...current, day_of_week: value, period_id: "" }))} options={versionWeekdays.filter(day => day.day_state === "working").map(day => ({ value: String(day.iso_weekday), label: weekdays[day.iso_weekday - 1] }))} placeholder="Choose working day"/>
