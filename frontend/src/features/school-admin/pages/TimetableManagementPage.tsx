@@ -39,6 +39,7 @@ export function TimetableManagementPage({ permissions }: Props) {
   const [versionsLoading, setVersionsLoading] = useState(false);
   const [versionSaving, setVersionSaving] = useState(false);
   const [versionError, setVersionError] = useState("");
+  const [versionNameError, setVersionNameError] = useState("");
   const [versionDraft, setVersionDraft] = useState({ name: "", scope_type: "school_default" as "school_default" | "section_override", section_id: "", day_scope_type: "all_week" as "all_week" | "selected_weekdays", weekdays: [1, 2, 3, 4, 5, 6, 7] as number[], priority: "0" });
   const [selectedVersionID, setSelectedVersionID] = useState(0);
   const [timingSets, setTimingSets] = useState<TimetableTimingSet[]>([]);
@@ -669,9 +670,10 @@ export function TimetableManagementPage({ permissions }: Props) {
       ? 127
       : versionDraft.weekdays.reduce((mask, day) => mask | (1 << (day - 1)), 0);
     if (!name || name.length > 120) {
-      setVersionError("Enter a version name between 1 and 120 characters.");
+      setVersionNameError("Enter a version name between 1 and 120 characters.");
       return;
     }
+    setVersionNameError("");
     if (!Number.isInteger(priority) || priority < -1000 || priority > 1000) {
       setVersionError("Priority must be a whole number between -1000 and 1000.");
       return;
@@ -1118,7 +1120,8 @@ export function TimetableManagementPage({ permissions }: Props) {
           </section>}
           <form onSubmit={submitVersion} noValidate>
             <label>Version name *
-              <input value={versionDraft.name} maxLength={120} placeholder="e.g. Regular, Summer, Winter" onChange={event => setVersionDraft(current => ({ ...current, name: event.target.value }))} required/>
+              <input value={versionDraft.name} maxLength={120} placeholder="e.g. Regular, Summer, Winter" onChange={event => { setVersionDraft(current => ({ ...current, name: event.target.value })); if (event.target.value.trim()) setVersionNameError(""); }} aria-invalid={Boolean(versionNameError)} aria-describedby={versionNameError ? "timetable-version-name-error" : undefined} required/>
+              {versionNameError && <small className="app-field-error" id="timetable-version-name-error" role="alert">{versionNameError}</small>}
             </label>
             <label>Version scope *
               <Select ariaLabel="Version scope" value={versionDraft.scope_type} onChange={value => setVersionDraft(current => ({ ...current, scope_type: value as "school_default" | "section_override", section_id: value === "school_default" ? "" : current.section_id }))} options={[{value:"school_default",label:"School-wide default"},{value:"section_override",label:"Complete section override"}]}/>
