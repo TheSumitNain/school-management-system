@@ -616,3 +616,8 @@ The proposal defines:
 
 - When an allocation has dated substitution history, the allocation summary now states why removal is locked; the disabled Remove control also exposes a descriptive accessible name and hover title.
 - This makes the existing safety restriction understandable without changing its condition or removal behavior. No timetable data, API, database, migration or tests changed; source-level markup/style checks completed and browser visual acceptance remains pending.
+
+### Timetable version configuration — consistent empty states (2026-12-19)
+
+- Applied one compact, semantic empty-state treatment to the no-versions, no-timing-sets, empty timing-set and no-allocations messages.
+- Each state is exposed with `role=status`; the in-card empty timing-set message uses reduced padding. Existing loading/error states and all configuration behavior remain unchanged. Source-level class/role checks completed; browser visual acceptance remains pending.
