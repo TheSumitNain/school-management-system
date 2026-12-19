@@ -461,6 +461,7 @@
 .app-modal.timetable-modal .timetable-version-period-table input:focus-visible{outline:var(--border-width-strong) solid var(--color-focus);outline-offset:1px;border-color:var(--color-brand)}
 .app-modal.timetable-modal .timetable-version-period-table input[type=number]{max-width:72px}
 .app-modal.timetable-modal .timetable-period-edit-cell-label{display:block;min-width:0}
+.app-modal.timetable-modal .timetable-period-name-edit-cell{display:flex;flex-direction:column;align-items:flex-start;gap:var(--space-1);min-width:0}
 .app-modal.timetable-modal .timetable-period-break-cell{display:flex;align-items:center;gap:var(--space-1);font-size:var(--font-size-xs)}
 .app-modal.timetable-modal .timetable-period-break-cell input{width:var(--checkbox-size);height:var(--checkbox-size);accent-color:var(--color-brand)}
 .app-modal.timetable-modal .timetable-version-period-table-actions{display:flex;align-items:center;justify-content:flex-start;gap:var(--space-1)}
