@@ -60,6 +60,10 @@ test("timetable period form validates every required field inline without browse
   await page.getByRole("button", { name: "Add period" }).click();
   const form = page.locator("form.timetable-form");
   await expect(form).toHaveAttribute("novalidate", "");
+  const helper = page.getByText("Enter 1 for the first period, 2 for the second, and so on.");
+  await expect(helper).toHaveCSS("font-size", "10px");
+  await expect(page.getByLabel("Period name *")).toHaveCSS("font-size", "12px");
+  await expect(page.getByLabel("Period name *").locator("xpath=ancestor::label")).toHaveCSS("font-size", "11px");
 
   await page.getByLabel(/Period number/).fill("");
   await page.getByRole("button", { name: "Save period" }).click();
@@ -81,6 +85,10 @@ test("timetable period form validates every required field inline without browse
   await expect(page.locator("#timetable-period-name-error")).toBeVisible();
   await expect(page.locator("#timetable-period-start-error")).toBeVisible();
   await expect(page.locator("#timetable-period-end-error")).toBeVisible();
+  await expect(page.locator("#timetable-period-number-error")).toHaveCSS("font-size", "11px");
+  const helperColor = await helper.evaluate(element => getComputedStyle(element).color);
+  const errorColor = await page.locator("#timetable-period-number-error").evaluate(element => getComputedStyle(element).color);
+  expect(helperColor).not.toBe(errorColor);
 });
 
 
