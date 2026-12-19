@@ -10812,3 +10812,10 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **ROOT CAUSE:** The popup is mounted under `document.body`, outside the modal DOM subtree; modal-descendant selectors could not style its controls, leaving browser/global black-and-white button styling visible.
 - **VALIDATION:** Source inspection confirms the portal markup class names now match the selectors. Browser visual confirmation and CI are pending.
 - **SCOPE:** Only timetable Version modal time-picker styles changed; shared DatePicker and other pages remain untouched.
+
+
+## CURRENT STATUS — Application-wide time-picker UI consistency rule (2026-12-19)
+
+- **DESIGN RULE:** Time-picker controls and their open popup must follow the same visual system as the shared DatePicker and the surrounding form controls: semantic surface/input backgrounds, theme-aware text and selected/hover/focus states, consistent control height, padding, typography, border, radius, spacing and shadow. Avoid browser-default black/white popup styling or mismatched blue selection surfaces. Portaled popups must use selectors that do not depend on an ancestor they render outside, and must layer above their owning modal.
+- **REFERENCE IMPLEMENTATION:** The custom Hours / Minutes / AM-PM picker in the timetable Version modal is the current visual reference. Preserve accessible labels, keyboard/focus visibility, disabled states and the existing stored time format when aligning other controls.
+- **FOLLOW-UP (PENDING):** Audit other pages that use native or custom time inputs/popups and apply this same UI rule consistently. This is a later cross-page UI batch; this commit documents the rule and does not change those other pages.
