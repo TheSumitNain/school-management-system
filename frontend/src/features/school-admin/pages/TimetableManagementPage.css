@@ -1,22 +1,22 @@
-.timetable-page{display:flex;flex-direction:column;gap:20px;min-width:0}
+.timetable-page{display:flex;flex-direction:column;gap:var(--space-section);min-width:0}
 .timetable-page .heading{align-items:flex-start}
 .timetable-actions{display:flex;gap:9px;flex-wrap:wrap}
-.timetable-primary,.timetable-secondary,.timetable-refresh{min-height:40px;border-radius:var(--radius-md);padding:0 13px;display:inline-flex;align-items:center;justify-content:center;gap:8px;font:600 13px var(--font-family);cursor:pointer;transition:background .15s,border-color .15s,transform .15s}
+.timetable-primary,.timetable-secondary,.timetable-refresh{min-height:var(--button-height-md);border-radius:var(--radius-md);padding:0 var(--space-3);display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);font:var(--font-weight-semibold) var(--form-control-font-size)/var(--form-control-line-height) var(--font-family);cursor:pointer;transition:background .15s,border-color .15s,transform .15s}
 .timetable-primary{border:1px solid var(--color-brand);background:var(--color-brand);color:var(--color-on-brand)}
 .timetable-primary:hover:not(:disabled){background:var(--color-brand-hover);border-color:var(--color-brand-hover)}
 .timetable-secondary,.timetable-refresh{border:1px solid var(--color-border);background:var(--color-surface);color:var(--color-text)}
 .timetable-secondary:hover:not(:disabled),.timetable-refresh:hover:not(:disabled){border-color:var(--color-brand-border);background:var(--color-brand-subtle)}
 .timetable-primary:disabled,.timetable-secondary:disabled,.timetable-refresh:disabled{opacity:.55;cursor:not-allowed}
-.timetable-filters{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap;padding:16px;background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-lg);box-shadow:var(--shadow-sm)}
+.timetable-filters{display:flex;align-items:flex-end;gap:var(--space-3);flex-wrap:wrap;padding:var(--space-4);background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-lg);box-shadow:var(--shadow-sm)}
 .timetable-filters label{display:flex;flex-direction:column;gap:7px;min-width:210px;color:var(--color-text);font-size:12px;font-weight:650}
 .timetable-filters .app-select{width:100%}
 .timetable-refresh{margin-left:auto}
-.timetable-feedback{padding:11px 14px;border-radius:var(--radius-md);font-size:13px}
+.timetable-feedback{padding:var(--space-3) var(--space-4);border-radius:var(--radius-md);font-size:var(--font-size-sm)}
 .timetable-feedback.success{background:var(--color-success-soft);border:1px solid var(--color-success);color:var(--color-success)}
 .timetable-feedback.error,.timetable-state.error{background:var(--color-danger-soft);border:1px solid var(--color-danger-border);color:var(--color-danger)}
 .timetable-state{min-height:190px;padding:30px 20px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-lg);color:var(--color-text-muted)}
-.timetable-state b{color:var(--color-text);font-size:15px}
-.timetable-state span{font-size:13px;max-width:520px}
+.timetable-state b{color:var(--color-text);font-size:var(--font-size-md)}
+.timetable-state span{font-size:var(--font-size-sm);max-width:520px}
 .timetable-state button{border:1px solid var(--color-border);background:var(--color-surface);color:var(--color-text);border-radius:var(--radius-sm);padding:7px 12px;cursor:pointer}
 .timetable-spinner{width:22px;height:22px;border:2px solid var(--color-border);border-top-color:var(--color-brand);border-radius:50%;animation:timetable-spin .8s linear infinite}
 @keyframes timetable-spin{to{transform:rotate(360deg)}}
@@ -40,12 +40,12 @@
 .timetable-grid .break-row td,.timetable-grid .break-row th{background:var(--color-surface-muted)}
 .break-label{display:block;padding:8px;text-align:center;color:var(--color-text-muted);font-size:var(--font-size-xs);font-weight:700;letter-spacing:.08em;text-transform:uppercase}
 .timetable-note{padding:11px 14px;border-left:3px solid var(--color-brand);background:var(--color-brand-subtle);color:var(--color-text-muted);font-size:12px;line-height:1.5}
-.timetable-form{display:flex;flex-direction:column;gap:14px}
+.timetable-form{display:flex;flex-direction:column;gap:var(--form-row-gap)}
 .timetable-form label{display:flex;flex-direction:column;gap:6px;color:var(--color-text);font-size:12px;font-weight:650}
-.timetable-form input:not([type=checkbox]){width:100%;min-height:40px;padding:9px 11px;border:1px solid var(--color-border);border-radius:var(--radius-md);background:var(--color-input-bg);color:var(--color-text);font:400 13px var(--font-family)}
+.timetable-form input:not([type=checkbox]){box-sizing:border-box;width:100%;min-height:var(--control-height-md);padding:0 11px;border:1px solid var(--color-border);border-radius:var(--radius-md);background:var(--color-input-bg);color:var(--color-text);font:var(--font-weight-regular) var(--form-control-font-size)/var(--form-control-line-height) var(--font-family)}
 .timetable-form input:focus{outline:2px solid var(--color-focus);outline-offset:1px}
 .timetable-form input[aria-invalid=true]{border-color:var(--color-danger)}
-.timetable-form label small{color:var(--color-danger);font-size:var(--font-size-2sm);font-weight:500}
+.timetable-form label small{color:var(--color-text-muted);font-size:var(--form-helper-font-size);font-weight:var(--font-weight-regular);line-height:1.45}.timetable-form label small.app-field-error{color:var(--color-danger);font-size:var(--form-error-font-size);font-weight:var(--font-weight-medium)}
 .timetable-time-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .timetable-checkbox{display:flex!important;flex-direction:row!important;align-items:center;gap:9px!important}
 .timetable-checkbox input{width:16px;height:16px;accent-color:var(--color-brand)}
@@ -56,7 +56,7 @@
 /* Timetable filters and editor fields use the shared project form scale. */
 .timetable-filters label,.timetable-form > label{gap:var(--form-label-control-gap);color:var(--color-text);font-family:var(--font-family);font-size:var(--form-label-font-size);font-weight:var(--form-label-font-weight);line-height:var(--form-label-line-height)}
 .timetable-form input:not([type="checkbox"]):not([type="radio"]),.timetable-form select,.timetable-form textarea,.timetable-filters input,.timetable-filters select{box-sizing:border-box;min-height:var(--control-height-md);font-family:var(--font-family);font-size:var(--form-control-font-size);font-weight:var(--form-control-font-weight);line-height:var(--form-control-line-height)}
-.timetable-form label small{font-size:var(--form-error-font-size);line-height:1.45}
+.timetable-form label small{line-height:1.45}
 
 
 /* A focused single-day view avoids the full weekly grid width on smaller screens. */
@@ -66,7 +66,7 @@
 .timetable-empty-slot{width:100%;min-height:42px;display:flex;align-items:center;justify-content:center;gap:5px;border:1px dashed var(--color-brand-border);border-radius:var(--radius-sm);background:var(--color-surface-muted);color:var(--color-brand);font:600 10px var(--font-family);cursor:pointer;opacity:.8;transition:background .15s,border-color .15s,opacity .15s}
 .timetable-empty-slot:hover{background:var(--color-brand-subtle);border-color:var(--color-brand);opacity:1}
 .timetable-empty-slot-hint{display:block;padding:8px 2px;color:var(--color-text-muted);font-size:var(--font-size-xs);text-align:center}
-.timetable-form input[type="search"]{width:100%;min-height:40px;padding:0 11px;border:1px solid var(--color-border);border-radius:var(--radius-md);background:var(--color-surface);color:var(--color-text);font:400 13px var(--font-family)}
+.timetable-form input[type="search"]{width:100%;min-height:var(--control-height-md);padding:0 11px;border:1px solid var(--color-border);border-radius:var(--radius-md);background:var(--color-surface);color:var(--color-text);font:var(--font-weight-regular) var(--form-control-font-size)/var(--form-control-line-height) var(--font-family)}
 .timetable-form input[type="search"]:focus{outline:2px solid var(--color-focus);outline-offset:1px;border-color:var(--color-brand)}
 
 .timetable-search-empty{color:var(--color-text-muted);font-size:var(--font-size-2sm);font-weight:500}
@@ -159,7 +159,7 @@
 
 
 .timetable-version-weekdays{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;margin:0;padding:12px;border:1px solid var(--color-border);border-radius:var(--radius-md);min-width:0}
-.timetable-version-weekdays legend{padding:0 5px;color:var(--color-text);font-size:12px;font-weight:650}
+.timetable-version-weekdays legend{padding:0 5px;color:var(--color-text);font-size:var(--form-label-font-size);font-weight:var(--form-label-font-weight)}
 .timetable-version-weekdays .timetable-checkbox{min-width:0}
 .timetable-version-note{margin:0;color:var(--color-text-muted);font-size:var(--font-size-2sm);line-height:1.45}
 @media(max-width:420px){.timetable-version-weekdays{grid-template-columns:1fr}}
@@ -176,7 +176,7 @@
 .timetable-version-periods>b,.timetable-version-period-new>b{color:var(--color-text);font-size:12px}
 .timetable-version-period-row,.timetable-version-period-new{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));align-items:end;gap:8px;padding:9px;border:1px solid var(--color-border);border-radius:var(--radius-sm);background:var(--color-surface)}
 .timetable-version-period-row label,.timetable-version-period-new label{min-width:0}
-.timetable-version-period-row .timetable-secondary,.timetable-version-period-new .timetable-primary{min-height:34px;padding:0 9px;font-size:11px}
+.timetable-version-period-row .timetable-secondary,.timetable-version-period-new .timetable-primary{min-height:var(--control-height-sm);padding:0 var(--space-2);font-size:var(--form-label-font-size)}
 .timetable-version-period-new{background:var(--color-surface)}
 @media(max-width:560px){.timetable-version-period-row,.timetable-version-period-new{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
