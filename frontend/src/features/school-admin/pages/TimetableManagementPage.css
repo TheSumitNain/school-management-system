@@ -215,3 +215,7 @@
 .timetable-week-navigation span{color:var(--color-text-muted);font-size:var(--font-size-xs);font-weight:var(--font-weight-semibold);white-space:nowrap}
 .timetable-week-navigation button{width:26px;height:26px;display:grid;place-items:center;border:0;border-radius:5px;background:var(--color-surface-muted);color:var(--color-text);font-size:var(--font-size-lg);cursor:pointer}
 .timetable-week-navigation button:disabled{opacity:.45;cursor:not-allowed}
+
+
+.timetable-add-choice-list{display:grid;grid-template-columns:1fr;gap:var(--space-2)}
+.timetable-add-choice-list button{width:100%;min-height:var(--control-height-md);justify-content:flex-start}
