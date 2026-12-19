@@ -553,3 +553,11 @@ The proposal defines:
 - Kept the period name and time column pinned to the left edge while the full weekly grid scrolls horizontally, so weekday columns remain navigable without losing row context.
 - Raised the top-left header cell above the sticky weekday headers and body period cells; single-day responsive layout and timetable data/behavior are unchanged.
 - CSS-only presentation improvement. Source review confirms separate stacking levels for the corner header and period row headers; browser visual acceptance remains pending.
+
+
+### Timetable entry modal — inline slot review details (2026-12-19)
+
+- Changed teacher/section conflict details to concise paragraphs, with the conflicting subject and class/section emphasized inline.
+- Changed each teacher-day and section-day schedule list into a flowing paragraph separated by compact middle dots; period numbers use the same dynamic-value treatment.
+- Kept the review headings and explanatory safety note intact. No conflict calculation, validation, save behavior, API, database, migration or tests changed.
+- Source review confirms slot-review class details render in paragraphs rather than repeated list rows. Browser visual acceptance remains pending.
