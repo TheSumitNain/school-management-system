@@ -585,3 +585,9 @@ The proposal defines:
 - On phone widths, Edit/Remove actions now share the available row width with flexible button sizing; the existing stacked allocation-card layout is preserved.
 - CSS-only and scoped to the version allocation list; allocation editing/removal behavior and all data/API/database/migration/test surfaces are unchanged.
 - Source review confirms flexible content sizing and phone-width action sizing; browser visual acceptance remains pending.
+
+### Timetable week navigation — assistive-technology semantics (2026-12-19)
+
+- Marked the previous/current/next week controls as a labelled control group instead of relying on an aria-label on a generic container.
+- Marked the displayed week-start date as a polite, atomic live region so screen-reader users are informed when the week changes.
+- No visual styling, navigation logic, timetable data, API, database, migration or test behavior changed. Source review confirms the group label and live announcement are present; browser/screen-reader acceptance remains pending.
