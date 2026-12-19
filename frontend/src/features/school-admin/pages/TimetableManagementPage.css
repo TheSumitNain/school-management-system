@@ -38,11 +38,12 @@
 .timetable-entry span,.timetable-entry small{color:var(--color-text-muted);font-size:var(--font-size-xs);line-height:var(--line-height-snug)}
 /* Main weekly-grid actions: keep period controls below the period label and class actions together. */
 .timetable-grid .timetable-period-actions{display:flex;align-items:center;justify-content:flex-start;gap:var(--space-1);margin-top:var(--space-2);flex-wrap:nowrap}
-.timetable-grid .timetable-period-actions .timetable-period-move{flex:0 0 var(--button-height-md);width:var(--button-height-md);height:var(--button-height-md);padding:0}
-.timetable-grid .timetable-period-actions .timetable-period-edit{flex:0 0 auto;min-height:var(--button-height-md);margin:0;padding:0 var(--space-2);white-space:nowrap}
+.timetable-grid .timetable-period-actions .timetable-period-move{flex:0 0 28px;width:28px;height:28px;padding:0}
+.timetable-grid .timetable-period-actions .timetable-period-edit{flex:0 0 28px;width:28px;height:28px;min-height:28px;justify-content:center;margin:0;padding:0;font-size:0;gap:0}
 .timetable-grid .timetable-entry{padding-right:var(--space-2)}
 .timetable-grid .timetable-entry-actions{display:flex;align-self:flex-end;align-items:center;justify-content:flex-end;gap:var(--space-1);margin-top:var(--space-1)}
-.timetable-grid .timetable-entry-actions button{position:static;inset:auto;flex:0 0 var(--button-height-md);width:var(--button-height-md);height:var(--button-height-md);min-width:var(--button-height-md);min-height:var(--button-height-md);display:inline-flex;align-items:center;justify-content:center;padding:0;border:var(--border-width-thin) solid var(--color-border);border-radius:var(--radius-sm);background:var(--color-surface);color:var(--color-text-muted);cursor:pointer;pointer-events:auto;transition:background var(--motion-normal),border-color var(--motion-normal),color var(--motion-normal)}
+.timetable-grid .timetable-entry-actions button{position:static;inset:auto;flex:0 0 28px;width:28px;height:28px;min-width:28px;min-height:28px;display:inline-flex;align-items:center;justify-content:center;padding:0;border:var(--border-width-thin) solid var(--color-border);border-radius:var(--radius-sm);background:var(--color-surface);color:var(--color-text-muted);cursor:pointer;pointer-events:auto;transition:background var(--motion-normal),border-color var(--motion-normal),color var(--motion-normal)}
+.timetable-grid .timetable-entry-actions button svg,.timetable-grid .timetable-period-actions button svg{width:13px;height:13px}
 .timetable-grid .timetable-entry-actions button:hover{border-color:var(--color-brand);background:var(--color-surface-muted);color:var(--color-brand)}
 .timetable-grid .timetable-entry-actions button:last-child{color:var(--color-action-danger)}
 .timetable-grid .timetable-entry-actions button:last-child:hover{border-color:var(--color-action-danger-hover);background:var(--color-danger-soft);color:var(--color-action-danger)}
