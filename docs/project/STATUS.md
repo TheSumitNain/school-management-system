@@ -10796,3 +10796,11 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **DONE (source):** Added a CalendarClock icon and compact themed treatment to Configure weekdays. Period up/down icon buttons now use the same 30px control height as Edit. Add allocation / Save allocation now sits below the Room field and aligns to its left edge.
 - **SCOPE:** Changes are limited to timetable version modal controls and its scoped styles. No weekly timetable grid, staff-substitution page, backend, SQL, migration, role/ACL or database changes.
 - **VALIDATION:** Source and CSS commits only; automated build/browser tests not run in this batch. Visual verification remains pending after pulling the branch.
+
+
+## CURRENT STATUS — Timetable version time-field and popup layering correction (2026-12-19)
+
+- **FIXED IN SOURCE:** Starts/Ends triggers now use the same control height, padding, input background, border radius, typography and line-height as the other form fields in the timetable version modal.
+- **FIXED IN SOURCE:** The time picker is rendered in `document.body`; its popup selectors therefore no longer depend on the modal ancestor. The themed popup styles now apply to the portaled element, with a stacking level above the modal backdrop. Scope remains limited to the version-modal time picker.
+- **VALIDATION:** Source/CSS inspection confirms the portaled popup has matching standalone selectors and a z-index above the modal backdrop (1000). No live browser screenshot or interactive visual check was available in this batch; automated CI result is pending.
+- **SCOPE:** No shared DatePicker, other page, backend, SQL, migration, role/ACL or database changes.
