@@ -21,6 +21,7 @@
 .timetable-spinner{width:var(--icon-size-xl);height:var(--icon-size-xl);border:2px solid var(--color-border);border-top-color:var(--color-brand);border-radius:50%;animation:timetable-spin .8s linear infinite}
 @keyframes timetable-spin{to{transform:rotate(360deg)}}
 .timetable-table-wrap{max-width:100%;overflow:auto;border:var(--border-width-thin) solid var(--color-border);border-radius:var(--radius-lg);background:var(--color-surface);box-shadow:var(--shadow-sm)}
+.timetable-table-wrap:focus-visible{outline:var(--border-width-strong) solid var(--color-focus);outline-offset:2px}
 .timetable-grid{width:100%;min-width:980px;border-collapse:separate;border-spacing:0;table-layout:fixed}
 .timetable-grid th,.timetable-grid td{padding:var(--space-2);border-right:var(--border-width-thin) solid var(--color-border);border-bottom:var(--border-width-thin) solid var(--color-border);vertical-align:top}
 .timetable-grid tr:last-child th,.timetable-grid tr:last-child td{border-bottom:0}
