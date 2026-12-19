@@ -467,3 +467,7 @@
 .app-modal.timetable-modal .timetable-version-period-table-actions>button{min-height:var(--control-height-sm);padding:0 var(--space-2);font-size:var(--font-size-xs)}
 .app-modal.timetable-modal .timetable-version-period-table-actions .timetable-version-period-order-actions{display:flex;align-items:center;gap:var(--space-1)}
 .app-modal.timetable-modal .timetable-version-period-table-actions .timetable-period-move{width:var(--button-height-md);height:var(--button-height-md)}
+
+/* Keep the Break checkbox and its caption on one horizontal line while editing a period. */
+.app-modal.timetable-modal .timetable-version-period-table .timetable-period-break-cell{display:inline-flex!important;flex-direction:row!important;align-items:center;justify-content:flex-start;gap:var(--space-2);width:max-content;min-height:var(--control-height-sm);margin:0;white-space:nowrap;vertical-align:middle}
+.app-modal.timetable-modal .timetable-version-period-table .timetable-period-break-cell input[type=checkbox]{display:inline-block;flex:0 0 var(--checkbox-size);width:var(--checkbox-size);height:var(--checkbox-size);margin:0;vertical-align:middle}
