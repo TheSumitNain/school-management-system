@@ -674,6 +674,7 @@ export function TimetableManagementPage({ permissions }: Props) {
       : versionDraft.weekdays.reduce((mask, day) => mask | (1 << (day - 1)), 0);
     if (!name || name.length > 120) {
       setVersionNameError("Enter a version name between 1 and 120 characters.");
+      setFocusTarget("timetable-version-name");
       return;
     }
     setVersionNameError("");
@@ -682,6 +683,9 @@ export function TimetableManagementPage({ permissions }: Props) {
     if (versionDraft.scope_type === "section_override" && !versionDraft.section_id) fieldErrors.section_id = "Choose the section for this complete timetable override.";
     if (versionDraft.day_scope_type === "selected_weekdays" && (weekdayMask < 1 || weekdayMask > 126)) fieldErrors.weekdays = "Choose at least one, but not all seven, weekdays for a selected-weekday version.";
     setVersionFieldErrors(fieldErrors);
+    if (fieldErrors.priority) setFocusTarget("timetable-version-priority");
+    else if (fieldErrors.section_id) setFocusTarget("select:Version section");
+    else if (fieldErrors.weekdays) setFocusTarget("timetable-version-weekdays");
     if (Object.keys(fieldErrors).length) return;
     setVersionSaving(true);
     setVersionError("");
@@ -1117,7 +1121,7 @@ export function TimetableManagementPage({ permissions }: Props) {
           </section>}
           <form onSubmit={submitVersion} noValidate>
             <label>Version name *
-              <input value={versionDraft.name} maxLength={120} placeholder="e.g. Regular, Summer, Winter" onChange={event => { setVersionDraft(current => ({ ...current, name: event.target.value })); if (event.target.value.trim()) setVersionNameError(""); }} aria-invalid={Boolean(versionNameError)} aria-describedby={versionNameError ? "timetable-version-name-error" : undefined} required/>
+              <input id="timetable-version-name" value={versionDraft.name} maxLength={120} placeholder="e.g. Regular, Summer, Winter" onChange={event => { setVersionDraft(current => ({ ...current, name: event.target.value })); if (event.target.value.trim()) setVersionNameError(""); }} aria-invalid={Boolean(versionNameError)} aria-describedby={versionNameError ? "timetable-version-name-error" : undefined} required/>
               {versionNameError && <small className="app-field-error" id="timetable-version-name-error" role="alert">{versionNameError}</small>}
             </label>
             <label>Version scope *
@@ -1130,7 +1134,7 @@ export function TimetableManagementPage({ permissions }: Props) {
             <label>Weekly scope *
               <Select ariaLabel="Version weekday scope" value={versionDraft.day_scope_type} onChange={value => { setVersionDraft(current => ({ ...current, day_scope_type: value as "all_week" | "selected_weekdays" })); setVersionFieldErrors(current => ({ ...current, weekdays: "" })); }} options={[{value:"all_week",label:"All seven days"},{value:"selected_weekdays",label:"Selected weekdays only"}]}/>
             </label>
-            {versionDraft.day_scope_type === "selected_weekdays" && <fieldset className="timetable-version-weekdays" aria-invalid={Boolean(versionFieldErrors.weekdays)} aria-describedby={versionFieldErrors.weekdays ? "timetable-version-weekdays-error" : undefined}>
+            {versionDraft.day_scope_type === "selected_weekdays" && <fieldset id="timetable-version-weekdays" className="timetable-version-weekdays" tabIndex={-1} aria-invalid={Boolean(versionFieldErrors.weekdays)} aria-describedby={versionFieldErrors.weekdays ? "timetable-version-weekdays-error" : undefined}>
               <legend>Included weekdays *</legend>
               {weekdays.map((day,index) => <label key={day} className="timetable-checkbox"><input type="checkbox" checked={versionDraft.weekdays.includes(index + 1)} onChange={event => { setVersionDraft(current => ({ ...current, weekdays: event.target.checked ? [...current.weekdays, index + 1].sort((a,b) => a-b) : current.weekdays.filter(value => value !== index + 1) })); setVersionFieldErrors(current => ({ ...current, weekdays: "" })); }}/>{day}</label>)}
               {versionFieldErrors.weekdays && <small className="app-field-error" id="timetable-version-weekdays-error" role="alert">{versionFieldErrors.weekdays}</small>}
