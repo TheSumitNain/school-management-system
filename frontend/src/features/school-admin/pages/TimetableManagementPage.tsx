@@ -12,7 +12,7 @@ import {
 import "./TimetableManagementPage.css";
 
 type Props = { permissions: string[] };
-type Dialog = "add-choice" | "period" | "entry" | null;
+type Dialog = "period" | "entry" | null;
 const weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const errorText = (error: unknown) => error instanceof Error ? error.message : "The timetable request could not be completed.";
 
@@ -871,7 +871,7 @@ export function TimetableManagementPage({ permissions }: Props) {
     <section className="content timetable-page">
       <div className="heading">
         <div><span className="eyebrow">SCHOOL OPERATIONS</span><h1>Timetable</h1><p>Plan the weekly teaching schedule and keep class and teacher periods conflict-free.</p></div>
-        {canManage && <div className="timetable-actions"><button type="button" className="timetable-secondary" onClick={() => void openVersionManager()} disabled={!yearID}>Versions</button>{!publishedOperationalView && <button type="button" className="timetable-primary" onClick={() => setDialog("add-choice")} disabled={!yearID}><Plus size={16}/> Add</button>}</div>}
+        {canManage && <div className="timetable-actions"><button type="button" className="timetable-secondary" onClick={() => void openVersionManager()} disabled={!yearID}>Versions</button>{!publishedOperationalView && <><button type="button" className="timetable-primary" onClick={() => openEntryDialog()} disabled={!yearID || !periods.some(period => !period.is_break) || !sections.length || !assignments.length} title={!periods.some(period => !period.is_break) || !sections.length || !assignments.length ? "Add teaching periods, sections and active teacher-subject assignments before adding a class." : undefined}><Plus size={16}/> Add Class</button><button type="button" className="timetable-secondary" onClick={() => openPeriodDialog()} disabled={!yearID}><CalendarClock size={16}/> Add Period</button></>}</div>}
       </div>
 
       {!canManage && <div className="timetable-note" role="status">Read-only view: you can review the timetable, but you do not have permission to change periods or class assignments.</div>}
@@ -1162,14 +1162,6 @@ export function TimetableManagementPage({ permissions }: Props) {
             <div className="timetable-form-actions"><button type="button" className="timetable-secondary" onClick={() => setVersionDialogOpen(false)} disabled={versionSaving}>Close</button><button type="submit" className="timetable-primary" disabled={versionSaving || versionsLoading}>{versionSaving ? "Creating…" : "Create draft version"}</button></div>
           </form>
           <p className="timetable-version-note">Draft timing sets and the seven-day working calendar can now be configured here. Period allocation and publication remain separate later steps.</p>
-        </div>
-      </Modal>
-
-      <Modal open={dialog === "add-choice"} title="Add to timetable" description="Choose what you want to add to this academic year." onClose={closeDialog}>
-        <div className="timetable-add-choice-list">
-          <button type="button" className="timetable-secondary" onClick={() => openPeriodDialog()}><CalendarClock size={16}/> Add period</button>
-          <button type="button" className="timetable-secondary" onClick={() => openEntryDialog()} disabled={!periods.some(period => !period.is_break) || !sections.length || !assignments.length}><Plus size={16}/> Add class</button>
-          {(!periods.some(period => !period.is_break) || !sections.length || !assignments.length) && <p className="timetable-add-choice-help">Add classes after the academic year has teaching periods, sections and active teacher-subject assignments.</p>}
         </div>
       </Modal>
 
