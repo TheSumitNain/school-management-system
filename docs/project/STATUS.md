@@ -10873,3 +10873,8 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 ## CURRENT STATUS — Timetable period-list Save button styling (2026-12-19)
 - Changed the inline period-list edit “Save” button to use the same secondary button styling as “Cancel”.
 - Save enable/disable conditions and period-save behaviour are unchanged. No tests/build or browser visual check run for this styling-only change.
+
+## CURRENT STATUS — Timetable period-list Starts/Ends field height (2026-12-19)
+- **FIXED IN SOURCE:** Inline period-list Starts and Ends time-picker triggers now use the same small control height and horizontal padding as the No. and Period text inputs in the same row. Popup behavior, values, and save logic are unchanged.
+- **SCOPE:** Timetable version period-list inline edit controls only; no other page, API, backend, SQL, migration, role/ACL or database changes.
+- **VALIDATION:** CSS source update only; no automated tests/build or browser visual confirmation run.
