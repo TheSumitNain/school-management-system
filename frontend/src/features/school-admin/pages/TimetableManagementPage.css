@@ -1011,7 +1011,7 @@
   border-left:3px solid var(--color-success);
   background:var(--color-success-soft);
 }
-.app-modal.timetable-modal .timetable-version-readiness:has(strong.blocked){
+.app-modal.timetable-modal .timetable-version-readiness.blocked{
   border-color:var(--color-danger-border);
   border-left-color:var(--color-danger);
   background:var(--color-danger-soft);
