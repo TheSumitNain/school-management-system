@@ -17,7 +17,7 @@ type Props = { permissions: string[] };
 type Dialog = "period" | "entry" | null;
 const weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const formatTimeWithMeridiem = (value: string) => {
-  const match = /^(\\d{2}):(\\d{2})$/.exec(value);
+  const match = /^(\d{2}):(\d{2})$/.exec(value);
   if (!match) return value;
   const hours = Number(match[1]);
   const minutes = Number(match[2]);
