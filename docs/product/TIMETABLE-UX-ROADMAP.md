@@ -569,3 +569,11 @@ The proposal defines:
 - Kept each slot's class cards in a compact grid with consistent spacing and safe wrapping for long subject, section, teacher and room values.
 - The shared editable weekly-grid card spacing is unchanged. No timetable data, permissions, interactions, API, database, migration or tests changed.
 - Source review confirms the override is scoped only to .timetable-operational-slot; browser visual acceptance remains pending.
+
+
+### Timetable version configuration — timing sets and weekday calendar (2026-12-19)
+
+- Grouped each timing set into a compact responsive editor card: name and display order stay together, the save action has a predictable position, and its period editor spans the full card width.
+- Reworked weekday calendar rows into a three-column desktop layout (weekday, work-state, timing set), a two-column tablet layout, and a single-column phone layout. Long labels remain shrinkable/wrappable.
+- Added markup hooks and scoped CSS only; timing-set save/reorder behavior, weekday state changes, timing-set assignment, data, API, database, migration and tests are unchanged.
+- Source-level verification: dedicated classes exist on timing-set cards and weekday rows, with explicit 700px and 420px breakpoints. Browser visual acceptance remains pending.
