@@ -546,3 +546,10 @@ The proposal defines:
 - Validation: source-level review confirms the targeted modal summaries are single paragraphs with inline value styling. Browser visual acceptance remains pending.
 
 - Follow-up modal polish: the period-edit schedule-impact list now keeps weekday, class, section, subject and teacher on one flowing paragraph per affected class, with the dynamic values visually emphasized. Multiple affected classes remain separate readable records.
+
+
+### Timetable weekly grid — persistent period context (2026-12-19)
+
+- Kept the period name and time column pinned to the left edge while the full weekly grid scrolls horizontally, so weekday columns remain navigable without losing row context.
+- Raised the top-left header cell above the sticky weekday headers and body period cells; single-day responsive layout and timetable data/behavior are unchanged.
+- CSS-only presentation improvement. Source review confirms separate stacking levels for the corner header and period row headers; browser visual acceptance remains pending.
