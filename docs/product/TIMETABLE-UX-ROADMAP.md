@@ -621,3 +621,10 @@ The proposal defines:
 
 - Applied one compact, semantic empty-state treatment to the no-versions, no-timing-sets, empty timing-set and no-allocations messages.
 - Each state is exposed with `role=status`; the in-card empty timing-set message uses reduced padding. Existing loading/error states and all configuration behavior remain unchanged. Source-level class/role checks completed; browser visual acceptance remains pending.
+
+
+### Timetable version form — focus the first invalid field (2026-12-19)
+
+- When draft-version validation fails, keyboard focus now moves to the version name, priority, section selector or weekday group that needs attention.
+- The weekday fieldset is programmatically focusable so its validation message is not left below the user's current focus. Existing inline error text and validation rules are unchanged.
+- Presentation/accessibility-only change; no version creation, configuration, publication, API, database, migration or test behavior changed. Source-level check completed; browser keyboard and screen-reader acceptance remains pending.
