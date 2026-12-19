@@ -932,7 +932,7 @@ export function TimetableManagementPage({ permissions }: Props) {
         </div>
         : periods.length === 0 ? <div className="timetable-state" role="status"><CalendarClock size={24} aria-hidden="true"/><b>No periods configured</b><span>{canManage ? "Add the school's teaching periods and breaks to begin." : "The school has not configured timetable periods for this academic year yet."}</span></div>
         : !canManage && visibleEntries.length === 0 ? <div className="timetable-state" role="status"><CalendarClock size={24} aria-hidden="true"/><b>No classes scheduled yet</b><span>No timetable entries are assigned to your account for this academic year.</span></div>
-        : <div className="timetable-table-wrap"><table className={"timetable-grid" + (dayFilter === "all" ? "" : " single-day")}>
+        : <div className="timetable-table-wrap" role="region" aria-label="Weekly timetable" tabIndex={0}><table className={"timetable-grid" + (dayFilter === "all" ? "" : " single-day")}>
           <caption className="timetable-visually-hidden">{selectedYear?.name ?? "Selected academic year"} weekly timetable{selectedSection ? ` for ${selectedSection.class_name} · Section ${selectedSection.name}` : ""}</caption>
           <thead><tr><th scope="col">Period</th>{visibleWeekdays.map(({ day }) => <th key={day} scope="col">{day}</th>)}</tr></thead>
           <tbody>{orderedPeriods.map((period, periodIndex) => <tr key={period.id} className={period.is_break ? "break-row" : ""}>
