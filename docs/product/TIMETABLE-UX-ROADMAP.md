@@ -743,3 +743,10 @@ The proposal defines:
 - Restored the Monday–Sunday class-card Edit/Remove controls as aligned square icon buttons in their own action row; Edit uses the neutral/brand hover treatment and Remove uses the semantic danger treatment.
 - Removed the inherited absolute-positioning behavior from weekly-grid class-card actions so the two icons cannot overlap or cover class details. Changes are scoped to the main weekly grid; version editor and published read-only view are unchanged.
 - CSS-only; no timetable data, actions, permissions, API, database, migration or tests changed. Browser visual acceptance remains pending.
+
+### Weekly timetable grid — compact icon-only actions (2026-12-19)
+
+- Reduced the main weekly grid's period move/edit and class edit/delete controls to compact 28px icon buttons.
+- Removed the visible "Edit" text from the period action; the control remains accessible by its aria-label and shows an "Edit period" hover tooltip.
+- Added concise hover titles for period move, class edit and class delete actions. Delete remains disabled with an explanatory tooltip when substitution history prevents removal.
+- Changes remain scoped to the main weekly grid. Browser visual acceptance pending.
