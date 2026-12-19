@@ -544,3 +544,5 @@ The proposal defines:
 - Kept readiness counts, publication-impact metadata and each version allocation's class/section/subject/teacher/room details inline; dynamic values use the shared brand text token and semibold weight for quick scanning.
 - This is presentation-only: no state, data, API, database, migration, permission or test behavior changed. Shared modal shell/scroll behavior was reviewed and left unchanged.
 - Validation: source-level review confirms the targeted modal summaries are single paragraphs with inline value styling. Browser visual acceptance remains pending.
+
+- Follow-up modal polish: the period-edit schedule-impact list now keeps weekday, class, section, subject and teacher on one flowing paragraph per affected class, with the dynamic values visually emphasized. Multiple affected classes remain separate readable records.
