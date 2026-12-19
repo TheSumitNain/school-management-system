@@ -229,3 +229,6 @@
 .timetable-modal-value{display:inline;color:var(--color-brand);font-weight:var(--font-weight-semibold)}
 .timetable-period-impact li>.timetable-modal-summary{min-width:0}
 .timetable-version-entry-list li>div:first-child{display:block;min-width:0}
+
+.timetable-period-impact li{display:flex;align-items:center;flex-wrap:wrap;gap:var(--space-1) var(--space-2)}
+.timetable-period-impact li>.timetable-modal-summary{flex:1 1 100%}
