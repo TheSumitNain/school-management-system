@@ -750,3 +750,11 @@ The proposal defines:
 - Removed the visible "Edit" text from the period action; the control remains accessible by its aria-label and shows an "Edit period" hover tooltip.
 - Added concise hover titles for period move, class edit and class delete actions. Delete remains disabled with an explanatory tooltip when substitution history prevents removal.
 - Changes remain scoped to the main weekly grid. Browser visual acceptance pending.
+
+
+### Version modal — Add period card UI polish (2026-12-19)
+
+- Applied shared design-token spacing, padding, label/control typography, input geometry, focus styling and semantic colors to the Add period form card.
+- Aligned Number and Period name on the first field row, Starts and Ends on the second, then Break and Add period action on a clean final row. The narrow-screen layout stacks fields and makes the primary action full width.
+- All selectors are scoped to the Add period card. The saved period list, inline edit rows, ordering controls, period data and save behavior are unchanged.
+- CSS-only change; source-level review completed. Browser Light/Dark and responsive visual acceptance remains pending.
