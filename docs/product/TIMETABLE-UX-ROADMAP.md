@@ -758,3 +758,11 @@ The proposal defines:
 - Aligned Number and Period name on the first field row, Starts and Ends on the second, then Break and Add period action on a clean final row. The narrow-screen layout stacks fields and makes the primary action full width.
 - All selectors are scoped to the Add period card. The saved period list, inline edit rows, ordering controls, period data and save behavior are unchanged.
 - CSS-only change; source-level review completed. Browser Light/Dark and responsive visual acceptance remains pending.
+
+
+### Add period card — spacing and native time controls correction (2026-12-19)
+
+- Restored the Add period button to its previous position directly below the Break option; the earlier attempt to move it beside Break was not intended.
+- Reduced only the Add period card's vertical grid gap and removed extra minimum-height/padding around the Break checkbox row.
+- Applied theme-token input colors and transparent browser spin/calendar affordances to the Add period time fields. The hours/minutes/AM-PM popup itself is browser-native; its palette follows the browser's supported color-scheme and cannot be fully styled with page CSS.
+- Saved period list and inline row editing remain untouched. CSS-only; browser visual acceptance pending.
