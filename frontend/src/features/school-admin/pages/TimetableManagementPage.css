@@ -694,3 +694,219 @@
   color:var(--color-disabled);
   opacity:1;
 }
+
+/* Version-modal time selector: mirror the shared DatePicker popover surface and rhythm. */
+.app-modal.timetable-modal .timetable-version-time-picker{
+  position:relative;
+  width:100%;
+  min-width:0;
+}
+.app-modal.timetable-modal .timetable-version-time-trigger{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:var(--space-2);
+  width:100%;
+  min-width:0;
+  min-height:var(--control-height-sm);
+  padding:0 var(--space-2);
+  border:var(--border-width-thin) solid var(--color-border);
+  border-radius:var(--radius-sm);
+  background:var(--color-surface);
+  color:var(--color-text);
+  font:var(--font-weight-regular) var(--form-control-font-size)/var(--form-control-line-height) var(--font-family);
+  text-align:left;
+  cursor:pointer;
+}
+.app-modal.timetable-modal .timetable-version-time-trigger:hover:not(:disabled){
+  border-color:var(--color-focus);
+  background:var(--color-surface-muted);
+}
+.app-modal.timetable-modal .timetable-version-time-trigger:disabled{
+  opacity:.55;
+  cursor:not-allowed;
+}
+.app-modal.timetable-modal .timetable-version-time-trigger svg{
+  flex:0 0 auto;
+  color:var(--color-text-muted);
+}
+.app-modal.timetable-modal .timetable-version-time-trigger:focus-visible,
+.app-modal.timetable-modal .timetable-version-time-popover button:focus-visible{
+  outline:2px solid var(--color-focus);
+  outline-offset:2px;
+}
+.app-modal.timetable-modal .timetable-version-time-popover{
+  position:absolute;
+  z-index:1200;
+  top:calc(100% + 5px);
+  left:0;
+  width:min(296px,calc(100vw - 32px));
+  padding:12px;
+  border:1px solid var(--color-border);
+  border-radius:var(--radius-lg,12px);
+  background:var(--color-surface);
+  color:var(--color-text);
+  box-shadow:var(--shadow-md);
+}
+.app-modal.timetable-modal .timetable-version-time-popover-heading{
+  margin:0 0 10px;
+  color:var(--color-text);
+  font-size:13px;
+  font-weight:var(--font-weight-bold);
+}
+.app-modal.timetable-modal .timetable-version-time-columns{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,.9fr);
+  gap:7px;
+}
+.app-modal.timetable-modal .timetable-version-time-column{
+  display:flex;
+  flex-direction:column;
+  gap:3px;
+  min-width:0;
+  max-height:190px;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  scrollbar-width:thin;
+  scrollbar-color:var(--color-border) transparent;
+}
+.app-modal.timetable-modal .timetable-version-time-column>span{
+  position:sticky;
+  top:0;
+  z-index:1;
+  display:grid;
+  min-height:27px;
+  place-items:center;
+  background:var(--color-surface);
+  color:var(--color-text-muted);
+  font-size:10px;
+  font-weight:var(--font-weight-bold);
+}
+.app-modal.timetable-modal .timetable-version-time-column>button{
+  display:grid;
+  flex:0 0 auto;
+  min-width:0;
+  min-height:30px;
+  place-items:center;
+  padding:3px 4px;
+  border:1px solid transparent;
+  border-radius:7px;
+  background:transparent;
+  color:var(--color-text);
+  font:var(--font-weight-medium) 12px/1.2 var(--font-family);
+  cursor:pointer;
+}
+.app-modal.timetable-modal .timetable-version-time-column>button:hover{
+  background:var(--color-surface-muted);
+}
+.app-modal.timetable-modal .timetable-version-time-column>button.selected{
+  border-color:var(--color-action);
+  background:var(--color-action);
+  color:var(--color-on-brand);
+  font-weight:var(--font-weight-bold);
+}
+.app-modal.timetable-modal .timetable-version-time-footer{
+  display:flex;
+  justify-content:flex-end;
+  gap:8px;
+  margin-top:10px;
+  padding-top:9px;
+  border-top:1px solid var(--color-border);
+}
+.app-modal.timetable-modal .timetable-version-time-footer>button{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-width:54px;
+  min-height:30px;
+  padding:5px 10px;
+  border:1px solid var(--color-border);
+  border-radius:7px;
+  background:var(--color-surface-muted);
+  color:var(--color-text);
+  font:var(--font-weight-semibold) 11px/1.2 var(--font-family);
+  cursor:pointer;
+}
+.app-modal.timetable-modal .timetable-version-time-footer>button:hover{
+  border-color:var(--color-focus);
+  background:var(--color-brand-soft);
+  color:var(--color-brand);
+}
+
+/* Keep the three version-period reorder controls optically equal in size. */
+.app-modal.timetable-modal .timetable-version-period-table-actions>button.timetable-secondary{
+  min-height:30px;
+}
+.app-modal.timetable-modal .timetable-version-period-table-actions .timetable-period-move{
+  display:inline-grid;
+  flex:0 0 30px;
+  place-items:center;
+  width:30px;
+  height:30px;
+  min-width:30px;
+  min-height:30px;
+  max-width:30px;
+  max-height:30px;
+  padding:0;
+  border-radius:var(--radius-sm);
+}
+.app-modal.timetable-modal .timetable-version-period-table-actions .timetable-period-move svg{
+  width:14px;
+  height:14px;
+}
+
+/* Configure weekdays is a compact, icon-led secondary action. */
+.app-modal.timetable-modal .timetable-configure-weekdays{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:var(--space-2);
+  min-height:var(--control-height-sm);
+  padding:0 var(--space-3);
+  border:var(--border-width-thin) solid var(--color-border);
+  border-radius:var(--radius-md);
+  background:var(--color-surface);
+  color:var(--color-text);
+  font-size:var(--font-size-xs);
+  font-weight:var(--font-weight-semibold);
+  line-height:1.2;
+}
+.app-modal.timetable-modal .timetable-configure-weekdays:hover:not(:disabled){
+  border-color:var(--color-brand);
+  background:var(--color-brand-soft);
+  color:var(--color-brand);
+}
+.app-modal.timetable-modal .timetable-configure-weekdays svg{
+  flex:0 0 auto;
+  color:var(--color-brand);
+}
+
+/* Allocation action stays below Room and aligned to the left of that field. */
+.app-modal.timetable-modal .timetable-version-entry-room{
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  align-content:end;
+  justify-items:start;
+  gap:var(--space-2);
+  min-width:0;
+}
+.app-modal.timetable-modal .timetable-version-entry-room>label{
+  display:flex;
+  flex-direction:column;
+  gap:var(--form-label-control-gap);
+  width:100%;
+  min-width:0;
+}
+.app-modal.timetable-modal .timetable-version-entry-room .timetable-version-entry-actions{
+  justify-content:flex-start;
+  align-self:start;
+  width:100%;
+}
+@media(max-width:560px){
+  .app-modal.timetable-modal .timetable-version-time-popover{
+    width:min(296px,calc(100vw - 40px));
+  }
+  .app-modal.timetable-modal .timetable-version-entry-room{
+    width:100%;
+  }
+}
