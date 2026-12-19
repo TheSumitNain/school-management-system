@@ -143,7 +143,7 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await versionName.fill("Regular");
   await expect(versionName).not.toHaveAttribute("aria-invalid", "true");
 
-  const priority = dialog.getByLabel("Priority");
+  const priority = dialog.locator("#timetable-version-priority");
   await priority.fill("1001");
   await dialog.getByRole("button", { name: "Create draft version" }).click();
   await expect(priority).toHaveAttribute("aria-invalid", "true");
