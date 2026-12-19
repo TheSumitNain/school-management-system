@@ -916,7 +916,7 @@
 
 
 /* Timetable version modal: align version cards and form rows with the page grid. */
-.app-modal.timetable-modal .timetable-version-list>ul>li{
+.app-modal.timetable-modal .timetable-version-list ul>li{
   display:flex;
   flex-direction:column;
   align-items:flex-start;
