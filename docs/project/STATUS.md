@@ -10804,3 +10804,11 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **FIXED IN SOURCE:** The time picker is rendered in `document.body`; its popup selectors therefore no longer depend on the modal ancestor. The themed popup styles now apply to the portaled element, with a stacking level above the modal backdrop. Scope remains limited to the version-modal time picker.
 - **VALIDATION:** Source/CSS inspection confirms the portaled popup has matching standalone selectors and z-index 1200 above the modal backdrop (1000). Frontend CI run 50492923757 and Backend CI run 50492923812 were cancelled after the branch head moved; the frontend build and Playwright steps did not execute. No live browser screenshot or interactive visual check is claimed. Do not count these cancelled runs as validation.
 - **SCOPE:** No shared DatePicker, other page, backend, SQL, migration, role/ACL or database changes.
+
+
+## CURRENT STATUS — Timetable version time-picker option styling (2026-12-19)
+
+- **FIXED IN SOURCE:** All 15 remaining time-picker selectors that incorrectly required the `.app-modal.timetable-modal` ancestor now target the portaled `.timetable-version-time-*` elements directly. This includes columns, hour/minute/AM-PM options, selected state, hover state and Done footer.
+- **ROOT CAUSE:** The popup is mounted under `document.body`, outside the modal DOM subtree; modal-descendant selectors could not style its controls, leaving browser/global black-and-white button styling visible.
+- **VALIDATION:** Source inspection confirms the portal markup class names now match the selectors. Browser visual confirmation and CI are pending.
+- **SCOPE:** Only timetable Version modal time-picker styles changed; shared DatePicker and other pages remain untouched.
