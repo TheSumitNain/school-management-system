@@ -17,6 +17,63 @@ type Dialog = "period" | "entry" | null;
 const weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const errorText = (error: unknown) => error instanceof Error ? error.message : "The timetable request could not be completed.";
 
+
+type VersionTimePickerProps = { value: string; onChange: (value: string) => void; ariaLabel: string; disabled?: boolean };
+
+function VersionTimePicker({ value, onChange, ariaLabel, disabled = false }: VersionTimePickerProps) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const match = /^(\\d{2}):(\\d{2})$/.exec(value);
+  const currentHour = match ? Number(match[1]) : 9;
+  const hour12 = currentHour % 12 || 12;
+  const minute = match ? Number(match[2]) : 0;
+  const meridiem = currentHour >= 12 ? "PM" : "AM";
+  const display = match ? `${String(hour12).padStart(2, "0")}:${String(minute).padStart(2, "0")} ${meridiem}` : "Choose time";
+
+  useEffect(() => {
+    if (!open) return;
+    const closeOutside = (event: PointerEvent) => {
+      if (event.target instanceof Node && !rootRef.current?.contains(event.target)) setOpen(false);
+    };
+    const closeEscape = (event: KeyboardEvent) => { if (event.key === "Escape") setOpen(false); };
+    document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("keydown", closeEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOutside);
+      document.removeEventListener("keydown", closeEscape);
+    };
+  }, [open]);
+
+  function choose(nextHour: number, nextMinute: number, nextMeridiem: "AM" | "PM") {
+    const hour24 = (nextHour % 12) + (nextMeridiem === "PM" ? 12 : 0);
+    onChange(`${String(hour24).padStart(2, "0")}:${String(nextMinute).padStart(2, "0")}`);
+  }
+
+  return <div className="timetable-version-time-picker" ref={rootRef}>
+    <button type="button" className="timetable-version-time-trigger" aria-label={ariaLabel} aria-haspopup="dialog" aria-expanded={open} disabled={disabled} onClick={() => setOpen(current => !current)}>
+      <span>{display}</span><CalendarClock size={15} aria-hidden="true"/>
+    </button>
+    {open && <div className="timetable-version-time-popover" role="dialog" aria-label={`Choose ${ariaLabel.toLowerCase()}`}>
+      <div className="timetable-version-time-popover-heading">Choose time</div>
+      <div className="timetable-version-time-columns">
+        <div className="timetable-version-time-column" role="listbox" aria-label="Hours">
+          <span>Hour</span>
+          {Array.from({ length: 12 }, (_, index) => index + 1).map(hour => <button type="button" role="option" aria-selected={hour === hour12} key={hour} className={hour === hour12 ? "selected" : ""} onClick={() => choose(hour, minute, meridiem)}>{String(hour).padStart(2, "0")}</button>)}
+        </div>
+        <div className="timetable-version-time-column" role="listbox" aria-label="Minutes">
+          <span>Minute</span>
+          {Array.from({ length: 60 }, (_, index) => index).map(item => <button type="button" role="option" aria-selected={item === minute} key={item} className={item === minute ? "selected" : ""} onClick={() => choose(hour12, item, meridiem)}>{String(item).padStart(2, "0")}</button>)}
+        </div>
+        <div className="timetable-version-time-column timetable-version-time-meridiem" role="listbox" aria-label="AM or PM">
+          <span>AM/PM</span>
+          {(["AM", "PM"] as const).map(item => <button type="button" role="option" aria-selected={item === meridiem} key={item} className={item === meridiem ? "selected" : ""} onClick={() => choose(hour12, minute, item)}>{item}</button>)}
+        </div>
+      </div>
+      <div className="timetable-version-time-footer"><button type="button" onClick={() => setOpen(false)}>Done</button></div>
+    </div>}
+  </div>;
+}
+
 export function TimetableManagementPage({ permissions }: Props) {
   const canRead = permissions.includes("timetable.read");
   const canManage = permissions.includes("timetable.manage");
@@ -1048,7 +1105,7 @@ export function TimetableManagementPage({ permissions }: Props) {
               : versions.length ? <ul>{versions.map(version => <li key={version.id}>
                 <b>{version.name} · Rev {version.revision_number}</b>
                 <p className="timetable-modal-summary">{version.scope_type === "section_override" ? "Section override" : "School default"}{version.section_id ? <> · Section <span className="timetable-modal-value">{version.section_id}</span></> : ""} · {version.day_scope_type === "all_week" ? "All week" : <>Selected weekdays · mask <span className="timetable-modal-value">{version.weekday_mask}</span></>} · Priority <span className="timetable-modal-value">{version.priority}</span> · <span className="timetable-modal-value">{version.status}</span></p>
-                <button type="button" className="timetable-secondary" onClick={() => void loadVersionConfiguration(version)} disabled={configurationLoading}>Configure weekdays</button>
+                <button type="button" className="timetable-secondary timetable-configure-weekdays" onClick={() => void loadVersionConfiguration(version)} disabled={configurationLoading}><CalendarClock size={15} aria-hidden="true"/>Configure weekdays</button>
               </li>)}</ul>
               : <p className="timetable-config-empty" role="status">No timetable versions have been created for this academic year.</p>}
           </section>
@@ -1115,8 +1172,8 @@ export function TimetableManagementPage({ permissions }: Props) {
                             {isEditing && editDraft ? <>
                               <td><label className="timetable-period-edit-cell-label"><input aria-label={`Period ${period.name} number`} id={"timetable-version-period-" + period.id + "-number"} type="number" min="1" step="1" required value={editDraft.period_number} disabled={configurationSaving || draftStatus !== "draft"} onChange={event => setVersionPeriodEditDraft(current => current ? { ...current, period_number: event.target.value } : current)}/></label></td>
                               <td><label className="timetable-period-edit-cell-label"><input aria-label={`Period ${period.name} name`} id={"timetable-version-period-" + period.id + "-name"} required value={editDraft.name} maxLength={80} disabled={configurationSaving || draftStatus !== "draft"} onChange={event => setVersionPeriodEditDraft(current => current ? { ...current, name: event.target.value } : current)}/></label></td>
-                              <td><input aria-label={`Period ${period.name} starts`} id={"timetable-version-period-" + period.id + "-start"} type="time" onClick={event => event.currentTarget.showPicker?.()} required value={editDraft.starts_at} disabled={configurationSaving || draftStatus !== "draft"} onChange={event => setVersionPeriodEditDraft(current => current ? { ...current, starts_at: event.target.value } : current)}/></td>
-                              <td><input aria-label={`Period ${period.name} ends`} id={"timetable-version-period-" + period.id + "-end"} type="time" onClick={event => event.currentTarget.showPicker?.()} required value={editDraft.ends_at} disabled={configurationSaving || draftStatus !== "draft"} onChange={event => setVersionPeriodEditDraft(current => current ? { ...current, ends_at: event.target.value } : current)}/></td>
+                              <td><VersionTimePicker ariaLabel={`Period ${period.name} starts`} value={editDraft.starts_at} disabled={configurationSaving || draftStatus !== "draft"} onChange={value => setVersionPeriodEditDraft(current => current ? { ...current, starts_at: value } : current)}/></td>
+                              <td><VersionTimePicker ariaLabel={`Period ${period.name} ends`} value={editDraft.ends_at} disabled={configurationSaving || draftStatus !== "draft"} onChange={value => setVersionPeriodEditDraft(current => current ? { ...current, ends_at: value } : current)}/></td>
                               <td><label className="timetable-checkbox"><input type="checkbox" checked={editDraft.is_break} disabled={configurationSaving || draftStatus !== "draft"} onChange={event => setVersionPeriodEditDraft(current => current ? { ...current, is_break: event.target.checked } : current)}/>Break</label></td>
                               </> : <>
                               <td className="timetable-period-number-cell">{period.period_number}</td><td>{period.name}</td><td>{period.starts_at}</td><td>{period.ends_at}</td>
@@ -1142,8 +1199,8 @@ export function TimetableManagementPage({ permissions }: Props) {
                       <b>Add period</b>
                       <label>Number *<input id={"timetable-version-period-" + set.id + "-new-number"} type="number" min="1" step="1" required value={draft.period_number} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"} onChange={event => updateVersionPeriodDraft(set.id,"period_number",event.target.value)}/></label>
                       <label>Period name *<input id={"timetable-version-period-" + set.id + "-new-name"} required value={draft.name} maxLength={80} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"} onChange={event => updateVersionPeriodDraft(set.id,"name",event.target.value)}/></label>
-                      <label>Starts *<input id={"timetable-version-period-" + set.id + "-new-start"} type="time" onClick={event => event.currentTarget.showPicker?.()} required value={draft.starts_at} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"} onChange={event => updateVersionPeriodDraft(set.id,"starts_at",event.target.value)}/></label>
-                      <label>Ends *<input id={"timetable-version-period-" + set.id + "-new-end"} type="time" onClick={event => event.currentTarget.showPicker?.()} required value={draft.ends_at} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"} onChange={event => updateVersionPeriodDraft(set.id,"ends_at",event.target.value)}/></label>
+                      <label>Starts *<VersionTimePicker ariaLabel="Starts" value={draft.starts_at} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"} onChange={value => updateVersionPeriodDraft(set.id,"starts_at",value)}/></label>
+                      <label>Ends *<VersionTimePicker ariaLabel="Ends" value={draft.ends_at} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"} onChange={value => updateVersionPeriodDraft(set.id,"ends_at",value)}/></label>
                       <label className="timetable-checkbox"><input type="checkbox" checked={draft.is_break} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"} onChange={event => updateVersionPeriodDraft(set.id,"is_break",event.target.checked)}/>Break</label>
                       <button type="button" className="timetable-primary" onClick={() => void createVersionPeriod(set.id)} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"}>{configurationSaving ? "Saving…" : "Add period"}</button>
                     </div>; })()}
@@ -1168,10 +1225,12 @@ export function TimetableManagementPage({ permissions }: Props) {
                   <label>Teaching period *
                     <Select required ariaLabel="Version entry period" value={versionEntryDraft.period_id} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft" || !versionEntryDraft.day_of_week} onChange={value => setVersionEntryDraft(current => ({ ...current, period_id: value }))} options={versionPeriods.filter(period => !period.is_break && period.timing_set_id === versionWeekdays.find(day => day.iso_weekday === Number(versionEntryDraft.day_of_week))?.timing_set_id).map(period => ({ value: String(period.id), label: "P" + period.period_number + " · " + period.name + " · " + period.starts_at + "–" + period.ends_at }))} placeholder="Choose period"/>
                   </label>
-                  <label>Room (optional)<input value={versionEntryDraft.room} maxLength={80} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"} onChange={event => setVersionEntryDraft(current => ({ ...current, room: event.target.value }))}/></label>
-                  <div className="timetable-version-entry-actions">
-                    <button type="button" className="timetable-primary" onClick={() => void saveVersionEntry()} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"}>{configurationSaving ? "Saving…" : editingVersionEntryID ? "Save allocation" : "Add allocation"}</button>
-                    {editingVersionEntryID !== null && <button type="button" className="timetable-secondary" onClick={() => { setEditingVersionEntryID(null); setVersionEntryDraft(current => ({ ...current, assignment_id: "", period_id: "", room: "" })); setConfigurationError(""); }} disabled={configurationSaving}>Cancel edit</button>}
+                  <div className="timetable-version-entry-room">
+                    <label>Room (optional)<input value={versionEntryDraft.room} maxLength={80} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"} onChange={event => setVersionEntryDraft(current => ({ ...current, room: event.target.value }))}/></label>
+                    <div className="timetable-version-entry-actions">
+                      <button type="button" className="timetable-primary" onClick={() => void saveVersionEntry()} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"}>{configurationSaving ? "Saving…" : editingVersionEntryID ? "Save allocation" : "Add allocation"}</button>
+                      {editingVersionEntryID !== null && <button type="button" className="timetable-secondary" onClick={() => { setEditingVersionEntryID(null); setVersionEntryDraft(current => ({ ...current, assignment_id: "", period_id: "", room: "" })); setConfigurationError(""); }} disabled={configurationSaving}>Cancel edit</button>}
+                    </div>
                   </div>
                 </div>
                 {versionEntries.length > 0 ? <ul className="timetable-version-entry-list">{versionEntries.map(entry => <li key={entry.id}>
