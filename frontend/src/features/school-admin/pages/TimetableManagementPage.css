@@ -448,3 +448,22 @@
   .app-modal.timetable-modal .timetable-version-period-order-actions{grid-column:1;grid-row:6;justify-self:start}
   .app-modal.timetable-modal .timetable-version-period-row>.timetable-secondary{grid-column:1;grid-row:7}
 }
+
+
+/* Version timing-set periods: compact catalogue with one-row editing. */
+.app-modal.timetable-modal .timetable-version-period-table-wrap{width:100%;min-width:0;overflow-x:auto;border:var(--border-width-thin) solid var(--color-border);border-radius:var(--radius-md);background:var(--color-surface)}
+.app-modal.timetable-modal .timetable-version-period-table{width:100%;min-width:620px;border-collapse:collapse;font-size:var(--font-size-sm);color:var(--color-text)}
+.app-modal.timetable-modal .timetable-version-period-table th{padding:var(--space-2) var(--space-3);background:var(--color-surface-muted);color:var(--color-text-muted);font-size:var(--font-size-xs);font-weight:var(--font-weight-semibold);text-align:left;white-space:nowrap}
+.app-modal.timetable-modal .timetable-version-period-table td{padding:var(--space-2) var(--space-3);border-top:var(--border-width-thin) solid var(--color-border);vertical-align:middle;white-space:nowrap}
+.app-modal.timetable-modal .timetable-version-period-table tbody tr.is-editing{background:var(--color-surface-muted)}
+.app-modal.timetable-modal .timetable-version-period-table .timetable-period-number-cell{font-weight:var(--font-weight-semibold);font-variant-numeric:tabular-nums}
+.app-modal.timetable-modal .timetable-version-period-table input:not([type=checkbox]){box-sizing:border-box;width:100%;min-width:76px;min-height:var(--control-height-sm);padding:0 var(--space-2);border:var(--border-width-thin) solid var(--color-border);border-radius:var(--radius-sm);background:var(--color-input-bg);color:var(--color-text);font:var(--font-weight-regular) var(--form-control-font-size)/var(--form-control-line-height) var(--font-family);color-scheme:light dark}
+.app-modal.timetable-modal .timetable-version-period-table input:focus-visible{outline:var(--border-width-strong) solid var(--color-focus);outline-offset:1px;border-color:var(--color-brand)}
+.app-modal.timetable-modal .timetable-version-period-table input[type=number]{max-width:72px}
+.app-modal.timetable-modal .timetable-period-edit-cell-label{display:block;min-width:0}
+.app-modal.timetable-modal .timetable-period-break-cell{display:flex;align-items:center;gap:var(--space-1);font-size:var(--font-size-xs)}
+.app-modal.timetable-modal .timetable-period-break-cell input{width:var(--checkbox-size);height:var(--checkbox-size);accent-color:var(--color-brand)}
+.app-modal.timetable-modal .timetable-version-period-table-actions{display:flex;align-items:center;justify-content:flex-start;gap:var(--space-1)}
+.app-modal.timetable-modal .timetable-version-period-table-actions>button{min-height:var(--control-height-sm);padding:0 var(--space-2);font-size:var(--font-size-xs)}
+.app-modal.timetable-modal .timetable-version-period-table-actions .timetable-version-period-order-actions{display:flex;align-items:center;gap:var(--space-1)}
+.app-modal.timetable-modal .timetable-version-period-table-actions .timetable-period-move{width:var(--button-height-sm);height:var(--button-height-sm)}
