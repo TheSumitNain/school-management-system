@@ -31,7 +31,7 @@
 .timetable-grid tbody th b{display:block;color:var(--color-text);font-size:var(--font-size-sm)}
 .timetable-grid tbody th span{display:block;margin-top:var(--space-1);color:var(--color-text-muted);font-size:var(--font-size-xs);font-weight:var(--font-weight-medium)}
 .timetable-grid td{height:92px;background:var(--color-surface)}
-.timetable-entry{position:relative;display:flex;flex-direction:column;gap:var(--space-1);margin:0 0 var(--space-1);padding:var(--space-2) var(--space-6) var(--space-2) var(--space-2);border:1px solid var(--color-brand-border);border-left:3px solid var(--color-brand);border-radius:var(--radius-sm);background:var(--color-brand-subtle);text-align:left}
+.timetable-entry{position:relative;display:flex;flex-direction:column;gap:var(--space-1);margin:0 0 var(--space-1);padding:var(--space-2) var(--space-6) var(--space-2) var(--space-2);border:1px solid var(--color-border);border-left:3px solid var(--color-brand);border-radius:var(--radius-sm);background:var(--color-surface);text-align:left}
 .timetable-entry:last-child{margin-bottom:0}
 .timetable-entry b{color:var(--color-text);font-size:var(--font-size-2sm);line-height:var(--line-height-snug)}
 .timetable-entry span,.timetable-entry small{color:var(--color-text-muted);font-size:var(--font-size-xs);line-height:var(--line-height-snug)}
