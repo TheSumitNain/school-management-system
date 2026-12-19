@@ -577,3 +577,11 @@ The proposal defines:
 - Reworked weekday calendar rows into a three-column desktop layout (weekday, work-state, timing set), a two-column tablet layout, and a single-column phone layout. Long labels remain shrinkable/wrappable.
 - Added markup hooks and scoped CSS only; timing-set save/reorder behavior, weekday state changes, timing-set assignment, data, API, database, migration and tests are unchanged.
 - Source-level verification: dedicated classes exist on timing-set cards and weekday rows, with explicit 700px and 420px breakpoints. Browser visual acceptance remains pending.
+
+
+### Timetable allocation list — narrow-screen actions (2026-12-19)
+
+- Let allocation descriptions take the available width and wrap long class/subject/teacher values without forcing the action area wider than its card.
+- On phone widths, Edit/Remove actions now share the available row width with flexible button sizing; the existing stacked allocation-card layout is preserved.
+- CSS-only and scoped to the version allocation list; allocation editing/removal behavior and all data/API/database/migration/test surfaces are unchanged.
+- Source review confirms flexible content sizing and phone-width action sizing; browser visual acceptance remains pending.
