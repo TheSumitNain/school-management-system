@@ -872,7 +872,7 @@ export function TimetableManagementPage({ permissions }: Props) {
     <section className="content timetable-page">
       <div className="heading">
         <div><span className="eyebrow">SCHOOL OPERATIONS</span><h1>Timetable</h1><p>Plan the weekly teaching schedule and keep class and teacher periods conflict-free.</p></div>
-        {canManage && <div className="timetable-actions"><button type="button" className="timetable-secondary" onClick={() => void openVersionManager()} disabled={!yearID}><Layers3 size={16}/> Versions</button>{!publishedOperationalView && <><button type="button" className="timetable-secondary" onClick={() => openPeriodDialog()} disabled={!yearID}><CalendarClock size={16}/> Add Period</button><button type="button" className="timetable-secondary" onClick={() => openEntryDialog()} disabled={!yearID || !periods.some(period => !period.is_break) || !sections.length || !assignments.length} title={!periods.some(period => !period.is_break) || !sections.length || !assignments.length ? "Add teaching periods, sections and active teacher-subject assignments before adding a class." : undefined}><Plus size={16}/> Add Class</button></>}</div>}
+        {canManage && <div className="timetable-actions"><button type="button" className="timetable-secondary" onClick={() => void openVersionManager()} disabled={!yearID}><Layers3 size={16} aria-hidden="true"/> Versions</button>{!publishedOperationalView && <><button type="button" className="timetable-secondary" onClick={() => openPeriodDialog()} disabled={!yearID}><CalendarClock size={16} aria-hidden="true"/> Add Period</button><button type="button" className="timetable-secondary" onClick={() => openEntryDialog()} disabled={!yearID || !periods.some(period => !period.is_break) || !sections.length || !assignments.length} title={!periods.some(period => !period.is_break) || !sections.length || !assignments.length ? "Add teaching periods, sections and active teacher-subject assignments before adding a class." : undefined}><Plus size={16} aria-hidden="true"/> Add Class</button></>}</div>}
       </div>
 
       {!canManage && <div className="timetable-note" role="status">Read-only view: you can review the timetable, but you do not have permission to change periods or class assignments.</div>}
@@ -993,7 +993,7 @@ export function TimetableManagementPage({ permissions }: Props) {
         open={Boolean(entryToRemove)}
         title="Remove timetable class?"
         description={entryToRemove
-          ? `Remove ${entryToRemove.subject_name} from ${entryToRemove.class_name} · Section ${entryToRemove.section_name} on ${weekdays[entryToRemove.day_of_week - 1]}? This removes the recurring weekly slot.`
+          ? <>Remove <span className="timetable-modal-value">{entryToRemove.subject_name}</span> from <span className="timetable-modal-value">{entryToRemove.class_name} · Section {entryToRemove.section_name}</span> on <span className="timetable-modal-value">{weekdays[entryToRemove.day_of_week - 1]}</span>? This removes the recurring weekly slot.</>
           : undefined}
         onClose={() => { if (removingEntryID === null) setEntryToRemove(null); }}
         closeDisabled={removingEntryID !== null}
