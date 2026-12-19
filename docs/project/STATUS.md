@@ -10788,3 +10788,11 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **DONE (source):** Scoped the follow-up styling to the timetable version modal only. Number-field spinner controls now use a transparent native control surface, time/number controls inherit the active root light/dark color scheme, Add period button horizontal padding is compact, and saved-period Edit/secondary actions use the shared compact button treatment with hover/focus/disabled states.
 - **SCOPE:** No weekly timetable grid, staff-substitution page, backend, SQL, migration, role/ACL or database changes.
 - **VALIDATION:** CSS-only change; automated tests/build not run. Browser visual confirmation remains pending after pulling the branch.
+
+
+## CURRENT STATUS — Timetable version modal time selector and allocation controls (2026-12-19)
+
+- **DONE (source):** Replaced the browser-native time popup only in the timetable version modal (new-period and inline period-edit fields) with a custom Hours / Minutes / AM-PM selector. The popup follows the shared DatePicker surface, spacing, typography, border, shadow and semantic theme tokens; it is portaled so it is not clipped by the period table's horizontal scroller. Selected values continue to persist as 24-hour HH:mm.
+- **DONE (source):** Added a CalendarClock icon and compact themed treatment to Configure weekdays. Period up/down icon buttons now use the same 30px control height as Edit. Add allocation / Save allocation now sits below the Room field and aligns to its left edge.
+- **SCOPE:** Changes are limited to timetable version modal controls and its scoped styles. No weekly timetable grid, staff-substitution page, backend, SQL, migration, role/ACL or database changes.
+- **VALIDATION:** Source and CSS commits only; automated build/browser tests not run in this batch. Visual verification remains pending after pulling the branch.
