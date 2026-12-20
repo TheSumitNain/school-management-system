@@ -184,12 +184,37 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await expect(workspace).toContainText("All week · Priority 0 · draft");
   await workspace.getByRole("button", { name: "Configure weekdays" }).click();
   await expect(workspace.getByText("Configuration ready")).toBeVisible();
-  const versionPeriodRows = workspace.locator(".timetable-version-period-row");
+  await expect(workspace.locator(".timetable-version-weekday-table")).toHaveCount(1);
+  await expect(workspace.getByText("Weekday calendar", { exact: true })).toHaveCount(1);
+  const versionPeriodRows = workspace.locator(".timetable-version-period-table tbody tr");
   await expect(versionPeriodRows).toHaveCount(2);
   await versionPeriodRows.getByRole("button", { name: "Move Period 1 down" }).click();
   await expect(versionPeriodRows.nth(0).getByLabel("Period name")).toHaveValue("Period 2");
   await expect(versionPeriodRows.nth(1).getByLabel("Period name")).toHaveValue("Period 1");
   expect(reorderPayload).toEqual({ academic_year_id: 2026, direction: "down" });
+
+  await workspace.getByRole("button", { name: "Add period", exact: true }).click();
+  await workspace.getByRole("button", { name: "Add period", exact: true }).last().click();
+  await expect(page.getByText("Enter a period name between 1 and 80 characters.")).toBeVisible();
+  await expect(page.getByText("Choose a start time.")).toBeVisible();
+  await expect(page.getByText("Choose an end time.")).toBeVisible();
+  await page.getByRole("button", { name: "Cancel", exact: true }).last().click();
+
+  await workspace.getByRole("button", { name: "Edit Period 1" }).click();
+  const editPeriodSave = page.getByRole("button", { name: "Save changes", exact: true });
+  await expect(editPeriodSave).toBeDisabled();
+  await page.getByLabel("Period name *").fill("Period 1 revised");
+  await expect(editPeriodSave).toBeEnabled();
+  await page.getByRole("button", { name: "Cancel", exact: true }).last().click();
+
+  await workspace.getByRole("button", { name: "Add allocation", exact: true }).click();
+  await page.getByRole("button", { name: "Add allocation", exact: true }).last().click();
+  await expect(page.getByText("Choose a valid section for this version.")).toBeVisible();
+  await expect(page.getByText("Choose an active assignment for this section.")).toBeVisible();
+  await expect(page.getByText("Choose a configured working weekday.")).toBeVisible();
+  await expect(page.getByText("Choose a teaching period from this weekday's timing set.")).toBeVisible();
+  await page.getByRole("button", { name: "Cancel", exact: true }).last().click();
+
   await workspace.getByLabel("Effective from *").fill("2026-12-21");
   await workspace.getByRole("button", { name: "Preview publication impact" }).click();
   await expect(workspace).toContainText("Ready to publish");
