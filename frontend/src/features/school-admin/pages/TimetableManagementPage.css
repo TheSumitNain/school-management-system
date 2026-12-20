@@ -1396,7 +1396,7 @@
 .timetable-version-page .timetable-auto-publish-toggle small{color:var(--color-text-muted);font-size:var(--font-size-xs);line-height:var(--line-height-normal)}
 .timetable-version-page .timetable-publication-schedule-history{display:flex;flex-direction:column;gap:var(--space-2);padding-top:var(--space-3);border-top:1px solid var(--color-border)}
 .timetable-version-page .timetable-publication-schedule-history>b{font-size:var(--font-size-sm);color:var(--color-text)}
-.timetable-version-page .timetable-publication-schedule-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--space-2);padding:var(--space-2) var(--space-3);border:1px solid var(--color-border);border-radius:var(--radius-sm);background:var(--color-surface)}
+.timetable-version-page .timetable-publication-schedule-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:var(--space-2);padding:var(--space-2) var(--space-3);border:1px solid var(--color-border);border-radius:var(--radius-sm);background:var(--color-surface)}
 .timetable-version-page .timetable-publication-schedule-row>span:first-child{display:flex;flex-direction:column;gap:2px;min-width:0}
 .timetable-version-page .timetable-publication-schedule-row strong{font-size:var(--font-size-sm);font-weight:var(--font-weight-semibold)}
 .timetable-version-page .timetable-publication-schedule-row small{font-size:var(--font-size-xs);color:var(--color-text-muted)}
@@ -1405,3 +1405,6 @@
 .timetable-version-page .timetable-publication-schedule-status.failed{color:var(--color-danger);border-color:var(--color-border);background:var(--color-surface-muted)}
 .timetable-version-page .timetable-publication-schedule-status.processing{color:var(--color-text-muted);border-color:var(--color-border);background:var(--color-surface-muted)}
 .timetable-version-page .timetable-publication-schedule-error{grid-column:1/-1;overflow-wrap:anywhere;color:var(--color-danger)!important}
+
+.timetable-version-page .timetable-publication-cancel{min-height:var(--control-height-sm);padding:0 var(--space-2);font-size:var(--font-size-xs)}
+@media(max-width:560px){.timetable-version-page .timetable-publication-schedule-row{grid-template-columns:minmax(0,1fr) auto}.timetable-version-page .timetable-publication-cancel{grid-column:1/-1;justify-self:start}}
