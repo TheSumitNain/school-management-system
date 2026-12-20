@@ -28,6 +28,9 @@ type TimetableManagementService interface {
 type timetableVersionManagementService interface {
 	ListVersions(context.Context, int64, int64, int64) ([]repository.TimetableVersion, error)
 	CreateVersion(context.Context, int64, int64, repository.CreateTimetableVersionInput) (*repository.TimetableVersion, error)
+}
+
+type timetableVersionUpdateService interface {
 	UpdateVersion(context.Context, int64, int64, int64, repository.CreateTimetableVersionInput) (*repository.TimetableVersion, error)
 }
 
@@ -402,9 +405,9 @@ func (h *TimetableHandler) UpdateVersion(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid timetable version payload"})
 		return
 	}
-	service, ok := h.service.(timetableVersionManagementService)
+	service, ok := h.service.(timetableVersionUpdateService)
 	if !ok {
-		c.JSON(http.StatusServiceUnavailable, gin.H{"status":"error","message":"Timetable version management is unavailable"})
+		c.JSON(http.StatusServiceUnavailable, gin.H{"status":"error","message":"Timetable version editing is unavailable"})
 		return
 	}
 	item, err := service.UpdateVersion(timetableOperationContext(c), actor, schoolID, versionID, input)
