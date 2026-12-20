@@ -1248,3 +1248,33 @@
  .timetable-version-entry-dialog .timetable-version-entry-room,
  .timetable-version-entry-dialog .timetable-version-entry-error{grid-column:1}
 }
+
+
+/* Override legacy modal-specific grid placement for the new version dialogs. */
+.app-modal.timetable-modal.timetable-version-period-dialog .timetable-version-period-new{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:none;grid-auto-flow:row;align-items:end;gap:var(--space-3);padding:0;border:0;border-radius:0;background:transparent}
+.app-modal.timetable-modal.timetable-version-period-dialog .timetable-version-period-new>label:nth-of-type(n){grid-column:auto;grid-row:auto;display:flex;flex-direction:column;align-items:stretch;gap:var(--form-label-control-gap);min-width:0}
+.app-modal.timetable-modal.timetable-version-period-dialog .timetable-version-period-new>label:not(.timetable-checkbox) input:not([type=checkbox]){box-sizing:border-box;width:100%;min-width:0;min-height:var(--control-height-md);height:var(--control-height-md)}
+.app-modal.timetable-modal.timetable-version-period-dialog .timetable-version-period-new .timetable-version-time-picker{width:100%;min-width:0}
+.app-modal.timetable-modal.timetable-version-period-dialog .timetable-version-period-new .timetable-version-time-trigger{box-sizing:border-box;width:100%;min-width:0;min-height:var(--control-height-md);height:var(--control-height-md)}
+.app-modal.timetable-modal.timetable-version-period-dialog .timetable-version-period-new>.timetable-checkbox{grid-column:1/-1;grid-row:auto;display:flex;flex-direction:row;align-items:center;justify-self:start;gap:var(--space-2);min-height:var(--control-height-md)}
+.app-modal.timetable-modal.timetable-version-period-dialog .timetable-version-period-new>.timetable-version-dialog-actions{grid-column:1/-1;grid-row:auto;justify-self:stretch}
+.app-modal.timetable-modal.timetable-version-period-dialog .timetable-version-period-new>.timetable-feedback{grid-column:1/-1;grid-row:auto}
+.app-modal.timetable-modal.timetable-version-entry-dialog .timetable-version-entry-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:var(--space-3);width:100%;min-width:0}
+.app-modal.timetable-modal.timetable-version-entry-dialog .timetable-version-entry-form>label{display:flex;flex-direction:column;align-items:stretch;gap:var(--form-label-control-gap);min-width:0}
+.app-modal.timetable-modal.timetable-version-entry-dialog .timetable-version-entry-form .app-select{width:100%;min-width:0}
+.app-modal.timetable-modal.timetable-version-entry-dialog .timetable-version-entry-form .timetable-version-entry-room,
+.app-modal.timetable-modal.timetable-version-entry-dialog .timetable-version-entry-form .timetable-version-entry-error,
+.app-modal.timetable-modal.timetable-version-entry-dialog .timetable-version-entry-form .timetable-version-dialog-actions{grid-column:1/-1}
+.app-modal.timetable-modal.timetable-version-entry-dialog .timetable-version-entry-form .timetable-version-dialog-actions{display:flex;justify-content:flex-end}
+.app-modal.timetable-modal.timetable-version-period-dialog .timetable-version-period-new .app-field-error,
+.app-modal.timetable-modal.timetable-version-entry-dialog .timetable-version-entry-form .app-field-error{display:block;margin-top:var(--space-1);color:var(--color-danger);font-size:var(--font-size-xs);line-height:var(--line-height-normal)}
+@media(max-width:560px){
+ .app-modal.timetable-modal.timetable-version-period-dialog .timetable-version-period-new,
+ .app-modal.timetable-modal.timetable-version-entry-dialog .timetable-version-entry-form{grid-template-columns:minmax(0,1fr)}
+ .app-modal.timetable-modal.timetable-version-period-dialog .timetable-version-period-new>.timetable-checkbox,
+ .app-modal.timetable-modal.timetable-version-period-dialog .timetable-version-period-new>.timetable-version-dialog-actions,
+ .app-modal.timetable-modal.timetable-version-period-dialog .timetable-version-period-new>.timetable-feedback,
+ .app-modal.timetable-modal.timetable-version-entry-dialog .timetable-version-entry-form .timetable-version-entry-room,
+ .app-modal.timetable-modal.timetable-version-entry-dialog .timetable-version-entry-form .timetable-version-entry-error,
+ .app-modal.timetable-modal.timetable-version-entry-dialog .timetable-version-entry-form .timetable-version-dialog-actions{grid-column:1}
+}
