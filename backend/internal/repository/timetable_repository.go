@@ -93,6 +93,8 @@ func timetableWriteError(err error) error {
 				return ErrTimetableTeacherConflict
 			case "ux_timetable_entries_section_slot":
 				return ErrTimetableSectionConflict
+			case "ux_timetable_publication_schedule_scope_effective_date":
+				return ErrTimetablePublicationScheduleConflict
 			default:
 				return ErrTimetableConflict
 			}
