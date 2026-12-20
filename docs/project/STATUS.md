@@ -1,3 +1,10 @@
+## CURRENT STATUS — Empty timetable grid cells show Add class only (2026-12-20)
+
+- **UI CHANGE:** In Monday–Saturday teaching cells with no allocation, hide the period label and start/end time; show only the Add class action. Cells with allocations continue to show period/time and allocation details/actions. Break cells retain their Break label and time and do not show class actions.
+- **TEST COVERAGE:** Weekly-grid E2E now asserts an empty weekday cell has no period-heading or time element, shows Add class, and has no allocation Edit/Remove actions.
+- **VALIDATION:** Frontend source and E2E assertions committed; browser acceptance and exact-head CI remain pending.
+- **SCOPE / SAFETY:** Frontend, E2E and this status note only. No backend/API, SQL, DB, role/ACL, publication or deployment changes. Keep PR #8 Draft and the timetable unpublished.
+
 ## CURRENT STATUS — Timetable Versions weekly-grid action placement (2026-12-20)
 
 - **UI CHANGE:** Moved period Up, Down, Edit and draft-only Remove controls out of each weekday cell into the Period column. Each row's period controls are rendered beside its period label/time; when a row maps to more than one timing set, the Period column shows each distinct period's controls there.
