@@ -201,8 +201,14 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await workspace.locator(".timetable-version-list-trigger").click();
   await expect(workspace.locator(".timetable-version-configuration")).toHaveCount(0);
   await workspace.locator(".timetable-version-list-trigger").click();
-  await expect(workspace.locator(".timetable-version-configuration")).toBeVisible();
-  const readinessCard = workspace.locator("details.timetable-workspace-card").filter({ hasText: "Publication readiness and preview" });
+  const versionConfiguration = workspace.locator(".timetable-version-configuration");
+  await expect(versionConfiguration).toBeVisible();
+  await expect(versionConfiguration.locator("xpath=..")).toHaveClass(/timetable-version-list-item/);
+  await expect(versionConfiguration.locator("details.timetable-workspace-card")).toHaveCount(4);
+  for (const heading of ["Weekday calendar", "Periods", "Timetable allocations", "Publication readiness and preview"]) {
+    await expect(versionConfiguration.getByText(heading, { exact: true })).toBeVisible();
+  }
+  const readinessCard = versionConfiguration.locator("details.timetable-workspace-card").filter({ hasText: "Publication readiness and preview" });
   await readinessCard.locator("summary").click();
   await expect(readinessCard.getByText("Configuration ready")).toBeVisible();
   await expect(workspace.locator(".timetable-version-weekday-table")).toHaveCount(1);
