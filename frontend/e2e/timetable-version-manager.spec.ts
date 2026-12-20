@@ -232,6 +232,8 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await expect(weekGrid.locator("tbody td button[aria-label^='Move ']")).toHaveCount(0);
   const emptyTuesdayCell = weekGrid.locator("tbody tr").first().locator("td").nth(1);
   await expect(emptyTuesdayCell.getByRole("button", { name: "Add class" })).toBeVisible();
+  await expect(emptyTuesdayCell.locator(".timetable-version-grid-period-heading")).toHaveCount(0);
+  await expect(emptyTuesdayCell.locator(".timetable-version-grid-time")).toHaveCount(0);
   await expect(emptyTuesdayCell.getByRole("button", { name: /Edit allocation|Remove allocation/ })).toHaveCount(0);
 
   await weekGrid.getByRole("button", { name: "Move Period 1 down" }).click();
