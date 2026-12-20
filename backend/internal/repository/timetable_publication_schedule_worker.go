@@ -21,7 +21,7 @@ func (r *AcademicRepository) RunDueTimetablePublicationSchedules(ctx context.Con
 	if r.publicationDB == nil || r.publicationKeyID == "" || len(r.publicationSigningKey) != timetablePublicationAssertionKeyMinBytes {
 		return 0, ErrTimetablePublisherUnavailable
 	}
-	if limit < 1 || limit > 10 {
+	if limit != 1 {
 		return 0, ErrInvalidTimetableInput
 	}
 
