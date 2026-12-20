@@ -302,7 +302,7 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await page.getByRole("button", { name: "Cancel", exact: true }).last().click();
 
   await workspace.getByLabel("Effective from *").fill("2026-12-21");
-  await workspace.getByRole("button", { name: "Automatically publish this timetable on the selected date" }).check();
+  await workspace.getByRole("checkbox", { name: "Automatically publish this timetable on the selected date" }).check();
   await workspace.getByRole("button", { name: "Preview publication impact" }).click();
   await expect(workspace).toContainText("Ready to publish");
   await workspace.getByLabel("Publication reason *").fill("Approved term timetable");
