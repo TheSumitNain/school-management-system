@@ -247,8 +247,7 @@ export function TimetableManagementPage({ permissions }: Props) {
           .sort((a, b) => a.period_number - b.period_number)
       : [],
     [entries, selectedEntrySection, selectedEntryDay, editingEntry],
-  );
-  const teacherSlotConflictEntry = selectedEntryPeriod
+  );  const teacherSlotConflictEntry = selectedEntryPeriod
     ? teacherDayEntries.find(item => item.period_id === selectedEntryPeriod.id)
     : undefined;
   const sectionSlotConflictEntry = selectedEntryPeriod
@@ -497,8 +496,7 @@ export function TimetableManagementPage({ permissions }: Props) {
   }
 
   async function refreshVersionReadiness(versionID = selectedVersionID) {
-    try {
-      const result = await getTimetableVersionReadiness(yearID, versionID);
+    try {      const result = await getTimetableVersionReadiness(yearID, versionID);
       setVersionReadiness(result.readiness);
     } catch {
       setVersionReadiness(null);
@@ -747,8 +745,7 @@ export function TimetableManagementPage({ permissions }: Props) {
       const target = errors.section_id ? "Version entry section" : errors.assignment_id ? "Version entry teacher and subject" : errors.day_of_week ? "Version entry weekday" : "Version entry period";
       setFocusTarget(`select:${target}`);
       return;
-    }
-    if (versionEntries.some(item => item.id !== editingVersionEntryID && item.day_of_week === day && item.period_id === period.id
+    }    if (versionEntries.some(item => item.id !== editingVersionEntryID && item.day_of_week === day && item.period_id === period.id
       && (item.section_id === sectionIDValue || item.teacher_principal_id === assignment.teacher_principal_id))) {
       setVersionEntryFieldErrors({ period_id: "This section or teacher already has an allocation in that version slot." });
       setConfigurationError("");
@@ -997,7 +994,6 @@ export function TimetableManagementPage({ permissions }: Props) {
     if (entry.has_substitution_history || removingEntryID !== null) return;
     setEntryToRemove(entry);
   }
-
   async function confirmRemoveEntry() {
     if (!entryToRemove || removingEntryID !== null) return;
     const entry = entryToRemove;
@@ -1236,20 +1232,22 @@ export function TimetableManagementPage({ permissions }: Props) {
           <p className="timetable-version-note">After creating a draft, select it below to configure weekdays, timing sets, periods and allocations, then review publication readiness.</p>
           </Modal>
 
-          <details className="timetable-workspace-card" open><summary><b>Existing versions</b><span className="timetable-card-toggle" aria-hidden="true"><ChevronUp className="is-open" size={16}/><ChevronDown className="is-closed" size={16}/></span></summary><div className="timetable-workspace-card-body">
-          <section className="timetable-period-impact timetable-version-list">
-            <div><b>Available versions</b><strong>{versions.length} {versions.length === 1 ? "version" : "versions"}</strong></div>
+          <section className="timetable-version-list" aria-label="Timetable versions">
+            <div className="timetable-version-list-heading"><b>Versions</b><strong>{versions.length} {versions.length === 1 ? "version" : "versions"}</strong></div>
             {versionsLoading ? <p role="status">Loading versions…</p>
-              : versions.length ? <ul>{versions.map(version => <li key={version.id}>
-                <b>{version.name} · Rev {version.revision_number}</b>
-                <p className="timetable-modal-summary">{version.scope_type === "section_override" ? "Section override" : "School default"}{version.section_id ? <> · Section <span className="timetable-modal-value">{version.section_id}</span></> : ""} · {version.day_scope_type === "all_week" ? "All week" : <>Selected weekdays · mask <span className="timetable-modal-value">{version.weekday_mask}</span></>} · Priority <span className="timetable-modal-value">{version.priority}</span> · <span className="timetable-modal-value">{version.status}</span></p>
-                <button type="button" className="timetable-secondary timetable-configure-weekdays" onClick={() => void loadVersionConfiguration(version)} disabled={configurationLoading}><CalendarClock size={15} aria-hidden="true"/>Configure weekdays</button>
-              </li>)}</ul>
+              : versions.length ? <div className="timetable-version-list-items">{versions.map(version => {
+                const expanded = selectedVersionID === version.id;
+                return <article key={version.id} className={"timetable-version-list-item" + (expanded ? " is-expanded" : "")}>
+                  <button type="button" className="timetable-version-list-trigger" aria-expanded={expanded} aria-controls={expanded ? "timetable-version-configuration" : undefined} onClick={() => expanded ? setSelectedVersionID(0) : void loadVersionConfiguration(version)} disabled={configurationLoading && !expanded}>
+                    <span className="timetable-version-list-main"><b>{version.name} · Rev {version.revision_number}</b><span>{version.scope_type === "section_override" ? "Section override" : "School default"}{version.section_id ? " · Section " + version.section_id : ""} · {version.day_scope_type === "all_week" ? "All week" : "Selected weekdays"} · Priority {version.priority}</span></span>
+                    <span className={"timetable-version-status " + version.status}>{version.status}</span>
+                    {expanded ? <ChevronUp size={18} aria-hidden="true"/> : <ChevronDown size={18} aria-hidden="true"/>}
+                  </button>
+                </article>;
+              })}</div>
               : <p className="timetable-config-empty" role="status">No timetable versions have been created for this academic year.</p>}
           </section>
-          </div></details>
-
-          {selectedVersionID > 0 && <>
+          {selectedVersionID > 0 && <div id="timetable-version-configuration" className="timetable-version-configuration">
             {configurationLoading ? <p role="status">Loading timing sets and weekday calendar…</p> : <>
               {configurationSaving && <p className="timetable-config-progress" role="status" aria-live="polite">Saving timetable configuration…</p>}
               <details className="timetable-workspace-card" open><summary><b>Weekday calendar</b><span className="timetable-card-toggle" aria-hidden="true"><ChevronUp className="is-open" size={16}/><ChevronDown className="is-closed" size={16}/></span></summary><div className="timetable-workspace-card-body">
@@ -1357,7 +1355,7 @@ export function TimetableManagementPage({ permissions }: Props) {
               </div></details>
 
             </>}
-            {configurationError && <div className="timetable-feedback error" role="alert">{configurationError}</div>}</>}
+            {configurationError && <div className="timetable-feedback error" role="alert">{configurationError}</div>}</div>}
 
         </div>
       </section>
