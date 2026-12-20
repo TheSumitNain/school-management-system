@@ -10925,3 +10925,11 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **TEST COVERAGE:** Added E2E assertions that the timing-set list is a direct child of the workspace card body and is not inside the create form; retained the period-table-to-wrapper width assertion.
 - **VALIDATION:** Source and E2E assertions committed. Frontend CI and local browser visual confirmation remain pending.
 - **SCOPE:** Timetable Versions frontend JSX, E2E and this status note only. No backend, API, SQL, migration, role/ACL, database or publication-state changes.
+
+
+## CURRENT STATUS — Timetable Versions dedicated-page manual acceptance resumed (2026-12-20)
+
+- **MANUAL PASS — time-picker selection:** In the dedicated Versions page, the user selected values in both Starts and Ends and confirmed the selected values remained visible correctly. This verifies selection/display retention only; the Add period form was not submitted, so period creation/persistence is not inferred.
+- **PAUSED TESTING CHECKPOINT CORRECTED:** Resume the focused manual acceptance at **Timetable allocations → Edit / Remove** on the new dedicated Versions page. Earlier Add/Edit/Remove and refresh-persistence checks were performed against the previous UI checkpoint; retain them as historical evidence, but do not use them to claim the new dedicated-page interactions are accepted.
+- **NEXT MANUAL TEST:** Edit the remaining Monday · Period 1 · Class 12 · Science · Chemistry · `priya.kapoor` · Room 17 allocation in the selected draft version. Verify prefilled values, change only the room to a distinct valid value, save, refresh, and confirm the change persists. Do not publish the draft. Then test Remove using the app's custom confirmation and refresh persistence.
+- **SCOPE / SAFETY:** Manual UI only. No database schema, migration, role/ACL, backend, or publication changes are authorized or implied. Keep PR #8 Draft; do not publish or deploy.
