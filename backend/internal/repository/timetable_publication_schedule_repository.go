@@ -1,0 +1,164 @@
+package repository
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"time"
+
+	"school-management-system/internal/schooltime"
+)
+
+type TimetablePublicationSchedule struct {
+	ID int64 `json:"id"`
+	SchoolID int64 `json:"school_id"`
+	AcademicYearID int64 `json:"academic_year_id"`
+	TimetableVersionID int64 `json:"timetable_version_id"`
+	ActorPrincipalID int64 `json:"actor_principal_id"`
+	EffectiveFrom string `json:"effective_from"`
+	SchoolTimezone string `json:"school_timezone"`
+	Reason string `json:"reason"`
+	Status string `json:"status"`
+	Attempts int `json:"attempts"`
+	PublicationID *int64 `json:"publication_id,omitempty"`
+	LastError *string `json:"last_error,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+	CompletedAt *time.Time `json:"completed_at,omitempty"`
+}
+
+type TimetablePublicationScheduleResult struct {
+	Schedule *TimetablePublicationSchedule
+	Impact *TimetablePublicationImpactSnapshot
+}
+
+func scanTimetablePublicationSchedule(row interface{ Scan(...any) error }) (*TimetablePublicationSchedule, error) {
+	var item TimetablePublicationSchedule
+	var leaseToken *string
+	var leaseExpiresAt *time.Time
+	err := row.Scan(
+		&item.ID, &item.SchoolID, &item.AcademicYearID, &item.TimetableVersionID,
+		&item.ActorPrincipalID, &item.EffectiveFrom, &item.SchoolTimezone, &item.Reason,
+		&item.Status, &item.Attempts, &leaseToken, &leaseExpiresAt, &item.PublicationID,
+		&item.LastError, &item.CreatedAt, &item.UpdatedAt, &item.CompletedAt,
+	)
+	if err != nil {
+		return nil, timetableWriteError(err)
+	}
+	return &item, nil
+}
+
+const timetablePublicationScheduleColumns = `id,school_id,academic_year_id,timetable_version_id,
+	actor_principal_id,to_char(effective_from,'YYYY-MM-DD'),school_timezone,reason,status,
+	attempts,lease_token,lease_expires_at,publication_id,last_error,created_at,updated_at,completed_at`
+
+// ScheduleTimetableVersionPublication validates the candidate against the
+// current publication ledger while holding the same timezone and school
+// schedule-write locks used by timetable writes, then persists the schedule.
+func (r *AcademicRepository) ScheduleTimetableVersionPublication(
+	ctx context.Context, actorID, schoolID, versionID int64, effectiveFrom, reason string,
+) (*TimetablePublicationScheduleResult, error) {
+	if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 || versionID <= 0 {
+		return nil, ErrInvalidTimetableInput
+	}
+	effectiveFrom = strings.TrimSpace(effectiveFrom)
+	reason = strings.TrimSpace(reason)
+	if _, err := parseTimetablePublicationDate(effectiveFrom); err != nil || len(reason) == 0 || len(reason) > 500 {
+		return nil, ErrInvalidTimetableInput
+	}
+	calendar, err := schooltime.CalendarFromContext(ctx)
+	if err != nil {
+		return nil, ErrSchoolTimezoneNotConfigured
+	}
+	timezone, err := calendar.Timezone()
+	if err != nil {
+		return nil, ErrSchoolTimezoneNotConfigured
+	}
+	if err := timetableAuthorize(ctx, r.db, actorID, schoolID, "timetable.manage"); err != nil {
+		return nil, err
+	}
+
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("begin timetable publication schedule: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if err := timetableAuthorize(ctx, tx, actorID, schoolID, "timetable.manage"); err != nil {
+		return nil, err
+	}
+	if err := lockAndVerifySchoolTimezone(ctx, tx, schoolID, timezone); err != nil {
+		return nil, err
+	}
+	if err := lockSchoolScheduleWrite(ctx, tx, schoolID); err != nil {
+		return nil, err
+	}
+	var yearID int64
+	if err := tx.QueryRow(ctx, `
+		SELECT academic_year_id FROM public.timetable_versions
+		WHERE id=$1 AND school_id=$2
+	`, versionID, schoolID).Scan(&yearID); err != nil {
+		return nil, timetableWriteError(err)
+	}
+	txRepo := NewAcademicRepository(tx)
+	impact, err := txRepo.LoadTimetablePublicationImpact(
+		ctx, actorID, schoolID, yearID, versionID,
+		TimetablePublicationImpactInput{EffectiveFrom: effectiveFrom, Reason: reason},
+	)
+	if err != nil {
+		return nil, err
+	}
+	if !impact.CanPublish {
+		return &TimetablePublicationScheduleResult{Impact: impact}, ErrTimetablePublicationBlocked
+	}
+	item, err := scanTimetablePublicationSchedule(tx.QueryRow(ctx, `
+		SELECT `+timetablePublicationScheduleColumns+`
+		FROM public.schedule_timetable_version_publication($1,$2,$3,$4,$5::date,$6)
+	`, actorID, schoolID, yearID, versionID, effectiveFrom, reason))
+	if err != nil {
+		return nil, fmt.Errorf("persist timetable publication schedule: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, fmt.Errorf("commit timetable publication schedule: %w", err)
+	}
+	return &TimetablePublicationScheduleResult{Schedule: item, Impact: impact}, nil
+}
+
+func (r *AcademicRepository) ListTimetableVersionPublicationSchedules(
+	ctx context.Context, actorID, schoolID, versionID int64,
+) ([]TimetablePublicationSchedule, error) {
+	items := make([]TimetablePublicationSchedule, 0)
+	if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 || versionID <= 0 {
+		return items, ErrInvalidTimetableInput
+	}
+	if err := timetableAuthorize(ctx, r.db, actorID, schoolID, "timetable.read"); err != nil {
+		return items, err
+	}
+	var yearID int64
+	if err := r.db.QueryRow(ctx, `
+		SELECT academic_year_id FROM public.timetable_versions
+		WHERE id=$1 AND school_id=$2
+	`, versionID, schoolID).Scan(&yearID); err != nil {
+		return items, timetableWriteError(err)
+	}
+	rows, err := r.db.Query(ctx, `
+		SELECT `+timetablePublicationScheduleColumns+`
+		FROM public.list_timetable_publication_schedules($1,$2)
+		WHERE timetable_version_id=$3
+		ORDER BY effective_from DESC,id DESC
+	`, schoolID, yearID, versionID)
+	if err != nil {
+		return items, fmt.Errorf("list timetable publication schedules: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		item, scanErr := scanTimetablePublicationSchedule(rows)
+		if scanErr != nil {
+			return items, fmt.Errorf("scan timetable publication schedule: %w", scanErr)
+		}
+		items = append(items, *item)
+	}
+	if err := rows.Err(); err != nil {
+		return items, fmt.Errorf("iterate timetable publication schedules: %w", err)
+	}
+	return items, nil
+}
