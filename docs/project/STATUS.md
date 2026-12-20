@@ -10890,3 +10890,12 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **FIXED IN SOURCE:** Read-only Starts and Ends cells in the version timing-set period list now display the same 12-hour clock with AM/PM as the Add period and Edit period picker (for example, `09:00 AM`, `02:50 PM`).
 - **DATA/VALIDATION:** Stored and submitted values remain 24-hour `HH:mm`; only the period-list presentation changes. Sorting, overlap checks, comparisons, and save behavior are unchanged.
 - **VALIDATION:** Source committed. Browser visual verification remains pending.
+
+## CURRENT STATUS — Timetable Versions dedicated-page UI refinement (2026-12-20)
+
+- **DONE (source):** The dedicated Versions page now uses compact up/down icons for every section collapse control; the create-version form uses two fields per row on tablet/desktop and no redundant action divider; the duplicate Weekday calendar subheading is removed and its weekday settings render in a table styled consistently with the Academic Assignments register.
+- **DONE (source):** Timing-set creation keeps its two fields together with a normal-width action; period rows use a horizontal Edit/up/down action group and open a dedicated Edit period modal. Add/Edit period validation messages render below their respective fields, and the custom Starts/Ends triggers match the other control heights.
+- **DONE (source):** Allocation rows use Edit/Remove icons; Add/Edit allocation uses the shared modal field spacing and field-level validation. Saving an unchanged allocation is disabled and guarded in the save handler. Publication readiness/preview no longer has redundant horizontal dividers or full-width date/action controls.
+- **TEST COVERAGE:** Updated frontend/e2e/timetable-version-manager.spec.ts for the weekday table, period add/edit validation, modal-based period editing, allocation field errors, and unchanged-allocation save guard.
+- **VALIDATION:** Exact-head Frontend CI on a978b29b3f7c7e56b5f70522ef4d140785a737eb: TypeScript/Vite production build passed; four Playwright browser-acceptance shards are still running in Frontend CI run [50579133655](https://github.com/TheSumitNain/school-management-system/actions/runs/50579133655). Browser visual confirmation in the local app remains pending; do not mark manual UI acceptance PASS until observed.
+- **SCOPE:** Frontend timetable-version page, scoped CSS, E2E coverage and this status note only. No backend, API, SQL, migration, role/ACL, database, staff-substitution or publication-state changes.
