@@ -141,6 +141,48 @@ func (r *AcademicRepository) CreateTimetableVersion(ctx context.Context, actorID
 }
 
 
+func (r *AcademicRepository) UpdateTimetableVersion(ctx context.Context, actorID, schoolID, versionID int64, input CreateTimetableVersionInput) (*TimetableVersion, error) {
+	if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 || versionID <= 0 || input.AcademicYearID <= 0 {
+		return nil, ErrInvalidTimetableInput
+	}
+	input.Name = strings.TrimSpace(input.Name)
+	if len(input.Name) == 0 || len(input.Name) > 120 {
+		return nil, ErrInvalidTimetableInput
+	}
+	switch input.ScopeType {
+	case "school_default":
+		if input.SectionID != nil { return nil, ErrInvalidTimetableInput }
+	case "section_override":
+		if input.SectionID == nil || *input.SectionID <= 0 { return nil, ErrInvalidTimetableInput }
+	default:
+		return nil, ErrInvalidTimetableInput
+	}
+	switch input.DayScopeType {
+	case "all_week":
+		if input.WeekdayMask != 127 { return nil, ErrInvalidTimetableInput }
+	case "selected_weekdays":
+		if input.WeekdayMask < 1 || input.WeekdayMask > 126 { return nil, ErrInvalidTimetableInput }
+	default:
+		return nil, ErrInvalidTimetableInput
+	}
+	if input.Priority < -1000 || input.Priority > 1000 { return nil, ErrInvalidTimetableInput }
+	if err := timetableAuthorize(ctx, r.db, actorID, schoolID, "timetable.manage"); err != nil { return nil, err }
+
+	tx, err := r.db.Begin(ctx)
+	if err != nil { return nil, fmt.Errorf("begin timetable version update: %w", err) }
+	defer func() { _ = tx.Rollback(ctx) }()
+	if err := lockAcademicScheduleWrite(ctx, tx, schoolID); err != nil { return nil, err }
+
+	item, err := scanTimetableVersion(tx.QueryRow(ctx, `
+		SELECT `+timetableVersionColumns+` FROM public.update_timetable_version_draft($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+		actorID, schoolID, input.AcademicYearID, versionID, input.ScopeType, input.SectionID,
+		input.DayScopeType, input.WeekdayMask, input.Priority, input.Name))
+	if err != nil { return nil, fmt.Errorf("update timetable version: %w", err) }
+	if err := tx.Commit(ctx); err != nil { return nil, fmt.Errorf("commit timetable version update: %w", err) }
+	return item, nil
+}
+
+
 type TimetableTimingSet struct {
 	ID int64 `json:"id"`
 	SchoolID int64 `json:"school_id"`
