@@ -151,11 +151,13 @@ export function TimetableManagementPage({ permissions }: Props) {
   const [versionPeriodDialogTimingSetID, setVersionPeriodDialogTimingSetID] = useState<number | null>(null);
   const [editingVersionPeriodID, setEditingVersionPeriodID] = useState<number | null>(null);
   const [versionPeriodEditDraft, setVersionPeriodEditDraft] = useState<{ period_number: string; name: string; starts_at: string; ends_at: string; is_break: boolean } | null>(null);
+  const [versionPeriodFieldErrors, setVersionPeriodFieldErrors] = useState<Record<string, string>>({});
   const [versionEntries, setVersionEntries] = useState<TimetableEntry[]>([]);
   const [versionEntryToRemove, setVersionEntryToRemove] = useState<TimetableEntry | null>(null);
   const [versionEntryDraft, setVersionEntryDraft] = useState({ section_id: "", assignment_id: "", period_id: "", day_of_week: "1", room: "" });
   const [editingVersionEntryID, setEditingVersionEntryID] = useState<number | null>(null);
   const [versionEntryDialogOpen, setVersionEntryDialogOpen] = useState(false);
+  const [versionEntryFieldErrors, setVersionEntryFieldErrors] = useState<Record<string, string>>({});
   const [timingSetName, setTimingSetName] = useState("");
   const [timingSetSortOrder, setTimingSetSortOrder] = useState("1");
   const [configurationLoading, setConfigurationLoading] = useState(false);
@@ -566,26 +568,36 @@ export function TimetableManagementPage({ permissions }: Props) {
   }
 
   function validateVersionPeriod(input: { period_number: number; name: string; starts_at: string; ends_at: string }, timingSetID: number, periodID = 0) {
-    if (!Number.isInteger(input.period_number) || input.period_number < 1 || !input.name.trim() || input.name.trim().length > 80
-      || !input.starts_at || !input.ends_at || input.ends_at <= input.starts_at) {
-      setConfigurationError("Enter a positive period number, a name, and a valid start/end time.");
-      const field = !Number.isInteger(input.period_number) || input.period_number < 1 ? "number" : !input.name.trim() || input.name.trim().length > 80 ? "name" : !input.starts_at ? "start" : "end";
-      setFocusTarget(periodID ? `timetable-version-period-${periodID}-${field}` : `timetable-version-period-${timingSetID}-new-${field}`);
+    const errors: Record<string, string> = {};
+    if (!Number.isInteger(input.period_number) || input.period_number < 1) errors.period_number = "Enter a positive whole period number.";
+    if (!input.name.trim() || input.name.trim().length > 80) errors.name = "Enter a period name between 1 and 80 characters.";
+    if (!input.starts_at) errors.starts_at = "Choose a start time.";
+    if (!input.ends_at) errors.ends_at = "Choose an end time.";
+    else if (input.starts_at && input.ends_at <= input.starts_at) errors.ends_at = "End time must be later than start time.";
+    if (Object.keys(errors).length) {
+      setVersionPeriodFieldErrors(errors);
+      setConfigurationError("");
+      const field = Object.keys(errors)[0];
+      const suffix = field === "period_number" ? "number" : field === "starts_at" ? "start" : field === "ends_at" ? "end" : "name";
+      setFocusTarget(periodID ? "timetable-version-period-" + periodID + "-" + suffix : "timetable-version-period-" + timingSetID + "-new-" + suffix);
       return false;
     }
     const duplicateNumber = versionPeriods.find(period => period.id !== periodID && period.timing_set_id === timingSetID && period.period_number === input.period_number);
     if (duplicateNumber) {
-      setConfigurationError("This period number is already used in the selected timing set.");
-      setFocusTarget(periodID ? `timetable-version-period-${periodID}-number` : `timetable-version-period-${timingSetID}-new-number`);
+      setVersionPeriodFieldErrors({ period_number: "This period number is already used in this timing set." });
+      setConfigurationError("");
+      setFocusTarget(periodID ? "timetable-version-period-" + periodID + "-number" : "timetable-version-period-" + timingSetID + "-new-number");
       return false;
     }
     const overlap = versionPeriods.find(period => period.id !== periodID && period.timing_set_id === timingSetID
       && period.starts_at < input.ends_at && period.ends_at > input.starts_at);
     if (overlap) {
-      setConfigurationError("This period overlaps " + overlap.name + " in the same timing set. Adjacent periods are allowed.");
-      setFocusTarget(periodID ? `timetable-version-period-${periodID}-start` : `timetable-version-period-${timingSetID}-new-start`);
+      setVersionPeriodFieldErrors({ starts_at: "This period overlaps " + overlap.name + ". Adjacent periods are allowed." });
+      setConfigurationError("");
+      setFocusTarget(periodID ? "timetable-version-period-" + periodID + "-start" : "timetable-version-period-" + timingSetID + "-new-start");
       return false;
     }
+    setVersionPeriodFieldErrors({});
     return true;
   }
 
@@ -608,6 +620,7 @@ export function TimetableManagementPage({ permissions }: Props) {
   }
 
   function beginVersionPeriodEdit(period: TimetablePeriod) {
+    setVersionPeriodFieldErrors({});
     setEditingVersionPeriodID(period.id);
     setVersionPeriodEditDraft({
       period_number: String(period.period_number),
@@ -622,6 +635,8 @@ export function TimetableManagementPage({ permissions }: Props) {
   function cancelVersionPeriodEdit() {
     setEditingVersionPeriodID(null);
     setVersionPeriodEditDraft(null);
+    setVersionPeriodFieldErrors({});
+    setConfigurationError("");
   }
 
   function versionPeriodHasChanges(period: TimetablePeriod) {
