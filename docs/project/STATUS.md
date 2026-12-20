@@ -11033,3 +11033,11 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **TEST COVERAGE:** Updated the timetable-version manager E2E to assert the create form is hidden until the heading action is clicked, validation runs inside the modal, and the modal closes after successful creation.
 - **VALIDATION:** Source and E2E updates committed; CI/browser manual confirmation pending.
 - **SCOPE / SAFETY:** Frontend UI, E2E and this status note only. No API/backend/DB/migration/role/ACL/publication changes. PR #8 remains Draft; timetable remains unpublished.
+
+## CURRENT STATUS — Timetable Versions configuration nested inside version cards (2026-12-20)
+
+- **DONE (source):** Moved the selected version's complete configuration workspace inside that version's own expandable list card. Weekday calendar, Periods, Timetable allocations, and Publication readiness and preview now render within the expanded version card rather than as a separate section below the list.
+- **BEHAVIOUR:** The version header/chevron still expands or collapses the card; only the selected version renders its configuration. Selecting another version switches the expanded card. Existing forms, draft-only restrictions, data, and publication safeguards are unchanged.
+- **TEST COVERAGE:** Extended the timetable-version manager Playwright test to assert the configuration is a child of the expanded version card and contains all four workspace sections.
+- **VALIDATION:** GitHub source and E2E assertions committed. CI and user browser confirmation remain pending; do not claim visual acceptance until the user checks the updated page.
+- **SCOPE / SAFETY:** Frontend JSX, E2E and this status note only. No backend/API/SQL/migration/role/ACL/database/publication changes. PR #8 remains Draft; do not publish or deploy.
