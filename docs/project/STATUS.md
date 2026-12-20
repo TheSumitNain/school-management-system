@@ -11197,3 +11197,11 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **FIXED (source):** Updated the HTTP 409 message to match the established actionable contract. No repository behavior, database schema, migration, permission, or publication flow changed.
 - **VALIDATION:** The PostgreSQL-backed repository package passed in the failing run; the handler package failed only on this message assertion. The handler fix is committed; CI rerun for the new head is pending.
 - **SAFETY:** No migration execution against school_management, timetable publication, deployment, role/ACL change, or PR state change. PR #8 remains Draft.
+
+## CURRENT STATUS — Scheduled publication commit-before-completion recovery coverage (2026-12-20)
+
+- **ADDED (source):** PostgreSQL integration coverage simulates the worker crash window after the publication ledger row commits but before the schedule is marked complete.
+- **ASSERTIONS:** The next worker claim discovers the exact existing publication, completes the schedule with its publication ID, does not require publisher credentials for recovery, and does not create a duplicate publication.
+- **TEST SAFETY:** Uses the disposable `school_management_test` integration fixture only. The test helper itself enforces that database name; no development `school_management` database is targeted.
+- **VALIDATION:** Test source committed; CI execution is pending. The test migration prerequisites V140/V141 must exist in the disposable integration database.
+- **SAFETY:** No migration execution against school_management, real timetable publication, deployment, role/ACL change, or PR state change. PR #8 remains Draft.
