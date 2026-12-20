@@ -1243,10 +1243,8 @@ export function TimetableManagementPage({ permissions }: Props) {
                     <span className={"timetable-version-status " + version.status}>{version.status}</span>
                     {expanded ? <ChevronUp size={18} aria-hidden="true"/> : <ChevronDown size={18} aria-hidden="true"/>}
                   </button>
-                </article>;
-              })}</div>
-              : <p className="timetable-config-empty" role="status">No timetable versions have been created for this academic year.</p>}
-          </section>
+                  {selectedVersionID > 0 && <div id="timetable-version-configuration" className="timetable-version-configuration">
+            {configurationLoading ? <p role="status">Loading timing sets and wesection>
           {selectedVersionID > 0 && <div id="timetable-version-configuration" className="timetable-version-configuration">
             {configurationLoading ? <p role="status">Loading timing sets and weekday calendar…</p> : <>
               {configurationSaving && <p className="timetable-config-progress" role="status" aria-live="polite">Saving timetable configuration…</p>}
