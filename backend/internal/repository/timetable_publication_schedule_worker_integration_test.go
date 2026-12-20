@@ -78,13 +78,23 @@ func TestV141ScheduledPublicationWorkerLeaseLifecyclePostgresIntegration(t *test
 	if err != nil {
 		var diagnostic string
 		_ = fixture.pool.QueryRow(ctx, `
-			SELECT format('status=%s effective_from=%s next_attempt_at=%s local_today=%s timezone=%s academic_year=%s..%s active_schedules=%s',
+			SELECT format('status=%s effective_from=%s next_attempt_at=%s local_today=%s timezone=%s academic_year=%s..%s date_due=%s retry_due=%s version_match=%s prior_chain_blocker=%s claim_function=%s',
 			 s.status,s.effective_from,s.next_attempt_at,
 			 (statement_timestamp() AT TIME ZONE school.timezone)::date,school.timezone,
 			 ay.starts_on,ay.ends_on,
-			 COALESCE((SELECT string_agg(format('%s:%s:%s',p.id,p.effective_from,p.status),';')
-			   FROM public.timetable_publication_schedules p WHERE p.school_id=s.school_id
-			     AND p.status IN ('scheduled','processing') AND p.id<>s.id),'none'))
+			 (statement_timestamp() AT TIME ZONE school.timezone)::date>=s.effective_from,
+			 s.next_attempt_at<=statement_timestamp(),
+			 EXISTS(SELECT 1 FROM public.timetable_versions v WHERE v.id=s.timetable_version_id
+			   AND v.school_id=s.school_id AND v.academic_year_id=s.academic_year_id),
+			 EXISTS(SELECT 1 FROM public.timetable_publication_schedules p
+			   JOIN public.timetable_versions pv ON pv.id=p.timetable_version_id
+			   JOIN public.timetable_versions cv ON cv.id=s.timetable_version_id
+			   WHERE p.school_id=s.school_id AND p.academic_year_id=s.academic_year_id
+			     AND p.status IN ('scheduled','processing') AND p.id<>s.id
+			     AND (p.effective_from,p.id)<(s.effective_from,s.id)
+			     AND pv.scope_type=cv.scope_type AND pv.section_id IS NOT DISTINCT FROM cv.section_id
+			     AND pv.day_scope_type=cv.day_scope_type AND pv.weekday_mask=cv.weekday_mask),
+			 pg_catalog.pg_get_functiondef('public.claim_due_timetable_publication_schedules(integer)'::regprocedure))
 			FROM public.timetable_publication_schedules s
 			JOIN public.schools school ON school.id=s.school_id
 			JOIN public.academic_years ay ON ay.id=s.academic_year_id
@@ -241,13 +251,21 @@ func TestV140ScheduledPublicationWorkerRecoversCommittedPublicationPostgresInteg
 	if err != nil {
 		var diagnostic string
 		_ = fixture.pool.QueryRow(ctx, `
-			SELECT format('status=%s effective_from=%s next_attempt_at=%s local_today=%s version=%s/%s/%s/%s academic_year=%s..%s active_schedules=%s',
+			SELECT format('status=%s effective_from=%s next_attempt_at=%s local_today=%s version=%s/%s/%s/%s academic_year=%s..%s date_due=%s retry_due=%s version_match=%s prior_chain_blocker=%s claim_function=%s',
 			 s.status,s.effective_from,s.next_attempt_at,
 			 (statement_timestamp() AT TIME ZONE school.timezone)::date,
 			 v.scope_type,v.day_scope_type,v.weekday_mask,v.status,ay.starts_on,ay.ends_on,
-			 COALESCE((SELECT string_agg(format('%s:%s:%s',p.id,p.effective_from,p.status),';')
-			   FROM public.timetable_publication_schedules p WHERE p.school_id=s.school_id
-			     AND p.status IN ('scheduled','processing') AND p.id<>s.id),'none'))
+			 (statement_timestamp() AT TIME ZONE school.timezone)::date>=s.effective_from,
+			 s.next_attempt_at<=statement_timestamp(),
+			 (v.school_id=s.school_id AND v.academic_year_id=s.academic_year_id),
+			 EXISTS(SELECT 1 FROM public.timetable_publication_schedules p
+			   JOIN public.timetable_versions pv ON pv.id=p.timetable_version_id
+			   WHERE p.school_id=s.school_id AND p.academic_year_id=s.academic_year_id
+			     AND p.status IN ('scheduled','processing') AND p.id<>s.id
+			     AND (p.effective_from,p.id)<(s.effective_from,s.id)
+			     AND pv.scope_type=v.scope_type AND pv.section_id IS NOT DISTINCT FROM v.section_id
+			     AND pv.day_scope_type=v.day_scope_type AND pv.weekday_mask=v.weekday_mask),
+			 pg_catalog.pg_get_functiondef('public.claim_due_timetable_publication_schedules(integer)'::regprocedure))
 			FROM public.timetable_publication_schedules s
 			JOIN public.schools school ON school.id=s.school_id
 			JOIN public.timetable_versions v ON v.id=s.timetable_version_id
