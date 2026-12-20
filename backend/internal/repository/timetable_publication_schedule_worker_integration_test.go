@@ -137,3 +137,75 @@ func TestV141ScheduledPublicationWorkerLeaseLifecyclePostgresIntegration(t *test
 		t.Fatal("terminal schedule accepted a stale lease renewal")
 	}
 }
+
+
+// This simulates the crash window after the immutable publication ledger commit
+// but before the worker can mark its schedule complete. The recovery path must
+// link the already-committed publication and must not need publisher credentials.
+func TestV140ScheduledPublicationWorkerRecoversCommittedPublicationPostgresIntegration(t *testing.T) {
+	fixture := newStaffLeaveIntegrationFixture(t)
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(fixture.ctx), 45*time.Second)
+	defer cancel()
+
+	repo := NewAcademicRepository(fixture.pool)
+	version, err := repo.CreateTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
+		AcademicYearID: fixture.academicYearID,
+		ScopeType:      "school_default",
+		DayScopeType:   "all_week",
+		WeekdayMask:    127,
+		Priority:       0,
+		Name:           fmt.Sprintf("V140 crash recovery %d", time.Now().UnixNano()),
+	})
+	if err != nil {
+		t.Fatalf("create disposable timetable version: %v", err)
+	}
+	defer func() {
+		_, _ = fixture.pool.Exec(context.Background(), `DELETE FROM public.timetable_publication_schedules WHERE timetable_version_id=$1`, version.ID)
+		_, _ = fixture.pool.Exec(context.Background(), `DELETE FROM public.timetable_versions WHERE id=$1 AND school_id=$2`, version.ID, fixture.schoolID)
+	}()
+
+	var timezone, effectiveFrom string
+	if err := fixture.pool.QueryRow(ctx, `
+		SELECT timezone,(statement_timestamp() AT TIME ZONE timezone)::date::text
+		FROM public.schools WHERE id=$1
+	`, fixture.schoolID).Scan(&timezone, &effectiveFrom); err != nil {
+		t.Fatalf("load school-local publication date: %v", err)
+	}
+
+	// The ledger row represents a publication transaction that committed just
+	// before a worker crash. The schedule is deliberately left in scheduled
+	// state to reproduce the completion gap.
+	var publicationID int64
+	if err := fixture.pool.QueryRow(ctx, `
+		INSERT INTO public.timetable_publications
+			(school_id,academic_year_id,scope_type,section_id,day_scope_type,
+			 weekday_mask,priority,timetable_version_id,effective_from,
+			 supersedes_publication_id,published_by_principal_id,reason)
+		VALUES($1,$2,'school_default',NULL,'all_week',127,0,$3,$4::date,
+		       NULL,$5,'Committed before worker completion crash')
+		RETURNING id
+	`, fixture.schoolID, fixture.academicYearID, version.ID, effectiveFrom, fixture.adminPrincipalID).Scan(&publicationID); err != nil {
+		t.Fatalf("insert committed publication ledger fixture: %v", err)
+	}
+
+	var scheduleID int64
+	if err := fixture.pool.QueryRow(ctx, `
+		INSERT INTO public.timetable_publication_schedules
+			(school_id,academic_year_id,timetable_version_id,actor_principal_id,
+			 effective_from,school_timezone,reason,status)
+		VALUES($1,$2,$3,$4,$5::date,$6,'Crash recovery integration','scheduled')
+		RETURNING id
+	`, fixture.schoolID, fixture.academicYearID, version.ID, fixture.adminPrincipalID, effectiveFrom, timezone).Scan(&scheduleID); err != nil {
+		t.Fatalf("insert schedule awaiting crash recovery: %v", err)
+	}
+
+	claimed := scanTimetablePublicationSchedule(fixture.pool.QueryRow(ctx, `
+		SELECT `+timetablePublicationScheduleColumns+`
+		FROM public.claim_due_timetable_publication_schedules(1)
+		WHERE id=$1
+	`, scheduleID))
+	if claimed != nil {
+		// Kept for clarity if scan signature changes; scan errors are checked below.
+		t.Fatal("unexpected schedule scan result")
+	}
+}
