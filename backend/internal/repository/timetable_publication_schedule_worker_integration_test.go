@@ -23,6 +23,17 @@ func TestV141ScheduledPublicationWorkerLeaseLifecyclePostgresIntegration(t *test
 
 	var versionID int64
 	versionNonce := time.Now().UnixNano()
+	// The shared fixture's academic year starts in the next calendar year.
+	// A due schedule must be inside the school's current local academic date
+	// range, so align this disposable fixture before creating the schedule.
+	if _, err := fixture.pool.Exec(ctx, `
+		UPDATE public.academic_years
+		   SET starts_on=$2::date,
+		       ends_on=($2::date+INTERVAL '1 year'-INTERVAL '1 day')::date
+		 WHERE id=$1
+	`, fixture.academicYearID, today); err != nil {
+		t.Fatalf("align disposable academic year with due worker date: %v", err)
+	}
 	versionName := fmt.Sprintf("V141 worker lease %d", versionNonce)
 	revisionNumber := int(versionNonce%2_000_000_000) + 1
 	if err := fixture.pool.QueryRow(ctx, `
