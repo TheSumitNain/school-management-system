@@ -687,8 +687,18 @@ export function TimetableManagementPage({ permissions }: Props) {
     }
   }
 
+  function versionEntryHasChanges() {
+    if (editingVersionEntryID === null) return true;
+    const original = versionEntries.find(item => item.id === editingVersionEntryID);
+    return !original || original.section_id !== Number(versionEntryDraft.section_id)
+      || original.teacher_subject_assignment_id !== Number(versionEntryDraft.assignment_id)
+      || original.period_id !== Number(versionEntryDraft.period_id)
+      || original.day_of_week !== Number(versionEntryDraft.day_of_week)
+      || (original.room ?? "") !== versionEntryDraft.room;
+  }
+
   async function saveVersionEntry() {
-    if (!selectedVersionID || configurationSaving) return;
+    if (!selectedVersionID || configurationSaving || !versionEntryHasChanges()) return;
     const version = versions.find(item => item.id === selectedVersionID);
     const sectionIDValue = Number(versionEntryDraft.section_id);
     const assignment = assignments.find(item => item.id === Number(versionEntryDraft.assignment_id) && isOngoingTimetableAssignment(item));
@@ -698,18 +708,26 @@ export function TimetableManagementPage({ permissions }: Props) {
     if (!version || !sectionIDValue || !assignment || !period || !weekday || weekday.day_state !== "working"
       || period.is_break || period.timing_set_id !== weekday.timing_set_id || assignment.section_id !== sectionIDValue
       || (version.scope_type === "section_override" && version.section_id !== sectionIDValue)) {
-      setConfigurationError("Choose a section, an active teacher-subject assignment, a working weekday and a teaching period from that day's timing set.");
-      const target = !sectionIDValue ? "Version entry section" : !assignment ? "Version entry teacher and subject" : !weekday || weekday.day_state !== "working" ? "Version entry weekday" : "Version entry period";
+      const errors: Record<string, string> = {};
+      if (!sectionIDValue || (version?.scope_type === "section_override" && version.section_id !== sectionIDValue)) errors.section_id = "Choose a valid section for this version.";
+      if (!assignment || assignment.section_id !== sectionIDValue) errors.assignment_id = "Choose an active assignment for this section.";
+      if (!weekday || weekday.day_state !== "working") errors.day_of_week = "Choose a configured working weekday.";
+      if (!period || period.is_break || period.timing_set_id !== weekday?.timing_set_id) errors.period_id = "Choose a teaching period from this weekday's timing set.";
+      setVersionEntryFieldErrors(errors);
+      setConfigurationError("");
+      const target = errors.section_id ? "Version entry section" : errors.assignment_id ? "Version entry teacher and subject" : errors.day_of_week ? "Version entry weekday" : "Version entry period";
       setFocusTarget(`select:${target}`);
       return;
     }
     if (versionEntries.some(item => item.id !== editingVersionEntryID && item.day_of_week === day && item.period_id === period.id
       && (item.section_id === sectionIDValue || item.teacher_principal_id === assignment.teacher_principal_id))) {
-      setConfigurationError("This section or teacher already has an allocation in that version slot.");
+      setVersionEntryFieldErrors({ period_id: "This section or teacher already has an allocation in that version slot." });
+      setConfigurationError("");
       setFocusTarget("select:Version entry period");
       return;
     }
     const input = { academic_year_id: yearID, section_id: sectionIDValue, teacher_subject_assignment_id: assignment.id, period_id: period.id, day_of_week: day, room: versionEntryDraft.room.trim() || null };
+    setVersionEntryFieldErrors({});
     setConfigurationSaving(true); setConfigurationError("");
     try {
       const result = editingVersionEntryID
@@ -728,6 +746,7 @@ export function TimetableManagementPage({ permissions }: Props) {
   }
 
   function editVersionEntry(entry: TimetableEntry) {
+    setVersionEntryFieldErrors({});
     setEditingVersionEntryID(entry.id);
     setVersionEntryDraft({ section_id: String(entry.section_id), assignment_id: String(entry.teacher_subject_assignment_id), period_id: String(entry.period_id), day_of_week: String(entry.day_of_week), room: entry.room ?? "" });
     setConfigurationError("");
@@ -1294,12 +1313,12 @@ export function TimetableManagementPage({ permissions }: Props) {
 
               <details className="timetable-workspace-card" open><summary><b>Timetable allocations</b><span className="timetable-card-toggle" aria-hidden="true"></span></summary><div className="timetable-workspace-card-body">
               <section className="timetable-version-entry-panel" aria-label="Version timetable allocations">
-                <div className="timetable-version-entry-heading"><div><b>Timetable allocations</b><span>{versionEntries.length} entries in this version</span></div><button type="button" className="timetable-secondary" onClick={() => { setEditingVersionEntryID(null); setVersionEntryDraft(current => ({ ...current, assignment_id: "", period_id: "", room: "" })); setConfigurationError(""); setVersionEntryDialogOpen(true); }} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"}><Plus size={14} aria-hidden="true"/> Add allocation</button></div>
+                <div className="timetable-version-entry-heading"><div><b>Timetable allocations</b><span>{versionEntries.length} entries in this version</span></div><button type="button" className="timetable-secondary" onClick={() => { setEditingVersionEntryID(null); setVersionEntryFieldErrors({}); setVersionEntryDraft(current => ({ ...current, assignment_id: "", period_id: "", room: "" })); setConfigurationError(""); setVersionEntryDialogOpen(true); }} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"}><Plus size={14} aria-hidden="true"/> Add allocation</button></div>
                 {versionEntries.length > 0 ? <ul className="timetable-version-entry-list">{versionEntries.map(entry => <li key={entry.id}>
                   <div><p className="timetable-modal-summary"><b>{weekdays[entry.day_of_week - 1]} · {entry.period_name}</b> · <span className="timetable-modal-value">{entry.class_name}</span> · <span className="timetable-modal-value">{entry.section_name}</span> · <span className="timetable-modal-value">{entry.subject_name}</span> · <span className="timetable-modal-value">{entry.teacher_username}</span>{entry.room ? <> · <span className="timetable-modal-value">{entry.room}</span></> : ""}{entry.has_substitution_history && <> · <span className="timetable-entry-lock-note">Removal locked: dated substitution history exists</span></>}</p></div>
                   <div className="timetable-version-entry-actions">
-                    <button type="button" className="timetable-secondary" onClick={() => editVersionEntry(entry)} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"}>Edit</button>
-                    <button type="button" className="timetable-secondary" title={entry.has_substitution_history ? "Cannot remove an allocation with dated substitution history" : undefined} aria-label={entry.has_substitution_history ? "Remove allocation unavailable: dated substitution history exists" : "Remove allocation"} onClick={() => requestRemoveVersionEntry(entry)} disabled={configurationSaving || entry.has_substitution_history || versions.find(version => version.id === selectedVersionID)?.status !== "draft"}>Remove</button>
+                    <button type="button" className="timetable-secondary timetable-icon-action" aria-label="Edit allocation" title="Edit allocation" onClick={() => editVersionEntry(entry)} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"}><Pencil size={15} aria-hidden="true"/></button>
+                    <button type="button" className="timetable-secondary timetable-icon-action is-danger" title={entry.has_substitution_history ? "Cannot remove an allocation with dated substitution history" : "Remove allocation"} aria-label={entry.has_substitution_history ? "Remove allocation unavailable: dated substitution history exists" : "Remove allocation"} onClick={() => requestRemoveVersionEntry(entry)} disabled={configurationSaving || entry.has_substitution_history || versions.find(version => version.id === selectedVersionID)?.status !== "draft"}><Trash2 size={15} aria-hidden="true"/></button>
                   </div>
                 </li>)}</ul> : <p className="timetable-config-empty" role="status">No timetable allocations have been added to this version.</p>}
               </section>
