@@ -37,8 +37,8 @@ func isolateDueTimetablePublicationWorkerQueue(t *testing.T, ctx context.Context
 }
 
 func TestV141ScheduledPublicationWorkerLeaseLifecyclePostgresIntegration(t *testing.T) {
-	isolateDueTimetablePublicationWorkerQueue(t, fixture.ctx, fixture.pool)
 	fixture := newStaffLeaveIntegrationFixture(t)
+	isolateDueTimetablePublicationWorkerQueue(t, fixture.ctx, fixture.pool)
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(fixture.ctx), 45*time.Second)
 	defer cancel()
 
@@ -209,8 +209,8 @@ func TestV141ScheduledPublicationWorkerLeaseLifecyclePostgresIntegration(t *test
 // but before the worker can mark its schedule complete. The recovery path must
 // link the already-committed publication and must not need publisher credentials.
 func TestV140ScheduledPublicationWorkerRecoversCommittedPublicationPostgresIntegration(t *testing.T) {
-	isolateDueTimetablePublicationWorkerQueue(t, fixture.ctx, fixture.pool)
 	fixture := newStaffLeaveIntegrationFixture(t)
+	isolateDueTimetablePublicationWorkerQueue(t, fixture.ctx, fixture.pool)
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(fixture.ctx), 45*time.Second)
 	defer cancel()
 
