@@ -172,6 +172,18 @@ func TestV140ScheduledPublicationWorkerRecoversCommittedPublicationPostgresInteg
 		t.Fatalf("load school-local publication date: %v", err)
 	}
 
+	// The shared fixture creates a next-calendar-year academic year. Move its
+	// disposable boundary to include today's school-local date so the claim is
+	// immediately due while remaining inside the academic year.
+	if _, err := fixture.pool.Exec(ctx, `
+		UPDATE public.academic_years
+		   SET starts_on=$2::date,
+		       ends_on=($2::date+INTERVAL '1 year'-INTERVAL '1 day')::date
+		 WHERE id=$1
+	`, fixture.academicYearID, effectiveFrom); err != nil {
+		t.Fatalf("align disposable academic year with due recovery date: %v", err)
+	}
+
 	// The ledger row represents a publication transaction that committed just
 	// before a worker crash. The schedule is deliberately left in scheduled
 	// state to reproduce the completion gap.
