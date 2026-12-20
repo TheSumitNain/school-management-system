@@ -302,7 +302,7 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await expect(page.getByRole("button", { name: "Version entry weekday" })).toContainText("Tuesday");
   await page.getByRole("button", { name: "Cancel", exact: true }).last().click();
 
-  await weekGrid.getByRole("button", { name: /Edit allocation Mathematics Monday Period 1/ }).click();
+  await weekGrid.getByRole("button", { name: /Edit allocation Mathematics Monday Period 2/ }).click();
   const saveAllocation = page.getByRole("button", { name: "Save allocation", exact: true });
   await expect(saveAllocation).toBeDisabled();
   await page.getByRole("button", { name: "Cancel", exact: true }).last().click();
