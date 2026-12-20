@@ -144,7 +144,8 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await expect(workspace).toBeVisible();
   await expect(page.getByRole("button", { name: "Back to weekly timetable" })).toHaveCount(0);
   await expect(workspace).toContainText("No timetable versions have been created");
-  await expect(workspace.locator(".timetable-form > .timetable-workspace-card")).toHaveCount(1);
+  await expect(workspace.locator(".timetable-version-list")).toBeVisible();
+  await expect(workspace.locator(".timetable-version-list-item")).toHaveCount(0);
   await expect(workspace.getByRole("button", { name: "+ Create version" })).toBeVisible();
   await expect(workspace.getByRole("button", { name: "Create draft version" })).toHaveCount(0);
   await workspace.getByRole("button", { name: "+ Create version" }).click();
@@ -192,12 +193,15 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await createDialog.getByRole("button", { name: "Create draft version" }).click();
 
   await expect(workspace).toContainText("Regular · Rev 1");
-  await expect(workspace.locator(".timetable-form > .timetable-workspace-card")).toHaveCount(5);
+  await expect(workspace.locator(".timetable-version-list-item")).toHaveCount(1);
   await expect(createDialog).toHaveCount(0);
-  await expect(workspace.locator(".timetable-workspace-card .timetable-workspace-card")).toHaveCount(0);
+  await expect(workspace.locator(".timetable-version-list-trigger")).toHaveAttribute("aria-expanded", "true");
   await expect(workspace).toContainText("School default");
-  await expect(workspace).toContainText("All week · Priority 0 · draft");
-  await workspace.getByRole("button", { name: "Configure weekdays" }).click();
+  await expect(workspace).toContainText("All week · Priority 0");
+  await workspace.locator(".timetable-version-list-trigger").click();
+  await expect(workspace.locator(".timetable-version-configuration")).toHaveCount(0);
+  await workspace.locator(".timetable-version-list-trigger").click();
+  await expect(workspace.locator(".timetable-version-configuration")).toBeVisible();
   const readinessCard = workspace.locator("details.timetable-workspace-card").filter({ hasText: "Publication readiness and preview" });
   await readinessCard.locator("summary").click();
   await expect(readinessCard.getByText("Configuration ready")).toBeVisible();
