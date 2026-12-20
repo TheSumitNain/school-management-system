@@ -134,7 +134,7 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await page.getByRole("button", { name: "Versions", exact: true }).click();
   const workspace = page.locator(".timetable-version-workspace");
   await expect(workspace).toBeVisible();
-  await expect(dialog).toContainText("No timetable versions have been created");
+  await expect(workspace).toContainText("No timetable versions have been created");
   const versionName = workspace.getByLabel("Version name *");
   await workspace.getByRole("button", { name: "Create draft version" }).click();
   await expect(versionName).toHaveAttribute("aria-invalid", "true");
@@ -176,9 +176,9 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
 
   await workspace.getByRole("button", { name: "Create draft version" }).click();
 
-  await expect(dialog).toContainText("Regular · Rev 1");
-  await expect(dialog).toContainText("School default");
-  await expect(dialog).toContainText("All week · Priority 0 · draft");
+  await expect(workspace).toContainText("Regular · Rev 1");
+  await expect(workspace).toContainText("School default");
+  await expect(workspace).toContainText("All week · Priority 0 · draft");
   await workspace.getByRole("button", { name: "Configure weekdays" }).click();
   await expect(workspace.getByText("Configuration ready")).toBeVisible();
   const versionPeriodRows = workspace.locator(".timetable-version-period-row");
@@ -189,12 +189,12 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   expect(reorderPayload).toEqual({ academic_year_id: 2026, direction: "down" });
   await workspace.getByLabel("Effective from *").fill("2026-12-21");
   await workspace.getByRole("button", { name: "Preview publication impact" }).click();
-  await expect(dialog).toContainText("Ready to publish");
-  await expect(dialog).toContainText("Science Lab");
+  await expect(workspace).toContainText("Ready to publish");
+  await expect(workspace).toContainText("Science Lab");
   expect(previewPayload).toEqual({ effective_from: "2026-12-21" });
   await workspace.getByLabel("Publication reason *").fill("Approved term timetable");
   await workspace.getByRole("button", { name: "Confirm publish" }).click();
-  await expect(dialog).toContainText("published");
+  await expect(workspace).toContainText("published");
   await expect(workspace.getByRole("button", { name: "Confirm publish" })).toHaveCount(0);
   expect(publishPayload).toEqual({ effective_from: "2026-12-21", reason: "Approved term timetable" });
   expect(createdPayload).toMatchObject({
