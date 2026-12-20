@@ -11239,3 +11239,12 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **TEST FIX:** Updated the allocation-editor locator to expect `Mathematics Monday Period 2`, matching the test's own reorder fixture. Commit `a8575b0bd6edb7206997bf219039c2797fdb8317`.
 - **VALIDATION:** Frontend CI rerun pending for the locator correction.
 - **SAFETY:** No production database migration, timetable publication, deployment, role/ACL change, or PR state change. PR #8 remains Draft.
+
+
+## CURRENT STATUS — Pending auto-publication chain conflict gate (2026-12-20)
+
+- **GAP CLOSED (source / V143):** Scheduling now rejects a second active job for the same school, academic year, resolver chain (scope, section, day scope and weekday mask) and effective date. Different weekday masks remain independent chains.
+- **RACE SAFETY:** The repository checks pending jobs while holding the existing school schedule-write mutex. A V143 owner-owned SECURITY DEFINER trigger independently enforces the same rule at insert time, so direct function callers cannot bypass the conflict gate. Runtime still receives no direct schedule-table privileges.
+- **API:** Collision returns HTTP 409 with `code: timetable_publication_schedule_conflict` and asks the admin to choose another date or cancel the existing schedule.
+- **TESTS (source):** Added disposable PostgreSQL integration coverage for rejecting a duplicate same-chain effective date while allowing a different weekday-mask chain.
+- **VALIDATION / SAFETY:** CI for this revision is pending. V143 is source-only and has not been executed against `school_management`. No timetable has been published or deployed. PR #8 remains Draft.
