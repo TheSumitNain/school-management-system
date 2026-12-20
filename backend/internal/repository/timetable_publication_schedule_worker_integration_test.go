@@ -2,13 +2,43 @@ package repository
 
 import (
 	"context"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 	"fmt"
 	"testing"
 	"time"
 
 )
 
+// isolateDueTimetablePublicationWorkerQueue clears only already-due active jobs
+// from the disposable integration database. The production claim function is
+// intentionally global across schools; tests that filter its limited result to
+// one fixture schedule must not let stale jobs from other fixtures consume the
+// claim limit first.
+func isolateDueTimetablePublicationWorkerQueue(t *testing.T, ctx context.Context, pool *pgxpool.Pool) {
+	t.Helper()
+	_, err := pool.Exec(ctx, `
+		UPDATE public.timetable_publication_schedules s
+		   SET status='cancelled',
+		       last_error='Cleared by isolated worker integration test.',
+		       lease_token=NULL,lease_expires_at=NULL,
+		       completed_at=statement_timestamp(),updated_at=statement_timestamp()
+		  FROM public.schools school
+		 WHERE school.id=s.school_id
+		   AND (
+		     (s.status='scheduled'
+		      AND s.next_attempt_at<=statement_timestamp()
+		      AND (statement_timestamp() AT TIME ZONE school.timezone)::date>=s.effective_from)
+		     OR (s.status='processing' AND s.lease_expires_at<statement_timestamp())
+		   )
+	`)
+	if err != nil {
+		t.Fatalf("isolate due timetable publication worker queue: %v", err)
+	}
+}
+
 func TestV141ScheduledPublicationWorkerLeaseLifecyclePostgresIntegration(t *testing.T) {
+	isolateDueTimetablePublicationWorkerQueue(t, fixture.ctx, fixture.pool)
 	fixture := newStaffLeaveIntegrationFixture(t)
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(fixture.ctx), 45*time.Second)
 	defer cancel()
@@ -180,6 +210,7 @@ func TestV141ScheduledPublicationWorkerLeaseLifecyclePostgresIntegration(t *test
 // but before the worker can mark its schedule complete. The recovery path must
 // link the already-committed publication and must not need publisher credentials.
 func TestV140ScheduledPublicationWorkerRecoversCommittedPublicationPostgresIntegration(t *testing.T) {
+	isolateDueTimetablePublicationWorkerQueue(t, fixture.ctx, fixture.pool)
 	fixture := newStaffLeaveIntegrationFixture(t)
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(fixture.ctx), 45*time.Second)
 	defer cancel()
