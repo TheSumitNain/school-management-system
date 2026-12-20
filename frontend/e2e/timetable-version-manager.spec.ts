@@ -214,6 +214,9 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await expect(workspace.locator(".timetable-version-weekday-table")).toHaveCount(1);
   await expect(workspace.getByText("Weekday calendar", { exact: true })).toHaveCount(1);
   await expect(workspace.getByText("Weekly timetable", { exact: true })).toBeVisible();
+  const versionSectionFilter = versionConfiguration.getByRole("button", { name: "Class / section" });
+  await expect(versionSectionFilter).toBeVisible();
+  await expect(versionSectionFilter).toContainText("All sections");
   const weekGrid = workspace.locator(".timetable-version-week-grid");
   await expect(weekGrid).toBeVisible();
   await expect(weekGrid.locator("thead th")).toHaveText(["Period", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]);
