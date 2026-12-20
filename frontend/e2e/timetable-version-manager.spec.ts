@@ -169,7 +169,7 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await expect(workspace.locator(".timetable-version-list")).toBeVisible();
   await expect(workspace.locator(".timetable-version-list-item")).toHaveCount(0);
   await expect(workspace.getByRole("button", { name: "+ Create timetable" })).toBeVisible();
-  await expect(workspace.getByRole("button", { name: "Create timetable" })).toHaveCount(0);
+  await expect(workspace.getByRole("button", { name: "Create timetable", exact: true })).toHaveCount(0);
   await workspace.getByRole("button", { name: "+ Create timetable" }).click();
   const createDialog = page.getByRole("dialog", { name: "Create timetable" });
   await expect(createDialog).toBeVisible();
