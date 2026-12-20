@@ -1272,6 +1272,7 @@ export function TimetableManagementPage({ permissions }: Props) {
                     <div className="timetable-version-periods-heading"><b>{set.name}</b><button type="button" className="timetable-secondary" onClick={() => { setVersionPeriodDialogTimingSetID(set.id); setVersionPeriodFieldErrors({}); setConfigurationError(""); }} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"}><Plus size={14} aria-hidden="true"/> Add period</button></div>
                     {versionPeriods.filter(period => period.timing_set_id === set.id).length > 0 && <div className="timetable-version-period-table-wrap">
                       <table className="timetable-version-period-table">
+                        <colgroup><col className="timetable-version-period-number-column"/><col className="timetable-version-period-name-column"/><col className="timetable-version-period-time-column"/><col className="timetable-version-period-actions-column"/></colgroup>
                         <thead><tr><th scope="col">No.</th><th scope="col">Period</th><th scope="col">Time</th><th scope="col">Actions</th></tr></thead>
                         <tbody>{versionPeriods.filter(period => period.timing_set_id === set.id).map((period, periodIndex, setPeriods) => {
                           const draftStatus = versions.find(version => version.id === selectedVersionID)?.status;
