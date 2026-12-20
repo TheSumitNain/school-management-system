@@ -227,6 +227,7 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   const firstDayCell = weekGrid.locator("tbody tr").first().locator("td").first();
   await expect(firstDayCell).toContainText("Mathematics");
   await expect(firstDayCell.getByRole("button", { name: /Edit allocation Mathematics Monday Period 1/ })).toBeVisible();
+  await expect(firstDayCell.getByRole("button", { name: "Add class" })).toHaveCount(0);
   await expect(firstDayCell.getByRole("button", { name: /Move .* (up|down)/ })).toHaveCount(0);
   const firstPeriodHeader = weekGrid.locator("tbody tr").first().locator("th");
   await expect(firstPeriodHeader.getByRole("button", { name: "Move Period 1 up" })).toBeVisible();
