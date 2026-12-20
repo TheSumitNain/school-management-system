@@ -1353,6 +1353,8 @@
 /* Unified weekly grid inside each timetable version. */
 .timetable-version-page .timetable-version-grid-toolbar{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);flex-wrap:wrap;color:var(--color-text-muted);font-size:var(--font-size-xs)}
 .timetable-version-page .timetable-version-grid-toolbar>div{display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap}
+.timetable-version-page .timetable-version-grid-toolbar>label{display:flex;align-items:center;gap:var(--space-2);min-width:min(100%,280px);color:var(--color-text);font-size:var(--font-size-sm);font-weight:600}
+.timetable-version-page .timetable-version-grid-toolbar>label>div{flex:1;min-width:180px}
 .timetable-version-page .timetable-version-week-grid-wrap{width:100%;min-width:0;overflow:auto;border:1px solid var(--color-border);border-radius:var(--radius-md);background:var(--color-surface)}
 .timetable-version-page .timetable-version-week-grid{width:100%;min-width:980px;border-collapse:separate;border-spacing:0;table-layout:fixed}
 .timetable-version-page .timetable-version-week-grid th,.timetable-version-page .timetable-version-week-grid td{padding:var(--space-2);border-right:1px solid var(--color-border);border-bottom:1px solid var(--color-border);vertical-align:top}
