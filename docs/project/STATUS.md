@@ -11256,3 +11256,10 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **MULTI-INSTANCE SAFETY:** The ordering predicate is evaluated in the database claim function before `FOR UPDATE SKIP LOCKED`. If another worker owns the earlier lease, later chain jobs remain unclaimable rather than overtaking it. Different resolver chains can still run independently.
 - **TESTS (source):** Added disposable PostgreSQL integration coverage proving a later due schedule is not claimed while an earlier chain schedule has an active lease, and that the earlier job is claimed first after lease expiry.
 - **VALIDATION / SAFETY:** CI is pending. V144 has not been applied to `school_management`. No timetable has been published or deployed. PR #8 remains Draft.
+
+
+## CURRENT STATUS — Runtime privilege boundary correction (2026-12-20)
+
+- **REVIEW FIX:** Removed the repository's direct read of `timetable_publication_schedules` from the runtime connection. Runtime intentionally has no direct SELECT privilege on this table.
+- **AUTHORITATIVE CHECK:** V143's owner-controlled SECURITY DEFINER insert trigger remains the authoritative pending-chain conflict guard. The repository now translates that trigger's explicit conflict error to the documented HTTP 409 domain error; no schedule-table grant was added.
+- **VALIDATION:** CI for this correction is pending. No database migration was run against `school_management`; no timetable publish or deployment occurred.
