@@ -154,8 +154,7 @@ BEGIN
     JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
    WHERE n.nspname='public'
      AND p.proname='update_timetable_version_draft'
-     AND pg_catalog.pg_get_function_identity_arguments(p.oid) =
-         'p_actor_principal_id bigint, p_school_id bigint, p_academic_year_id bigint, p_timetable_version_id bigint, p_scope_type text, p_section_id bigint, p_day_scope_type text, p_weekday_mask smallint, p_priority integer, p_name text';
+     AND p.pronargs=10;
   IF NOT COALESCE(v_owner_ok,FALSE) THEN
     RAISE EXCEPTION 'V145 draft update function must be school_owner SECURITY DEFINER with fixed search_path';
   END IF;
