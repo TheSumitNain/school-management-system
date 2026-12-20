@@ -247,8 +247,7 @@
 .timetable-period-impact li>.timetable-modal-summary{flex:1 1 100%}
 
 
-/* Preserve period context while the full weekly grid is scrolled horizontally. */
-.timetable-grid thead th:first-child{position:sticky;left:0;z-index:3;box-shadow:var(--shadow-sm)}
+/* Preserve period context while the full weekly grid is scrolled horizontally. */.timetable-grid thead th:first-child{position:sticky;left:0;z-index:3;box-shadow:var(--shadow-sm)}
 .timetable-grid tbody th{position:sticky;left:0;z-index:2;box-shadow:var(--shadow-sm)}
 
 
@@ -497,8 +496,7 @@
    Deliberately scoped to the Add period card; saved period list/edit rows are untouched. */
 .app-modal.timetable-modal .timetable-version-period-new{
   grid-template-columns:repeat(2,minmax(0,1fr));
-  align-items:end;
-  gap:var(--space-3);
+  align-items:end;  gap:var(--space-3);
   margin-top:var(--space-1);
   padding:var(--space-4);
   border-color:var(--color-border);
@@ -747,8 +745,7 @@
 }
 .timetable-version-time-popover{
   position:absolute;
-  z-index:1200;
-  top:calc(100% + 5px);
+  z-index:1200;  top:calc(100% + 5px);
   left:0;
   width:min(296px,calc(100vw - 32px));
   padding:12px;
@@ -997,8 +994,7 @@
   font-size:var(--font-size-sm);
 }
 .app-modal.timetable-modal .timetable-version-configuration{
-  background:var(--color-surface);
-  box-shadow:var(--shadow-sm);
+  background:var(--color-surface);  box-shadow:var(--shadow-sm);
 }
 .app-modal.timetable-modal .timetable-version-configuration>div:first-child{
   padding-bottom:var(--space-2);
@@ -1328,3 +1324,27 @@
 .app-modal.timetable-modal.timetable-version-create-dialog .timetable-form-actions{display:flex;justify-content:flex-end}
 .app-modal.timetable-modal.timetable-version-create-dialog .timetable-version-note{margin:0;color:var(--color-text-muted);font-size:var(--font-size-xs)}
 @media(max-width:560px){.timetable-version-page .timetable-version-workspace-heading{align-items:flex-start;flex-direction:column}.app-modal.timetable-modal.timetable-version-create-dialog .timetable-version-form-row{grid-template-columns:minmax(0,1fr)}}
+
+/* Version picker: keep the list compact and reveal one selected version workspace inline. */
+.timetable-version-page .timetable-version-list{display:flex;flex-direction:column;gap:var(--space-2);width:100%;min-width:0}
+.timetable-version-page .timetable-version-list-heading{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);color:var(--color-text);font-size:var(--font-size-sm)}
+.timetable-version-page .timetable-version-list-heading strong{color:var(--color-text-muted);font-size:var(--font-size-xs);font-weight:var(--font-weight-medium)}
+.timetable-version-page .timetable-version-list-items{display:flex;flex-direction:column;gap:var(--space-2);width:100%;min-width:0}
+.timetable-version-page .timetable-version-list-item{overflow:hidden;border:1px solid var(--color-border);border-radius:var(--radius-md);background:var(--color-surface)}
+.timetable-version-page .timetable-version-list-item.is-expanded{border-color:var(--color-brand);box-shadow:0 0 0 1px color-mix(in srgb,var(--color-brand) 18%,transparent)}
+.timetable-version-page .timetable-version-list-trigger{display:flex;align-items:center;gap:var(--space-3);width:100%;min-width:0;min-height:76px;padding:var(--space-3) var(--space-4);border:0;background:transparent;color:var(--color-text);text-align:left;cursor:pointer}
+.timetable-version-page .timetable-version-list-trigger:hover:not(:disabled){background:var(--color-surface-muted)}
+.timetable-version-page .timetable-version-list-trigger:focus-visible{outline:var(--border-width-strong) solid var(--color-focus);outline-offset:-2px}
+.timetable-version-page .timetable-version-list-trigger:disabled{cursor:wait;opacity:.7}
+.timetable-version-page .timetable-version-list-main{display:flex;flex:1 1 auto;flex-direction:column;gap:var(--space-1);min-width:0}
+.timetable-version-page .timetable-version-list-main>b{color:var(--color-text);font-size:var(--font-size-sm);font-weight:var(--font-weight-semibold)}
+.timetable-version-page .timetable-version-list-main>span{color:var(--color-text-muted);font-size:var(--font-size-xs);line-height:var(--line-height-normal)}
+.timetable-version-page .timetable-version-status{flex:0 0 auto;padding:3px 8px;border:1px solid var(--color-border);border-radius:var(--radius-full);color:var(--color-text-muted);font-size:var(--font-size-xs);font-weight:var(--font-weight-semibold);text-transform:capitalize}
+.timetable-version-page .timetable-version-status.draft{background:var(--color-surface-muted)}
+.timetable-version-page .timetable-version-status.published{border-color:var(--color-success-border);background:var(--color-success-soft);color:var(--color-success)}
+.timetable-version-page .timetable-version-configuration{display:flex;flex-direction:column;gap:var(--space-3);min-width:0;margin-top:var(--space-3);padding-top:var(--space-3);border-top:1px solid var(--color-border)}
+@media(max-width:560px){
+ .timetable-version-page .timetable-version-list-trigger{align-items:flex-start;gap:var(--space-2);padding:var(--space-3)}
+ .timetable-version-page .timetable-version-status{margin-left:auto}
+ .timetable-version-page .timetable-version-list-trigger>svg{flex:0 0 auto;margin-top:2px}
+}
