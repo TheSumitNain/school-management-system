@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -123,7 +124,7 @@ func (r *AcademicRepository) ScheduleTimetableVersionPublication(
 	if err != nil {
 		// V143's owner-controlled SECURITY DEFINER trigger performs the
 		// authoritative conflict check without granting runtime table SELECT.
-		if strings.Contains(strings.ToLower(err.Error()), "already scheduled for this publication scope and effective date") {
+		if errors.Is(err, ErrTimetablePublicationScheduleConflict) {
 			return nil, ErrTimetablePublicationScheduleConflict
 		}
 		return nil, fmt.Errorf("persist timetable publication schedule: %w", err)
