@@ -4,6 +4,8 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   let createdPayload: Record<string, unknown> | null = null;
   let previewPayload: Record<string, unknown> | null = null;
   let publishPayload: Record<string, unknown> | null = null;
+  let schedulePayload: Record<string, unknown> | null = null;
+  let scheduled = false;
   let reorderPayload: Record<string, unknown> | null = null;
   let deletedPeriodID: number | null = null;
   const periodOne = { id: 901, school_id: 10, academic_year_id: 2026, period_number: 1, name: "Period 1", starts_at: "09:00", ends_at: "09:40", is_break: false, timing_set_id: 801 };
@@ -93,6 +95,26 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
         { ...periodOne, period_number: 2 },
       ];
       await route.fulfill({ json: { periods: versionPeriods } });
+      return;
+    }
+    if (path === "/school/timetable/versions/701/publication-schedules" && method === "GET") {
+      await route.fulfill({ json: { schedules: scheduled ? [{
+        id: 1001, school_id: 10, academic_year_id: 2026, timetable_version_id: 701,
+        actor_principal_id: 41, effective_from: "2026-12-21", school_timezone: "Asia/Kolkata",
+        reason: "Approved term timetable", status: "scheduled", attempts: 0,
+        created_at: "2026-12-16T06:00:00Z", updated_at: "2026-12-16T06:00:00Z",
+      }] : [] } });
+      return;
+    }
+    if (path === "/school/timetable/versions/701/publication-schedules" && method === "POST") {
+      schedulePayload = request.postDataJSON() as Record<string, unknown>;
+      scheduled = true;
+      await route.fulfill({ status: 201, json: { schedule: {
+        id: 1001, school_id: 10, academic_year_id: 2026, timetable_version_id: 701,
+        actor_principal_id: 41, effective_from: "2026-12-21", school_timezone: "Asia/Kolkata",
+        reason: "Approved term timetable", status: "scheduled", attempts: 0,
+        created_at: "2026-12-16T06:00:00Z", updated_at: "2026-12-16T06:00:00Z",
+      }, impact: { can_publish: true }, message: "Timetable auto-publication scheduled successfully" } });
       return;
     }
     if (path === "/school/timetable/version-entries" && method === "GET") {
@@ -280,6 +302,17 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await page.getByRole("button", { name: "Cancel", exact: true }).last().click();
 
   await workspace.getByLabel("Effective from *").fill("2026-12-21");
+  await workspace.getByRole("button", { name: "Automatically publish this timetable on the selected date" }).check();
+  await workspace.getByRole("button", { name: "Preview publication impact" }).click();
+  await expect(workspace).toContainText("Ready to publish");
+  await workspace.getByLabel("Publication reason *").fill("Approved term timetable");
+  await workspace.getByRole("button", { name: "Schedule auto-publish" }).click();
+  await expect(workspace).toContainText("Automatic publication schedule");
+  await expect(workspace).toContainText("scheduled");
+  expect(schedulePayload).toEqual({ effective_from: "2026-12-21", reason: "Approved term timetable" });
+  expect(published).toBe(false);
+
+  await workspace.getByRole("button", { name: "Automatically publish this timetable on the selected date" }).uncheck();
   await workspace.getByRole("button", { name: "Preview publication impact" }).click();
   await expect(workspace).toContainText("Ready to publish");
   await expect(workspace).toContainText("Science Lab");
