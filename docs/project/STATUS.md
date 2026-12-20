@@ -11164,3 +11164,12 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **TEST STATUS:** Added pure error-policy tests. Tests/build/CI have not been run or confirmed in this batch. Review is still required for database integration paths, lease-loss behavior, and shutdown under an in-flight publication.
 - **SAFETY / NOT DONE:** V140/V141 migrations remain source-only and have not been executed against school_management. No timetable has been published, no deployment or PR state change occurred. UI toggle/date/status remains pending. PR #8 remains Draft.
 - **NEXT:** Add database-backed integration coverage for claim/renew/retry/complete and commit-before-completion recovery, then implement the Timetable Versions auto-publish controls and schedule status history.
+
+
+## CURRENT STATUS — Scheduled publication worker lease integration coverage (2026-12-20)
+
+- **DONE (source):** Added an opt-in PostgreSQL integration test using the existing disposable integration fixture. It exercises due-job claim, lease renewal, retry/backoff state transition, retry reclaim with lease-token rotation, terminal failure, and rejection of stale lease renewal.
+- **STARTUP HARDENING:** API worker readiness now verifies the schedule/publication tables and all V140/V141 functions required by claim, renew, retry, complete, and fail before starting the background loop. A partially applied or missing schema leaves the worker disabled rather than starting a loop that cannot complete jobs.
+- **TEST STATUS:** Integration test is source-only and has not been executed. It requires the repository's disposable PostgreSQL integration-test environment with V140/V141 applied. No test has been run against school_management.
+- **REMAINING:** Integration coverage for signed publish + commit-before-completion recovery and concurrent lease loss remains. UI toggle/date/status is still pending.
+- **SAFETY:** No migration execution, real timetable publication, deployment, role/ACL change, or PR state change. PR #8 remains Draft.
