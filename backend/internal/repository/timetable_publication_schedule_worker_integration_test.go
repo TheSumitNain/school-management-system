@@ -76,7 +76,21 @@ func TestV141ScheduledPublicationWorkerLeaseLifecyclePostgresIntegration(t *test
 	}
 	token, err := claim()
 	if err != nil {
-		t.Fatalf("claim due publication schedule: %v", err)
+		var diagnostic string
+		_ = fixture.pool.QueryRow(ctx, `
+			SELECT format('status=%s effective_from=%s next_attempt_at=%s local_today=%s timezone=%s academic_year=%s..%s active_schedules=%s',
+			 s.status,s.effective_from,s.next_attempt_at,
+			 (statement_timestamp() AT TIME ZONE school.timezone)::date,school.timezone,
+			 ay.starts_on,ay.ends_on,
+			 COALESCE((SELECT string_agg(format('%s:%s:%s',p.id,p.effective_from,p.status),';')
+			   FROM public.timetable_publication_schedules p WHERE p.school_id=s.school_id
+			     AND p.status IN ('scheduled','processing') AND p.id<>s.id),'none'))
+			FROM public.timetable_publication_schedules s
+			JOIN public.schools school ON school.id=s.school_id
+			JOIN public.academic_years ay ON ay.id=s.academic_year_id
+			WHERE s.id=$1
+		`, scheduleID).Scan(&diagnostic)
+		t.Fatalf("claim due publication schedule: %v (%s)", err, diagnostic)
 	}
 	if token == "" {
 		t.Fatal("claim returned an empty lease token")
@@ -227,13 +241,17 @@ func TestV140ScheduledPublicationWorkerRecoversCommittedPublicationPostgresInteg
 	if err != nil {
 		var diagnostic string
 		_ = fixture.pool.QueryRow(ctx, `
-			SELECT format('status=%s effective_from=%s next_attempt_at=%s local_today=%s version=%s/%s/%s/%s',
+			SELECT format('status=%s effective_from=%s next_attempt_at=%s local_today=%s version=%s/%s/%s/%s academic_year=%s..%s active_schedules=%s',
 			 s.status,s.effective_from,s.next_attempt_at,
 			 (statement_timestamp() AT TIME ZONE school.timezone)::date,
-			 v.scope_type,v.day_scope_type,v.weekday_mask,v.status)
+			 v.scope_type,v.day_scope_type,v.weekday_mask,v.status,ay.starts_on,ay.ends_on,
+			 COALESCE((SELECT string_agg(format('%s:%s:%s',p.id,p.effective_from,p.status),';')
+			   FROM public.timetable_publication_schedules p WHERE p.school_id=s.school_id
+			     AND p.status IN ('scheduled','processing') AND p.id<>s.id),'none'))
 			FROM public.timetable_publication_schedules s
 			JOIN public.schools school ON school.id=s.school_id
 			JOIN public.timetable_versions v ON v.id=s.timetable_version_id
+			JOIN public.academic_years ay ON ay.id=s.academic_year_id
 			WHERE s.id=$1
 		`, scheduleID).Scan(&diagnostic)
 		t.Fatalf("claim schedule left after publication commit: %v (%s)", err, diagnostic)
