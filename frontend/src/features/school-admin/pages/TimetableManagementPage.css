@@ -1117,3 +1117,37 @@
 .app-modal.timetable-modal.timetable-version-workspace{box-sizing:border-box;width:100%;max-width:none;max-height:none;min-height:0;overflow:visible;padding:0;border:0;border-radius:0;background:transparent;color:var(--color-text);box-shadow:none;animation:none}
 .timetable-period-list-card{background:var(--color-surface);box-shadow:none}
 .timetable-period-list-card>.timetable-workspace-card-body{padding-top:var(--space-2)}
+
+
+/* Dedicated Versions page: use page surfaces, not the legacy modal shell. */
+.timetable-version-page{box-sizing:border-box;display:flex;flex-direction:column;gap:var(--space-3);width:100%;max-width:none;min-width:0;min-height:0;padding:0;border:0;border-radius:0;background:transparent;color:var(--color-text);box-shadow:none;overflow:visible;animation:none}
+.timetable-version-page>.timetable-version-workspace-heading{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);min-width:0}
+.timetable-version-page>.timetable-form{display:flex;flex-direction:column;gap:var(--space-3);width:100%;min-width:0}
+.timetable-version-page .timetable-workspace-card{width:100%;min-width:0;border:var(--border-width-thin) solid var(--color-border);border-radius:var(--radius-lg);background:var(--color-surface);box-shadow:var(--shadow-sm);overflow:hidden}
+.timetable-version-page .timetable-workspace-card-body{gap:var(--space-3);padding:var(--space-3) var(--space-4) var(--space-4)}
+.timetable-version-page .timetable-period-impact,
+.timetable-version-page .timetable-version-entry-panel,
+.timetable-version-page .timetable-version-readiness,
+.timetable-version-page .timetable-publication-preview{padding:0;border:0;border-radius:0;background:transparent;box-shadow:none}
+.timetable-version-page .timetable-version-configuration{display:contents}
+.timetable-version-page .timetable-version-weekday-list{display:flex;flex-direction:column;gap:var(--space-2);padding:0;border:0;background:transparent}
+.timetable-version-page .timetable-version-weekday-list>b{padding-bottom:var(--space-2);border-bottom:var(--border-width-thin) solid var(--color-border);font-size:var(--font-size-sm);color:var(--color-text)}
+.timetable-version-page .timetable-timing-set-list{display:flex;flex-direction:column;gap:0}
+.timetable-version-page .timetable-timing-set-card{display:grid;grid-template-columns:minmax(0,1fr) minmax(100px,.35fr) auto;align-items:end;gap:var(--space-2);min-width:0;padding:var(--space-3) 0;border:0;border-bottom:var(--border-width-thin) solid var(--color-border);border-radius:0;background:transparent;box-shadow:none}
+.timetable-version-page .timetable-timing-set-card:last-child{border-bottom:0}
+.timetable-version-page .timetable-version-periods{margin-top:var(--space-2);padding:var(--space-2) 0 0;border:0;border-top:var(--border-width-thin) solid var(--color-border);border-radius:0;background:transparent}
+.timetable-version-page .timetable-version-periods-heading{justify-content:flex-end}
+.timetable-version-page .timetable-version-entry-panel{gap:var(--space-3)}
+.timetable-version-page .timetable-version-entry-list li{padding:var(--space-3) 0;border:0;border-bottom:var(--border-width-thin) solid var(--color-border);border-radius:0}
+.timetable-version-page .timetable-version-entry-list li:last-child{border-bottom:0}
+.timetable-version-page .timetable-version-readiness>div,
+.timetable-version-page .timetable-publication-preview>div:first-child{padding-bottom:var(--space-2);border-bottom:var(--border-width-thin) solid var(--color-border)}
+.timetable-version-page .timetable-publication-preview{margin-top:var(--space-3);padding-top:var(--space-3);border-top:var(--border-width-thin) solid var(--color-border)}
+.timetable-version-page .timetable-publication-preview>.timetable-modal-summary{padding:var(--space-2) 0;border-radius:0;background:transparent}
+.timetable-version-page .timetable-version-workspace-heading{align-items:flex-start}
+@media(max-width:700px){
+ .timetable-version-page>.timetable-version-workspace-heading{align-items:flex-start;flex-direction:column}
+ .timetable-version-page .timetable-timing-set-card{grid-template-columns:minmax(0,1fr) minmax(90px,.45fr)}
+ .timetable-version-page .timetable-timing-set-card>.timetable-timing-set-save{grid-column:1/-1;justify-self:end}
+ .timetable-version-page .timetable-workspace-card-body{padding:var(--space-3)}
+}
