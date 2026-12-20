@@ -6,7 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jackc/pgx/v5"
 )
 
 func TestV141ScheduledPublicationWorkerLeaseLifecyclePostgresIntegration(t *testing.T) {
@@ -129,7 +128,7 @@ func TestV141ScheduledPublicationWorkerLeaseLifecyclePostgresIntegration(t *test
 	// A stale lease must never be able to mutate the terminal schedule.
 	if err := fixture.pool.QueryRow(ctx, `
 		SELECT public.renew_timetable_publication_schedule_lease($1,$2::uuid)
-	`, scheduleID, secondToken).Scan(&renewed); err != nil && err != pgx.ErrNoRows {
+	`, scheduleID, secondToken).Scan(&renewed); err != nil {
 		t.Fatalf("check stale lease after terminal failure: %v", err)
 	}
 	if renewed {
