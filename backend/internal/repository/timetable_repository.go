@@ -342,6 +342,65 @@ func (r *AcademicRepository) SaveTimetableTimingSetPeriod(ctx context.Context,ac
  return &item,nil
 }
 
+
+// DeleteTimetableTimingSetPeriod removes an unused period from a draft version only.
+func (r *AcademicRepository) DeleteTimetableTimingSetPeriod(ctx context.Context, actorID, schoolID, yearID, versionID, timingSetID, periodID int64) error {
+	if r == nil || r.db == nil { return ErrTimetableAccessDenied }
+	if actorID <= 0 || schoolID <= 0 || yearID <= 0 || versionID <= 0 || timingSetID <= 0 || periodID <= 0 { return ErrInvalidTimetableInput }
+	tx, err := r.db.Begin(ctx)
+	if err != nil { return fmt.Errorf("begin version period deletion: %w", err) }
+	defer func() { _ = tx.Rollback(ctx) }()
+	if err := timetableAuthorize(ctx, tx, actorID, schoolID, "timetable.manage"); err != nil { return err }
+	timezone, _, calendarErr := attendanceCalendarSnapshot(ctx, time.Now().UTC())
+	if calendarErr != nil { return calendarErr }
+	if err := lockAndVerifySchoolTimezone(ctx, tx, schoolID, timezone); err != nil { return err }
+	if err := lockSchoolScheduleWrite(ctx, tx, schoolID); err != nil { return err }
+	if err := lockTimetablePeriodSet(ctx, tx, schoolID, yearID); err != nil { return err }
+
+	var lockedVersionID int64
+	err = tx.QueryRow(ctx, `SELECT v.id
+		FROM public.timetable_versions v
+		JOIN public.timetable_timing_sets ts ON ts.timetable_version_id=v.id
+		 AND ts.school_id=v.school_id AND ts.academic_year_id=v.academic_year_id
+		WHERE v.id=$1 AND v.school_id=$2 AND v.academic_year_id=$3
+		 AND v.status='draft' AND ts.id=$4
+		FOR UPDATE OF v, ts`, versionID, schoolID, yearID, timingSetID).Scan(&lockedVersionID)
+	if err != nil { return timetableWriteError(err) }
+
+	var lockedPeriodID int64
+	err = tx.QueryRow(ctx, `SELECT id FROM public.timetable_periods
+		WHERE id=$1 AND school_id=$2 AND academic_year_id=$3 AND timing_set_id=$4
+		FOR UPDATE`, periodID, schoolID, yearID, timingSetID).Scan(&lockedPeriodID)
+	if err != nil { return timetableWriteError(err) }
+
+	var inUse bool
+	if err = tx.QueryRow(ctx, `SELECT EXISTS(
+		SELECT 1 FROM public.timetable_entries
+		WHERE school_id=$1 AND academic_year_id=$2 AND period_id=$3
+	)`, schoolID, yearID, periodID).Scan(&inUse); err != nil {
+		return fmt.Errorf("check timetable period dependencies: %w", err)
+	}
+	if inUse { return ErrTimetablePeriodInUse }
+
+	tag, err := tx.Exec(ctx, `DELETE FROM public.timetable_periods
+		WHERE id=$1 AND school_id=$2 AND academic_year_id=$3 AND timing_set_id=$4`,
+		periodID, schoolID, yearID, timingSetID)
+	if err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23503" { return ErrTimetablePeriodInUse }
+		return timetableWriteError(err)
+	}
+	if tag.RowsAffected() == 0 { return ErrTimetableNotFound }
+	if _, err = tx.Exec(ctx, `INSERT INTO public.audit_events(actor_principal_id,school_id,action,resource_type,resource_id,outcome,metadata)
+		VALUES($1,$2,'school.timetable.timing_set_period.deleted','timetable_period',$3,'success',
+		jsonb_build_object('academic_year_id',$4::bigint,'version_id',$5::bigint,'timing_set_id',$6::bigint))`,
+		actorID, schoolID, fmt.Sprint(periodID), yearID, versionID, timingSetID); err != nil {
+		return fmt.Errorf("audit version period deletion: %w", err)
+	}
+	if err = tx.Commit(ctx); err != nil { return fmt.Errorf("commit version period deletion: %w", err) }
+	return nil
+}
+
 // ReorderTimetablePeriod atomically swaps a period with its adjacent neighbour.
 func (r *AcademicRepository) ReorderTimetablePeriod(ctx context.Context, actorID, schoolID, yearID, periodID int64, direction string) ([]TimetablePeriod, error) {
 	if r == nil || r.db == nil { return nil, ErrTimetableAccessDenied }
