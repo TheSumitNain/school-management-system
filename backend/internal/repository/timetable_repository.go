@@ -25,6 +25,7 @@ var (
 	ErrTimetableSectionConflict = errors.New("section already has a class in this period")
 	ErrInvalidTimetableInput = errors.New("invalid timetable input")
 	ErrTimetablePublicationBlocked = errors.New("timetable publication is blocked by conflicts or unresolved dependencies")
+	ErrTimetablePublicationScheduleConflict = errors.New("another timetable version is already scheduled for this publication scope and effective date")
 	ErrTimetablePublicationConflict = errors.New("timetable publication chain changed; reload the impact preview")
 	ErrTimetablePublicationAuthorization = errors.New("timetable publication authorization assertion was rejected")
 )
