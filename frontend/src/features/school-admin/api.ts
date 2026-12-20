@@ -605,6 +605,22 @@ export type TimetablePublication = {
   timetable_version_id: number; effective_from: string; effective_until_exclusive: string;
   supersedes_publication_id?: number | null; published_at: string;
 };
+
+export type TimetablePublicationSchedule = {
+  id: number; school_id: number; academic_year_id: number; timetable_version_id: number;
+  actor_principal_id: number; effective_from: string; school_timezone: string; reason: string;
+  status: "scheduled" | "processing" | "published" | "failed" | "cancelled";
+  attempts: number; publication_id?: number | null; last_error?: string | null;
+  created_at: string; updated_at: string; completed_at?: string | null;
+};
+export function getTimetableVersionPublicationSchedules(versionID: number) {
+  return api<{ schedules: TimetablePublicationSchedule[] }>(`/school/timetable/versions/${versionID}/publication-schedules`);
+}
+export function scheduleTimetableVersionPublication(versionID: number, input: { effective_from: string; reason: string }) {
+  return api<{ schedule: TimetablePublicationSchedule; impact: TimetablePublicationPreview; message: string }>(`/school/timetable/versions/${versionID}/publication-schedules`, {
+    method: "POST", body: JSON.stringify(input),
+  });
+}
 export function previewTimetableVersionPublication(versionID: number, effectiveFrom: string) {
   return api<{ preview: TimetablePublicationPreview }>(`/school/timetable/versions/${versionID}/publication-preview`, {
     method: "POST", body: JSON.stringify({ effective_from: effectiveFrom }),
