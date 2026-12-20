@@ -11263,3 +11263,11 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **REVIEW FIX:** Removed the repository's direct read of `timetable_publication_schedules` from the runtime connection. Runtime intentionally has no direct SELECT privilege on this table.
 - **AUTHORITATIVE CHECK:** V143's owner-controlled SECURITY DEFINER insert trigger remains the authoritative pending-chain conflict guard. The repository now translates that trigger's explicit conflict error to the documented HTTP 409 domain error; no schedule-table grant was added.
 - **VALIDATION:** CI for this correction is pending. No database migration was run against `school_management`; no timetable publish or deployment occurred.
+
+
+## CURRENT STATUS — Scheduled publication integration follow-up (2026-12-20)
+
+- **V141 fixture correction:** The lease lifecycle PostgreSQL integration fixture now aligns its disposable academic-year boundary with the school's current local date, so a due schedule is actually eligible for claim.
+- **V140 recovery diagnostics:** If the committed-publication recovery test cannot claim its schedule, it now reports schedule status, effective date, retry time, school-local date, and version scope/status to make the failure actionable.
+- **Conflict error typing:** The V143 trigger's named unique constraint is now mapped by the shared timetable PostgreSQL error mapper to `ErrTimetablePublicationScheduleConflict`; the schedule repository uses `errors.Is` rather than matching database error text.
+- **VALIDATION:** The previous backend run was still executing when checked; new CI runs are queued for the latest correction. No real database migration, timetable publication, or deployment was performed.
