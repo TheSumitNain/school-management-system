@@ -1397,6 +1397,11 @@ export function TimetableManagementPage({ permissions }: Props) {
               </section>
               {versions.find(version => version.id === selectedVersionID)?.status === "draft" && <section className="timetable-period-impact timetable-publication-preview" aria-label="Timetable publication preview">
                 <div><b>Publication preview</b><strong className={publicationPreview?.can_publish ? "ready" : publicationPreview ? "blocked" : "pending"} aria-live="polite" aria-atomic="true">{publicationPreview?.can_publish ? "Ready to publish" : publicationPreview ? "Blocked" : "Preview required"}</strong></div>
+                <label className="timetable-auto-publish-toggle">
+                  <input type="checkbox" checked={autoPublishEnabled} disabled={publicationSaving || publicationPreviewLoading}
+                    onChange={event => { setAutoPublishEnabled(event.target.checked); setPublicationPreview(null); setPublicationError(""); setPublicationSuccess(""); }}/>
+                  <span><b>Automatically publish this timetable on the selected date</b><small>When enabled, the timetable is saved as a schedule and published automatically on that date after a fresh conflict check.</small></span>
+                </label>
                 <label>Effective from *
                   <DatePicker ariaLabel="Effective from" value={publicationEffectiveFrom} placeholder="Choose effective date" disabled={publicationPreviewLoading || publicationSaving} describedBy="timetable-publication-date-hint" onChange={value => { setPublicationEffectiveFrom(value); setPublicationPreview(null); setPublicationError(""); setPublicationSuccess(""); }}/>
                   <small id="timetable-publication-date-hint">Choose the first date this version should take effect.</small>
@@ -1418,11 +1423,19 @@ export function TimetableManagementPage({ permissions }: Props) {
                     <small id="timetable-publication-reason-hint">A reason is required before publishing; maximum 500 characters.</small>
                     <small id="timetable-publication-reason-count" className="timetable-publication-character-count" aria-live="polite">{publicationReason.length}/500 characters</small>
                   </label>
-                  <button type="button" className="timetable-primary" onClick={() => void confirmPublication()}
+                  <button type="button" className="timetable-primary" onClick={() => void (autoPublishEnabled ? schedulePublication() : confirmPublication())}
                     disabled={!publicationPreview.can_publish || !publicationReason.trim() || publicationReason.trim().length > 500 || publicationSaving}>
-                    {publicationSaving ? "Publishing…" : "Confirm publish"}
+                    {publicationSaving ? (autoPublishEnabled ? "Scheduling…" : "Publishing…") : (autoPublishEnabled ? "Schedule auto-publish" : "Confirm publish")}
                   </button>
                 </>}
+                {publicationSchedules.length > 0 && <div className="timetable-publication-schedule-history" aria-label="Automatic publication schedule history">
+                  <b>Automatic publication schedule</b>
+                  {publicationSchedules.map(schedule => <div className="timetable-publication-schedule-row" key={schedule.id}>
+                    <span><strong>{schedule.effective_from}</strong><small>{schedule.school_timezone} · {schedule.attempts} attempt{schedule.attempts === 1 ? "" : "s"}</small></span>
+                    <span className={`timetable-publication-schedule-status ${schedule.status}`}>{schedule.status}</span>
+                    {schedule.last_error && <small className="timetable-publication-schedule-error" role="alert">{schedule.last_error}</small>}
+                  </div>)}
+                </div>}
                 {publicationError && <p className="timetable-modal-error" role="alert">{publicationError}</p>}
                 {publicationSuccess && <p className="timetable-modal-success" role="status">{publicationSuccess}</p>}
               </section>}
