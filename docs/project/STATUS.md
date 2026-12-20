@@ -11224,3 +11224,10 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **TESTS (source):** Added PostgreSQL integration coverage for successful audited cancellation and rejection of processing-job cancellation; added handler and Playwright cancellation flow coverage.
 - **VALIDATION:** Source committed; CI rerun pending. V142 has not been applied to any database.
 - **SAFETY:** No migration execution against school_management, timetable publication, deployment, role/ACL change, or PR state change. PR #8 remains Draft.
+
+## CURRENT STATUS — V142 cancellation backend validation and weekday checkbox correction (2026-12-20)
+
+- **BACKEND CI:** Passed on the V142 cancellation implementation revision. Disposable PostgreSQL applied migrations V140–V142 and completed Go tests, PostgreSQL integration coverage and vet successfully.
+- **FRONTEND CI:** Production build passed; three Playwright shards passed. The remaining shard exposed a weekday checkbox-size mismatch (CSS token rendered 16px while the existing acceptance contract expects 18px). The timetable-version weekday checkbox now explicitly uses an 18px hit target.
+- **VALIDATION:** The checkbox correction and cancellation-flow E2E coverage are committed; final frontend rerun is pending.
+- **SAFETY:** V140–V142 were applied only in disposable CI PostgreSQL, not school_management. No real timetable publication, deployment, role/ACL change, or PR state change. PR #8 remains Draft.
