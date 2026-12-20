@@ -783,10 +783,45 @@ func run() error {
 	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
 	defer signal.Stop(stop)
 
+	var publicationWorkerCancel context.CancelFunc
+	var publicationWorkerDone chan struct{}
+	if publisherDB != nil {
+		workerCheckCtx, workerCheckCancel := context.WithTimeout(context.Background(), 2*time.Second)
+		var workerFunctionsReady bool
+		workerCheckErr := db.QueryRow(workerCheckCtx, `
+			SELECT
+				pg_catalog.to_regprocedure('public.claim_due_timetable_publication_schedules(integer)') IS NOT NULL
+				AND pg_catalog.to_regprocedure('public.renew_timetable_publication_schedule_lease(bigint,uuid)') IS NOT NULL
+				AND pg_catalog.to_regprocedure('public.retry_timetable_publication_schedule(bigint,uuid,text)') IS NOT NULL
+		`).Scan(&workerFunctionsReady)
+		workerCheckCancel()
+		if workerCheckErr != nil {
+			log.Printf("Scheduled timetable publication worker is disabled: database worker functions are not ready: %v", workerCheckErr)
+		} else if !workerFunctionsReady {
+			log.Printf("Scheduled timetable publication worker is disabled: apply the scheduled-publication worker migrations first")
+		} else {
+			workerCtx, workerCancel := context.WithCancel(context.Background())
+			publicationWorkerCancel = workerCancel
+			publicationWorkerDone = make(chan struct{})
+			go func() {
+				defer close(publicationWorkerDone)
+				academicRepo.RunTimetablePublicationWorker(workerCtx, func(workerErr error) {
+					log.Printf("Scheduled timetable publication worker: %v", workerErr)
+				})
+			}()
+			log.Println("Scheduled timetable publication worker started")
+		}
+	}
+
 	log.Printf("Starting API in %s mode on port %s", cfg.AppEnv, cfg.AppPort)
 
-	if err := serveHTTPUntilShutdown(server, listener, stop, 10*time.Second); err != nil {
-		return err
+	serveErr := serveHTTPUntilShutdown(server, listener, stop, 10*time.Second)
+	if publicationWorkerCancel != nil {
+		publicationWorkerCancel()
+		<-publicationWorkerDone
+	}
+	if serveErr != nil {
+		return serveErr
 	}
 
 	log.Println("API server stopped")
