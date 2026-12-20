@@ -83,7 +83,7 @@ BEGIN
      SET status=CASE WHEN attempts>=8 THEN 'failed' ELSE 'scheduled' END,
          last_error=left(btrim(p_error),2000),
          next_attempt_at=CASE WHEN attempts>=8 THEN next_attempt_at
-           ELSE statement_timestamp()+make_interval(secs=>LEAST(3600,15*(2::INTEGER^LEAST(attempts-1,8)))) END,
+           ELSE statement_timestamp()+make_interval(secs=>LEAST(3600,15.0*power(2.0,LEAST(attempts-1,8)))) END,
          lease_token=NULL,lease_expires_at=NULL,
          completed_at=CASE WHEN attempts>=8 THEN statement_timestamp() ELSE NULL END,
          updated_at=statement_timestamp()
