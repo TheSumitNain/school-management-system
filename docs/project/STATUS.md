@@ -10916,3 +10916,12 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **TEST COVERAGE:** The timetable-version manager E2E now compares the rendered period table width with its wrapper width and fails if the table does not fill the wrapper.
 - **VALIDATION:** Source and E2E assertion committed. Frontend CI and local browser visual confirmation remain pending; do not mark manual UI acceptance PASS until observed.
 - **SCOPE:** Frontend timetable-version CSS, its E2E assertion and this status note only. No backend, API, SQL, migration, role/ACL, database or publication-state changes.
+
+
+## CURRENT STATUS — Timing-set period table constrained by create-form grid (2026-12-20)
+
+- **ROOT CAUSE FOUND:** The existing timing-set list (ul.timetable-timing-set-list) was rendered as a direct child of the timing-set creation form. That form is a three-column CSS grid for the name, display order and Add timing set controls, so the list became an unintended grid item and could be constrained to a grid cell. Increasing the table's own width could not correct that parent layout.
+- **FIXED IN SOURCE:** Closed the create form immediately after its three controls and moved the timing-set list outside it, as a sibling under .timetable-workspace-card-body. Each timing-set card and its periods table now participate in the full-width vertical content layout, not the create form's grid.
+- **TEST COVERAGE:** Added E2E assertions that the timing-set list is a direct child of the workspace card body and is not inside the create form; retained the period-table-to-wrapper width assertion.
+- **VALIDATION:** Source and E2E assertions committed. Frontend CI and local browser visual confirmation remain pending.
+- **SCOPE:** Timetable Versions frontend JSX, E2E and this status note only. No backend, API, SQL, migration, role/ACL, database or publication-state changes.
