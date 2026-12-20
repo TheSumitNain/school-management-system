@@ -137,9 +137,8 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await expect(dialog).toContainText("No timetable versions have been created");
   const versionName = dialog.getByLabel("Version name *");
   await dialog.getByRole("button", { name: "Create draft version" }).click();
-  const versionNameField = dialog.locator("label").filter({ has: versionName });
   await expect(versionName).toHaveAttribute("aria-invalid", "true");
-  await expect(versionNameField.getByRole("alert")).toHaveText("Enter a version name between 1 and 120 characters.");
+  await expect(dialog.getByRole("alert")).toHaveText("Enter a version name between 1 and 120 characters.");
   await versionName.fill("Regular");
   await expect(versionName).not.toHaveAttribute("aria-invalid", "true");
 
