@@ -452,7 +452,7 @@ export function TimetableManagementPage({ permissions }: Props) {
         getTimetableVersionReadiness(yearID, version.id),
         getTimetableVersionPeriods(yearID, version.id),
         getTimetableVersionEntries(yearID, version.id),
-        getTimetableVersionPublicationSchedules(version.id),
+        getTimetableVersionPublicationSchedules(version.id).catch(() => ({ schedules: [] as TimetablePublicationSchedule[] })),
       ]);
       setTimingSets(setsResult.timing_sets ?? []);
       setVersionWeekdays(weekdaysResult.weekdays ?? []);
