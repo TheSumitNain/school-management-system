@@ -226,6 +226,8 @@ export function TimetableManagementPage({ permissions }: Props) {
   const orderedPeriods = useMemo(() => [...periods].sort((a, b) => a.period_number - b.period_number), [periods]);
   const periodImpactEntries = useMemo(() => editingPeriod ? entries.filter(entry => entry.period_id === editingPeriod.id).sort((a,b) => a.day_of_week-b.day_of_week || a.class_name.localeCompare(b.class_name) || a.section_name.localeCompare(b.section_name)) : [], [entries, editingPeriod]);
   const visibleWeekdays = weekdays.map((day, index) => ({ day, index })).filter(({ index }) => dayFilter === "all" || Number(dayFilter) === index + 1);
+  const versionGridDays = useMemo(() => versionWeekdays.filter(day => day.day_state === "working" && day.timing_set_id).sort((a,b) => a.iso_weekday-b.iso_weekday), [versionWeekdays]);
+  const versionGridRowCount = useMemo(() => Math.max(0, ...versionGridDays.map(day => versionPeriods.filter(period => period.timing_set_id === day.timing_set_id).length)), [versionGridDays, versionPeriods]);
   const filteredAssignments = useMemo(
     () => assignments.filter(item => isOngoingTimetableAssignment(item) && (!entryDraft.section_id || item.section_id === Number(entryDraft.section_id)) && (!assignmentSearch.trim() || `${item.subject_name} ${item.teacher_username}`.toLowerCase().includes(assignmentSearch.trim().toLowerCase()))),
     [assignments, entryDraft.section_id, assignmentSearch],
@@ -1262,49 +1264,61 @@ export function TimetableManagementPage({ permissions }: Props) {
                 </table>
               </div>
               </div></details>
-              <details className="timetable-workspace-card" open><summary><b>Periods</b><span className="timetable-card-toggle" aria-hidden="true"><ChevronUp className="is-open" size={16}/><ChevronDown className="is-closed" size={16}/></span></summary><div className="timetable-workspace-card-body">
-              {timingSets.length ? <ul className="timetable-timing-set-list">{timingSets.map(set => <li className="timetable-timing-set-card" key={set.id}>
-                  <div className="timetable-version-periods">
-                    <div className="timetable-version-periods-heading"><b>{set.name}</b><button type="button" className="timetable-secondary" onClick={() => { setVersionPeriodDialogTimingSetID(set.id); setVersionPeriodFieldErrors({}); setConfigurationError(""); }} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"}><Plus size={14} aria-hidden="true"/> Add period</button></div>
-                    {versionPeriods.filter(period => period.timing_set_id === set.id).length > 0 && <div className="timetable-version-period-table-wrap">
-                      <table className="timetable-version-period-table">
-                        <colgroup><col className="timetable-version-period-number-column"/><col className="timetable-version-period-name-column"/><col className="timetable-version-period-time-column"/><col className="timetable-version-period-actions-column"/></colgroup>
-                        <thead><tr><th scope="col">No.</th><th scope="col">Period</th><th scope="col">Time</th><th scope="col">Actions</th></tr></thead>
-                        <tbody>{versionPeriods.filter(period => period.timing_set_id === set.id).map((period, periodIndex, setPeriods) => {
-                          const draftStatus = versions.find(version => version.id === selectedVersionID)?.status;
-                          return <tr key={period.id}>
-                            <td className="timetable-period-number-cell">{period.period_number}</td>
-                            <td>{period.name}{period.is_break ? <span className="timetable-version-break-label">Break</span> : null}</td>
-                            <td>{formatTimeWithMeridiem(period.starts_at)} – {formatTimeWithMeridiem(period.ends_at)}</td>
-                            <td><div className="timetable-version-period-table-actions">
-                              <div className="timetable-version-period-order-actions" role="group" aria-label={`Reorder ${period.name}`}>
-                                <button type="button" className="timetable-period-move" aria-label={`Move ${period.name} up`} title="Move period up" disabled={configurationSaving || draftStatus !== "draft" || periodIndex === 0 || editingVersionPeriodID !== null} onClick={() => void moveVersionPeriod(set.id, period, "up")}><ArrowUp size={14}/></button>
-                                <button type="button" className="timetable-period-move" aria-label={`Move ${period.name} down`} title="Move period down" disabled={configurationSaving || draftStatus !== "draft" || periodIndex === setPeriods.length - 1 || editingVersionPeriodID !== null} onClick={() => void moveVersionPeriod(set.id, period, "down")}><ArrowDown size={14}/></button>
-                              </div>
-                              <button type="button" className="timetable-secondary timetable-version-period-edit" aria-label={`Edit ${period.name}`} title="Edit period" onClick={() => beginVersionPeriodEdit(period)} disabled={configurationSaving || draftStatus !== "draft" || editingVersionPeriodID !== null}><Pencil size={14} aria-hidden="true"/></button>
-                              {draftStatus === "draft" && <button type="button" className="timetable-secondary timetable-version-period-edit is-danger" aria-label={`Remove ${period.name}`} title={versionEntries.some(entry => entry.period_id === period.id) ? "This period is used by a timetable allocation" : "Remove period"} onClick={() => requestRemoveVersionPeriod(period)} disabled={configurationSaving || editingVersionPeriodID !== null || versionEntries.some(entry => entry.period_id === period.id)}><Trash2 size={14} aria-hidden="true"/></button>}
-                            </div></td>
-                          </tr>;
-                        })}</tbody>
-                      </table>
-                    </div>}
-                    {!versionPeriods.some(period => period.timing_set_id === set.id) && <p className="timetable-config-empty compact" role="status">No periods in this timing set yet.</p>}
-
-                  </div>
-                </li>)}</ul> : <p className="timetable-config-empty" role="status">No timing sets created for this draft.</p>}
-              </div></details>
-
-              <details className="timetable-workspace-card" open><summary><b>Timetable allocations</b><span className="timetable-card-toggle" aria-hidden="true"><ChevronUp className="is-open" size={16}/><ChevronDown className="is-closed" size={16}/></span></summary><div className="timetable-workspace-card-body">
-              <section className="timetable-version-entry-panel" aria-label="Version timetable allocations">
-                <div className="timetable-version-entry-heading"><div><b>Timetable allocations</b><span>{versionEntries.length} entries in this version</span></div><button type="button" className="timetable-secondary" onClick={() => { setEditingVersionEntryID(null); setVersionEntryFieldErrors({}); setVersionEntryDraft(current => ({ ...current, assignment_id: "", period_id: "", room: "" })); setConfigurationError(""); setVersionEntryDialogOpen(true); }} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"}><Plus size={14} aria-hidden="true"/> Add allocation</button></div>
-                {versionEntries.length > 0 ? <ul className="timetable-version-entry-list">{versionEntries.map(entry => <li key={entry.id}>
-                  <div><p className="timetable-modal-summary"><b>{weekdays[entry.day_of_week - 1]} · {entry.period_name}</b> · <span className="timetable-modal-value">{entry.class_name}</span> · <span className="timetable-modal-value">{entry.section_name}</span> · <span className="timetable-modal-value">{entry.subject_name}</span> · <span className="timetable-modal-value">{entry.teacher_username}</span>{entry.room ? <> · <span className="timetable-modal-value">{entry.room}</span></> : ""}{entry.has_substitution_history && <> · <span className="timetable-entry-lock-note">Removal locked: dated substitution history exists</span></>}</p></div>
-                  <div className="timetable-version-entry-actions">
-                    <button type="button" className="timetable-secondary timetable-icon-action" aria-label="Edit allocation" title="Edit allocation" onClick={() => editVersionEntry(entry)} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"}><Pencil size={15} aria-hidden="true"/></button>
-                    <button type="button" className="timetable-secondary timetable-icon-action is-danger" title={entry.has_substitution_history ? "Cannot remove an allocation with dated substitution history" : "Remove allocation"} aria-label={entry.has_substitution_history ? "Remove allocation unavailable: dated substitution history exists" : "Remove allocation"} onClick={() => requestRemoveVersionEntry(entry)} disabled={configurationSaving || entry.has_substitution_history || versions.find(version => version.id === selectedVersionID)?.status !== "draft"}><Trash2 size={15} aria-hidden="true"/></button>
-                  </div>
-                </li>)}</ul> : <p className="timetable-config-empty" role="status">No timetable allocations have been added to this version.</p>}
-              </section>
+              <details className="timetable-workspace-card" open><summary><b>Weekly timetable</b><span className="timetable-card-toggle" aria-hidden="true"><ChevronUp className="is-open" size={16}/><ChevronDown className="is-closed" size={16}/></span></summary><div className="timetable-workspace-card-body">
+                <div className="timetable-version-grid-toolbar">
+                  <span>{versionEntries.length} {versionEntries.length === 1 ? "allocation" : "allocations"} · {versionGridDays.length} working days</span>
+                  <div>{[...new Set(versionGridDays.map(day => day.timing_set_id).filter((id): id is number => Boolean(id)))].map(setID => {
+                    const set = timingSets.find(item => item.id === setID);
+                    return <button key={setID} type="button" className="timetable-secondary" onClick={() => { setVersionPeriodDialogTimingSetID(setID); setVersionPeriodFieldErrors({}); setConfigurationError(""); }} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"}><Plus size={14} aria-hidden="true"/> Add period{set ? " · " + set.name : ""}</button>;
+                  })}</div>
+                </div>
+                {versionGridDays.length && versionGridRowCount ? <div className="timetable-version-week-grid-wrap">
+                  <table className="timetable-version-week-grid">
+                    <thead><tr><th scope="col">Period</th>{versionGridDays.map(day => <th scope="col" key={day.iso_weekday}>{weekdays[day.iso_weekday - 1]}</th>)}</tr></thead>
+                    <tbody>{Array.from({length: versionGridRowCount}, (_, rowIndex) => <tr key={rowIndex}>
+                      <th scope="row">Period {rowIndex + 1}</th>
+                      {versionGridDays.map(day => {
+                        const dayPeriods = versionPeriods.filter(period => period.timing_set_id === day.timing_set_id).sort((a,b) => a.period_number-b.period_number || a.id-b.id);
+                        const period = dayPeriods[rowIndex];
+                        if (!period) return <td key={day.iso_weekday}><span className="timetable-version-grid-empty">—</span></td>;
+                        const periodIndex = dayPeriods.findIndex(item => item.id === period.id);
+                        const periodEntries = versionEntries.filter(entry => entry.day_of_week === day.iso_weekday && entry.period_id === period.id);
+                        const draftStatus = versions.find(version => version.id === selectedVersionID)?.status;
+                        return <td key={day.iso_weekday}>
+                          <div className={"timetable-version-grid-period" + (period.is_break ? " is-break" : "")}>
+                            <div className="timetable-version-grid-period-heading"><b>{period.period_number}. {period.name}</b>{period.is_break && <span className="timetable-version-break-label">Break</span>}</div>
+                            <span className="timetable-version-grid-time">{formatTimeWithMeridiem(period.starts_at)} – {formatTimeWithMeridiem(period.ends_at)}</span>
+                            <div className="timetable-version-grid-period-actions">
+                              <button type="button" className="timetable-period-move" aria-label={`Move ${period.name} up`} title="Move period up" disabled={configurationSaving || draftStatus !== "draft" || periodIndex === 0 || editingVersionPeriodID !== null} onClick={() => void moveVersionPeriod(day.timing_set_id!, period, "up")}><ArrowUp size={13}/></button>
+                              <button type="button" className="timetable-period-move" aria-label={`Move ${period.name} down`} title="Move period down" disabled={configurationSaving || draftStatus !== "draft" || periodIndex === dayPeriods.length - 1 || editingVersionPeriodID !== null} onClick={() => void moveVersionPeriod(day.timing_set_id!, period, "down")}><ArrowDown size={13}/></button>
+                              <button type="button" className="timetable-secondary timetable-version-period-edit" aria-label={`Edit ${period.name}`} title="Edit period" onClick={() => beginVersionPeriodEdit(period)} disabled={configurationSaving || draftStatus !== "draft" || editingVersionPeriodID !== null}><Pencil size={13}/></button>
+                              {draftStatus === "draft" && <button type="button" className="timetable-secondary timetable-version-period-edit is-danger" aria-label={`Remove ${period.name}`} title={periodEntries.length || versionEntries.some(entry => entry.period_id === period.id) ? "This period is used by a timetable allocation" : "Remove period"} onClick={() => requestRemoveVersionPeriod(period)} disabled={configurationSaving || editingVersionPeriodID !== null || versionEntries.some(entry => entry.period_id === period.id)}><Trash2 size={13}/></button>}
+                            </div>
+                            {!period.is_break && <div className="timetable-version-grid-allocations">
+                              {periodEntries.map(entry => <div className="timetable-version-grid-entry" key={entry.id}>
+                                <b>{entry.subject_name}</b>
+                                <span>{entry.class_name} · {entry.section_name}</span>
+                                <span>{entry.teacher_username}{entry.room ? " · " + entry.room : ""}</span>
+                                {entry.has_substitution_history && <small className="timetable-entry-lock-note">Removal locked: dated substitution history exists</small>}
+                                <div className="timetable-version-grid-entry-actions">
+                                  <button type="button" className="timetable-secondary timetable-icon-action" aria-label={`Edit allocation ${entry.subject_name} ${weekdays[day.iso_weekday - 1]} Period ${period.period_number}`} title="Edit allocation" onClick={() => editVersionEntry(entry)} disabled={configurationSaving || draftStatus !== "draft"}><Pencil size={14}/></button>
+                                  <button type="button" className="timetable-secondary timetable-icon-action is-danger" aria-label={entry.has_substitution_history ? "Remove allocation unavailable: dated substitution history exists" : `Remove allocation ${entry.subject_name} ${weekdays[day.iso_weekday - 1]} Period ${period.period_number}`} title={entry.has_substitution_history ? "Cannot remove an allocation with dated substitution history" : "Remove allocation"} onClick={() => requestRemoveVersionEntry(entry)} disabled={configurationSaving || entry.has_substitution_history || draftStatus !== "draft"}><Trash2 size={14}/></button>
+                                </div>
+                              </div>)}
+                              <button type="button" className="timetable-version-grid-add" onClick={() => {
+                                setEditingVersionEntryID(null);
+                                setVersionEntryFieldErrors({});
+                                setVersionEntryDraft(current => ({...current, section_id: versions.find(item => item.id === selectedVersionID)?.scope_type === "section_override" ? String(versions.find(item => item.id === selectedVersionID)?.section_id ?? "") : (current.section_id || String(sections[0]?.id ?? "")), assignment_id: "", period_id: String(period.id), day_of_week: String(day.iso_weekday), room: ""}));
+                                setConfigurationError("");
+                                setVersionEntryDialogOpen(true);
+                              }} disabled={configurationSaving || draftStatus !== "draft"}><Plus size={13}/> Add class</button>
+                            </div>}
+                          </div>
+                        </td>;
+                      })}
+                    </tr>)}</tbody>
+                  </table>
+                </div> : <p className="timetable-config-empty" role="status">{versionGridDays.length ? "Add periods to the timing set assigned to a working day to start building the weekly timetable." : "Set at least one weekday as a working day and assign its timing set to build the weekly timetable."}</p>}
               </div></details>
 
               <details className="timetable-workspace-card"><summary><b>Publication readiness and preview</b><span className="timetable-card-toggle" aria-hidden="true"><ChevronUp className="is-open" size={16}/><ChevronDown className="is-closed" size={16}/></span></summary><div className="timetable-workspace-card-body">
