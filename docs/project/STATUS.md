@@ -1,3 +1,11 @@
+## CURRENT STATUS — Timetable Versions weekly-grid action placement (2026-12-20)
+
+- **UI CHANGE:** Moved period Up, Down, Edit and draft-only Remove controls out of each weekday cell into the Period column. Each row's period controls are rendered beside its period label/time; when a row maps to more than one timing set, the Period column shows each distinct period's controls there.
+- **ALLOCATION ACTIONS:** Monday–Saturday cells no longer contain period reorder controls. Edit/Remove allocation icons remain attached to an existing allocation only; an empty teaching cell shows only Add class. Break cells do not show allocation actions.
+- **TEST COVERAGE:** Updated the weekly-grid Playwright flow to assert period controls are in the first column, no weekday cell contains Move controls, and an empty weekday cell has Add class but no Edit/Remove allocation actions.
+- **VALIDATION:** Source and E2E updates committed. Await automatic exact-commit Frontend CI and user browser acceptance after pulling. No period/allocation data changed.
+- **SCOPE / SAFETY:** Frontend, E2E and this status note only. No backend/API, SQL, migration, DB, role/ACL, publication or deployment changes. Keep PR #8 Draft and the timetable unpublished.
+
 ## CURRENT STATUS — Timetable-first creation form language (2026-12-20)
 
 - **DONE (frontend):** The Versions workspace action now says **Create timetable**. The modal is titled **Create timetable** and presents user-facing fields as Timetable name, Applies to (school-wide or specific class/section), Days covered, and advanced Priority. The list is labelled Timetables and counts timetables rather than versions. Existing API payloads and draft creation behavior are unchanged.
