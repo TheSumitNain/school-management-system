@@ -1,3 +1,10 @@
+## CURRENT STATUS — Timetable-first creation form language (2026-12-20)
+
+- **DONE (frontend):** The Versions workspace action now says **Create timetable**. The modal is titled **Create timetable** and presents user-facing fields as Timetable name, Applies to (school-wide or specific class/section), Days covered, and advanced Priority. The list is labelled Timetables and counts timetables rather than versions. Existing API payloads and draft creation behavior are unchanged.
+- **TEST COVERAGE:** Updated the timetable-version manager Playwright flow for the revised button, modal, field labels and options.
+- **NEXT / BLOCKER — draft Edit:** The current backend exposes list/create for timetable versions but no update endpoint. Existing version metadata writes are performed through a database function; a safe draft-only Edit implementation therefore needs a new backend update contract and additive SQL function migration. Do not bypass the existing database function/security model with direct table updates. Await explicit approval before adding a migration. Published versions must remain immutable.
+- **SCOPE / SAFETY:** Frontend labels, E2E and this status note only. No backend/API, SQL, migration, DB, role/ACL, publication, deployment or PR-state changes. PR #8 remains Draft; timetable remains unpublished.
+
 ## CURRENT STATUS — Timetable Versions period list layout follow-up (2026-12-20)
 
 - **MANUAL PASS — period removal persistence:** User refreshed after removing the unused `faltu` period and confirmed it did not reappear.
