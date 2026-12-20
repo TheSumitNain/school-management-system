@@ -440,6 +440,31 @@ func (h *TimetableHandler) SaveTimingSetPeriod(c *gin.Context) {
  c.JSON(status,gin.H{"status":"success","period":item})
 }
 
+
+type timetableVersionPeriodDeleteService interface {
+	DeleteTimingSetPeriod(context.Context, int64, int64, int64, int64, int64, int64) error
+}
+
+func (h *TimetableHandler) DeleteTimingSetPeriod(c *gin.Context) {
+	actor, schoolID, ok := h.ready(c)
+	if !ok { return }
+	versionID, valid := timetablePathID(c, "versionID")
+	if !valid { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid timetable version ID"}); return }
+	timingSetID, valid := timetablePathID(c, "timingSetID")
+	if !valid { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid timing set ID"}); return }
+	periodID, valid := timetablePathID(c, "periodID")
+	if !valid { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid period ID"}); return }
+	yearID, valid := timetableQueryID(c, "academic_year_id")
+	if !valid { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"academic_year_id is required"}); return }
+	service, supported := h.service.(timetableVersionPeriodDeleteService)
+	if !supported { c.JSON(http.StatusServiceUnavailable, gin.H{"status":"error","message":"Version period removal is unavailable"}); return }
+	if err := service.DeleteTimingSetPeriod(timetableOperationContext(c), actor, schoolID, yearID, versionID, timingSetID, periodID); err != nil {
+		timetableError(c, err, "Timetable period")
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"status":"success","message":"Timetable period removed"})
+}
+
 func (h *TimetableHandler) GetVersionReadiness(c *gin.Context) {
  actor,schoolID,ok:=h.ready(c);if !ok{return}
  yearID,valid:=timetableQueryID(c,"academic_year_id");if !valid{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"academic_year_id is required"});return}
