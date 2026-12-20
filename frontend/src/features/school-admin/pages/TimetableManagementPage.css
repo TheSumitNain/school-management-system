@@ -1348,3 +1348,31 @@
  .timetable-version-page .timetable-version-status{margin-left:auto}
  .timetable-version-page .timetable-version-list-trigger>svg{flex:0 0 auto;margin-top:2px}
 }
+
+
+/* Unified weekly grid inside each timetable version. */
+.timetable-version-page .timetable-version-grid-toolbar{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);flex-wrap:wrap;color:var(--color-text-muted);font-size:var(--font-size-xs)}
+.timetable-version-page .timetable-version-grid-toolbar>div{display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap}
+.timetable-version-page .timetable-version-week-grid-wrap{width:100%;min-width:0;overflow:auto;border:1px solid var(--color-border);border-radius:var(--radius-md);background:var(--color-surface)}
+.timetable-version-page .timetable-version-week-grid{width:100%;min-width:980px;border-collapse:separate;border-spacing:0;table-layout:fixed}
+.timetable-version-page .timetable-version-week-grid th,.timetable-version-page .timetable-version-week-grid td{padding:var(--space-2);border-right:1px solid var(--color-border);border-bottom:1px solid var(--color-border);vertical-align:top}
+.timetable-version-page .timetable-version-week-grid tr:last-child th,.timetable-version-page .timetable-version-week-grid tr:last-child td{border-bottom:0}
+.timetable-version-page .timetable-version-week-grid th:last-child,.timetable-version-page .timetable-version-week-grid td:last-child{border-right:0}
+.timetable-version-page .timetable-version-week-grid thead th{position:sticky;top:0;z-index:1;background:var(--color-surface-muted);font-size:var(--font-size-xs);text-align:center}
+.timetable-version-page .timetable-version-week-grid thead th:first-child{width:105px}
+.timetable-version-page .timetable-version-week-grid tbody th{width:105px;background:var(--color-surface-muted);font-size:var(--font-size-xs);text-align:left;white-space:nowrap}
+.timetable-version-page .timetable-version-week-grid td{min-width:125px;height:120px;background:var(--color-surface)}
+.timetable-version-page .timetable-version-grid-period{display:flex;flex-direction:column;gap:5px;min-height:100%;font-size:var(--font-size-xs)}
+.timetable-version-page .timetable-version-grid-period-heading{display:flex;align-items:center;gap:5px;flex-wrap:wrap;color:var(--color-text)}
+.timetable-version-page .timetable-version-grid-time{color:var(--color-text-muted);font-size:var(--font-size-xs)}
+.timetable-version-page .timetable-version-grid-period-actions,.timetable-version-page .timetable-version-grid-entry-actions{display:flex;align-items:center;gap:3px;flex-wrap:wrap}
+.timetable-version-page .timetable-version-grid-period-actions button,.timetable-version-page .timetable-version-grid-entry-actions button{width:27px;height:27px;min-width:27px;min-height:27px;padding:0}
+.timetable-version-page .timetable-version-grid-allocations{display:flex;flex-direction:column;gap:6px;margin-top:4px}
+.timetable-version-page .timetable-version-grid-entry{display:flex;flex-direction:column;gap:3px;padding:7px;border:1px solid var(--color-border);border-left:3px solid var(--color-brand);border-radius:var(--radius-sm);background:var(--color-surface)}
+.timetable-version-page .timetable-version-grid-entry b{color:var(--color-text);font-size:var(--font-size-xs)}
+.timetable-version-page .timetable-version-grid-entry span{color:var(--color-text-muted);font-size:var(--font-size-xs);overflow-wrap:anywhere}
+.timetable-version-page .timetable-version-grid-entry-actions{justify-content:flex-end}
+.timetable-version-page .timetable-version-grid-add{display:inline-flex;align-items:center;justify-content:center;gap:4px;align-self:flex-start;min-height:27px;padding:3px 7px;border:1px dashed var(--color-border-strong);border-radius:var(--radius-sm);background:var(--color-surface-muted);color:var(--color-text);font-size:var(--font-size-xs);cursor:pointer}
+.timetable-version-page .timetable-version-grid-add:disabled{opacity:.45;cursor:not-allowed}
+.timetable-version-page .timetable-version-grid-empty{color:var(--color-text-muted)}
+.timetable-version-page .timetable-version-grid-period.is-break{opacity:.8}
