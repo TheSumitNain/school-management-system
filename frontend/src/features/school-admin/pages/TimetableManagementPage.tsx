@@ -1167,7 +1167,7 @@ export function TimetableManagementPage({ permissions }: Props) {
         </div>
       </Modal>
 
-      <section className="app-modal timetable-modal timetable-version-workspace"><header className="timetable-version-workspace-heading"><div><h2>Timetable versions</h2><p>{selectedYear ? "Academic year · " + selectedYear.name + ". " : "Select an academic year in Weekly timetable first. "}Configure draft schedules, review their effective-date impact, and publish only after all dependencies are clear.</p></div><button type="button" className="timetable-secondary" onClick={() => setActiveTab("schedule")}>Back to weekly timetable</button></header>
+      <section className="timetable-version-page"><header className="timetable-version-workspace-heading"><div><h2>Timetable versions</h2><p>{selectedYear ? "Academic year · " + selectedYear.name + ". " : "Select an academic year in Weekly timetable first. "}Configure draft schedules, review their effective-date impact, and publish only after all dependencies are clear.</p></div><button type="button" className="timetable-secondary" onClick={() => setActiveTab("schedule")}>Back to weekly timetable</button></header>
         <div className="timetable-form">
           <details className="timetable-workspace-card" open><summary><b>Create timetable version</b><span className="timetable-card-toggle" aria-hidden="true"></span></summary><div className="timetable-workspace-card-body">
           <form className="timetable-version-create-form" onSubmit={submitVersion} noValidate>
@@ -1218,12 +1218,11 @@ export function TimetableManagementPage({ permissions }: Props) {
           </section>
           </div></details>
 
-          {selectedVersionID > 0 && <details className="timetable-workspace-card" open><summary><b>Version setup · {versions.find(version => version.id === selectedVersionID)?.name ?? "Selected version"}</b><span className="timetable-card-toggle" aria-hidden="true"></span></summary><div className="timetable-workspace-card-body"><section className="timetable-period-impact timetable-version-configuration" aria-label="Timing set and weekday configuration">
-            <div><b>Version configuration</b><strong>{versions.find(version => version.id === selectedVersionID)?.name ?? "Selected version"}</strong></div>
+          {selectedVersionID > 0 && <>
             {configurationLoading ? <p role="status">Loading timing sets and weekday calendar…</p> : <>
               {configurationSaving && <p className="timetable-config-progress" role="status" aria-live="polite">Saving timetable configuration…</p>}
               <details className="timetable-workspace-card" open><summary><b>Weekday calendar</b><span className="timetable-card-toggle" aria-hidden="true"></span></summary><div className="timetable-workspace-card-body">
-              <div className="timetable-period-impact">
+              <div className="timetable-version-weekday-list">
                 <b>Weekday calendar</b>
                 {versionWeekdays.map(day => <div key={day.iso_weekday} className="timetable-slot-review-result timetable-version-weekday-row">
                   <strong>{weekdays[day.iso_weekday - 1]} *</strong>
@@ -1246,7 +1245,7 @@ export function TimetableManagementPage({ permissions }: Props) {
                   <label>Timing-set name<input id={"timetable-timing-set-" + set.id + "-name"} aria-label={"Timing set " + set.id + " name"} value={set.name} maxLength={80} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"} onChange={event => setTimingSets(current => current.map(item => item.id === set.id ? { ...item, name: event.target.value } : item))}/></label>
                   <label>Display order<input id={"timetable-timing-set-" + set.id + "-order"} aria-label={"Timing set " + set.id + " order"} type="number" min="1" step="1" value={String(set.sort_order)} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"} onChange={event => setTimingSets(current => current.map(item => item.id === set.id ? { ...item, sort_order: Number(event.target.value) } : item))}/></label>
                   <button type="button" className="timetable-primary timetable-timing-set-save" onClick={() => void saveTimingSet(set)} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"}>Save timing set</button>
-                  <details className="timetable-workspace-card timetable-period-list-card" open><summary><b>Periods in {set.name}</b><span className="timetable-card-toggle" aria-hidden="true"></span></summary><div className="timetable-workspace-card-body"><div className="timetable-version-periods">
+                  <div className="timetable-version-periods">
                     <div className="timetable-version-periods-heading"><button type="button" className="timetable-secondary" onClick={() => { setVersionPeriodDialogTimingSetID(set.id); setConfigurationError(""); }} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"}><Plus size={14} aria-hidden="true"/> Add period</button></div>
                     {versionPeriods.filter(period => period.timing_set_id === set.id).length > 0 && <div className="timetable-version-period-table-wrap">
                       <table className="timetable-version-period-table">
@@ -1284,7 +1283,7 @@ export function TimetableManagementPage({ permissions }: Props) {
                     </div>}
                     {!versionPeriods.some(period => period.timing_set_id === set.id) && <p className="timetable-config-empty compact" role="status">No periods in this timing set yet.</p>}
 
-                  </div></div></details>
+                  </div>
                 </li>)}</ul> : <p className="timetable-config-empty" role="status">No timing sets created for this draft.</p>}
 
               </form>
@@ -1347,8 +1346,7 @@ export function TimetableManagementPage({ permissions }: Props) {
               </div></details>
 
             </>}
-            {configurationError && <div className="timetable-feedback error" role="alert">{configurationError}</div>}
-          </section></div></details>}
+            {configurationError && <div className="timetable-feedback error" role="alert">{configurationError}</div>}</>}
 
         </div>
       </section>
