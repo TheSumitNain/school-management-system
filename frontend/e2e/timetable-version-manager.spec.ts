@@ -190,8 +190,8 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   const versionPeriodRows = workspace.locator(".timetable-version-period-table tbody tr");
   await expect(versionPeriodRows).toHaveCount(2);
   await versionPeriodRows.getByRole("button", { name: "Move Period 1 down" }).click();
-  await expect(versionPeriodRows.nth(0).getByLabel("Period name")).toHaveValue("Period 2");
-  await expect(versionPeriodRows.nth(1).getByLabel("Period name")).toHaveValue("Period 1");
+  await expect(versionPeriodRows.nth(0).getByRole("cell").nth(1)).toHaveText("Period 2");
+  await expect(versionPeriodRows.nth(1).getByRole("cell").nth(1)).toHaveText("Period 1");
   expect(reorderPayload).toEqual({ academic_year_id: 2026, direction: "down" });
 
   await workspace.getByRole("button", { name: "Add period", exact: true }).click();
