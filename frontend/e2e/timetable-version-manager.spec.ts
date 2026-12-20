@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 
 test("School Admin creates and reviews a draft timetable version", async ({ page }) => {
   let createdPayload: Record<string, unknown> | null = null;
+  let updatedPayload: Record<string, unknown> | null = null;
   let previewPayload: Record<string, unknown> | null = null;
   let publishPayload: Record<string, unknown> | null = null;
   let schedulePayload: Record<string, unknown> | null = null;
@@ -148,6 +149,16 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
       }, message: "Timetable version published successfully" } });
       return;
     }
+    if (path === "/school/timetable/versions/701" && method === "PATCH") {
+      updatedPayload = request.postDataJSON() as Record<string, unknown>;
+      await route.fulfill({ json: { version: {
+        id: 701, school_id: 10, academic_year_id: 2026, scope_type: "school_default",
+        section_id: null, day_scope_type: "all_week", weekday_mask: 127, priority: 10,
+        name: "Regular", revision_number: 1, status: "draft", legacy_compatibility: false,
+        created_at: "2026-12-15T06:00:00Z", updated_at: "2026-12-20T06:00:00Z",
+      } } });
+      return;
+    }
     if (path === "/school/timetable/versions" && method === "POST") {
       createdPayload = request.postDataJSON() as Record<string, unknown>;
       await route.fulfill({ status: 201, json: { version: {
@@ -226,6 +237,19 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await expect(workspace.locator(".timetable-version-list-trigger")).toHaveAttribute("aria-expanded", "true");
   await expect(workspace).toContainText("School default");
   await expect(workspace).toContainText("All week · Priority 0");
+  await workspace.locator(".timetable-version-card-actions").getByRole("button", { name: "Edit" }).click();
+  const editDialog = page.getByRole("dialog", { name: "Edit timetable" });
+  await expect(editDialog).toBeVisible();
+  await expect(editDialog.getByLabel("Timetable name *")).toHaveValue("Regular");
+  await editDialog.locator("#timetable-version-priority").fill("10");
+  await editDialog.getByRole("button", { name: "Save changes" }).click();
+  await expect(editDialog).toHaveCount(0);
+  expect(updatedPayload).toMatchObject({
+    academic_year_id: 2026, scope_type: "school_default", section_id: null,
+    day_scope_type: "all_week", weekday_mask: 127, priority: 10, name: "Regular",
+  });
+  await expect(workspace).toContainText("All week · Priority 10");
+  await expect(workspace.locator(".timetable-version-card-actions").getByRole("button", { name: "Edit" })).toBeVisible();
   await workspace.locator(".timetable-version-list-trigger").click();
   await expect(workspace.locator(".timetable-version-configuration")).toHaveCount(0);
   await workspace.locator(".timetable-version-list-trigger").click();
