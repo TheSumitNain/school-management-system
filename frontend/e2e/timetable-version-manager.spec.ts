@@ -146,7 +146,7 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await expect(workspace).toContainText("No timetable versions have been created");
   await expect(workspace.locator(".timetable-form > .timetable-workspace-card")).toHaveCount(1);
   await expect(workspace.getByRole("button", { name: "+ Create version" })).toBeVisible();
-  await expect(createDialog.getByRole("button", { name: "Create draft version" })).toHaveCount(0);
+  await expect(workspace.getByRole("button", { name: "Create draft version" })).toHaveCount(0);
   await workspace.getByRole("button", { name: "+ Create version" }).click();
   const createDialog = page.getByRole("dialog", { name: "Create timetable version" });
   await expect(createDialog).toBeVisible();
@@ -178,9 +178,9 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await createDialog.getByRole("button", { name: "Version weekday scope" }).click();
   await page.getByRole("option", { name: "Selected weekdays only" }).click();
   await createDialog.getByRole("button", { name: "Create draft version" }).click();
-  const weekdayFieldset = workspace.locator(".timetable-version-weekdays");
+  const weekdayFieldset = createDialog.locator(".timetable-version-weekdays");
   await expect(weekdayFieldset).toHaveAttribute("aria-invalid", "true");
-  await expect(workspace.locator("#timetable-version-weekdays-error")).toHaveText("Choose at least one, but not all seven, weekdays for a selected-weekday version.");
+  await expect(createDialog.locator("#timetable-version-weekdays-error")).toHaveText("Choose at least one, but not all seven, weekdays for a selected-weekday version.");
   const sundayCheckbox = weekdayFieldset.getByLabel("Sunday");
   await expect(sundayCheckbox).toHaveCSS("width", "18px");
   await expect(sundayCheckbox).toHaveCSS("height", "18px");
@@ -192,7 +192,8 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await createDialog.getByRole("button", { name: "Create draft version" }).click();
 
   await expect(workspace).toContainText("Regular · Rev 1");
-  await expect(workspace.locator(".timetable-form > .timetable-workspace-card")).toHaveCount(6);
+  await expect(workspace.locator(".timetable-form > .timetable-workspace-card")).toHaveCount(5);
+  await expect(createDialog).toHaveCount(0);
   await expect(workspace.locator(".timetable-workspace-card .timetable-workspace-card")).toHaveCount(0);
   await expect(workspace).toContainText("School default");
   await expect(workspace).toContainText("All week · Priority 0 · draft");
