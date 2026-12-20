@@ -483,7 +483,7 @@ test("replaces permanent class in-charge in one request and retains previous his
   });
   await page.goto("/");
   await page.getByLabel("Username").fill("e2e-replace"); await page.getByLabel("Password").fill("E2E-only-password");
-  await page.getByRole("button",{name:/Continue/}).click(); await page.getByRole("button",{name:"Academics"}).click();
+  await page.getByRole("button",{name:/Continue/}).click(); await page.getByRole("navigation",{name:"Main navigation"}).getByRole("button",{name:"Academics",exact:true}).click();
   await page.getByRole("tab",{name:"Teacher assignments"}).click();
   // This test user only has class in-charge permissions, so that is the first and only panel.
   const inchargeRow = page.locator(".assignment-panel").first().getByRole("row").filter({ hasText: "teacher.two" });
