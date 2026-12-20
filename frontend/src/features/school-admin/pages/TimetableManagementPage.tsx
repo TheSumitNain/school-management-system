@@ -1314,7 +1314,9 @@ export function TimetableManagementPage({ permissions }: Props) {
                         const periodEntries = visibleVersionEntries.filter(entry => entry.day_of_week === day.iso_weekday && entry.period_id === period.id);
                         return <td key={day.iso_weekday}>
                           <div className={"timetable-version-grid-period" + (period.is_break ? " is-break" : "")}>
-                            {!period.is_break && <div className="timetable-version-grid-allocations">
+                            {period.is_break
+                              ? <div className="timetable-version-grid-break" aria-label={`Break ${formatTimeWithMeridiem(period.starts_at)} to ${formatTimeWithMeridiem(period.ends_at)}`}><b>Break</b><span>{formatTimeWithMeridiem(period.starts_at)} – {formatTimeWithMeridiem(period.ends_at)}</span></div>
+                              : <div className="timetable-version-grid-allocations">
                               {periodEntries.map(entry => <div className="timetable-version-grid-entry" key={entry.id}>
                                 <b>{entry.subject_name}</b>
                                 <span>{entry.class_name} · {entry.section_name}</span>
