@@ -1307,10 +1307,12 @@
 .timetable-version-page .timetable-timing-set-card{width:100%;min-width:0;box-sizing:border-box;align-self:stretch}
 .timetable-version-page .timetable-timing-set-card>.timetable-version-periods{grid-column:1/-1;justify-self:stretch;align-self:stretch;width:100%;min-width:0;max-width:none}
 .timetable-version-page .timetable-version-period-table-wrap{display:block;justify-self:stretch;align-self:stretch;width:100%;min-width:0;max-width:none;box-sizing:border-box}
-.timetable-version-page .timetable-version-period-table{display:table;width:100%!important;min-width:560px;max-width:none;table-layout:fixed}
-.timetable-version-page .timetable-version-period-table th:first-child,
-.timetable-version-page .timetable-version-period-table td:first-child{width:64px}
-.timetable-version-page .timetable-version-period-table th:nth-child(3),
-.timetable-version-page .timetable-version-period-table td:nth-child(3){width:180px}
+.timetable-version-page .timetable-version-period-table{display:table;width:100%!important;min-width:0;max-width:none;table-layout:fixed}
+.timetable-version-page .timetable-version-period-number-column{width:56px}
+.timetable-version-page .timetable-version-period-name-column{width:170px}
+.timetable-version-page .timetable-version-period-time-column{width:190px}
+.timetable-version-page .timetable-version-period-actions-column{width:auto}
 .timetable-version-page .timetable-version-period-table th:last-child,
-.timetable-version-page .timetable-version-period-table td:last-child{width:148px}
+.timetable-version-page .timetable-version-period-table td:last-child{width:auto}
+.timetable-version-page .timetable-version-period-table-actions{width:100%;justify-content:flex-start}
+.timetable-version-page .timetable-version-period-table-wrap{overflow-x:auto}
