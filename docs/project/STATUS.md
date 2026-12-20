@@ -11024,3 +11024,12 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **TEST COVERAGE:** E2E now checks that the table fits its wrapper at the desktop test viewport in addition to verifying compact No./Period columns and the Actions column receiving the remaining width.
 - **VALIDATION:** Source and E2E assertions committed; local browser visual confirmation pending.
 - **SCOPE / SAFETY:** Frontend CSS, E2E and this status note only. No API/backend/DB/migration/role/ACL/publication changes. PR #8 remains Draft; timetable remains unpublished.
+
+
+## CURRENT STATUS — Timetable Versions create-version modal (2026-12-20)
+
+- **DONE (source):** Removed the permanently expanded Create timetable version card from the page. A `+ Create version` action now sits in the Timetable versions heading and opens a compact modal containing the existing Version name, Version scope, conditional Section, Weekly scope, conditional Included weekdays, Priority and Create draft version controls.
+- **BEHAVIOUR:** Existing validation remains in the same submit handler. On successful creation the modal closes, the new version is selected/configuration loaded, and it appears in Existing versions. Closing the modal does not create or modify a version.
+- **TEST COVERAGE:** Updated the timetable-version manager E2E to assert the create form is hidden until the heading action is clicked, validation runs inside the modal, and the modal closes after successful creation.
+- **VALIDATION:** Source and E2E updates committed; CI/browser manual confirmation pending.
+- **SCOPE / SAFETY:** Frontend UI, E2E and this status note only. No API/backend/DB/migration/role/ACL/publication changes. PR #8 remains Draft; timetable remains unpublished.
