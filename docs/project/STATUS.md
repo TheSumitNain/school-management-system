@@ -11231,3 +11231,11 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **FRONTEND CI:** Production build passed; three Playwright shards passed. The remaining shard exposed a weekday checkbox-size mismatch (CSS token rendered 16px while the existing acceptance contract expects 18px). The timetable-version weekday checkbox now explicitly uses an 18px hit target.
 - **VALIDATION:** The checkbox correction and cancellation-flow E2E coverage are committed; final frontend rerun is pending.
 - **SAFETY:** V140–V142 were applied only in disposable CI PostgreSQL, not school_management. No real timetable publication, deployment, role/ACL change, or PR state change. PR #8 remains Draft.
+
+## CURRENT STATUS — Playwright period-reorder assertion correction (2026-12-20)
+
+- **BACKEND CI:** Passed on commit `7162298c802a2759f371aff325690dc369c307a3`; PostgreSQL integration tests and vet completed successfully.
+- **FRONTEND CI:** TypeScript/Vite production build and Playwright shards 1–3 passed. Shard 4 exposed a stale test locator after the same test reorders Period 1 to Period 2 and removes the other period. The remaining allocation's accessible label correctly follows its reordered period number.
+- **TEST FIX:** Updated the allocation-editor locator to expect `Mathematics Monday Period 2`, matching the test's own reorder fixture. Commit `a8575b0bd6edb7206997bf219039c2797fdb8317`.
+- **VALIDATION:** Frontend CI rerun pending for the locator correction.
+- **SAFETY:** No production database migration, timetable publication, deployment, role/ACL change, or PR state change. PR #8 remains Draft.
