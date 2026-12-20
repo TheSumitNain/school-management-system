@@ -1163,6 +1163,42 @@ export function TimetableManagementPage({ permissions }: Props) {
 
       <section className="app-modal timetable-modal timetable-version-workspace"><header className="timetable-version-workspace-heading"><div><h2>Timetable versions</h2><p>Configure draft schedules, review their effective-date impact, and publish only after all dependencies are clear.</p></div><button type="button" className="timetable-secondary" onClick={() => setActiveTab("schedule")}>Back to weekly timetable</button></header>
         <div className="timetable-form">
+          <details className="timetable-workspace-card" open><summary><b>Create timetable version</b><span>Minimize / Maximize</span></summary><div className="timetable-workspace-card-body">
+          <form className="timetable-version-create-form" onSubmit={submitVersion} noValidate>
+            <div className="timetable-version-form-row">
+              <label>Version name *
+                <input id="timetable-version-name" value={versionDraft.name} maxLength={120} placeholder="e.g. Regular, Summer, Winter" onChange={event => { setVersionDraft(current => ({ ...current, name: event.target.value })); if (event.target.value.trim()) setVersionNameError(""); }} aria-invalid={Boolean(versionNameError)} aria-describedby={versionNameError ? "timetable-version-name-error" : undefined} required/>
+                {versionNameError && <small className="app-field-error" id="timetable-version-name-error" role="alert">{versionNameError}</small>}
+              </label>
+              <label>Version scope *
+                <Select required ariaLabel="Version scope" value={versionDraft.scope_type} onChange={value => { setVersionDraft(current => ({ ...current, scope_type: value as "school_default" | "section_override", section_id: value === "school_default" ? "" : current.section_id })); setVersionFieldErrors(current => ({ ...current, section_id: "" })); }} options={[{value:"school_default",label:"School-wide default"},{value:"section_override",label:"Complete section override"}]}/>
+              </label>
+              {versionDraft.scope_type === "section_override" && <label>Section *
+                <Select required ariaLabel="Version section" value={versionDraft.section_id} onChange={value => { setVersionDraft(current => ({ ...current, section_id: value })); setVersionFieldErrors(current => ({ ...current, section_id: "" })); }} options={sections.map(section => ({value:String(section.id),label:section.class_name + " · Section " + section.name}))} placeholder="Choose section" disabled={!sections.length} invalid={Boolean(versionFieldErrors.section_id)} describedBy={versionFieldErrors.section_id ? "timetable-version-section-error" : undefined}/>
+                {versionFieldErrors.section_id && <small className="app-field-error" id="timetable-version-section-error" role="alert">{versionFieldErrors.section_id}</small>}
+              </label>}
+            </div>
+            <div className="timetable-version-form-row">
+              <label>Weekly scope *
+                <Select required ariaLabel="Version weekday scope" value={versionDraft.day_scope_type} onChange={value => { setVersionDraft(current => ({ ...current, day_scope_type: value as "all_week" | "selected_weekdays" })); setVersionFieldErrors(current => ({ ...current, weekdays: "" })); }} options={[{value:"all_week",label:"All seven days"},{value:"selected_weekdays",label:"Selected weekdays only"}]}/>
+              </label>
+              <label>Priority
+                <input id="timetable-version-priority" type="number" step="1" min="-1000" max="1000" value={versionDraft.priority} onChange={event => { setVersionDraft(current => ({ ...current, priority: event.target.value })); setVersionFieldErrors(current => ({ ...current, priority: "" })); }} aria-invalid={Boolean(versionFieldErrors.priority)} aria-describedby={versionFieldErrors.priority ? "timetable-version-priority-error timetable-version-priority-help" : "timetable-version-priority-help"}/>
+                {versionFieldErrors.priority && <small className="app-field-error" id="timetable-version-priority-error" role="alert">{versionFieldErrors.priority}</small>}
+                <small id="timetable-version-priority-help">Higher priority wins when published weekday scopes overlap.</small>
+              </label>
+            </div>
+            {versionDraft.day_scope_type === "selected_weekdays" && <fieldset id="timetable-version-weekdays" className="timetable-version-weekdays" tabIndex={-1} aria-invalid={Boolean(versionFieldErrors.weekdays)} aria-describedby={versionFieldErrors.weekdays ? "timetable-version-weekdays-error" : undefined}>
+              <legend>Included weekdays *</legend>
+              {weekdays.map((day,index) => <label key={day} className="timetable-checkbox"><input type="checkbox" checked={versionDraft.weekdays.includes(index + 1)} onChange={event => { setVersionDraft(current => ({ ...current, weekdays: event.target.checked ? [...current.weekdays, index + 1].sort((a,b) => a-b) : current.weekdays.filter(value => value !== index + 1) })); setVersionFieldErrors(current => ({ ...current, weekdays: "" })); }}/>{day}</label>)}
+              {versionFieldErrors.weekdays && <small className="app-field-error" id="timetable-version-weekdays-error" role="alert">{versionFieldErrors.weekdays}</small>}
+            </fieldset>}
+            {versionError && <div className="timetable-feedback error" role="alert">{versionError}</div>}
+            <div className="timetable-form-actions"><button type="submit" className="timetable-primary" disabled={versionSaving || versionsLoading}>{versionSaving ? "Creating…" : "Create draft version"}</button></div>
+          </form>
+          <p className="timetable-version-note">Draft timing sets and the seven-day working calendar can now be configured here. Period allocation and publication remain separate later steps.</p>
+          </div></details>
+
           <details className="timetable-workspace-card" open><summary><b>Existing versions</b><span>Minimize / Maximize</span></summary><div className="timetable-workspace-card-body">
           <section className="timetable-period-impact timetable-version-list">
             <div><b>Existing versions</b><strong>{versions.length} {versions.length === 1 ? "version" : "versions"}</strong></div>
@@ -1180,45 +1216,7 @@ export function TimetableManagementPage({ permissions }: Props) {
             <div><b>Version configuration</b><strong>{versions.find(version => version.id === selectedVersionID)?.name ?? "Selected version"}</strong></div>
             {configurationLoading ? <p role="status">Loading timing sets and weekday calendar…</p> : <>
               {configurationSaving && <p className="timetable-config-progress" role="status" aria-live="polite">Saving timetable configuration…</p>}
-              <section className={"timetable-version-readiness " + (versionReadiness?.is_ready ? "ready" : versionReadiness ? "blocked" : "pending")} aria-live="polite" aria-label="Publication prerequisites">
-                <div><b>Publication prerequisites</b><strong className={versionReadiness?.is_ready ? "ready" : "blocked"}>{versionReadiness?.is_ready ? "Configuration ready" : "Blocked"}</strong></div>
-                {versionReadiness ? <>
-                  <p className="timetable-modal-summary"><span className="timetable-modal-value">{versionReadiness.weekday_count}/7</span> weekdays · <span className="timetable-modal-value">{versionReadiness.working_weekday_count}</span> working · <span className="timetable-modal-value">{versionReadiness.missing_period_count}</span> working days without a teaching period</p>
-                  {versionReadiness.blockers.length > 0 && <ul>{versionReadiness.blockers.map((blocker,index) => <li key={index}>{blocker}</li>)}</ul>}
-                </> : <p>Readiness could not be evaluated. Refresh the version configuration.</p>}
-                <small>Readiness checks weekday and period prerequisites. The publication preview also checks effective allocations and operational dependencies; publishing always revalidates inside the locked transaction.</small>
-              </section>
-              {versions.find(version => version.id === selectedVersionID)?.status === "draft" && <section className="timetable-period-impact timetable-publication-preview" aria-label="Timetable publication preview">
-                <div><b>Publication preview</b><strong className={publicationPreview?.can_publish ? "ready" : publicationPreview ? "blocked" : "pending"} aria-live="polite" aria-atomic="true">{publicationPreview?.can_publish ? "Ready to publish" : publicationPreview ? "Blocked" : "Preview required"}</strong></div>
-                <label>Effective from *
-                  <DatePicker ariaLabel="Effective from" value={publicationEffectiveFrom} placeholder="Choose effective date" withinModal disabled={publicationPreviewLoading || publicationSaving} describedBy="timetable-publication-date-hint" onChange={value => { setPublicationEffectiveFrom(value); setPublicationPreview(null); setPublicationError(""); setPublicationSuccess(""); }}/>
-                  <small id="timetable-publication-date-hint">Choose the first date this version should take effect.</small>
-                </label>
-                <button type="button" className="timetable-secondary" onClick={() => void loadPublicationPreview()}
-                  disabled={!publicationEffectiveFrom || !versionReadiness?.is_ready || publicationPreviewLoading || publicationSaving}>
-                  {publicationPreviewLoading ? "Checking impact…" : "Preview publication impact"}
-                </button>
-                {publicationPreviewLoading && <p className="timetable-config-progress" role="status" aria-live="polite">Checking publication impact and schedule conflicts…</p>}
-                {publicationPreview && <>
-                  <p className="timetable-modal-summary"><span className="timetable-modal-value">{publicationPreview.version.name}</span> · Effective <span className="timetable-modal-value">{publicationPreview.effective_from}</span> through <span className="timetable-modal-value">{publicationPreview.effective_until_exclusive}</span> (exclusive)</p>
-                  <p className="timetable-modal-summary"><span className="timetable-modal-value">{publicationPreview.affected_dates.length}</span> affected dates · Sections: <span className="timetable-modal-value">{publicationPreview.affected_sections.join(", ") || "None"}</span> · Teachers: <span className="timetable-modal-value">{publicationPreview.affected_teachers.join(", ") || "None"}</span> · Rooms: <span className="timetable-modal-value">{publicationPreview.affected_rooms.join(", ") || "None"}</span></p>
-                  {publicationPreview.conflicts.length > 0 && <div className="timetable-modal-error" role="alert"><b>Schedule conflicts</b><ul>{publicationPreview.conflicts.map((item,index) => <li key={index}>{item.date}: allocation conflict</li>)}</ul></div>}
-                  {publicationPreview.blockers.length > 0 && <div className="timetable-modal-error" role="alert"><b>Publication blockers</b><ul>{publicationPreview.blockers.map((item,index) => <li key={index}>{item.date} · {item.code}: {item.message}</li>)}</ul></div>}
-                  {publicationPreview.warnings.length > 0 && <div className="timetable-modal-warning"><b>Warnings</b><ul>{publicationPreview.warnings.map((item,index) => <li key={index}>{item}</li>)}</ul></div>}
-                  <label>Publication reason *
-                    <textarea id="timetable-publication-reason" value={publicationReason} maxLength={500} rows={3} required aria-describedby="timetable-publication-reason-hint timetable-publication-reason-count" disabled={publicationSaving}
-                      onChange={event => setPublicationReason(event.target.value)} placeholder="Explain why this timetable version is being published."/>
-                    <small id="timetable-publication-reason-hint">A reason is required before publishing; maximum 500 characters.</small>
-                    <small id="timetable-publication-reason-count" className="timetable-publication-character-count" aria-live="polite">{publicationReason.length}/500 characters</small>
-                  </label>
-                  <button type="button" className="timetable-primary" onClick={() => void confirmPublication()}
-                    disabled={!publicationPreview.can_publish || !publicationReason.trim() || publicationReason.trim().length > 500 || publicationSaving}>
-                    {publicationSaving ? "Publishing…" : "Confirm publish"}
-                  </button>
-                </>}
-                {publicationError && <p className="timetable-modal-error" role="alert">{publicationError}</p>}
-                {publicationSuccess && <p className="timetable-modal-success" role="status">{publicationSuccess}</p>}
-              </section>}
+              <details className="timetable-workspace-card" open><summary><b>Weekday calendar</b><span>Minimize / Maximize</span></summary><div className="timetable-workspace-card-body">
               <div className="timetable-period-impact">
                 <b>Weekday calendar</b>
                 {versionWeekdays.map(day => <div key={day.iso_weekday} className="timetable-slot-review-result timetable-version-weekday-row">
@@ -1231,6 +1229,8 @@ export function TimetableManagementPage({ permissions }: Props) {
                   </>}
                 </div>)}
               </div>
+              </div></details>
+              <details className="timetable-workspace-card" open><summary><b>Timing sets and periods</b><span>Minimize / Maximize</span></summary><div className="timetable-workspace-card-body">
               <form onSubmit={submitTimingSet} className="timetable-form" noValidate>
                 <b>Timing sets</b>
                 {timingSets.length ? <ul className="timetable-timing-set-list">{timingSets.map(set => <li className="timetable-timing-set-card" key={set.id}>
@@ -1289,6 +1289,9 @@ export function TimetableManagementPage({ permissions }: Props) {
                 <label>Display order *<input id="timetable-new-timing-set-order" type="number" min="1" step="1" value={timingSetSortOrder} onChange={event => setTimingSetSortOrder(event.target.value)} required/></label>
                 <button type="submit" className="timetable-primary" disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"}>{configurationSaving ? "Saving…" : "Add timing set"}</button>
               </form>
+              </div></details>
+
+              <details className="timetable-workspace-card" open><summary><b>Timetable allocations</b><span>Minimize / Maximize</span></summary><div className="timetable-workspace-card-body">
               <section className="timetable-version-entry-panel" aria-label="Version timetable allocations">
                 <div className="timetable-version-entry-heading"><b>Timetable allocations</b><span>{versionEntries.length} entries in this version</span></div>
                 <div className="timetable-version-entry-form">
@@ -1320,6 +1323,50 @@ export function TimetableManagementPage({ permissions }: Props) {
                   </div>
                 </li>)}</ul> : <p className="timetable-config-empty" role="status">No timetable allocations have been added to this version.</p>}
               </section>
+              </div></details>
+
+              <details className="timetable-workspace-card"><summary><b>Publication readiness and preview</b><span>Minimize / Maximize</span></summary><div className="timetable-workspace-card-body">
+              <section className={"timetable-version-readiness " + (versionReadiness?.is_ready ? "ready" : versionReadiness ? "blocked" : "pending")} aria-live="polite" aria-label="Publication prerequisites">
+                <div><b>Publication prerequisites</b><strong className={versionReadiness?.is_ready ? "ready" : "blocked"}>{versionReadiness?.is_ready ? "Configuration ready" : "Blocked"}</strong></div>
+                {versionReadiness ? <>
+                  <p className="timetable-modal-summary"><span className="timetable-modal-value">{versionReadiness.weekday_count}/7</span> weekdays · <span className="timetable-modal-value">{versionReadiness.working_weekday_count}</span> working · <span className="timetable-modal-value">{versionReadiness.missing_period_count}</span> working days without a teaching period</p>
+                  {versionReadiness.blockers.length > 0 && <ul>{versionReadiness.blockers.map((blocker,index) => <li key={index}>{blocker}</li>)}</ul>}
+                </> : <p>Readiness could not be evaluated. Refresh the version configuration.</p>}
+                <small>Readiness checks weekday and period prerequisites. The publication preview also checks effective allocations and operational dependencies; publishing always revalidates inside the locked transaction.</small>
+              </section>
+              {versions.find(version => version.id === selectedVersionID)?.status === "draft" && <section className="timetable-period-impact timetable-publication-preview" aria-label="Timetable publication preview">
+                <div><b>Publication preview</b><strong className={publicationPreview?.can_publish ? "ready" : publicationPreview ? "blocked" : "pending"} aria-live="polite" aria-atomic="true">{publicationPreview?.can_publish ? "Ready to publish" : publicationPreview ? "Blocked" : "Preview required"}</strong></div>
+                <label>Effective from *
+                  <DatePicker ariaLabel="Effective from" value={publicationEffectiveFrom} placeholder="Choose effective date" withinModal disabled={publicationPreviewLoading || publicationSaving} describedBy="timetable-publication-date-hint" onChange={value => { setPublicationEffectiveFrom(value); setPublicationPreview(null); setPublicationError(""); setPublicationSuccess(""); }}/>
+                  <small id="timetable-publication-date-hint">Choose the first date this version should take effect.</small>
+                </label>
+                <button type="button" className="timetable-secondary" onClick={() => void loadPublicationPreview()}
+                  disabled={!publicationEffectiveFrom || !versionReadiness?.is_ready || publicationPreviewLoading || publicationSaving}>
+                  {publicationPreviewLoading ? "Checking impact…" : "Preview publication impact"}
+                </button>
+                {publicationPreviewLoading && <p className="timetable-config-progress" role="status" aria-live="polite">Checking publication impact and schedule conflicts…</p>}
+                {publicationPreview && <>
+                  <p className="timetable-modal-summary"><span className="timetable-modal-value">{publicationPreview.version.name}</span> · Effective <span className="timetable-modal-value">{publicationPreview.effective_from}</span> through <span className="timetable-modal-value">{publicationPreview.effective_until_exclusive}</span> (exclusive)</p>
+                  <p className="timetable-modal-summary"><span className="timetable-modal-value">{publicationPreview.affected_dates.length}</span> affected dates · Sections: <span className="timetable-modal-value">{publicationPreview.affected_sections.join(", ") || "None"}</span> · Teachers: <span className="timetable-modal-value">{publicationPreview.affected_teachers.join(", ") || "None"}</span> · Rooms: <span className="timetable-modal-value">{publicationPreview.affected_rooms.join(", ") || "None"}</span></p>
+                  {publicationPreview.conflicts.length > 0 && <div className="timetable-modal-error" role="alert"><b>Schedule conflicts</b><ul>{publicationPreview.conflicts.map((item,index) => <li key={index}>{item.date}: allocation conflict</li>)}</ul></div>}
+                  {publicationPreview.blockers.length > 0 && <div className="timetable-modal-error" role="alert"><b>Publication blockers</b><ul>{publicationPreview.blockers.map((item,index) => <li key={index}>{item.date} · {item.code}: {item.message}</li>)}</ul></div>}
+                  {publicationPreview.warnings.length > 0 && <div className="timetable-modal-warning"><b>Warnings</b><ul>{publicationPreview.warnings.map((item,index) => <li key={index}>{item}</li>)}</ul></div>}
+                  <label>Publication reason *
+                    <textarea id="timetable-publication-reason" value={publicationReason} maxLength={500} rows={3} required aria-describedby="timetable-publication-reason-hint timetable-publication-reason-count" disabled={publicationSaving}
+                      onChange={event => setPublicationReason(event.target.value)} placeholder="Explain why this timetable version is being published."/>
+                    <small id="timetable-publication-reason-hint">A reason is required before publishing; maximum 500 characters.</small>
+                    <small id="timetable-publication-reason-count" className="timetable-publication-character-count" aria-live="polite">{publicationReason.length}/500 characters</small>
+                  </label>
+                  <button type="button" className="timetable-primary" onClick={() => void confirmPublication()}
+                    disabled={!publicationPreview.can_publish || !publicationReason.trim() || publicationReason.trim().length > 500 || publicationSaving}>
+                    {publicationSaving ? "Publishing…" : "Confirm publish"}
+                  </button>
+                </>}
+                {publicationError && <p className="timetable-modal-error" role="alert">{publicationError}</p>}
+                {publicationSuccess && <p className="timetable-modal-success" role="status">{publicationSuccess}</p>}
+              </section>}
+
+              </div></details>
 
             </>}
             {configurationError && <div className="timetable-feedback error" role="alert">{configurationError}</div>}
