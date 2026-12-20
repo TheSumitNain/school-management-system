@@ -1244,8 +1244,6 @@ export function TimetableManagementPage({ permissions }: Props) {
                     {expanded ? <ChevronUp size={18} aria-hidden="true"/> : <ChevronDown size={18} aria-hidden="true"/>}
                   </button>
                   {selectedVersionID > 0 && <div id="timetable-version-configuration" className="timetable-version-configuration">
-            {configurationLoading ? <p role="status">Loading timing sets and wesection>
-          {selectedVersionID > 0 && <div id="timetable-version-configuration" className="timetable-version-configuration">
             {configurationLoading ? <p role="status">Loading timing sets and weekday calendar…</p> : <>
               {configurationSaving && <p className="timetable-config-progress" role="status" aria-live="polite">Saving timetable configuration…</p>}
               <details className="timetable-workspace-card" open><summary><b>Weekday calendar</b><span className="timetable-card-toggle" aria-hidden="true"><ChevronUp className="is-open" size={16}/><ChevronDown className="is-closed" size={16}/></span></summary><div className="timetable-workspace-card-body">
@@ -1354,6 +1352,11 @@ export function TimetableManagementPage({ permissions }: Props) {
 
             </>}
             {configurationError && <div className="timetable-feedback error" role="alert">{configurationError}</div>}</div>}
+                </article>;
+              })}</div>
+              : <p className="timetable-config-empty" role="status">No timetable versions have been created for this academic year.</p>}
+          </section>
+
 
         </div>
       </section>
