@@ -159,10 +159,6 @@ func TestV140ScheduledPublicationWorkerRecoversCommittedPublicationPostgresInteg
 	if err != nil {
 		t.Fatalf("create disposable timetable version: %v", err)
 	}
-	defer func() {
-		_, _ = fixture.pool.Exec(context.Background(), `DELETE FROM public.timetable_publication_schedules WHERE timetable_version_id=$1`, version.ID)
-		_, _ = fixture.pool.Exec(context.Background(), `DELETE FROM public.timetable_versions WHERE id=$1 AND school_id=$2`, version.ID, fixture.schoolID)
-	}()
 
 	var timezone, effectiveFrom string
 	if err := fixture.pool.QueryRow(ctx, `
