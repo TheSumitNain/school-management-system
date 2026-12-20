@@ -11124,3 +11124,12 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **NOT YET COMPLETE:** No Go repository/service/handler integration, scheduler worker, retry/idempotent publish recovery, conflict revalidation, UI controls/status display, or automated tests have been added in this batch. The migration is source-only and has **not** been executed against school_management.
 - **NEXT BATCH:** Integrate schedule creation/listing through the authenticated timetable service and handler, including conflict/readiness revalidation under the school timezone lock and schedule-write mutex. Then add the durable worker using the dedicated publication path; only after that wire the Versions UI.
 - **SAFETY:** No migration execution, timetable publication, deployment, account/role/ACL change, or PR state change. PR #8 remains Draft.
+
+
+## CURRENT STATUS — Timetable publication schedule API and conflict gate (2026-12-20)
+
+- **DONE (source):** Added repository, service, handler and authenticated routes to create and list version-scoped publication schedules. The academic year is resolved from the school-scoped version; clients cannot supply or override the actor/year scope.
+- **CONFLICT GATE:** Schedule creation rechecks the existing publication impact inside the same transaction after acquiring the authenticated school-timezone lock and school schedule-write mutex. It persists only when the impact snapshot has no conflicts or operational blockers. A rejected request returns HTTP 409 with the structured impact snapshot so the UI can identify the blocking conflict details.
+- **TESTS (source):** Added handler tests for successful schedule creation, required reason validation and listing schedule history. Tests have not yet been run in this batch.
+- **LIMITATION:** This batch does not yet compare against other not-yet-published schedule jobs; the worker must always revalidate against the live publication ledger immediately before publishing. The worker, idempotent crash recovery, UI, and full integration tests remain pending.
+- **SAFETY:** V140 and Go/API changes are source-only. No migration executed on school_management, no timetable published, no deployment, no role/ACL change; PR #8 remains Draft.
