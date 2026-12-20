@@ -382,3 +382,14 @@ The UI intentionally renders End Assignment only for assignments whose Effective
 - Do not rerun tests that have already passed unless a relevant production-code change or a newly discovered issue justifies rerunning them.
 - The final combined cycle should include the remaining pages in scope at that time, plus the relevant Academic Assignments regression coverage; record the exact commands, pass/fail counts, and any unrelated pre-existing failures.
 - Keep PR #8 Draft and unmerged until the user explicitly approves the next step. Do not treat deferring broad regression testing as permission to skip targeted validation for new changes.
+
+
+## Timetable Versions page interaction (2026-12-20)
+
+- **UI:** The Versions tab now presents all timetable versions as compact expandable list cards. Each card shows version name/revision, scope, weekday coverage, priority and status.
+- **INTERACTION:** Selecting a version expands its configuration inline beneath the version list. Only one version can be expanded at a time; selecting another switches the open workspace, and selecting the expanded version again collapses its configuration.
+- **CONFIGURATION:** Weekday calendar, periods, timetable allocations and publication readiness/preview remain associated with the selected version. Existing configuration forms and safeguards are retained; collapsing or switching versions does not mutate version data.
+- **CREATE:** The existing Create version modal remains in the page heading. Successful creation continues to select and expand the newly created version.
+- **TEST COVERAGE:** Timetable-version manager E2E now checks the empty list, post-create expanded state, collapse and re-expand behavior.
+- **VALIDATION:** GitHub source and E2E changes committed. CI and browser confirmation pending. No real timetable version was created or published as part of this code change.
+- **SCOPE / SAFETY:** Frontend UI, focused E2E and product documentation only. No backend/API/DB/migration/role/ACL changes. PR #8 remains Draft; timetable remains unpublished.
