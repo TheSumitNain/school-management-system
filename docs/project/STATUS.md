@@ -2,7 +2,7 @@
 
 - **UI FIX:** The Add class action is now rendered only when the selected weekday/period cell has no visible allocation. Once a class allocation exists, the cell shows its allocation details with Edit/Remove actions and no Add class button. Empty cells retain the centered Add class action; break cells remain without allocation actions.
 - **TEST COVERAGE:** Weekly-grid E2E asserts Add class is absent from an allocated Monday slot and remains visible in an empty Tuesday slot.
-- **VALIDATION:** Frontend and E2E changes committed; exact-head CI and browser acceptance pending.
+- **VALIDATION PASS — exact head `f00400232a7806dc41b5ebadd0e7fd196ab99f73`:** Frontend CI run `50640785611` completed successfully; TypeScript/Vite production build and all four Playwright shards passed. This includes the allocated-cell Add class visibility assertion. Local browser acceptance remains user-side pending.
 - **SCOPE / SAFETY:** Frontend, E2E and this status note only. No backend/API, SQL, DB, role/ACL, publication or deployment changes. Keep PR #8 Draft and timetable unpublished.
 
 ## CURRENT STATUS — Timetable Versions class/section filter (2026-12-20)
@@ -10,20 +10,20 @@
 - **UI CHANGE:** Added the same Class / section selector used by Weekly timetable immediately above the Versions weekly grid. School-wide versions can show All sections or one selected section; allocation count and visible grid entries follow the selection. Section-override versions keep their own section fixed in the selector.
 - **ADD CLASS:** New allocation dialog receives the selected section; when All sections is selected, it defaults to the first available section.
 - **TEST COVERAGE:** Updated the timetable-version Playwright flow to assert the selector is visible and defaults to All sections in the school-wide fixture.
-- **VALIDATION:** Frontend and E2E changes committed; browser acceptance and exact-head CI remain pending.
+- **VALIDATION PASS — exact head `f00400232a7806dc41b5ebadd0e7fd196ab99f73`:** Frontend CI run `50640785611` completed successfully; production build and all four Playwright shards passed, including the Versions class/section selector flow. Local browser acceptance remains user-side pending.
 - **SCOPE / SAFETY:** Frontend, E2E and this status note only. No backend/API, SQL, DB, role/ACL, publication or deployment changes. Keep PR #8 Draft and timetable unpublished.
 
 ## CURRENT STATUS — Center Add class action in timetable cells (2026-12-20)
 
 - **UI CHANGE:** Centered the Add class action horizontally within each weekday cell using the existing grid flex layout. No behavior or data changes.
-- **VALIDATION:** CSS committed; browser confirmation pending.
+- **VALIDATION PASS — exact head `f00400232a7806dc41b5ebadd0e7fd196ab99f73`:** Frontend production build and all four Playwright shards passed in run `50640785611`. Local visual confirmation remains user-side pending.
 - **SCOPE / SAFETY:** CSS and this status note only. No backend/API, SQL, DB, role/ACL, publication or deployment changes. Keep PR #8 Draft and timetable unpublished.
 
 ## CURRENT STATUS — Empty timetable grid cells show Add class only (2026-12-20)
 
 - **UI CHANGE:** In Monday–Saturday teaching cells with no allocation, hide the period label and start/end time; show only the Add class action. Cells with allocations continue to show period/time and allocation details/actions. Break cells retain their Break label and time and do not show class actions.
 - **TEST COVERAGE:** Weekly-grid E2E now asserts an empty weekday cell has no period-heading or time element, shows Add class, and has no allocation Edit/Remove actions.
-- **VALIDATION:** Frontend source and E2E assertions committed; browser acceptance and exact-head CI remain pending.
+- **VALIDATION PASS — exact head `f00400232a7806dc41b5ebadd0e7fd196ab99f73`:** Frontend production build and all four Playwright shards passed in run `50640785611`, including empty-cell Add class and no-period/time assertions. Local visual confirmation remains user-side pending.
 - **SCOPE / SAFETY:** Frontend, E2E and this status note only. No backend/API, SQL, DB, role/ACL, publication or deployment changes. Keep PR #8 Draft and the timetable unpublished.
 
 ## CURRENT STATUS — Timetable Versions weekly-grid action placement (2026-12-20)
@@ -31,7 +31,7 @@
 - **UI CHANGE:** Moved period Up, Down, Edit and draft-only Remove controls out of each weekday cell into the Period column. Each row's period controls are rendered beside its period label/time; when a row maps to more than one timing set, the Period column shows each distinct period's controls there.
 - **ALLOCATION ACTIONS:** Monday–Saturday cells no longer contain period reorder controls. Edit/Remove allocation icons remain attached to an existing allocation only; an empty teaching cell shows only Add class. Break cells do not show allocation actions.
 - **TEST COVERAGE:** Updated the weekly-grid Playwright flow to assert period controls are in the first column, no weekday cell contains Move controls, and an empty weekday cell has Add class but no Edit/Remove allocation actions.
-- **VALIDATION:** Source and E2E updates committed. Await automatic exact-commit Frontend CI and user browser acceptance after pulling. No period/allocation data changed.
+- **VALIDATION PASS — exact head `f00400232a7806dc41b5ebadd0e7fd196ab99f73`:** Frontend production build and all four Playwright shards passed in run `50640785611`, including period controls in the Period column and allocation actions in weekday cells. Local browser acceptance remains user-side pending. No period/allocation data changed.
 - **SCOPE / SAFETY:** Frontend, E2E and this status note only. No backend/API, SQL, migration, DB, role/ACL, publication or deployment changes. Keep PR #8 Draft and the timetable unpublished.
 
 ## CURRENT STATUS — Timetable-first creation form language (2026-12-20)
@@ -11255,7 +11255,7 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **GAP CLOSED (source / V144):** Worker claim now enforces chronological order within each immutable publication resolver chain. A later active schedule cannot be claimed while an earlier schedule in the same school, academic year, scope, section, day scope and weekday mask remains scheduled or processing.
 - **MULTI-INSTANCE SAFETY:** The ordering predicate is evaluated in the database claim function before `FOR UPDATE SKIP LOCKED`. If another worker owns the earlier lease, later chain jobs remain unclaimable rather than overtaking it. Different resolver chains can still run independently.
 - **TESTS (source):** Added disposable PostgreSQL integration coverage proving a later due schedule is not claimed while an earlier chain schedule has an active lease, and that the earlier job is claimed first after lease expiry.
-- **VALIDATION / SAFETY:** CI is pending. V144 has not been applied to `school_management`. No timetable has been published or deployed. PR #8 remains Draft.
+- **VALIDATION PASS — exact head `f00400232a7806dc41b5ebadd0e7fd196ab99f73`:** Backend CI runs `50640785600` and `50640780716` both completed successfully; Frontend CI run `50640785611` also passed, including all four Playwright shards. V140–V144 integration coverage and V144 chain-order test therefore passed in disposable CI PostgreSQL. V144 remains unapplied to `school_management`; no timetable has been published or deployed. PR #8 remains Draft.
 
 
 ## CURRENT STATUS — Runtime privilege boundary correction (2026-12-20)
@@ -11288,4 +11288,4 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **CLAIM DIAGNOSTICS:** V140/V141 integration failures now include applied schema migration version/dirty state, due-date/retry predicates, version linkage, predecessor-chain status, and the installed function definition.
 - **E2E FIX:** The timetable-version mock now retains the newly created draft in subsequent version-list refreshes. Previously it returned an empty list until publication, causing the page to lose the draft after scheduling and making the schedule-history assertion fail.
 - **E2E DATE / NAV FIXES:** The auto-publication test selects its effective date through the calendar dialog using a locale-independent day locator; teacher assignment navigation is scoped to the main sidebar.
-- **VALIDATION:** CI is running against the latest source changes. No migration was executed against `school_management`; no timetable was published; PR #8 remains Draft.
+- **VALIDATION PASS — exact head `f00400232a7806dc41b5ebadd0e7fd196ab99f73`:** Backend CI runs `50640785600` and `50640780716` passed; Frontend CI run `50640785611` passed production build and all four Playwright shards. The worker fixture-order correction is validated. No migration was executed against `school_management`; no timetable was published; PR #8 remains Draft.
