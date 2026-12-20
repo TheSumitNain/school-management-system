@@ -337,7 +337,7 @@ The UI intentionally renders End Assignment only for assignments whose Effective
 
 ### Still pending before release
 
-- Manually inspect a Subject Teacher assignment that has linked weekly timetable entries, confirm the preview shows day, period, section and subject, then cancel without changing anything. Automated tests already cover explicit timetable removal/replacement and atomic rollback.
+- **MANUAL PASS (2026-12-20):** Inspected Priya Kapoor's Class 12 · Science · Chemistry End Assignment preview. It showed one legacy weekly timetable entry (Day 1 · Period 1 · Science), the legacy-entry end-date restriction, retained-substitution-history explanation, and the required replacement teacher control preselected to `test.ananya27`. The user cancelled without ending the assignment or changing timetable/substitution data. Automated tests already cover explicit timetable removal/replacement and atomic rollback.
 - Qualification mismatch advisory is implemented using exact normalized specialization-to-subject matching only. It is a non-blocking review prompt; missing specialization data produces no warning, and no synonym/equivalence inference is made.
 - Read-only/no-manage and the remaining authenticated access-scope checks must be included in the final acceptance review; automated permission and roster-scope tests exist.
 - Acting/temporary Class In-charge and date-aware timetable occurrences remain deferred.
