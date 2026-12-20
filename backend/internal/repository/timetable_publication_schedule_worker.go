@@ -100,10 +100,7 @@ func (r *AcademicRepository) processClaimedTimetablePublicationSchedule(
 		return r.retryClaimedTimetablePublicationSchedule(ctx, schedule, lookupErr)
 	}
 
-	publication, publishErr := r.PublishTimetableVersion(
-		calendarCtx, schedule.ActorPrincipalID, schedule.SchoolID, schedule.TimetableVersionID,
-		PublishTimetableVersionInput{EffectiveFrom: schedule.EffectiveFrom, Reason: schedule.Reason},
-	)
+	publication, publishErr := r.publishClaimedTimetableVersion(calendarCtx, schedule)
 	if publishErr != nil {
 		if isTerminalScheduledTimetablePublicationError(publishErr) {
 			return r.failClaimedTimetablePublicationSchedule(ctx, schedule, publishErr.Error())
@@ -111,6 +108,51 @@ func (r *AcademicRepository) processClaimedTimetablePublicationSchedule(
 		return r.retryClaimedTimetablePublicationSchedule(ctx, schedule, publishErr)
 	}
 	return r.completeClaimedTimetablePublicationSchedule(ctx, schedule, publication.ID)
+}
+
+
+func (r *AcademicRepository) publishClaimedTimetableVersion(
+	ctx context.Context, schedule TimetablePublicationSchedule,
+) (*TimetablePublication, error) {
+	publishCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	heartbeatDone := make(chan struct{})
+	heartbeatErr := make(chan error, 1)
+	go func() {
+		defer close(heartbeatDone)
+		ticker := time.NewTicker(30 * time.Second)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-publishCtx.Done():
+				return
+			case <-ticker.C:
+				var renewed bool
+				err := r.db.QueryRow(publishCtx, `
+					SELECT public.renew_timetable_publication_schedule_lease($1,$2::uuid)
+				`, schedule.ID, schedule.LeaseToken).Scan(&renewed)
+				if err != nil || !renewed {
+					if err == nil { err = fmt.Errorf("publication schedule lease was lost during publish") }
+					select { case heartbeatErr <- err: default: }
+					cancel()
+					return
+				}
+			}
+		}
+	}()
+
+	publication, publishErr := r.PublishTimetableVersion(
+		publishCtx, schedule.ActorPrincipalID, schedule.SchoolID, schedule.TimetableVersionID,
+		PublishTimetableVersionInput{EffectiveFrom: schedule.EffectiveFrom, Reason: schedule.Reason},
+	)
+	cancel()
+	<-heartbeatDone
+	select {
+	case err := <-heartbeatErr:
+		return nil, fmt.Errorf("renew publication schedule lease: %w", err)
+	default:
+	}
+	return publication, publishErr
 }
 
 func isTerminalScheduledTimetablePublicationError(err error) bool {
