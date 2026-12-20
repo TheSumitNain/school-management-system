@@ -11041,3 +11041,9 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **TEST COVERAGE:** Extended the timetable-version manager Playwright test to assert the configuration is a child of the expanded version card and contains all four workspace sections.
 - **VALIDATION:** GitHub source and E2E assertions committed. CI and user browser confirmation remain pending; do not claim visual acceptance until the user checks the updated page.
 - **SCOPE / SAFETY:** Frontend JSX, E2E and this status note only. No backend/API/SQL/migration/role/ACL/database/publication changes. PR #8 remains Draft; do not publish or deploy.
+
+## CURRENT STATUS — Expanded timetable version card inner spacing (2026-12-20)
+
+- **DONE (source):** Added horizontal and bottom padding to the nested version configuration workspace so its four sections no longer sit flush against the expanded version card's left, right, and bottom borders.
+- **SCOPE:** Dedicated timetable page CSS only; no data, API, backend, DB, migration, role/ACL, or publication behavior changes.
+- **VALIDATION:** Source change committed. Browser visual confirmation remains pending.
