@@ -11279,3 +11279,12 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **FRONTEND DATE PICKER:** The E2E test now opens the accessible Effective from calendar button and selects the date from the calendar dialog rather than attempting to fill a button as a text input.
 - **FLAKY NAVIGATION:** The class in-charge replacement E2E test now scopes Academics navigation to the Main navigation landmark, avoiding a duplicate matching button in the page content.
 - **VALIDATION:** These fixes are committed; CI for the latest head is pending. No migration was executed against `school_management`, no timetable was published, and PR #8 remains Draft.
+
+## CURRENT STATUS — Scheduled publication migration and E2E follow-up (2026-12-20)
+
+- **BACKEND CLAIM FAILURE:** PostgreSQL integration CI reproduced V141 and V140 claim failures. The schedule diagnostics show all ordinary due predicates true and no earlier-chain blocker, but the installed claim function body was the V141 definition even though the V144 migration is present in source.
+- **MIGRATION ASSERTION:** Backend CI now explicitly verifies that the disposable database is at a clean migration version of at least 144 and that the installed claim function contains the V144 chain-order guard before running Go integration tests. Failure will now stop at migration setup rather than obscure the mismatch in worker tests.
+- **CLAIM DIAGNOSTICS:** V140/V141 integration failures now include applied schema migration version/dirty state, due-date/retry predicates, version linkage, predecessor-chain status, and the installed function definition.
+- **E2E FIX:** The timetable-version mock now retains the newly created draft in subsequent version-list refreshes. Previously it returned an empty list until publication, causing the page to lose the draft after scheduling and making the schedule-history assertion fail.
+- **E2E DATE / NAV FIXES:** The auto-publication test selects its effective date through the calendar dialog using a locale-independent day locator; teacher assignment navigation is scoped to the main sidebar.
+- **VALIDATION:** CI is running against the latest source changes. No migration was executed against `school_management`; no timetable was published; PR #8 remains Draft.
