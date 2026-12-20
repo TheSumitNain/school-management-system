@@ -1,3 +1,11 @@
+## CURRENT STATUS — Timetable Versions class/section filter (2026-12-20)
+
+- **UI CHANGE:** Added the same Class / section selector used by Weekly timetable immediately above the Versions weekly grid. School-wide versions can show All sections or one selected section; allocation count and visible grid entries follow the selection. Section-override versions keep their own section fixed in the selector.
+- **ADD CLASS:** New allocation dialog receives the selected section; when All sections is selected, it defaults to the first available section.
+- **TEST COVERAGE:** Updated the timetable-version Playwright flow to assert the selector is visible and defaults to All sections in the school-wide fixture.
+- **VALIDATION:** Frontend and E2E changes committed; browser acceptance and exact-head CI remain pending.
+- **SCOPE / SAFETY:** Frontend, E2E and this status note only. No backend/API, SQL, DB, role/ACL, publication or deployment changes. Keep PR #8 Draft and timetable unpublished.
+
 ## CURRENT STATUS — Center Add class action in timetable cells (2026-12-20)
 
 - **UI CHANGE:** Centered the Add class action horizontally within each weekday cell using the existing grid flex layout. No behavior or data changes.
