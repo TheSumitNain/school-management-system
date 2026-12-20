@@ -1104,9 +1104,9 @@ export function TimetableManagementPage({ permissions }: Props) {
           <thead><tr><th scope="col">Period</th>{visibleWeekdays.map(({ day }) => <th key={day} scope="col">{day}</th>)}</tr></thead>
           <tbody>{orderedPeriods.map((period, periodIndex) => <tr key={period.id} className={period.is_break ? "break-row" : ""}>
             <th scope="row"><b>{period.name}</b><span>{period.starts_at}–{period.ends_at}</span>{canManage && <div className="timetable-period-actions">
-              <button type="button" className="timetable-period-move" aria-label={`Move ${period.name} up (${weekdays[day.iso_weekday - 1]})`} title="Move up" disabled={periodIndex === 0 || reorderingPeriodID !== null} onClick={() => void movePeriod(period, "up")}><ArrowUp size={14}/></button>
-              <button type="button" className="timetable-period-move" aria-label={`Move ${period.name} down (${weekdays[day.iso_weekday - 1]})`} title="Move down" disabled={periodIndex === orderedPeriods.length - 1 || reorderingPeriodID !== null} onClick={() => void movePeriod(period, "down")}><ArrowDown size={14}/></button>
-              <button type="button" className="timetable-period-edit" aria-label={`Edit ${period.name} (${weekdays[day.iso_weekday - 1]})`} title="Edit period" onClick={() => openPeriodDialog(period)}><Pencil size={14}/></button>
+              <button type="button" className="timetable-period-move" aria-label={`Move ${period.name} up`} title="Move up" disabled={periodIndex === 0 || reorderingPeriodID !== null} onClick={() => void movePeriod(period, "up")}><ArrowUp size={14}/></button>
+              <button type="button" className="timetable-period-move" aria-label={`Move ${period.name} down`} title="Move down" disabled={periodIndex === orderedPeriods.length - 1 || reorderingPeriodID !== null} onClick={() => void movePeriod(period, "down")}><ArrowDown size={14}/></button>
+              <button type="button" className="timetable-period-edit" aria-label={`Edit ${period.name}`} title="Edit period" onClick={() => openPeriodDialog(period)}><Pencil size={14}/></button>
             </div>}</th>
             {visibleWeekdays.map(({ day, index }) => {
               const cell = visibleEntries.filter(entry => entry.period_id === period.id && entry.day_of_week === index + 1);
