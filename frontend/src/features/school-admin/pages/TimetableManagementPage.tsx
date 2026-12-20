@@ -1202,7 +1202,7 @@ export function TimetableManagementPage({ permissions }: Props) {
         </div>
       </Modal>
 
-      <section className="timetable-version-page"><header className="timetable-version-workspace-heading"><div><h2>Timetable versions</h2><p>{selectedYear ? "Academic year · " + selectedYear.name + ". " : "Select an academic year in Weekly timetable first. "}Configure draft schedules, review their effective-date impact, and publish only after all dependencies are clear.</p></div><button type="button" className="timetable-secondary" onClick={() => setActiveTab("schedule")}>Back to weekly timetable</button></header>
+      <section className="timetable-version-page"><header className="timetable-version-workspace-heading"><div><h2>Timetable versions</h2><p>{selectedYear ? "Academic year · " + selectedYear.name + ". " : "Select an academic year in Weekly timetable first. "}Configure draft schedules, review their effective-date impact, and publish only after all dependencies are clear.</p></div></header>
         <div className="timetable-form">
           <details className="timetable-workspace-card" open><summary><b>Create timetable version</b><span className="timetable-card-toggle" aria-hidden="true"><ChevronUp className="is-open" size={16}/><ChevronDown className="is-closed" size={16}/></span></summary><div className="timetable-workspace-card-body">
           <form className="timetable-version-create-form" onSubmit={submitVersion} noValidate>
