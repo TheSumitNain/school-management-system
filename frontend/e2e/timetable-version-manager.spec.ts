@@ -188,6 +188,15 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await expect(workspace.getByText("Configuration ready")).toBeVisible();
   await expect(workspace.locator(".timetable-version-weekday-table")).toHaveCount(1);
   await expect(workspace.getByText("Weekday calendar", { exact: true })).toHaveCount(1);
+  const periodTableWrap = workspace.locator(".timetable-version-period-table-wrap").first();
+  const periodTable = periodTableWrap.locator(".timetable-version-period-table");
+  await expect(periodTable).toBeVisible();
+  const periodWrapBox = await periodTableWrap.boundingBox();
+  const periodTableBox = await periodTable.boundingBox();
+  expect(periodWrapBox).not.toBeNull();
+  expect(periodTableBox).not.toBeNull();
+  expect(Math.abs((periodTableBox?.width ?? 0) - (periodWrapBox?.width ?? 0))).toBeLessThan(2);
+
   const versionPeriodRows = workspace.locator(".timetable-version-period-table tbody tr");
   await expect(versionPeriodRows).toHaveCount(2);
   await versionPeriodRows.getByRole("button", { name: "Move Period 1 down" }).click();
