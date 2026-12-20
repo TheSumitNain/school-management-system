@@ -31,6 +31,7 @@ test("timetable period form validates every required field inline without browse
       } });
       return;
     }
+    if (path === "/school/sections") { await route.fulfill({ json: { sections: [{ id: 301, class_name: "Class 6", name: "A", is_active: true }] } }); return; }
     if (path === "/school/timetable/current-year") {
       await route.fulfill({ json: { academic_year: year } });
       return;
@@ -57,16 +58,9 @@ test("timetable period form validates every required field inline without browse
   await page.evaluate(() => { window.history.pushState({}, "", "/timetable"); window.dispatchEvent(new PopStateEvent("popstate")); });
   await expect(page.getByRole("heading", { level: 1, name: "Timetable" })).toBeVisible();
 
-  await expect(page.getByRole("button", { name: "Add", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Add period" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Add class", exact: true })).toHaveCount(0);
-  await page.getByRole("button", { name: "Add", exact: true }).click();
-  const addChooser = page.getByRole("dialog", { name: "Add to timetable" });
-  const disabledAddClass = addChooser.getByRole("button", { name: "Add class" });
-  await expect(disabledAddClass).toBeDisabled();
-  await expect(disabledAddClass).toHaveCSS("opacity", "1");
-  await expect(disabledAddClass).toHaveCSS("cursor", "not-allowed");
-  await addChooser.getByRole("button", { name: "Add period" }).click();
+  await expect(page.getByRole("button", { name: "Add Period", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add Class", exact: true })).toBeDisabled();
+  await page.getByRole("button", { name: "Add Period", exact: true }).click();
   const form = page.locator("form.timetable-form");
   const periodDialog = page.getByRole("dialog", { name: "Add timetable period" });
   for (const width of [320, 360, 390, 768, 1024]) {
@@ -109,7 +103,7 @@ test("timetable period form validates every required field inline without browse
 });
 
 
-test("published operational timetable renders date-effective periods and navigates weeks", async ({ page }) => {
+test("published operational timetable renders date-effective periods responsively", async ({ page }) => {
   await page.route("**/api/**", async route => {
     const request = route.request();
     const url = new URL(request.url());
@@ -181,12 +175,7 @@ test("published operational timetable renders date-effective periods and navigat
   await expect(page.getByText("Mathematics", { exact: true })).toBeVisible();
   await expect(page.getByText("09:00–09:40")).toBeVisible();
   await expect(page.getByText("No scheduled class", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Next week" })).toBeVisible();
-  await page.getByRole("button", { name: "Next week" }).click();
-  await expect(page.getByText("Biology", { exact: true })).toBeVisible();
-  await expect(page.getByText("10:00–10:40")).toBeVisible();
-  await page.getByRole("button", { name: "Previous week" }).click();
-  await expect(page.getByText("Mathematics", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Monday 14 Dec" })).toBeVisible();
   const operationalWeek = page.locator(".timetable-operational-week");
   for (const width of [320, 360, 390, 768, 1024, 1270, 1440]) {
     await page.setViewportSize({ width, height: 900 });
@@ -222,10 +211,9 @@ test("recurring timetable assignment picker hides ended teacher assignments", as
   await page.getByRole("button", { name: /Continue/ }).click();
   await page.evaluate(() => { window.history.pushState({}, "", "/timetable"); window.dispatchEvent(new PopStateEvent("popstate")); });
   await expect(page.getByRole("heading", { level: 1, name: "Timetable" })).toBeVisible();
-  await page.getByRole("button", { name: "Add", exact: true }).click();
-  await page.getByRole("button", { name: "Add class" }).click();
   await page.getByRole("button", { name: "Class / section" }).click();
   await page.getByRole("option", { name: "Class 12 · Section Science" }).click();
+  await page.getByRole("button", { name: "Add Class", exact: true }).click();
   await page.getByRole("button", { name: "Teacher and subject assignment" }).click();
   await expect(page.getByRole("option", { name: "Chemistry · test.ananya27" })).toHaveCount(1);
 });
