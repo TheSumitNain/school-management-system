@@ -1329,13 +1329,13 @@ export function TimetableManagementPage({ permissions }: Props) {
                                   <button type="button" className="timetable-secondary timetable-icon-action is-danger" aria-label={entry.has_substitution_history ? "Remove allocation unavailable: dated substitution history exists" : `Remove allocation ${entry.subject_name} ${weekdays[day.iso_weekday - 1]} Period ${period.period_number}`} title={entry.has_substitution_history ? "Cannot remove an allocation with dated substitution history" : "Remove allocation"} onClick={() => requestRemoveVersionEntry(entry)} disabled={configurationSaving || entry.has_substitution_history || draftStatus !== "draft"}><Trash2 size={14}/></button>
                                 </div>
                               </div>)}
-                              <button type="button" className="timetable-version-grid-add" onClick={() => {
+                              {periodEntries.length === 0 && <button type="button" className="timetable-version-grid-add" onClick={() => {
                                 setEditingVersionEntryID(null);
                                 setVersionEntryFieldErrors({});
                                 setVersionEntryDraft(current => ({...current, section_id: String(versionSectionFilterID || sections[0]?.id || current.section_id || ""), assignment_id: "", period_id: String(period.id), day_of_week: String(day.iso_weekday), room: ""}));
                                 setConfigurationError("");
                                 setVersionEntryDialogOpen(true);
-                              }} disabled={configurationSaving || draftStatus !== "draft"}><Plus size={13}/> Add class</button>
+                              }} disabled={configurationSaving || draftStatus !== "draft"}><Plus size={13}/> Add class</button>}
                             </div>}
                           </div>
                         </td>;
