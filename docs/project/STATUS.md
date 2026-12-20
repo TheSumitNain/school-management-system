@@ -10933,3 +10933,9 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **PAUSED TESTING CHECKPOINT CORRECTED:** Resume the focused manual acceptance at **Timetable allocations → Edit / Remove** on the new dedicated Versions page. Earlier Add/Edit/Remove and refresh-persistence checks were performed against the previous UI checkpoint; retain them as historical evidence, but do not use them to claim the new dedicated-page interactions are accepted.
 - **NEXT MANUAL TEST:** Edit the remaining Monday · Period 1 · Class 12 · Science · Chemistry · `priya.kapoor` · Room 17 allocation in the selected draft version. Verify prefilled values, change only the room to a distinct valid value, save, refresh, and confirm the change persists. Do not publish the draft. Then test Remove using the app's custom confirmation and refresh persistence.
 - **SCOPE / SAFETY:** Manual UI only. No database schema, migration, role/ACL, backend, or publication changes are authorized or implied. Keep PR #8 Draft; do not publish or deploy.
+
+## CURRENT STATUS — Timetable Versions allocation Edit manual acceptance (2026-12-20)
+
+- **MANUAL PASS — allocation Edit and persistence:** On the dedicated Versions page, the user edited the remaining Monday · Period 1 · Class 12 · Science · Chemistry · `priya.kapoor` allocation's Room value, saved it, refreshed the page, and confirmed the updated value remained correct in the allocation list.
+- **NEXT MANUAL TEST:** Verify the allocation Remove icon opens the custom in-app confirmation modal and that the modal identifies the correct allocation. After confirming the modal, proceed with the Remove action and verify the row remains absent after refresh.
+- **SCOPE / SAFETY:** Manual UI acceptance only. Draft remains unpublished. No database schema, migration, role/ACL, backend, or deployment changes.
