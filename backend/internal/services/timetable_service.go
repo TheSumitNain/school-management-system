@@ -161,12 +161,21 @@ type timetableVersionConfigurationRepository interface {
  DeleteTimetableVersionEntry(context.Context,int64,int64,int64,int64,int64)error
  ListTimetableVersionPeriods(context.Context,int64,int64,int64,int64)([]repository.TimetablePeriod,error)
  SaveTimetableTimingSetPeriod(context.Context,int64,int64,int64,int64,int64,int64,int,string,string,string,bool)(*repository.TimetablePeriod,error)
+ DeleteTimetableTimingSetPeriod(context.Context,int64,int64,int64,int64,int64,int64) error
  GetTimetableVersionReadiness(context.Context,int64,int64,int64,int64)(*repository.TimetableVersionReadiness,error)
 	ListTimetableTimingSets(context.Context,int64,int64,int64,int64)([]repository.TimetableTimingSet,error)
 	ListTimetableVersionWeekdays(context.Context,int64,int64,int64,int64)([]repository.TimetableVersionWeekday,error)
 	CreateTimetableTimingSet(context.Context,int64,int64,int64,int64,string,int)(*repository.TimetableTimingSet,error)
 	SetTimetableVersionWeekday(context.Context,int64,int64,int64,int64,int,string,*int64)(*repository.TimetableVersionWeekday,error)
 	UpdateTimetableTimingSet(context.Context,int64,int64,int64,int64,int64,string,int)(*repository.TimetableTimingSet,error)
+}
+
+
+func (s *TimetableService) DeleteTimingSetPeriod(ctx context.Context, actorID, schoolID, yearID, versionID, timingSetID, periodID int64) error {
+	if s == nil || s.repository == nil { return repository.ErrTimetableAccessDenied }
+	repo, ok := s.repository.(timetableVersionConfigurationRepository)
+	if !ok { return repository.ErrTimetableAccessDenied }
+	return repo.DeleteTimetableTimingSetPeriod(ctx, actorID, schoolID, yearID, versionID, timingSetID, periodID)
 }
 
 func (s *TimetableService) GetVersionReadiness(ctx context.Context,actorID,schoolID,yearID,versionID int64)(*repository.TimetableVersionReadiness,error){
