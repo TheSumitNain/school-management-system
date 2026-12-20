@@ -1295,3 +1295,13 @@
 .timetable-version-page .timetable-version-entry-actions .timetable-icon-action.is-danger{color:var(--color-danger)}
 .timetable-version-page .timetable-version-entry-actions .timetable-icon-action:disabled,
 .timetable-version-page .timetable-version-period-table-actions button:disabled{opacity:.45}
+
+
+/* Ensure the period catalogue stretches through every grid/flex parent in the dedicated page. */
+.timetable-version-page .timetable-timing-set-list{display:flex;flex-direction:column;align-items:stretch;width:100%;min-width:0}
+.timetable-version-page .timetable-timing-set-card{width:100%;min-width:0;box-sizing:border-box;align-self:stretch}
+.timetable-version-page .timetable-timing-set-card>.timetable-version-periods{grid-column:1/-1;justify-self:stretch;align-self:stretch;width:100%;min-width:0;max-width:none}
+.timetable-version-page .timetable-version-period-table-wrap{display:block;justify-self:stretch;align-self:stretch;width:100%;min-width:0;max-width:none;box-sizing:border-box}
+.timetable-version-page .timetable-version-period-table{display:table;width:100%!important;min-width:620px;max-width:none;table-layout:fixed}
+.timetable-version-page .timetable-version-period-table th:last-child,
+.timetable-version-page .timetable-version-period-table td:last-child{width:132px}
