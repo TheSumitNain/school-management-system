@@ -151,6 +151,7 @@ export function TimetableManagementPage({ permissions }: Props) {
   const [editingVersionPeriodID, setEditingVersionPeriodID] = useState<number | null>(null);
   const [versionPeriodEditDraft, setVersionPeriodEditDraft] = useState<{ period_number: string; name: string; starts_at: string; ends_at: string; is_break: boolean } | null>(null);
   const [versionEntries, setVersionEntries] = useState<TimetableEntry[]>([]);
+  const [versionEntryToRemove, setVersionEntryToRemove] = useState<TimetableEntry | null>(null);
   const [versionEntryDraft, setVersionEntryDraft] = useState({ section_id: "", assignment_id: "", period_id: "", day_of_week: "1", room: "" });
   const [editingVersionEntryID, setEditingVersionEntryID] = useState<number | null>(null);
   const [timingSetName, setTimingSetName] = useState("");
@@ -713,14 +714,21 @@ export function TimetableManagementPage({ permissions }: Props) {
     setConfigurationError("");
   }
 
-  async function removeVersionEntry(entry: TimetableEntry) {
-    if (!selectedVersionID || configurationSaving || entry.has_substitution_history) return;
-    if (!window.confirm("Remove this timetable allocation from the selected draft version?")) return;
+  function requestRemoveVersionEntry(entry: TimetableEntry) {
+    if (!selectedVersionID || configurationSaving || entry.has_substitution_history
+      || versions.find(version => version.id === selectedVersionID)?.status !== "draft") return;
+    setVersionEntryToRemove(entry);
+  }
+
+  async function confirmRemoveVersionEntry() {
+    if (!selectedVersionID || !versionEntryToRemove || configurationSaving) return;
+    const entry = versionEntryToRemove;
     setConfigurationSaving(true); setConfigurationError("");
     try {
       await deleteTimetableVersionEntry(selectedVersionID, entry.id, yearID);
       setVersionEntries(current => current.filter(item => item.id !== entry.id));
       if (editingVersionEntryID === entry.id) setEditingVersionEntryID(null);
+      setVersionEntryToRemove(null);
       notifyToast("success", "Version timetable allocation removed.");
     } catch (reason) {
       const message = errorText(reason); setConfigurationError(message); notifyToast("error", message);
@@ -1131,6 +1139,24 @@ export function TimetableManagementPage({ permissions }: Props) {
         </div>
       </Modal>
 
+      <Modal
+        className="timetable-modal"
+        open={Boolean(versionEntryToRemove)}
+        title="Remove timetable allocation?"
+        description={versionEntryToRemove
+          ? <>Remove <span className="timetable-modal-value">{versionEntryToRemove.subject_name}</span> from <span className="timetable-modal-value">{versionEntryToRemove.class_name} · {versionEntryToRemove.section_name}</span> on <span className="timetable-modal-value">{weekdays[versionEntryToRemove.day_of_week - 1]} · Period {versionEntryToRemove.period_number}</span>? This removes the allocation from the selected draft version only.</>
+          : undefined}
+        onClose={() => { if (!configurationSaving) setVersionEntryToRemove(null); }}
+        closeDisabled={configurationSaving}
+      >
+        <div className="app-modal-actions">
+          <button type="button" className="app-modal-cancel" onClick={() => setVersionEntryToRemove(null)} disabled={configurationSaving}>Cancel</button>
+          <button type="button" className="app-modal-confirm" onClick={() => void confirmRemoveVersionEntry()} disabled={configurationSaving}>
+            {configurationSaving ? "Removing…" : "Remove allocation"}
+          </button>
+        </div>
+      </Modal>
+
       <Modal className="timetable-modal" open={versionDialogOpen} title="Timetable versions" description="Configure draft schedules, review their effective-date impact, and publish only after all dependencies are clear." onClose={() => { if (!versionSaving && !publicationSaving) setVersionDialogOpen(false); }} closeDisabled={versionSaving || publicationSaving}>
         <div className="timetable-form">
           <section className="timetable-period-impact timetable-version-list">
@@ -1271,7 +1297,7 @@ export function TimetableManagementPage({ permissions }: Props) {
                   <div><p className="timetable-modal-summary"><b>{weekdays[entry.day_of_week - 1]} · {entry.period_name}</b> · <span className="timetable-modal-value">{entry.class_name}</span> · <span className="timetable-modal-value">{entry.section_name}</span> · <span className="timetable-modal-value">{entry.subject_name}</span> · <span className="timetable-modal-value">{entry.teacher_username}</span>{entry.room ? <> · <span className="timetable-modal-value">{entry.room}</span></> : ""}{entry.has_substitution_history && <> · <span className="timetable-entry-lock-note">Removal locked: dated substitution history exists</span></>}</p></div>
                   <div className="timetable-version-entry-actions">
                     <button type="button" className="timetable-secondary" onClick={() => editVersionEntry(entry)} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"}>Edit</button>
-                    <button type="button" className="timetable-secondary" title={entry.has_substitution_history ? "Cannot remove an allocation with dated substitution history" : undefined} aria-label={entry.has_substitution_history ? "Remove allocation unavailable: dated substitution history exists" : "Remove allocation"} onClick={() => void removeVersionEntry(entry)} disabled={configurationSaving || entry.has_substitution_history || versions.find(version => version.id === selectedVersionID)?.status !== "draft"}>Remove</button>
+                    <button type="button" className="timetable-secondary" title={entry.has_substitution_history ? "Cannot remove an allocation with dated substitution history" : undefined} aria-label={entry.has_substitution_history ? "Remove allocation unavailable: dated substitution history exists" : "Remove allocation"} onClick={() => requestRemoveVersionEntry(entry)} disabled={configurationSaving || entry.has_substitution_history || versions.find(version => version.id === selectedVersionID)?.status !== "draft"}>Remove</button>
                   </div>
                 </li>)}</ul> : <p className="timetable-config-empty" role="status">No timetable allocations have been added to this version.</p>}
               </section>
