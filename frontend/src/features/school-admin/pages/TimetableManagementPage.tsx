@@ -848,6 +848,7 @@ export function TimetableManagementPage({ permissions }: Props) {
         name,
       });
       setVersions(current => [result.version, ...current]);
+      await loadVersionConfiguration(result.version);
       setVersionDraft({ name: "", scope_type: "school_default", section_id: "", day_scope_type: "all_week", weekdays: [1, 2, 3, 4, 5, 6, 7], priority: "0" });
       setVersionFieldErrors({});
       notifyToast("success", "Timetable draft version created.");
@@ -1013,7 +1014,7 @@ export function TimetableManagementPage({ permissions }: Props) {
         {canManage && activeTab === "schedule" && <div className="timetable-actions">{!publishedOperationalView && <><button type="button" className="timetable-secondary" onClick={() => openPeriodDialog()} disabled={!yearID}><CalendarClock size={16} aria-hidden="true"/> Add Period</button><button type="button" className="timetable-secondary" onClick={() => openEntryDialog()} disabled={!yearID || !periods.some(period => !period.is_break) || !sections.length || !assignments.length} title={!periods.some(period => !period.is_break) || !sections.length || !assignments.length ? "Add teaching periods, sections and active teacher-subject assignments before adding a class." : undefined}><Plus size={16} aria-hidden="true"/> Add Class</button></>}</div>}
       </div>
 
-      <nav className="timetable-workspace-tabs" aria-label="Timetable workspace"><button type="button" className={activeTab === "schedule" ? "active" : ""} aria-pressed={activeTab === "schedule"} onClick={() => setActiveTab("schedule")}>Weekly timetable</button>{canManage && <button type="button" className={activeTab === "versions" ? "active" : ""} aria-pressed={activeTab === "versions"} onClick={() => void openVersionManager()}>Versions</button>}</nav>
+      <nav className="timetable-workspace-tabs" aria-label="Timetable workspace"><button type="button" className={activeTab === "schedule" ? "active" : ""} aria-pressed={activeTab === "schedule"} onClick={() => setActiveTab("schedule")}>Weekly timetable</button>{canManage && <button type="button" className={activeTab === "versions" ? "active" : ""} aria-pressed={activeTab === "versions"} disabled={!yearID} title={!yearID ? "Select an academic year in Weekly timetable first." : undefined} onClick={() => void openVersionManager()}>Versions</button>}</nav>
       {activeTab === "schedule" && <>
       {!canManage && <div className="timetable-note" role="status">Read-only view: you can review the timetable, but you do not have permission to change periods or class assignments.</div>}
 
@@ -1166,7 +1167,7 @@ export function TimetableManagementPage({ permissions }: Props) {
         </div>
       </Modal>
 
-      <section className="app-modal timetable-modal timetable-version-workspace"><header className="timetable-version-workspace-heading"><div><h2>Timetable versions</h2><p>Configure draft schedules, review their effective-date impact, and publish only after all dependencies are clear.</p></div><button type="button" className="timetable-secondary" onClick={() => setActiveTab("schedule")}>Back to weekly timetable</button></header>
+      <section className="app-modal timetable-modal timetable-version-workspace"><header className="timetable-version-workspace-heading"><div><h2>Timetable versions</h2><p>{selectedYear ? "Academic year · " + selectedYear.name + ". " : "Select an academic year in Weekly timetable first. "}Configure draft schedules, review their effective-date impact, and publish only after all dependencies are clear.</p></div><button type="button" className="timetable-secondary" onClick={() => setActiveTab("schedule")}>Back to weekly timetable</button></header>
         <div className="timetable-form">
           <details className="timetable-workspace-card" open><summary><b>Create timetable version</b><span className="timetable-card-toggle" aria-hidden="true"></span></summary><div className="timetable-workspace-card-body">
           <form className="timetable-version-create-form" onSubmit={submitVersion} noValidate>
@@ -1238,12 +1239,15 @@ export function TimetableManagementPage({ permissions }: Props) {
               <details className="timetable-workspace-card" open><summary><b>Timing sets and periods</b><span className="timetable-card-toggle" aria-hidden="true"></span></summary><div className="timetable-workspace-card-body">
               <form onSubmit={submitTimingSet} className="timetable-form" noValidate>
                 <b>Timing sets</b>
+                <label>New timing-set name *<input id="timetable-new-timing-set-name" value={timingSetName} maxLength={80} onChange={event => setTimingSetName(event.target.value)} placeholder="e.g. Summer timings" required/></label>
+                <label>Display order *<input id="timetable-new-timing-set-order" type="number" min="1" step="1" value={timingSetSortOrder} onChange={event => setTimingSetSortOrder(event.target.value)} required/></label>
+                <button type="submit" className="timetable-primary" disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"}>{configurationSaving ? "Saving…" : "Add timing set"}</button>
                 {timingSets.length ? <ul className="timetable-timing-set-list">{timingSets.map(set => <li className="timetable-timing-set-card" key={set.id}>
                   <label>Timing-set name<input id={"timetable-timing-set-" + set.id + "-name"} aria-label={"Timing set " + set.id + " name"} value={set.name} maxLength={80} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"} onChange={event => setTimingSets(current => current.map(item => item.id === set.id ? { ...item, name: event.target.value } : item))}/></label>
                   <label>Display order<input id={"timetable-timing-set-" + set.id + "-order"} aria-label={"Timing set " + set.id + " order"} type="number" min="1" step="1" value={String(set.sort_order)} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"} onChange={event => setTimingSets(current => current.map(item => item.id === set.id ? { ...item, sort_order: Number(event.target.value) } : item))}/></label>
                   <button type="button" className="timetable-primary timetable-timing-set-save" onClick={() => void saveTimingSet(set)} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"}>Save timing set</button>
-                  <div className="timetable-version-periods">
-                    <div className="timetable-version-periods-heading"><b>Periods in {set.name}</b><button type="button" className="timetable-secondary" onClick={() => { setVersionPeriodDialogTimingSetID(set.id); setConfigurationError(""); }} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"}><Plus size={14} aria-hidden="true"/> Add period</button></div>
+                  <details className="timetable-workspace-card timetable-period-list-card" open><summary><b>Periods in {set.name}</b><span className="timetable-card-toggle" aria-hidden="true"></span></summary><div className="timetable-workspace-card-body"><div className="timetable-version-periods">
+                    <div className="timetable-version-periods-heading"><button type="button" className="timetable-secondary" onClick={() => { setVersionPeriodDialogTimingSetID(set.id); setConfigurationError(""); }} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"}><Plus size={14} aria-hidden="true"/> Add period</button></div>
                     {versionPeriods.filter(period => period.timing_set_id === set.id).length > 0 && <div className="timetable-version-period-table-wrap">
                       <table className="timetable-version-period-table">
                         <thead><tr><th scope="col">No.</th><th scope="col">Period</th><th scope="col">Starts</th><th scope="col">Ends</th><th scope="col">Actions</th></tr></thead>
@@ -1280,11 +1284,9 @@ export function TimetableManagementPage({ permissions }: Props) {
                     </div>}
                     {!versionPeriods.some(period => period.timing_set_id === set.id) && <p className="timetable-config-empty compact" role="status">No periods in this timing set yet.</p>}
 
-                  </div>
+                  </div></div></details>
                 </li>)}</ul> : <p className="timetable-config-empty" role="status">No timing sets created for this draft.</p>}
-                <label>New timing-set name *<input id="timetable-new-timing-set-name" value={timingSetName} maxLength={80} onChange={event => setTimingSetName(event.target.value)} placeholder="e.g. Summer timings" required/></label>
-                <label>Display order *<input id="timetable-new-timing-set-order" type="number" min="1" step="1" value={timingSetSortOrder} onChange={event => setTimingSetSortOrder(event.target.value)} required/></label>
-                <button type="submit" className="timetable-primary" disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"}>{configurationSaving ? "Saving…" : "Add timing set"}</button>
+
               </form>
               </div></details>
 
@@ -1313,7 +1315,7 @@ export function TimetableManagementPage({ permissions }: Props) {
               {versions.find(version => version.id === selectedVersionID)?.status === "draft" && <section className="timetable-period-impact timetable-publication-preview" aria-label="Timetable publication preview">
                 <div><b>Publication preview</b><strong className={publicationPreview?.can_publish ? "ready" : publicationPreview ? "blocked" : "pending"} aria-live="polite" aria-atomic="true">{publicationPreview?.can_publish ? "Ready to publish" : publicationPreview ? "Blocked" : "Preview required"}</strong></div>
                 <label>Effective from *
-                  <DatePicker ariaLabel="Effective from" value={publicationEffectiveFrom} placeholder="Choose effective date" withinModal disabled={publicationPreviewLoading || publicationSaving} describedBy="timetable-publication-date-hint" onChange={value => { setPublicationEffectiveFrom(value); setPublicationPreview(null); setPublicationError(""); setPublicationSuccess(""); }}/>
+                  <DatePicker ariaLabel="Effective from" value={publicationEffectiveFrom} placeholder="Choose effective date" disabled={publicationPreviewLoading || publicationSaving} describedBy="timetable-publication-date-hint" onChange={value => { setPublicationEffectiveFrom(value); setPublicationPreview(null); setPublicationError(""); setPublicationSuccess(""); }}/>
                   <small id="timetable-publication-date-hint">Choose the first date this version should take effect.</small>
                 </label>
                 <button type="button" className="timetable-secondary" onClick={() => void loadPublicationPreview()}
