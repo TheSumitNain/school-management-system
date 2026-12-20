@@ -135,6 +135,7 @@ export function TimetableManagementPage({ permissions }: Props) {
   const [versionNameError, setVersionNameError] = useState("");
   const [versionFieldErrors, setVersionFieldErrors] = useState<Record<string, string>>({});
   const [versionDraft, setVersionDraft] = useState({ name: "", scope_type: "school_default" as "school_default" | "section_override", section_id: "", day_scope_type: "all_week" as "all_week" | "selected_weekdays", weekdays: [1, 2, 3, 4, 5, 6, 7] as number[], priority: "0" });
+  const [createVersionDialogOpen, setCreateVersionDialogOpen] = useState(false);
   const [selectedVersionID, setSelectedVersionID] = useState(0);
   const [timingSets, setTimingSets] = useState<TimetableTimingSet[]>([]);
   const [versionWeekdays, setVersionWeekdays] = useState<TimetableVersionWeekday[]>([]);
@@ -862,6 +863,7 @@ export function TimetableManagementPage({ permissions }: Props) {
       await loadVersionConfiguration(result.version);
       setVersionDraft({ name: "", scope_type: "school_default", section_id: "", day_scope_type: "all_week", weekdays: [1, 2, 3, 4, 5, 6, 7], priority: "0" });
       setVersionFieldErrors({});
+      setCreateVersionDialogOpen(false);
       notifyToast("success", "Timetable draft version created.");
     } catch (reason) {
       const message = errorText(reason);
@@ -1196,10 +1198,10 @@ export function TimetableManagementPage({ permissions }: Props) {
         </div>
       </Modal>
 
-      <section className="timetable-version-page"><header className="timetable-version-workspace-heading"><div><h2>Timetable versions</h2><p>{selectedYear ? "Academic year · " + selectedYear.name + ". " : "Select an academic year in Weekly timetable first. "}Configure draft schedules, review their effective-date impact, and publish only after all dependencies are clear.</p></div></header>
+      <section className="timetable-version-page"><header className="timetable-version-workspace-heading"><div><h2>Timetable versions</h2><p>{selectedYear ? "Academic year · " + selectedYear.name + ". " : "Select an academic year in Weekly timetable first. "}Configure draft schedules, review their effective-date impact, and publish only after all dependencies are clear.</p></div><button type="button" className="timetable-primary" onClick={() => { setVersionError(""); setVersionNameError(""); setVersionFieldErrors({}); setCreateVersionDialogOpen(true); }} disabled={versionsLoading || !yearID}>+ Create version</button></header>
         <div className="timetable-form">
-          <details className="timetable-workspace-card" open><summary><b>Create timetable version</b><span className="timetable-card-toggle" aria-hidden="true"><ChevronUp className="is-open" size={16}/><ChevronDown className="is-closed" size={16}/></span></summary><div className="timetable-workspace-card-body">
-          <form className="timetable-version-create-form" onSubmit={submitVersion} noValidate>
+          <Modal className="timetable-modal timetable-version-create-dialog" open={createVersionDialogOpen} title="Create timetable version" description="Set the scope and weekly coverage for this draft. You can configure weekdays, periods and allocations after creation." onClose={() => { if (!versionSaving) setCreateVersionDialogOpen(false); }} closeDisabled={versionSaving}>
+            <form className="timetable-version-create-form" onSubmit={submitVersion} noValidate>
             <div className="timetable-version-form-row">
               <label>Version name *
                 <input id="timetable-version-name" value={versionDraft.name} maxLength={120} placeholder="e.g. Regular, Summer, Winter" onChange={event => { setVersionDraft(current => ({ ...current, name: event.target.value })); if (event.target.value.trim()) setVersionNameError(""); }} aria-invalid={Boolean(versionNameError)} aria-describedby={versionNameError ? "timetable-version-name-error" : undefined} required/>
@@ -1232,7 +1234,7 @@ export function TimetableManagementPage({ permissions }: Props) {
             <div className="timetable-form-actions"><button type="submit" className="timetable-primary" disabled={versionSaving || versionsLoading}>{versionSaving ? "Creating…" : "Create draft version"}</button></div>
           </form>
           <p className="timetable-version-note">After creating a draft, select it below to configure weekdays, timing sets, periods and allocations, then review publication readiness.</p>
-          </div></details>
+          </Modal>>
 
           <details className="timetable-workspace-card" open><summary><b>Existing versions</b><span className="timetable-card-toggle" aria-hidden="true"><ChevronUp className="is-open" size={16}/><ChevronDown className="is-closed" size={16}/></span></summary><div className="timetable-workspace-card-body">
           <section className="timetable-period-impact timetable-version-list">
