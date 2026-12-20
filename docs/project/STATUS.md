@@ -1,3 +1,10 @@
+## CURRENT STATUS — Hide Add class for an allocated timetable slot (2026-12-20)
+
+- **UI FIX:** The Add class action is now rendered only when the selected weekday/period cell has no visible allocation. Once a class allocation exists, the cell shows its allocation details with Edit/Remove actions and no Add class button. Empty cells retain the centered Add class action; break cells remain without allocation actions.
+- **TEST COVERAGE:** Weekly-grid E2E asserts Add class is absent from an allocated Monday slot and remains visible in an empty Tuesday slot.
+- **VALIDATION:** Frontend and E2E changes committed; exact-head CI and browser acceptance pending.
+- **SCOPE / SAFETY:** Frontend, E2E and this status note only. No backend/API, SQL, DB, role/ACL, publication or deployment changes. Keep PR #8 Draft and timetable unpublished.
+
 ## CURRENT STATUS — Timetable Versions class/section filter (2026-12-20)
 
 - **UI CHANGE:** Added the same Class / section selector used by Weekly timetable immediately above the Versions weekly grid. School-wide versions can show All sections or one selected section; allocation count and visible grid entries follow the selection. Section-override versions keep their own section fixed in the selector.
