@@ -216,11 +216,16 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   expect(periodTableBox).not.toBeNull();
   expect(Math.abs((periodTableBox?.width ?? 0) - (periodWrapBox?.width ?? 0))).toBeLessThan(2);
 
+  await expect(periodTable.locator("thead th")).toHaveText(["No.", "Period", "Time", "Actions"]);
   const versionPeriodRows = workspace.locator(".timetable-version-period-table tbody tr");
   await expect(versionPeriodRows).toHaveCount(2);
+  await expect(versionPeriodRows.nth(0).getByRole("cell").nth(2)).toHaveText("09:00 AM – 09:40 AM");
   await versionPeriodRows.getByRole("button", { name: "Move Period 1 down" }).click();
   await expect(versionPeriodRows.nth(0).getByRole("cell").nth(1)).toHaveText("Period 2");
   await expect(versionPeriodRows.nth(1).getByRole("cell").nth(1)).toHaveText("Period 1");
+  const firstPeriodActions = versionPeriodRows.nth(0).locator(".timetable-version-period-table-actions button");
+  expect(await firstPeriodActions.evaluateAll(buttons => buttons.map(button => button.getAttribute("aria-label"))))
+    .toEqual(["Move Period 2 up", "Move Period 2 down", "Edit Period 2", "Remove Period 2"]);
   expect(reorderPayload).toEqual({ academic_year_id: 2026, direction: "down" });
 
   await workspace.getByRole("button", { name: "Remove Period 2" }).click();
