@@ -1402,6 +1402,6 @@
 .timetable-version-page .timetable-publication-schedule-row small{font-size:var(--font-size-xs);color:var(--color-text-muted)}
 .timetable-version-page .timetable-publication-schedule-status{padding:2px 8px;border:1px solid var(--color-border);border-radius:var(--radius-full);font-size:var(--font-size-xs);font-weight:var(--font-weight-semibold);text-transform:capitalize;color:var(--color-text-muted);background:var(--color-surface-muted)}
 .timetable-version-page .timetable-publication-schedule-status.published{color:var(--color-success);border-color:var(--color-success-border);background:var(--color-success-soft)}
-.timetable-version-page .timetable-publication-schedule-status.failed{color:var(--color-danger);border-color:var(--color-danger-border);background:var(--color-danger-soft)}
-.timetable-version-page .timetable-publication-schedule-status.processing{color:var(--color-info);border-color:var(--color-info-border);background:var(--color-info-soft)}
+.timetable-version-page .timetable-publication-schedule-status.failed{color:var(--color-danger);border-color:var(--color-border);background:var(--color-surface-muted)}
+.timetable-version-page .timetable-publication-schedule-status.processing{color:var(--color-text-muted);border-color:var(--color-border);background:var(--color-surface-muted)}
 .timetable-version-page .timetable-publication-schedule-error{grid-column:1/-1;overflow-wrap:anywhere;color:var(--color-danger)!important}
