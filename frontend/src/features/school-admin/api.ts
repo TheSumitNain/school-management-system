@@ -621,6 +621,11 @@ export function scheduleTimetableVersionPublication(versionID: number, input: { 
     method: "POST", body: JSON.stringify(input),
   });
 }
+export function cancelTimetablePublicationSchedule(scheduleID: number) {
+  return api<{ message: string }>(`/school/timetable/publication-schedules/${scheduleID}/cancel`, {
+    method: "POST",
+  });
+}
 export function previewTimetableVersionPublication(versionID: number, effectiveFrom: string) {
   return api<{ preview: TimetablePublicationPreview }>(`/school/timetable/versions/${versionID}/publication-preview`, {
     method: "POST", body: JSON.stringify({ effective_from: effectiveFrom }),
