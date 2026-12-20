@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { notifyToast } from "../../../shared/notifications";
-import { ArrowDown, ArrowUp, CalendarClock, Pencil, Plus, RefreshCw, SlidersHorizontal, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, CalendarClock, ChevronDown, ChevronUp, Pencil, Plus, RefreshCw, SlidersHorizontal, Trash2 } from "lucide-react";
 import { Modal } from "../../../shared/components/Modal";
 import { Select } from "../../../shared/components/Select";
 import { DatePicker } from "../../../shared/components/DatePicker";
@@ -1169,7 +1169,7 @@ export function TimetableManagementPage({ permissions }: Props) {
 
       <section className="timetable-version-page"><header className="timetable-version-workspace-heading"><div><h2>Timetable versions</h2><p>{selectedYear ? "Academic year · " + selectedYear.name + ". " : "Select an academic year in Weekly timetable first. "}Configure draft schedules, review their effective-date impact, and publish only after all dependencies are clear.</p></div><button type="button" className="timetable-secondary" onClick={() => setActiveTab("schedule")}>Back to weekly timetable</button></header>
         <div className="timetable-form">
-          <details className="timetable-workspace-card" open><summary><b>Create timetable version</b><span className="timetable-card-toggle" aria-hidden="true"></span></summary><div className="timetable-workspace-card-body">
+          <details className="timetable-workspace-card" open><summary><b>Create timetable version</b><span className="timetable-card-toggle" aria-hidden="true"><ChevronUp className="is-open" size={16}/><ChevronDown className="is-closed" size={16}/></span></summary><div className="timetable-workspace-card-body">
           <form className="timetable-version-create-form" onSubmit={submitVersion} noValidate>
             <div className="timetable-version-form-row">
               <label>Version name *
@@ -1222,22 +1222,23 @@ export function TimetableManagementPage({ permissions }: Props) {
             {configurationLoading ? <p role="status">Loading timing sets and weekday calendar…</p> : <>
               {configurationSaving && <p className="timetable-config-progress" role="status" aria-live="polite">Saving timetable configuration…</p>}
               <details className="timetable-workspace-card" open><summary><b>Weekday calendar</b><span className="timetable-card-toggle" aria-hidden="true"></span></summary><div className="timetable-workspace-card-body">
-              <div className="timetable-version-weekday-list">
-                <b>Weekday calendar</b>
-                {versionWeekdays.map(day => <div key={day.iso_weekday} className="timetable-slot-review-result timetable-version-weekday-row">
-                  <strong>{weekdays[day.iso_weekday - 1]} *</strong>
-                  {day.day_state === "out_of_scope" ? <span>Outside this version's selected weekday scope</span> : <>
-                    <Select required ariaLabel={weekdays[day.iso_weekday - 1] + " state"} value={day.day_state} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"} onChange={value => void changeVersionWeekday(day, value as TimetableVersionWeekday["day_state"], value === "working" ? timingSets[0]?.id : undefined)} options={[
-                      {value:"needs_review",label:"Needs review"},{value:"working",label:"Working day"},{value:"non_working",label:"Non-working day"},
-                    ]}/>
-                    {day.day_state === "working" && <Select required ariaLabel={weekdays[day.iso_weekday - 1] + " timing set"} value={day.timing_set_id ? String(day.timing_set_id) : ""} disabled={configurationSaving || !timingSets.length || versions.find(version => version.id === selectedVersionID)?.status !== "draft"} onChange={value => void changeVersionWeekday(day,"working",Number(value))} options={timingSets.map(set => ({value:String(set.id),label:set.name}))} placeholder="Choose timing set (required)"/>}
-                  </>}
-                </div>)}
+              <div className="timetable-version-weekday-table-wrap">
+                <table className="timetable-version-weekday-table">
+                  <thead><tr><th scope="col">Weekday</th><th scope="col">Day type</th><th scope="col">Timing set</th></tr></thead>
+                  <tbody>{versionWeekdays.map(day => <tr key={day.iso_weekday}>
+                    <th scope="row">{weekdays[day.iso_weekday - 1]}</th>
+                    {day.day_state === "out_of_scope" ? <td colSpan={2}><span className="timetable-version-out-of-scope">Outside this version's selected weekday scope</span></td> : <>
+                      <td><Select required ariaLabel={weekdays[day.iso_weekday - 1] + " state"} value={day.day_state} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"} onChange={value => void changeVersionWeekday(day, value as TimetableVersionWeekday["day_state"], value === "working" ? timingSets[0]?.id : undefined)} options={[
+                        {value:"needs_review",label:"Needs review"},{value:"working",label:"Working day"},{value:"non_working",label:"Non-working day"},
+                      ]}/></td>
+                      <td>{day.day_state === "working" ? <Select required ariaLabel={weekdays[day.iso_weekday - 1] + " timing set"} value={day.timing_set_id ? String(day.timing_set_id) : ""} disabled={configurationSaving || !timingSets.length || versions.find(version => version.id === selectedVersionID)?.status !== "draft"} onChange={value => void changeVersionWeekday(day,"working",Number(value))} options={timingSets.map(set => ({value:String(set.id),label:set.name}))} placeholder="Choose timing set (required)"/> : <span className="timetable-version-out-of-scope">Not required</span>}</td>
+                    </>}
+                  </tr>)}</tbody>
+                </table>
               </div>
               </div></details>
               <details className="timetable-workspace-card" open><summary><b>Timing sets and periods</b><span className="timetable-card-toggle" aria-hidden="true"></span></summary><div className="timetable-workspace-card-body">
-              <form onSubmit={submitTimingSet} className="timetable-form" noValidate>
-                <b>Timing sets</b>
+              <form onSubmit={submitTimingSet} className="timetable-timing-set-create-form" noValidate>
                 <label>New timing-set name *<input id="timetable-new-timing-set-name" value={timingSetName} maxLength={80} onChange={event => setTimingSetName(event.target.value)} placeholder="e.g. Summer timings" required/></label>
                 <label>Display order *<input id="timetable-new-timing-set-order" type="number" min="1" step="1" value={timingSetSortOrder} onChange={event => setTimingSetSortOrder(event.target.value)} required/></label>
                 <button type="submit" className="timetable-primary" disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"}>{configurationSaving ? "Saving…" : "Add timing set"}</button>
@@ -1359,7 +1360,7 @@ export function TimetableManagementPage({ permissions }: Props) {
           <label>Ends *<VersionTimePicker ariaLabel="Ends" value={draft.ends_at} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"} onChange={value => updateVersionPeriodDraft(timingSetID,"ends_at",value)}/></label>
           <label className="timetable-checkbox"><input type="checkbox" checked={draft.is_break} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"} onChange={event => updateVersionPeriodDraft(timingSetID,"is_break",event.target.checked)}/>This is a break period</label>
           {configurationError && <div className="timetable-feedback error" role="alert">{configurationError}</div>}
-          <div className="timetable-form-actions"><button type="button" className="timetable-secondary" onClick={() => setVersionPeriodDialogTimingSetID(null)} disabled={configurationSaving}>Cancel</button><button type="button" className="timetable-primary" onClick={() => void createVersionPeriod(timingSetID)} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"}>{configurationSaving ? "Saving…" : "Add period"}</button></div>
+          <div className="timetable-version-dialog-actions"><button type="button" className="timetable-secondary" onClick={() => setVersionPeriodDialogTimingSetID(null)} disabled={configurationSaving}>Cancel</button><button type="button" className="timetable-primary" onClick={() => void createVersionPeriod(timingSetID)} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"}>{configurationSaving ? "Saving…" : "Add period"}</button></div>
         </div>; })()}
       </Modal>}
       <Modal className="timetable-modal" open={versionEntryDialogOpen} title={editingVersionEntryID ? "Edit timetable allocation" : "Add timetable allocation"} description="Choose a section, active teacher-subject assignment, working weekday and matching teaching period." onClose={() => { if (!configurationSaving) { setVersionEntryDialogOpen(false); setEditingVersionEntryID(null); setConfigurationError(""); } }} closeDisabled={configurationSaving}>
