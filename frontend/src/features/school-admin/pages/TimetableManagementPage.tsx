@@ -1234,7 +1234,7 @@ export function TimetableManagementPage({ permissions }: Props) {
             <div className="timetable-form-actions"><button type="submit" className="timetable-primary" disabled={versionSaving || versionsLoading}>{versionSaving ? "Creating…" : "Create draft version"}</button></div>
           </form>
           <p className="timetable-version-note">After creating a draft, select it below to configure weekdays, timing sets, periods and allocations, then review publication readiness.</p>
-          </Modal>>
+          </Modal>
 
           <details className="timetable-workspace-card" open><summary><b>Existing versions</b><span className="timetable-card-toggle" aria-hidden="true"><ChevronUp className="is-open" size={16}/><ChevronDown className="is-closed" size={16}/></span></summary><div className="timetable-workspace-card-body">
           <section className="timetable-period-impact timetable-version-list">
