@@ -1240,7 +1240,7 @@ export function TimetableManagementPage({ permissions }: Props) {
           <p className="timetable-version-note">After creating a draft, select it below to configure weekdays, timing sets, periods and allocations, then review publication readiness.</p>
           </div></details>
 
-          <details className="timetable-workspace-card" open><summary><b>Existing versions</b><span className="timetable-card-toggle" aria-hidden="true"></span></summary><div className="timetable-workspace-card-body">
+          <details className="timetable-workspace-card" open><summary><b>Existing versions</b><span className="timetable-card-toggle" aria-hidden="true"><ChevronUp className="is-open" size={16}/><ChevronDown className="is-closed" size={16}/></span></summary><div className="timetable-workspace-card-body">
           <section className="timetable-period-impact timetable-version-list">
             <div><b>Available versions</b><strong>{versions.length} {versions.length === 1 ? "version" : "versions"}</strong></div>
             {versionsLoading ? <p role="status">Loading versions…</p>
@@ -1256,7 +1256,7 @@ export function TimetableManagementPage({ permissions }: Props) {
           {selectedVersionID > 0 && <>
             {configurationLoading ? <p role="status">Loading timing sets and weekday calendar…</p> : <>
               {configurationSaving && <p className="timetable-config-progress" role="status" aria-live="polite">Saving timetable configuration…</p>}
-              <details className="timetable-workspace-card" open><summary><b>Weekday calendar</b><span className="timetable-card-toggle" aria-hidden="true"></span></summary><div className="timetable-workspace-card-body">
+              <details className="timetable-workspace-card" open><summary><b>Weekday calendar</b><span className="timetable-card-toggle" aria-hidden="true"><ChevronUp className="is-open" size={16}/><ChevronDown className="is-closed" size={16}/></span></summary><div className="timetable-workspace-card-body">
               <div className="timetable-version-weekday-table-wrap">
                 <table className="timetable-version-weekday-table">
                   <thead><tr><th scope="col">Weekday</th><th scope="col">Day type</th><th scope="col">Timing set</th></tr></thead>
@@ -1272,7 +1272,7 @@ export function TimetableManagementPage({ permissions }: Props) {
                 </table>
               </div>
               </div></details>
-              <details className="timetable-workspace-card" open><summary><b>Timing sets and periods</b><span className="timetable-card-toggle" aria-hidden="true"></span></summary><div className="timetable-workspace-card-body">
+              <details className="timetable-workspace-card" open><summary><b>Timing sets and periods</b><span className="timetable-card-toggle" aria-hidden="true"><ChevronUp className="is-open" size={16}/><ChevronDown className="is-closed" size={16}/></span></summary><div className="timetable-workspace-card-body">
               <form onSubmit={submitTimingSet} className="timetable-timing-set-create-form" noValidate>
                 <label>New timing-set name *<input id="timetable-new-timing-set-name" value={timingSetName} maxLength={80} onChange={event => setTimingSetName(event.target.value)} placeholder="e.g. Summer timings" required/></label>
                 <label>Display order *<input id="timetable-new-timing-set-order" type="number" min="1" step="1" value={timingSetSortOrder} onChange={event => setTimingSetSortOrder(event.target.value)} required/></label>
@@ -1312,7 +1312,7 @@ export function TimetableManagementPage({ permissions }: Props) {
               </form>
               </div></details>
 
-              <details className="timetable-workspace-card" open><summary><b>Timetable allocations</b><span className="timetable-card-toggle" aria-hidden="true"></span></summary><div className="timetable-workspace-card-body">
+              <details className="timetable-workspace-card" open><summary><b>Timetable allocations</b><span className="timetable-card-toggle" aria-hidden="true"><ChevronUp className="is-open" size={16}/><ChevronDown className="is-closed" size={16}/></span></summary><div className="timetable-workspace-card-body">
               <section className="timetable-version-entry-panel" aria-label="Version timetable allocations">
                 <div className="timetable-version-entry-heading"><div><b>Timetable allocations</b><span>{versionEntries.length} entries in this version</span></div><button type="button" className="timetable-secondary" onClick={() => { setEditingVersionEntryID(null); setVersionEntryFieldErrors({}); setVersionEntryDraft(current => ({ ...current, assignment_id: "", period_id: "", room: "" })); setConfigurationError(""); setVersionEntryDialogOpen(true); }} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"}><Plus size={14} aria-hidden="true"/> Add allocation</button></div>
                 {versionEntries.length > 0 ? <ul className="timetable-version-entry-list">{versionEntries.map(entry => <li key={entry.id}>
@@ -1325,7 +1325,7 @@ export function TimetableManagementPage({ permissions }: Props) {
               </section>
               </div></details>
 
-              <details className="timetable-workspace-card"><summary><b>Publication readiness and preview</b><span className="timetable-card-toggle" aria-hidden="true"></span></summary><div className="timetable-workspace-card-body">
+              <details className="timetable-workspace-card"><summary><b>Publication readiness and preview</b><span className="timetable-card-toggle" aria-hidden="true"><ChevronUp className="is-open" size={16}/><ChevronDown className="is-closed" size={16}/></span></summary><div className="timetable-workspace-card-body">
               <section className={"timetable-version-readiness " + (versionReadiness?.is_ready ? "ready" : versionReadiness ? "blocked" : "pending")} aria-live="polite" aria-label="Publication prerequisites">
                 <div><b>Publication prerequisites</b><strong className={versionReadiness?.is_ready ? "ready" : "blocked"}>{versionReadiness?.is_ready ? "Configuration ready" : "Blocked"}</strong></div>
                 {versionReadiness ? <>
