@@ -104,37 +104,7 @@ func (r *AcademicRepository) ScheduleTimetableVersionPublication(
 		return nil, timetableWriteError(err)
 	}
 
-	// Pending jobs in the same immutable resolver chain cannot share an
-	// effective date: the publication ledger requires strictly increasing dates.
-	// The school schedule mutex serializes this check with all schedule creates.
-	var pendingChainDateConflict bool
-	if err := tx.QueryRow(ctx, `
-		SELECT EXISTS (
-			SELECT 1
-			FROM public.timetable_publication_schedules pending
-			JOIN public.timetable_versions pending_version
-			  ON pending_version.id=pending.timetable_version_id
-			 AND pending_version.school_id=pending.school_id
-			 AND pending_version.academic_year_id=pending.academic_year_id
-			JOIN public.timetable_versions candidate
-			  ON candidate.id=$3 AND candidate.school_id=$1
-			 AND candidate.academic_year_id=$4
-			WHERE pending.school_id=$1
-			  AND pending.academic_year_id=$4
-			  AND pending.effective_from=$2::date
-			  AND pending.status IN ('scheduled','processing')
-			  AND pending.timetable_version_id<>$3
-			  AND pending_version.scope_type=candidate.scope_type
-			  AND pending_version.section_id IS NOT DISTINCT FROM candidate.section_id
-			  AND pending_version.day_scope_type=candidate.day_scope_type
-			  AND pending_version.weekday_mask=candidate.weekday_mask
-		)
-	`, schoolID, effectiveFrom, versionID, yearID).Scan(&pendingChainDateConflict); err != nil {
-		return nil, fmt.Errorf("check pending timetable publication chain: %w", err)
-	}
-	if pendingChainDateConflict {
-		return nil, ErrTimetablePublicationScheduleConflict
-	}
+
 	txRepo := NewAcademicRepository(tx)
 	impact, err := txRepo.LoadTimetablePublicationImpact(
 		ctx, actorID, schoolID, yearID, versionID,
@@ -151,6 +121,11 @@ func (r *AcademicRepository) ScheduleTimetableVersionPublication(
 		FROM public.schedule_timetable_version_publication($1,$2,$3,$4,$5::date,$6)
 	`, actorID, schoolID, yearID, versionID, effectiveFrom, reason))
 	if err != nil {
+		// V143's owner-controlled SECURITY DEFINER trigger performs the
+		// authoritative conflict check without granting runtime table SELECT.
+		if strings.Contains(strings.ToLower(err.Error()), "already scheduled for this publication scope and effective date") {
+			return nil, ErrTimetablePublicationScheduleConflict
+		}
 		return nil, fmt.Errorf("persist timetable publication schedule: %w", err)
 	}
 	if err := tx.Commit(ctx); err != nil {
