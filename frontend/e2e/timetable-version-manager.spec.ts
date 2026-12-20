@@ -194,6 +194,11 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await expect(timingSetList).toBeVisible();
   await expect(timingSetList.locator("xpath=..")).toHaveClass(/timetable-workspace-card-body/);
   await expect(timingSetList.locator("xpath=..").locator("form.timetable-timing-set-create-form")).toHaveCount(0);
+  await expect(workspace.locator(".timetable-timing-set-create-form")).toHaveCount(0);
+  await expect(workspace.getByText("Save timing set", { exact: true })).toHaveCount(0);
+  await expect(workspace.getByLabel("Timing set 801 name")).toHaveCount(0);
+  await expect(workspace.getByLabel("Timing set 801 order")).toHaveCount(0);
+  await expect(workspace.locator(".timetable-version-periods-heading")).toContainText("Regular timings");
 
   const periodTableWrap = workspace.locator(".timetable-version-period-table-wrap").first();
   const periodTable = periodTableWrap.locator(".timetable-version-period-table");
