@@ -170,8 +170,8 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await expect(weekdayFieldset).toHaveAttribute("aria-invalid", "true");
   await expect(workspace.locator("#timetable-version-weekdays-error")).toHaveText("Choose at least one, but not all seven, weekdays for a selected-weekday version.");
   const sundayCheckbox = weekdayFieldset.getByLabel("Sunday");
-  await expect(sundayCheckbox).toHaveCSS("width", "16px");
-  await expect(sundayCheckbox).toHaveCSS("height", "16px");
+  await expect(sundayCheckbox).toHaveCSS("width", "18px");
+  await expect(sundayCheckbox).toHaveCSS("height", "18px");
   await sundayCheckbox.uncheck();
   await expect(weekdayFieldset).not.toHaveAttribute("aria-invalid", "true");
   await workspace.getByRole("button", { name: "Version weekday scope" }).click();
