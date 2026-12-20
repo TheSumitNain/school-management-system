@@ -447,6 +447,8 @@ func setupRouterWithHandlers(
 		router.POST("/school/timetable/versions", timetableAuth, middleware.RequirePermission("timetable.manage"), timetableHandler.CreateVersion)
 		router.POST("/school/timetable/versions/:versionID/publication-preview", timetableAuth, middleware.RequirePermission("timetable.manage"), timetableHandler.PublicationImpact)
 		router.POST("/school/timetable/versions/:versionID/publish", timetableAuth, middleware.RequirePermission("timetable.manage"), timetableHandler.PublishVersion)
+		router.POST("/school/timetable/versions/:versionID/publication-schedules", timetableAuth, middleware.RequirePermission("timetable.manage"), timetableHandler.ScheduleVersionPublication)
+		router.GET("/school/timetable/versions/:versionID/publication-schedules", timetableAuth, middleware.RequirePermission("timetable.read"), timetableHandler.ListVersionPublicationSchedules)
 		router.GET("/school/timetable/timing-sets", timetableAuth, middleware.RequirePermission("timetable.read"), timetableHandler.ListTimingSets)
 		router.POST("/school/timetable/versions/:versionID/timing-sets", timetableAuth, middleware.RequirePermission("timetable.manage"), timetableHandler.CreateTimingSet)
 		router.PATCH("/school/timetable/versions/:versionID/timing-sets/:timingSetID", timetableAuth, middleware.RequirePermission("timetable.manage"), timetableHandler.UpdateTimingSet)
