@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { notifyToast } from "../../../shared/notifications";
-import { ArrowDown, ArrowUp, CalendarClock, Layers3, Pencil, Plus, RefreshCw, SlidersHorizontal, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, CalendarClock, Pencil, Plus, RefreshCw, SlidersHorizontal, Trash2 } from "lucide-react";
 import { Modal } from "../../../shared/components/Modal";
 import { Select } from "../../../shared/components/Select";
 import { DatePicker } from "../../../shared/components/DatePicker";
@@ -127,7 +127,7 @@ export function TimetableManagementPage({ permissions }: Props) {
   const [operationalWeekOf, setOperationalWeekOf] = useState("");
   const [assignments, setAssignments] = useState<TeacherSubjectAssignment[]>([]);
   const [mySubstitutionCovers, setMySubstitutionCovers] = useState<StaffSubstitution[]>([]);
-  const [versionDialogOpen, setVersionDialogOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState<"schedule" | "versions">("schedule");
   const [versions, setVersions] = useState<TimetableVersion[]>([]);
   const [versionsLoading, setVersionsLoading] = useState(false);
   const [versionSaving, setVersionSaving] = useState(false);
@@ -464,7 +464,7 @@ export function TimetableManagementPage({ permissions }: Props) {
 
   async function openVersionManager() {
     if (!yearID) return;
-    setVersionDialogOpen(true);
+    setActiveTab("versions");
     setVersionsLoading(true);
     setVersionError("");
     setVersionNameError("");
@@ -1005,9 +1005,11 @@ export function TimetableManagementPage({ permissions }: Props) {
     <section className="content timetable-page">
       <div className="heading">
         <div><span className="eyebrow">SCHOOL OPERATIONS</span><h1>Timetable</h1><p>Plan the weekly teaching schedule and keep class and teacher periods conflict-free.</p></div>
-        {canManage && <div className="timetable-actions"><button type="button" className="timetable-secondary" onClick={() => void openVersionManager()} disabled={!yearID}><Layers3 size={16} aria-hidden="true"/> Versions</button>{!publishedOperationalView && <><button type="button" className="timetable-secondary" onClick={() => openPeriodDialog()} disabled={!yearID}><CalendarClock size={16} aria-hidden="true"/> Add Period</button><button type="button" className="timetable-secondary" onClick={() => openEntryDialog()} disabled={!yearID || !periods.some(period => !period.is_break) || !sections.length || !assignments.length} title={!periods.some(period => !period.is_break) || !sections.length || !assignments.length ? "Add teaching periods, sections and active teacher-subject assignments before adding a class." : undefined}><Plus size={16} aria-hidden="true"/> Add Class</button></>}</div>}
+        {canManage && activeTab === "schedule" && <div className="timetable-actions">{!publishedOperationalView && <><button type="button" className="timetable-secondary" onClick={() => openPeriodDialog()} disabled={!yearID}><CalendarClock size={16} aria-hidden="true"/> Add Period</button><button type="button" className="timetable-secondary" onClick={() => openEntryDialog()} disabled={!yearID || !periods.some(period => !period.is_break) || !sections.length || !assignments.length} title={!periods.some(period => !period.is_break) || !sections.length || !assignments.length ? "Add teaching periods, sections and active teacher-subject assignments before adding a class." : undefined}><Plus size={16} aria-hidden="true"/> Add Class</button></>}</div>}
       </div>
 
+      <nav className="timetable-workspace-tabs" aria-label="Timetable workspace"><button type="button" className={activeTab === "schedule" ? "active" : ""} aria-pressed={activeTab === "schedule"} onClick={() => setActiveTab("schedule")}>Weekly timetable</button>{canManage && <button type="button" className={activeTab === "versions" ? "active" : ""} aria-pressed={activeTab === "versions"} onClick={() => void openVersionManager()}>Versions</button>}</nav>
+      {activeTab === "schedule" && <>
       {!canManage && <div className="timetable-note" role="status">Read-only view: you can review the timetable, but you do not have permission to change periods or class assignments.</div>}
 
       <div className="timetable-filters">
@@ -1139,6 +1141,8 @@ export function TimetableManagementPage({ permissions }: Props) {
         </div>
       </Modal>
 
+            </>}
+      {activeTab === "versions" && <>
       <Modal
         className="timetable-modal"
         open={Boolean(versionEntryToRemove)}
@@ -1157,8 +1161,9 @@ export function TimetableManagementPage({ permissions }: Props) {
         </div>
       </Modal>
 
-      <Modal className="timetable-modal" open={versionDialogOpen} title="Timetable versions" description="Configure draft schedules, review their effective-date impact, and publish only after all dependencies are clear." onClose={() => { if (!versionSaving && !publicationSaving) setVersionDialogOpen(false); }} closeDisabled={versionSaving || publicationSaving}>
+      <section className="app-modal timetable-modal timetable-version-workspace"><header className="timetable-version-workspace-heading"><div><h2>Timetable versions</h2><p>Configure draft schedules, review their effective-date impact, and publish only after all dependencies are clear.</p></div><button type="button" className="timetable-secondary" onClick={() => setActiveTab("schedule")}>Back to weekly timetable</button></header>
         <div className="timetable-form">
+          <details className="timetable-workspace-card" open><summary><b>Existing versions</b><span>Minimize / Maximize</span></summary><div className="timetable-workspace-card-body">
           <section className="timetable-period-impact timetable-version-list">
             <div><b>Existing versions</b><strong>{versions.length} {versions.length === 1 ? "version" : "versions"}</strong></div>
             {versionsLoading ? <p role="status">Loading versions…</p>
@@ -1169,7 +1174,9 @@ export function TimetableManagementPage({ permissions }: Props) {
               </li>)}</ul>
               : <p className="timetable-config-empty" role="status">No timetable versions have been created for this academic year.</p>}
           </section>
-          {selectedVersionID > 0 && <section className="timetable-period-impact timetable-version-configuration" aria-label="Timing set and weekday configuration">
+          </div></details>
+
+          {selectedVersionID > 0 && <details className="timetable-workspace-card" open><summary><b>Version setup · {versions.find(version => version.id === selectedVersionID)?.name ?? "Selected version"}</b><span>Minimize / Maximize</span></summary><div className="timetable-workspace-card-body"><section className="timetable-period-impact timetable-version-configuration" aria-label="Timing set and weekday configuration">
             <div><b>Version configuration</b><strong>{versions.find(version => version.id === selectedVersionID)?.name ?? "Selected version"}</strong></div>
             {configurationLoading ? <p role="status">Loading timing sets and weekday calendar…</p> : <>
               {configurationSaving && <p className="timetable-config-progress" role="status" aria-live="polite">Saving timetable configuration…</p>}
@@ -1212,6 +1219,18 @@ export function TimetableManagementPage({ permissions }: Props) {
                 {publicationError && <p className="timetable-modal-error" role="alert">{publicationError}</p>}
                 {publicationSuccess && <p className="timetable-modal-success" role="status">{publicationSuccess}</p>}
               </section>}
+              <div className="timetable-period-impact">
+                <b>Weekday calendar</b>
+                {versionWeekdays.map(day => <div key={day.iso_weekday} className="timetable-slot-review-result timetable-version-weekday-row">
+                  <strong>{weekdays[day.iso_weekday - 1]} *</strong>
+                  {day.day_state === "out_of_scope" ? <span>Outside this version's selected weekday scope</span> : <>
+                    <Select required ariaLabel={weekdays[day.iso_weekday - 1] + " state"} value={day.day_state} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"} onChange={value => void changeVersionWeekday(day, value as TimetableVersionWeekday["day_state"], value === "working" ? timingSets[0]?.id : undefined)} options={[
+                      {value:"needs_review",label:"Needs review"},{value:"working",label:"Working day"},{value:"non_working",label:"Non-working day"},
+                    ]}/>
+                    {day.day_state === "working" && <Select required ariaLabel={weekdays[day.iso_weekday - 1] + " timing set"} value={day.timing_set_id ? String(day.timing_set_id) : ""} disabled={configurationSaving || !timingSets.length || versions.find(version => version.id === selectedVersionID)?.status !== "draft"} onChange={value => void changeVersionWeekday(day,"working",Number(value))} options={timingSets.map(set => ({value:String(set.id),label:set.name}))} placeholder="Choose timing set (required)"/>}
+                  </>}
+                </div>)}
+              </div>
               <form onSubmit={submitTimingSet} className="timetable-form" noValidate>
                 <b>Timing sets</b>
                 {timingSets.length ? <ul className="timetable-timing-set-list">{timingSets.map(set => <li className="timetable-timing-set-card" key={set.id}>
@@ -1301,57 +1320,15 @@ export function TimetableManagementPage({ permissions }: Props) {
                   </div>
                 </li>)}</ul> : <p className="timetable-config-empty" role="status">No timetable allocations have been added to this version.</p>}
               </section>
-              <div className="timetable-period-impact">
-                <b>Weekday calendar</b>
-                {versionWeekdays.map(day => <div key={day.iso_weekday} className="timetable-slot-review-result timetable-version-weekday-row">
-                  <strong>{weekdays[day.iso_weekday - 1]} *</strong>
-                  {day.day_state === "out_of_scope" ? <span>Outside this version's selected weekday scope</span> : <>
-                    <Select required ariaLabel={weekdays[day.iso_weekday - 1] + " state"} value={day.day_state} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"} onChange={value => void changeVersionWeekday(day, value as TimetableVersionWeekday["day_state"], value === "working" ? timingSets[0]?.id : undefined)} options={[
-                      {value:"needs_review",label:"Needs review"},{value:"working",label:"Working day"},{value:"non_working",label:"Non-working day"},
-                    ]}/>
-                    {day.day_state === "working" && <Select required ariaLabel={weekdays[day.iso_weekday - 1] + " timing set"} value={day.timing_set_id ? String(day.timing_set_id) : ""} disabled={configurationSaving || !timingSets.length || versions.find(version => version.id === selectedVersionID)?.status !== "draft"} onChange={value => void changeVersionWeekday(day,"working",Number(value))} options={timingSets.map(set => ({value:String(set.id),label:set.name}))} placeholder="Choose timing set (required)"/>}
-                  </>}
-                </div>)}
-              </div>
+
             </>}
             {configurationError && <div className="timetable-feedback error" role="alert">{configurationError}</div>}
-          </section>}
-          <form className="timetable-version-create-form" onSubmit={submitVersion} noValidate>
-            <div className="timetable-version-form-row">
-              <label>Version name *
-                <input id="timetable-version-name" value={versionDraft.name} maxLength={120} placeholder="e.g. Regular, Summer, Winter" onChange={event => { setVersionDraft(current => ({ ...current, name: event.target.value })); if (event.target.value.trim()) setVersionNameError(""); }} aria-invalid={Boolean(versionNameError)} aria-describedby={versionNameError ? "timetable-version-name-error" : undefined} required/>
-                {versionNameError && <small className="app-field-error" id="timetable-version-name-error" role="alert">{versionNameError}</small>}
-              </label>
-              <label>Version scope *
-                <Select required ariaLabel="Version scope" value={versionDraft.scope_type} onChange={value => { setVersionDraft(current => ({ ...current, scope_type: value as "school_default" | "section_override", section_id: value === "school_default" ? "" : current.section_id })); setVersionFieldErrors(current => ({ ...current, section_id: "" })); }} options={[{value:"school_default",label:"School-wide default"},{value:"section_override",label:"Complete section override"}]}/>
-              </label>
-              {versionDraft.scope_type === "section_override" && <label>Section *
-                <Select required ariaLabel="Version section" value={versionDraft.section_id} onChange={value => { setVersionDraft(current => ({ ...current, section_id: value })); setVersionFieldErrors(current => ({ ...current, section_id: "" })); }} options={sections.map(section => ({value:String(section.id),label:section.class_name + " · Section " + section.name}))} placeholder="Choose section" disabled={!sections.length} invalid={Boolean(versionFieldErrors.section_id)} describedBy={versionFieldErrors.section_id ? "timetable-version-section-error" : undefined}/>
-                {versionFieldErrors.section_id && <small className="app-field-error" id="timetable-version-section-error" role="alert">{versionFieldErrors.section_id}</small>}
-              </label>}
-            </div>
-            <div className="timetable-version-form-row">
-              <label>Weekly scope *
-                <Select required ariaLabel="Version weekday scope" value={versionDraft.day_scope_type} onChange={value => { setVersionDraft(current => ({ ...current, day_scope_type: value as "all_week" | "selected_weekdays" })); setVersionFieldErrors(current => ({ ...current, weekdays: "" })); }} options={[{value:"all_week",label:"All seven days"},{value:"selected_weekdays",label:"Selected weekdays only"}]}/>
-              </label>
-              <label>Priority
-                <input id="timetable-version-priority" type="number" step="1" min="-1000" max="1000" value={versionDraft.priority} onChange={event => { setVersionDraft(current => ({ ...current, priority: event.target.value })); setVersionFieldErrors(current => ({ ...current, priority: "" })); }} aria-invalid={Boolean(versionFieldErrors.priority)} aria-describedby={versionFieldErrors.priority ? "timetable-version-priority-error timetable-version-priority-help" : "timetable-version-priority-help"}/>
-                {versionFieldErrors.priority && <small className="app-field-error" id="timetable-version-priority-error" role="alert">{versionFieldErrors.priority}</small>}
-                <small id="timetable-version-priority-help">Higher priority wins when published weekday scopes overlap.</small>
-              </label>
-            </div>
-            {versionDraft.day_scope_type === "selected_weekdays" && <fieldset id="timetable-version-weekdays" className="timetable-version-weekdays" tabIndex={-1} aria-invalid={Boolean(versionFieldErrors.weekdays)} aria-describedby={versionFieldErrors.weekdays ? "timetable-version-weekdays-error" : undefined}>
-              <legend>Included weekdays *</legend>
-              {weekdays.map((day,index) => <label key={day} className="timetable-checkbox"><input type="checkbox" checked={versionDraft.weekdays.includes(index + 1)} onChange={event => { setVersionDraft(current => ({ ...current, weekdays: event.target.checked ? [...current.weekdays, index + 1].sort((a,b) => a-b) : current.weekdays.filter(value => value !== index + 1) })); setVersionFieldErrors(current => ({ ...current, weekdays: "" })); }}/>{day}</label>)}
-              {versionFieldErrors.weekdays && <small className="app-field-error" id="timetable-version-weekdays-error" role="alert">{versionFieldErrors.weekdays}</small>}
-            </fieldset>}
-            {versionError && <div className="timetable-feedback error" role="alert">{versionError}</div>}
-            <div className="timetable-form-actions"><button type="button" className="timetable-secondary" onClick={() => setVersionDialogOpen(false)} disabled={versionSaving}>Close</button><button type="submit" className="timetable-primary" disabled={versionSaving || versionsLoading}>{versionSaving ? "Creating…" : "Create draft version"}</button></div>
-          </form>
-          <p className="timetable-version-note">Draft timing sets and the seven-day working calendar can now be configured here. Period allocation and publication remain separate later steps.</p>
-        </div>
-      </Modal>
+          </section></div></details>}
 
+        </div>
+      </section>
+
+      </>}
       <Modal className="timetable-modal" open={dialog === "period"} title={editingPeriod ? "Edit timetable period" : "Add timetable period"} description={editingPeriod ? "Review every class using this period before changing its shared timing." : "Define a school-wide teaching period or break for this academic year."} onClose={closeDialog} closeDisabled={saving}>
         <form ref={formRef} className="timetable-form" onSubmit={submitPeriod} noValidate>
           <label>Period number *<input id="timetable-period-number" type="number" min="1" step="1" value={periodDraft.period_number} placeholder="e.g. 1" onChange={event => { setPeriodDraft(current => ({ ...current, period_number: event.target.value })); setFieldErrors(current => ({ ...current, period_number: "" })); }} aria-invalid={Boolean(fieldErrors.period_number)} aria-describedby={fieldErrors.period_number ? "timetable-period-number-error" : "timetable-period-number-help"} required/><small id="timetable-period-number-help">Enter 1 for the first period, 2 for the second, and so on.</small>{fieldErrors.period_number && <small className="app-field-error" id="timetable-period-number-error" role="alert">{fieldErrors.period_number}</small>}</label>
