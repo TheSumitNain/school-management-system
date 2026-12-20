@@ -59,6 +59,18 @@ func (s *timetableListEntriesTestService) PublishVersion(_ context.Context, acto
 	return &repository.TimetablePublication{ID: 77, SchoolID: school, AcademicYearID: 12, TimetableVersionID: version, EffectiveFrom: input.EffectiveFrom}, nil
 }
 
+func (s *timetableListEntriesTestService) ScheduleVersionPublication(_ context.Context, actor, school, version int64, effectiveFrom, reason string) (*repository.TimetablePublicationScheduleResult, error) {
+	s.gotActor, s.gotSchool, s.gotPublicationVersionID = actor, school, version
+	return &repository.TimetablePublicationScheduleResult{
+		Schedule: &repository.TimetablePublicationSchedule{ID: 91, SchoolID: school, TimetableVersionID: version, EffectiveFrom: effectiveFrom, Status: "scheduled", Reason: reason},
+		Impact: &repository.TimetablePublicationImpactSnapshot{EffectiveFrom: effectiveFrom, CanPublish: true},
+	}, nil
+}
+func (s *timetableListEntriesTestService) ListVersionPublicationSchedules(_ context.Context, actor, school, version int64) ([]repository.TimetablePublicationSchedule, error) {
+	s.gotActor, s.gotSchool, s.gotPublicationVersionID = actor, school, version
+	return []repository.TimetablePublicationSchedule{{ID: 91, SchoolID: school, TimetableVersionID: version, EffectiveFrom: "2026-12-21", Status: "scheduled"}}, nil
+}
+
 func (s *timetableListEntriesTestService) CurrentYear(context.Context, int64, int64) (*repository.AcademicYear, error) {
 	return nil, nil
 }
@@ -707,5 +719,51 @@ func TestTimetableOperationalWorkloadReportRequiresAcademicYear(t *testing.T) {
 	}
 	if service.gotOperationalWorkloadYearID != 0 {
 		t.Fatal("operational workload service must not run without an academic year")
+	}
+}
+
+
+func TestTimetableScheduleVersionPublicationValidatesPayloadAndReturnsSchedule(t *testing.T) {
+	service := &timetableListEntriesTestService{}
+	handler := NewTimetableHandler(service)
+	ctx, recorder := newTimetableListEntriesTestContext("")
+	ctx.Request.Method = http.MethodPost
+	ctx.Request = httptest.NewRequest(http.MethodPost, "/school/timetable/versions/502/publication-schedules", strings.NewReader(`{"effective_from":"2026-12-21","reason":"Start new timetable"}`))
+	ctx.Request.Header.Set("Content-Type", "application/json")
+	ctx.Params = gin.Params{{Key:"versionID",Value:"502"}}
+	handler.ScheduleVersionPublication(ctx)
+	if recorder.Code != http.StatusCreated || !strings.Contains(recorder.Body.String(), `"status":"scheduled"`) {
+		t.Fatalf("unexpected schedule response (%d): %s", recorder.Code, recorder.Body.String())
+	}
+	if service.gotActor != 41 || service.gotSchool != 7 || service.gotPublicationVersionID != 502 {
+		t.Fatalf("unexpected authenticated schedule scope: %+v", service)
+	}
+}
+
+func TestTimetableScheduleVersionPublicationRejectsMissingReason(t *testing.T) {
+	service := &timetableListEntriesTestService{}
+	handler := NewTimetableHandler(service)
+	ctx, recorder := newTimetableListEntriesTestContext("")
+	ctx.Request = httptest.NewRequest(http.MethodPost, "/school/timetable/versions/502/publication-schedules", strings.NewReader(`{"effective_from":"2026-12-21"}`))
+	ctx.Request.Header.Set("Content-Type", "application/json")
+	ctx.Params = gin.Params{{Key:"versionID",Value:"502"}}
+	handler.ScheduleVersionPublication(ctx)
+	if recorder.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want %d: %s", recorder.Code, http.StatusBadRequest, recorder.Body.String())
+	}
+}
+
+func TestTimetableListVersionPublicationSchedulesUsesAuthenticatedVersion(t *testing.T) {
+	service := &timetableListEntriesTestService{}
+	handler := NewTimetableHandler(service)
+	ctx, recorder := newTimetableListEntriesTestContext("")
+	ctx.Request = httptest.NewRequest(http.MethodGet, "/school/timetable/versions/502/publication-schedules", nil)
+	ctx.Params = gin.Params{{Key:"versionID",Value:"502"}}
+	handler.ListVersionPublicationSchedules(ctx)
+	if recorder.Code != http.StatusOK || !strings.Contains(recorder.Body.String(), `"status":"scheduled"`) {
+		t.Fatalf("unexpected schedule list response (%d): %s", recorder.Code, recorder.Body.String())
+	}
+	if service.gotActor != 41 || service.gotSchool != 7 || service.gotPublicationVersionID != 502 {
+		t.Fatalf("unexpected authenticated schedule-list scope: %+v", service)
 	}
 }
