@@ -1332,7 +1332,7 @@ export function TimetableManagementPage({ permissions }: Props) {
                               <button type="button" className="timetable-version-grid-add" onClick={() => {
                                 setEditingVersionEntryID(null);
                                 setVersionEntryFieldErrors({});
-                                setVersionEntryDraft(current => ({...current, section_id: String(versionSectionFilterID || current.section_id || sections[0]?.id || ""), assignment_id: "", period_id: String(period.id), day_of_week: String(day.iso_weekday), room: ""}));
+                                setVersionEntryDraft(current => ({...current, section_id: String(versionSectionFilterID || sections[0]?.id || current.section_id || ""), assignment_id: "", period_id: String(period.id), day_of_week: String(day.iso_weekday), room: ""}));
                                 setConfigurationError("");
                                 setVersionEntryDialogOpen(true);
                               }} disabled={configurationSaving || draftStatus !== "draft"}><Plus size={13}/> Add class</button>
