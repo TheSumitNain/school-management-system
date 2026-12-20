@@ -10899,3 +10899,12 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **TEST COVERAGE:** Updated frontend/e2e/timetable-version-manager.spec.ts for the weekday table, period add/edit validation, modal-based period editing, allocation field errors, and unchanged-allocation save guard.
 - **VALIDATION:** Exact-head Frontend CI on a978b29b3f7c7e56b5f70522ef4d140785a737eb: TypeScript/Vite production build passed; four Playwright browser-acceptance shards are still running in Frontend CI run [50579133655](https://github.com/TheSumitNain/school-management-system/actions/runs/50579133655). Browser visual confirmation in the local app remains pending; do not mark manual UI acceptance PASS until observed.
 - **SCOPE:** Frontend timetable-version page, scoped CSS, E2E coverage and this status note only. No backend, API, SQL, migration, role/ACL, database, staff-substitution or publication-state changes.
+
+## CURRENT STATUS — Timetable Versions page visual follow-up (2026-12-20)
+
+- **DONE (source):** Removed the redundant “Back to weekly timetable” action from the Versions page header; the top-level tab remains the navigation control.
+- **DONE (source):** Removed the weekday-name body-cell background, made each timing-set period list/table use the available full width, and normalized the period Edit icon control to the same compact square treatment as the reorder controls.
+- **DONE (source):** Normalized allocation Edit/Remove icon buttons to compact square controls with the shared small radius and consistent border/background treatment.
+- **TEST COVERAGE:** Added an E2E assertion that the redundant Back button is absent from the Versions page.
+- **VALIDATION:** Frontend CI for the latest branch commit is pending; local visual acceptance remains pending.
+- **SCOPE:** Frontend timetable-version page, scoped CSS, E2E assertion and this status note only. No database, migration, backend or publication changes.
