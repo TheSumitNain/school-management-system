@@ -248,3 +248,83 @@ func TestV140ScheduledPublicationWorkerRecoversCommittedPublicationPostgresInteg
 		t.Fatalf("recovery created duplicate publication rows: got %d, want 1", publicationCount)
 	}
 }
+
+
+func TestV142ScheduledPublicationCancellationPostgresIntegration(t *testing.T) {
+	fixture := newStaffLeaveIntegrationFixture(t)
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(fixture.ctx), 30*time.Second)
+	defer cancel()
+
+	repo := NewAcademicRepository(fixture.pool)
+	version, err := repo.CreateTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
+		AcademicYearID: fixture.academicYearID,
+		ScopeType: "school_default",
+		DayScopeType: "all_week",
+		WeekdayMask: 127,
+		Priority: 0,
+		Name: fmt.Sprintf("V142 cancellation %d", time.Now().UnixNano()),
+	})
+	if err != nil {
+		t.Fatalf("create disposable timetable version: %v", err)
+	}
+
+	var timezone, today string
+	if err := fixture.pool.QueryRow(ctx, `
+		SELECT timezone,(statement_timestamp() AT TIME ZONE timezone)::date::text
+		FROM public.schools WHERE id=$1
+	`, fixture.schoolID).Scan(&timezone, &today); err != nil {
+		t.Fatalf("load school timezone and local date: %v", err)
+	}
+
+	var scheduledID int64
+	if err := fixture.pool.QueryRow(ctx, `
+		INSERT INTO public.timetable_publication_schedules
+			(school_id,academic_year_id,timetable_version_id,actor_principal_id,
+			 effective_from,school_timezone,reason,status)
+		VALUES($1,$2,$3,$4,$5::date,$6,'V142 cancellable schedule','scheduled')
+		RETURNING id
+	`, fixture.schoolID, fixture.academicYearID, version.ID, fixture.adminPrincipalID, today, timezone).Scan(&scheduledID); err != nil {
+		t.Fatalf("create scheduled cancellation fixture: %v", err)
+	}
+
+	if err := repo.CancelTimetableVersionPublicationSchedule(ctx, fixture.adminPrincipalID, fixture.schoolID, scheduledID); err != nil {
+		t.Fatalf("cancel scheduled publication: %v", err)
+	}
+	var status string
+	if err := fixture.pool.QueryRow(ctx, `
+		SELECT status FROM public.timetable_publication_schedules WHERE id=$1
+	`, scheduledID).Scan(&status); err != nil {
+		t.Fatalf("read cancelled schedule status: %v", err)
+	}
+	if status != "cancelled" {
+		t.Fatalf("schedule status=%q, want cancelled", status)
+	}
+	var auditCount int
+	if err := fixture.pool.QueryRow(ctx, `
+		SELECT count(*)::integer FROM public.audit_events
+		WHERE actor_principal_id=$1 AND school_id=$2
+		  AND action='school.timetable.publication.schedule_cancelled'
+		  AND resource_type='timetable_publication_schedule' AND resource_id=$3
+		  AND outcome='success'
+	`, fixture.adminPrincipalID, fixture.schoolID, fmt.Sprint(scheduledID)).Scan(&auditCount); err != nil {
+		t.Fatalf("verify cancellation audit event: %v", err)
+	}
+	if auditCount != 1 {
+		t.Fatalf("cancellation audit event count=%d, want 1", auditCount)
+	}
+
+	var processingID int64
+	if err := fixture.pool.QueryRow(ctx, `
+		INSERT INTO public.timetable_publication_schedules
+			(school_id,academic_year_id,timetable_version_id,actor_principal_id,
+			 effective_from,school_timezone,reason,status,lease_token,lease_expires_at)
+		VALUES($1,$2,$3,$4,$5::date,$6,'V142 processing schedule','processing',
+		       gen_random_uuid(),statement_timestamp()+INTERVAL '2 minutes')
+		RETURNING id
+	`, fixture.schoolID, fixture.academicYearID, version.ID, fixture.adminPrincipalID, today, timezone).Scan(&processingID); err != nil {
+		t.Fatalf("create processing cancellation fixture: %v", err)
+	}
+	if err := repo.CancelTimetableVersionPublicationSchedule(ctx, fixture.adminPrincipalID, fixture.schoolID, processingID); err != ErrTimetablePublicationScheduleNotCancellable {
+		t.Fatalf("processing schedule cancellation error=%v, want ErrTimetablePublicationScheduleNotCancellable", err)
+	}
+}
