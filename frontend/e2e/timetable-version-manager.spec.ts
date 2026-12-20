@@ -135,6 +135,7 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await page.getByRole("button", { name: "Versions", exact: true }).click();
   const workspace = page.locator(".timetable-version-page");
   await expect(workspace).toBeVisible();
+  await expect(page.getByRole("button", { name: "Back to weekly timetable" })).toHaveCount(0);
   await expect(workspace).toContainText("No timetable versions have been created");
   await expect(workspace.locator(".timetable-form > .timetable-workspace-card")).toHaveCount(2);
   const versionName = workspace.getByLabel("Version name *");
