@@ -790,9 +790,13 @@ func run() error {
 		var workerFunctionsReady bool
 		workerCheckErr := db.QueryRow(workerCheckCtx, `
 			SELECT
-				pg_catalog.to_regprocedure('public.claim_due_timetable_publication_schedules(integer)') IS NOT NULL
+				pg_catalog.to_regclass('public.timetable_publication_schedules') IS NOT NULL
+				AND pg_catalog.to_regclass('public.timetable_publications') IS NOT NULL
+				AND pg_catalog.to_regprocedure('public.claim_due_timetable_publication_schedules(integer)') IS NOT NULL
 				AND pg_catalog.to_regprocedure('public.renew_timetable_publication_schedule_lease(bigint,uuid)') IS NOT NULL
 				AND pg_catalog.to_regprocedure('public.retry_timetable_publication_schedule(bigint,uuid,text)') IS NOT NULL
+				AND pg_catalog.to_regprocedure('public.complete_timetable_publication_schedule(bigint,uuid,bigint)') IS NOT NULL
+				AND pg_catalog.to_regprocedure('public.fail_timetable_publication_schedule(bigint,uuid,text)') IS NOT NULL
 		`).Scan(&workerFunctionsReady)
 		workerCheckCancel()
 		if workerCheckErr != nil {
