@@ -11015,3 +11015,12 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **TEST COVERAGE:** Extended the timetable-version manager E2E to assert compact No./Period columns and that the Actions column absorbs the remaining width; existing assertions continue to verify time-range display and action order.
 - **VALIDATION:** Source and E2E assertions committed; CI/browser visual confirmation pending.
 - **SCOPE / SAFETY:** Frontend table layout, E2E and this status note only. No API/backend/DB/migration/role/ACL/publication changes. PR #8 remains Draft; timetable remains unpublished.
+
+
+## CURRENT STATUS — Timetable Versions period table width correction (2026-12-20)
+
+- **ROOT CAUSE:** The prior column widths were overridden by a later dedicated-page CSS block that kept a 560px minimum table width and assigned fixed widths to No., Time and Actions, leaving Period to absorb excess width. The attempted 680px rule was scoped to the removed modal shell and did not apply to the dedicated page.
+- **FIX:** Dedicated-page table now has no forced minimum width; No. is 56px, Period is 170px, Time is 190px, and Actions receives all remaining width. The action group remains left-aligned inside that final column, so unused width stays after the icons. Horizontal scrolling remains available only when the viewport genuinely cannot fit the table content.
+- **TEST COVERAGE:** E2E now checks that the table fits its wrapper at the desktop test viewport in addition to verifying compact No./Period columns and the Actions column receiving the remaining width.
+- **VALIDATION:** Source and E2E assertions committed; local browser visual confirmation pending.
+- **SCOPE / SAFETY:** Frontend CSS, E2E and this status note only. No API/backend/DB/migration/role/ACL/publication changes. PR #8 remains Draft; timetable remains unpublished.
