@@ -1,3 +1,10 @@
+## CURRENT STATUS — Timetable Versions period list layout follow-up (2026-12-20)
+
+- **MANUAL PASS — period removal persistence:** User refreshed after removing the unused `faltu` period and confirmed it did not reappear.
+- **UI CHANGE REQUEST:** Compact the period number column; combine start/end into one Time column using a readable range (for example, `10:00 AM – 10:40 AM`); order actions Up, Down, Edit, Delete; make Delete match the other compact outlined action icons.
+- **IMPLEMENTATION:** Updated the dedicated Versions page period table, compact column sizing, consistent Delete icon styling, and focused Playwright assertions for headers, time formatting and action order. No period data, APIs, backend, or database behavior changed.
+- **NEXT:** Run the focused timetable-version E2E after this UI/test change, then continue the pending manual Add-period refresh-persistence and dependency-protection acceptance. Keep PR #8 Draft and the timetable unpublished.
+
 ## CURRENT STATUS — Draft timetable period removal with dependency protection (2026-12-20)
 
 - **DONE (backend source):** Added a dedicated DELETE endpoint for a period owned by a selected version timing set. The repository locks the school schedule, period set, draft version, timing set and target period; it rejects non-draft/published versions and cross-version/timing-set IDs.
