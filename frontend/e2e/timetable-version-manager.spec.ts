@@ -309,7 +309,7 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
 
   await workspace.getByRole("button", { name: "Effective from" }).click();
   await page.getByRole("dialog", { name: "Choose effective from" })
-    .getByRole("button", { name: "Monday, December 21, 2026" }).click();
+    .locator(".app-date-day").filter({ hasText: /^21$/ }).click();
   await workspace.getByRole("checkbox", { name: "Automatically publish this timetable on the selected date" }).check();
   await workspace.getByRole("button", { name: "Preview publication impact" }).click();
   await expect(workspace).toContainText("Ready to publish");
