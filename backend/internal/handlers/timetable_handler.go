@@ -44,6 +44,11 @@ type timetableVersionConfigurationService interface {
 	UpdateTimingSet(context.Context,int64,int64,int64,int64,int64,string,int)(*repository.TimetableTimingSet,error)
 }
 
+type timetablePublicationScheduleService interface {
+	ScheduleVersionPublication(context.Context, int64, int64, int64, string, string) (*repository.TimetablePublicationScheduleResult, error)
+	ListVersionPublicationSchedules(context.Context, int64, int64, int64) ([]repository.TimetablePublicationSchedule, error)
+}
+
 type timetablePublicationManagementService interface {
 	PublicationImpact(context.Context, int64, int64, int64, repository.TimetablePublicationImpactInput) (*repository.TimetablePublicationImpactSnapshot, error)
 	PublishVersion(context.Context, int64, int64, int64, repository.PublishTimetableVersionInput) (*repository.TimetablePublication, error)
@@ -545,6 +550,42 @@ func (h *TimetableHandler) PublicationImpact(c *gin.Context) {
 		repository.TimetablePublicationImpactInput{EffectiveFrom:req.EffectiveFrom, Reason:"Publication impact preview"})
 	if err != nil { timetableError(c, err, "Timetable publication preview"); return }
 	c.JSON(http.StatusOK, gin.H{"status":"success","preview":snapshot})
+}
+
+func (h *TimetableHandler) ScheduleVersionPublication(c *gin.Context) {
+	actor, schoolID, ok := h.ready(c)
+	if !ok { return }
+	versionID, valid := timetablePathID(c, "versionID")
+	if !valid { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid timetable version ID"}); return }
+	var req struct {
+		EffectiveFrom string `json:"effective_from"`
+		Reason string `json:"reason"`
+	}
+	if c.ShouldBindJSON(&req) != nil || strings.TrimSpace(req.EffectiveFrom) == "" || strings.TrimSpace(req.Reason) == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"A valid effective_from date and reason are required"})
+		return
+	}
+	service, supported := h.service.(timetablePublicationScheduleService)
+	if !supported { c.JSON(http.StatusServiceUnavailable, gin.H{"status":"error","message":"Scheduled timetable publication is unavailable"}); return }
+	result, err := service.ScheduleVersionPublication(timetableOperationContext(c), actor, schoolID, versionID, req.EffectiveFrom, req.Reason)
+	if errors.Is(err, repository.ErrTimetablePublicationBlocked) && result != nil && result.Impact != nil {
+		c.JSON(http.StatusConflict, gin.H{"status":"error","code":"timetable_publication_conflict","message":"This timetable cannot be scheduled because its publication preview contains conflicts or blockers.","impact":result.Impact})
+		return
+	}
+	if err != nil { timetableError(c, err, "Timetable publication schedule"); return }
+	c.JSON(http.StatusCreated, gin.H{"status":"success","schedule":result.Schedule,"impact":result.Impact,"message":"Timetable publication scheduled successfully"})
+}
+
+func (h *TimetableHandler) ListVersionPublicationSchedules(c *gin.Context) {
+	actor, schoolID, ok := h.ready(c)
+	if !ok { return }
+	versionID, valid := timetablePathID(c, "versionID")
+	if !valid { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid timetable version ID"}); return }
+	service, supported := h.service.(timetablePublicationScheduleService)
+	if !supported { c.JSON(http.StatusServiceUnavailable, gin.H{"status":"error","message":"Scheduled timetable publication is unavailable"}); return }
+	items, err := service.ListVersionPublicationSchedules(timetableOperationContext(c), actor, schoolID, versionID)
+	if err != nil { timetableError(c, err, "Timetable publication schedule"); return }
+	c.JSON(http.StatusOK, gin.H{"status":"success","schedules":items})
 }
 
 func (h *TimetableHandler) PublishVersion(c *gin.Context) {
