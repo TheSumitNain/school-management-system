@@ -1278,7 +1278,7 @@ export function TimetableManagementPage({ permissions }: Props) {
                     <tbody>{Array.from({length: versionGridRowCount}, (_, rowIndex) => {
                       const rowPeriods = versionGridDays
                         .map(day => ({ day, period: versionPeriods.filter(item => item.timing_set_id === day.timing_set_id).sort((a,b) => a.period_number-b.period_number || a.id-b.id)[rowIndex] }))
-                        .filter(item => item.period && !versionPeriods.some(existing => existing.id === item.period!.id && existing.id !== item.period!.id));
+                        .filter(item => item.period);
                       const uniqueRowPeriods = rowPeriods.filter((item, index, all) => all.findIndex(candidate => candidate.period?.id === item.period?.id) === index);
                       const draftStatus = versions.find(version => version.id === selectedVersionID)?.status;
                       return <tr key={rowIndex}>
