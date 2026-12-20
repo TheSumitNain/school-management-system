@@ -299,7 +299,7 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
 
   await weekGrid.getByRole("button", { name: "Add class" }).first().click();
   await expect(page.getByRole("dialog", { name: "Add timetable allocation" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Version entry weekday" })).toContainText("Monday");
+  await expect(page.getByRole("button", { name: "Version entry weekday" })).toContainText("Tuesday");
   await page.getByRole("button", { name: "Cancel", exact: true }).last().click();
 
   await weekGrid.getByRole("button", { name: /Edit allocation Mathematics Monday Period 1/ }).click();
