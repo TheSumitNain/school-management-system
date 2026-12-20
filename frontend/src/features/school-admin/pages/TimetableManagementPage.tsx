@@ -1329,7 +1329,8 @@ export function TimetableManagementPage({ permissions }: Props) {
                           </div>
                         </td>;
                       })}
-                    </tr>)}</tbody>
+                    </tr>;
+                    })}</tbody>
                   </table>
                 </div> : <p className="timetable-config-empty" role="status">{versionGridDays.length ? "Add periods to the timing set assigned to a working day to start building the weekly timetable." : "Set at least one weekday as a working day and assign its timing set to build the weekly timetable."}</p>}
               </div></details>
