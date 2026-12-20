@@ -28,6 +28,7 @@ type TimetableManagementService interface {
 type timetableVersionManagementService interface {
 	ListVersions(context.Context, int64, int64, int64) ([]repository.TimetableVersion, error)
 	CreateVersion(context.Context, int64, int64, repository.CreateTimetableVersionInput) (*repository.TimetableVersion, error)
+	UpdateVersion(context.Context, int64, int64, int64, repository.CreateTimetableVersionInput) (*repository.TimetableVersion, error)
 }
 
 type timetableVersionConfigurationService interface {
@@ -388,6 +389,27 @@ func (h *TimetableHandler) CreateVersion(c *gin.Context) {
 	item, err := service.CreateVersion(timetableOperationContext(c), actor, schoolID, input)
 	if err != nil { timetableError(c, err, "Timetable version"); return }
 	c.JSON(http.StatusCreated, gin.H{"status":"success","version":item})
+}
+
+
+func (h *TimetableHandler) UpdateVersion(c *gin.Context) {
+	actor, schoolID, ok := h.ready(c)
+	if !ok { return }
+	versionID, valid := timetablePathID(c, "versionID")
+	if !valid { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid timetable version ID"}); return }
+	var input repository.CreateTimetableVersionInput
+	if c.ShouldBindJSON(&input) != nil || input.AcademicYearID <= 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid timetable version payload"})
+		return
+	}
+	service, ok := h.service.(timetableVersionManagementService)
+	if !ok {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"status":"error","message":"Timetable version management is unavailable"})
+		return
+	}
+	item, err := service.UpdateVersion(timetableOperationContext(c), actor, schoolID, versionID, input)
+	if err != nil { timetableError(c, err, "Timetable version"); return }
+	c.JSON(http.StatusOK, gin.H{"status":"success","version":item})
 }
 
 
