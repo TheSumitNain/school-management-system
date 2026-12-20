@@ -19,7 +19,7 @@ var (
 	ErrTimetableSubstitutionConflict = errors.New("cancel current or future dated substitutions before changing this recurring class")
 	ErrTimetableHistoryProtected = errors.New("this timetable class has substitution history and cannot be removed")
 	ErrTimetablePublishedVersionImmutable = errors.New("publish a revised timetable before changing an assignment linked to its published schedule")
-	ErrTimetablePeriodInUse = errors.New("a period with scheduled classes cannot be changed into a break")
+	ErrTimetablePeriodInUse = errors.New("a period referenced by timetable data cannot be removed or changed into a break")
 	ErrTimetablePeriodBoundary = errors.New("there is no period in that direction")
 	ErrTimetableTeacherConflict = errors.New("teacher is already scheduled in this period")
 	ErrTimetableSectionConflict = errors.New("section already has a class in this period")
