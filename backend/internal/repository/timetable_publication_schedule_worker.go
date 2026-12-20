@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"school-management-system/internal/schooltime"
 )
 
@@ -93,12 +94,10 @@ func (r *AcademicRepository) processClaimedTimetablePublicationSchedule(
 		}
 		return r.completeClaimedTimetablePublicationSchedule(ctx, schedule, existingID)
 	}
-	if !errors.Is(lookupErr, ErrTimetableNotFound) && lookupErr.Error() != "no rows in result set" {
-		// pgx.ErrNoRows is mapped by the repository boundary in some builds;
-		// do not treat any other lookup failure as evidence that no publication exists.
-		if lookupErr.Error() != "no rows in result set" {
-			return r.retryClaimedTimetablePublicationSchedule(ctx, schedule, lookupErr)
-		}
+	if !errors.Is(lookupErr, pgx.ErrNoRows) {
+		// Do not treat a database or permission failure as evidence that no
+		// publication exists; only the driver's explicit no-row result is safe.
+		return r.retryClaimedTimetablePublicationSchedule(ctx, schedule, lookupErr)
 	}
 
 	publication, publishErr := r.PublishTimetableVersion(
@@ -178,13 +177,12 @@ const TimetablePublicationWorkerInterval = 15 * time.Second
 // RunTimetablePublicationWorker runs until cancellation. It is separate from
 // API request handling so startup can gate it on completed database migration
 // and the presence of the dedicated publisher credentials.
-func (r *AcademicRepository) RunTimetablePublicationWorker(ctx context.Context) {
+func (r *AcademicRepository) RunTimetablePublicationWorker(ctx context.Context, onError func(error)) {
 	ticker := time.NewTicker(TimetablePublicationWorkerInterval)
 	defer ticker.Stop()
 	for {
-		if _, err := r.RunDueTimetablePublicationSchedules(ctx, 1); err != nil && !errors.Is(err, context.Canceled) {
-			// The caller owns logging and observability; returning would make a
-			// transient database outage permanently stop this worker instance.
+		if _, err := r.RunDueTimetablePublicationSchedules(ctx, 1); err != nil && !errors.Is(err, context.Canceled) && onError != nil {
+			onError(err)
 		}
 		select {
 		case <-ctx.Done():
