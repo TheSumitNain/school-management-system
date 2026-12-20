@@ -125,6 +125,31 @@ jobs:
           DB_MIGRATION_ROLE: school_owner
         run: go run ./cmd/migrate
 
+      - name: Assert latest scheduled publication migration is installed
+        run: |
+          PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 <<'SQL'
+          DO $verify_v144$
+          DECLARE
+            installed_version BIGINT;
+            installed_dirty BOOLEAN;
+            claim_definition TEXT;
+          BEGIN
+            SELECT version,dirty INTO installed_version,installed_dirty
+              FROM public.schema_migrations LIMIT 1;
+            IF installed_version < 144 OR installed_dirty THEN
+              RAISE EXCEPTION 'expected clean migration version >=144, found version=% dirty=%',
+                installed_version,installed_dirty;
+            END IF;
+            SELECT pg_catalog.pg_get_functiondef(
+              'public.claim_due_timetable_publication_schedules(integer)'::regprocedure
+            ) INTO claim_definition;
+            IF position('later publication in the same immutable resolver chain' IN claim_definition)=0 THEN
+              RAISE EXCEPTION 'V144 chain-order claim function is not installed at migration version %',installed_version;
+            END IF;
+          END
+          $verify_v144$;
+          SQL
+
       - name: Validate read-only timetable publisher privilege boundary as dedicated login
         working-directory: backend
         env:
