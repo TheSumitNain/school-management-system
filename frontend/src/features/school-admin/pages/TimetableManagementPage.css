@@ -1359,8 +1359,13 @@
 .timetable-version-page .timetable-version-week-grid tr:last-child th,.timetable-version-page .timetable-version-week-grid tr:last-child td{border-bottom:0}
 .timetable-version-page .timetable-version-week-grid th:last-child,.timetable-version-page .timetable-version-week-grid td:last-child{border-right:0}
 .timetable-version-page .timetable-version-week-grid thead th{position:sticky;top:0;z-index:1;background:var(--color-surface-muted);font-size:var(--font-size-xs);text-align:center}
-.timetable-version-page .timetable-version-week-grid thead th:first-child{width:105px}
-.timetable-version-page .timetable-version-week-grid tbody th{width:105px;background:var(--color-surface-muted);font-size:var(--font-size-xs);text-align:left;white-space:nowrap}
+.timetable-version-page .timetable-version-week-grid thead th:first-child{width:190px}
+.timetable-version-page .timetable-version-week-grid tbody th{width:190px;background:var(--color-surface-muted);font-size:var(--font-size-xs);text-align:left;white-space:normal}
+.timetable-version-page .timetable-version-grid-row-periods{display:flex;flex-direction:column;gap:10px}
+.timetable-version-page .timetable-version-grid-row-period{display:flex;flex-direction:column;align-items:flex-start;gap:5px;min-width:0}
+.timetable-version-page .timetable-version-grid-row-period+ .timetable-version-grid-row-period{padding-top:8px;border-top:1px solid var(--color-border)}
+.timetable-version-page .timetable-version-grid-row-period>b{color:var(--color-text);font-size:var(--font-size-xs)}
+.timetable-version-page .timetable-version-grid-row-period>span{color:var(--color-text-muted);font-size:var(--font-size-xs)}
 .timetable-version-page .timetable-version-week-grid td{min-width:125px;height:120px;background:var(--color-surface)}
 .timetable-version-page .timetable-version-grid-period{display:flex;flex-direction:column;gap:5px;min-height:100%;font-size:var(--font-size-xs)}
 .timetable-version-page .timetable-version-grid-period-heading{display:flex;align-items:center;gap:5px;flex-wrap:wrap;color:var(--color-text)}
