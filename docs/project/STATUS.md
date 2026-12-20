@@ -11205,3 +11205,12 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **TEST SAFETY:** Uses the disposable `school_management_test` integration fixture only. The test helper itself enforces that database name; no development `school_management` database is targeted.
 - **VALIDATION:** Test source committed; CI execution is pending. The test migration prerequisites V140/V141 must exist in the disposable integration database.
 - **SAFETY:** No migration execution against school_management, real timetable publication, deployment, role/ACL change, or PR state change. PR #8 remains Draft.
+
+## CURRENT STATUS — Auto-publication worker CI and browser acceptance fixes (2026-12-20)
+
+- **BACKEND CI:** Passed on the recovery-test source revision. PostgreSQL integration and Go test/vet job completed successfully.
+- **FRONTEND CI:** Production build passed; three Playwright shards passed. Shard 4 exposed two existing acceptance regressions:
+  - A timetable action-target assertion required a minimum 32px hit area while the weekly grid CSS rendered 28px controls. The grid action controls are now 32px.
+  - The empty-state create-button assertion used a non-exact accessible-name match, which also matched the `+ Create timetable` button. The assertion now uses an exact name.
+- **VALIDATION:** Both fixes are committed; rerun CI is pending.
+- **SAFETY:** No migration execution against school_management, timetable publication, deployment, role/ACL change, or PR state change. PR #8 remains Draft.
