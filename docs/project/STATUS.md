@@ -11214,3 +11214,13 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
   - The empty-state create-button assertion used a non-exact accessible-name match, which also matched the `+ Create timetable` button. The assertion now uses an exact name.
 - **VALIDATION:** Both fixes are committed; rerun CI is pending.
 - **SAFETY:** No migration execution against school_management, timetable publication, deployment, role/ACL change, or PR state change. PR #8 remains Draft.
+
+## CURRENT STATUS — Audited scheduled-publication cancellation lifecycle (2026-12-20)
+
+- **V142 ADDED (source only):** `timetable_publication_schedules` cancellation is exposed through an owner-owned SECURITY DEFINER function. It transitions only `scheduled` rows to `cancelled` and appends the cancellation audit event in the same transaction. Runtime receives EXECUTE only; no direct schedule-table privileges are added.
+- **RACE SAFETY:** Cancellation updates only rows still in `scheduled`. If a worker has already claimed the row and changed it to `processing`, cancellation returns a conflict and does not interrupt the worker or invalidate its lease.
+- **BACKEND:** Added repository, service, handler and `POST /school/timetable/publication-schedules/:scheduleID/cancel` route. A schedule outside the caller's school cannot be cancelled.
+- **FRONTEND:** Schedule history now offers a custom confirmation dialog and cancel action only for `scheduled` rows. Processing, published, failed and already-cancelled rows have no cancel action.
+- **TESTS (source):** Added PostgreSQL integration coverage for successful audited cancellation and rejection of processing-job cancellation; added handler and Playwright cancellation flow coverage.
+- **VALIDATION:** Source committed; CI rerun pending. V142 has not been applied to any database.
+- **SAFETY:** No migration execution against school_management, timetable publication, deployment, role/ACL change, or PR state change. PR #8 remains Draft.
