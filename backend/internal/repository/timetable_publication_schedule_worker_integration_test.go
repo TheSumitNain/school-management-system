@@ -2,12 +2,11 @@ package repository
 
 import (
 	"context"
-
-	"github.com/jackc/pgx/v5/pgxpool"
 	"fmt"
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // isolateDueTimetablePublicationWorkerQueue clears only already-due active jobs
