@@ -11190,3 +11190,10 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **DONE (source):** Extended the timetable-version manager Playwright scenario to exercise the auto-publish checkbox, preview, schedule-only submission, schedule-history rendering, and then the existing manual-publish path with the toggle disabled. The test asserts that scheduling does not immediately publish the version and that the request contains the selected effective date and reason.
 - **VALIDATION:** Test source committed. The latest PR workflow run has not yet been returned for this new head; execution result remains pending. Earlier frontend production build succeeded for the prior head, not this E2E addition.
 - **SAFETY:** No migrations executed against school_management, no timetable publication, no deployment, and PR #8 remains Draft.
+
+## CURRENT STATUS — Timetable conflict message regression fix (2026-12-20)
+
+- **ROOT CAUSE:** Backend CI exposed a stale handler response for `ErrTimetablePeriodInUse`: the response described a generic removal/conversion restriction while the existing handler test requires the actionable instruction to move scheduled classes before converting the period into a break.
+- **FIXED (source):** Updated the HTTP 409 message to match the established actionable contract. No repository behavior, database schema, migration, permission, or publication flow changed.
+- **VALIDATION:** The PostgreSQL-backed repository package passed in the failing run; the handler package failed only on this message assertion. The handler fix is committed; CI rerun for the new head is pending.
+- **SAFETY:** No migration execution against school_management, timetable publication, deployment, role/ACL change, or PR state change. PR #8 remains Draft.
