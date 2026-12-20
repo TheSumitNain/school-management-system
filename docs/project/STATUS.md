@@ -10945,3 +10945,9 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **MANUAL PASS — custom confirmation:** The dedicated Versions page Remove action opened the app's custom “Remove timetable allocation?” confirmation. It correctly identified Chemistry · Class 12 · Science · Monday · Period 1 and explicitly stated removal applies only to the selected draft version.
 - **NEXT MANUAL TEST:** User to confirm Remove allocation, verify the row disappears, refresh, and verify it remains absent. Do not publish the draft.
 - **SCOPE / SAFETY:** Confirmation UI verified only; the destructive Remove action has not yet been confirmed. No database schema, migration, role/ACL, backend, or deployment changes.
+
+## CURRENT STATUS — Timetable Versions allocation Remove action (2026-12-20)
+
+- **MANUAL PASS — Remove action and immediate list state:** After confirming the custom modal, the app displayed “Version timetable allocation removed.” The Timetable allocations section showed 0 entries and the empty-state message “No timetable allocations have been added to this version.”
+- **NEXT MANUAL TEST:** Refresh the dedicated Versions page and confirm the allocation count remains 0 and the Monday · Period 1 · Chemistry row does not return. Do not publish the draft.
+- **SCOPE / SAFETY:** Remove action succeeded in the selected draft version; refresh persistence is not yet verified. No database schema, migration, role/ACL, backend, or deployment changes.
