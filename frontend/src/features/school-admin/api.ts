@@ -670,6 +670,9 @@ export function saveTimetableTimingSetPeriod(versionID: number, timingSetID: num
 export function updateTimetableTimingSetPeriod(versionID: number, timingSetID: number, periodID: number, input: SaveVersionPeriodInput) {
   return api<{ period: TimetablePeriod }>(`/school/timetable/versions/${versionID}/timing-sets/${timingSetID}/periods/${periodID}`, { method: "PATCH", body: JSON.stringify(input) });
 }
+export function deleteTimetableTimingSetPeriod(versionID: number, timingSetID: number, periodID: number, academicYearID: number) {
+  return api<{ message: string }>(`/school/timetable/versions/${versionID}/timing-sets/${timingSetID}/periods/${periodID}?academic_year_id=${academicYearID}`, { method: "DELETE" });
+}
 
 export type TimetableEntry = {
   id: number; school_id: number; academic_year_id: number; section_id: number;
