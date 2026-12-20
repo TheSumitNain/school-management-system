@@ -69,7 +69,7 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
       return;
     }
     if (path === "/school/timetable/version-weekdays" && method === "GET") {
-      await route.fulfill({ json: { weekdays: [] } });
+      await route.fulfill({ json: { weekdays: [1,2,3,4,5,6,7].map(day => ({ iso_weekday: day, day_state: day <= 5 ? "working" : "non_working", timing_set_id: day <= 5 ? 801 : null })) } });
       return;
     }
     if (path === "/school/timetable/version-readiness" && method === "GET") {
@@ -213,73 +213,49 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await expect(readinessCard.getByText("Configuration ready")).toBeVisible();
   await expect(workspace.locator(".timetable-version-weekday-table")).toHaveCount(1);
   await expect(workspace.getByText("Weekday calendar", { exact: true })).toHaveCount(1);
-  const timingSetList = workspace.locator(".timetable-timing-set-list").first();
-  await expect(timingSetList).toBeVisible();
-  await expect(timingSetList.locator("xpath=..")).toHaveClass(/timetable-workspace-card-body/);
-  await expect(timingSetList.locator("xpath=..").locator("form.timetable-timing-set-create-form")).toHaveCount(0);
-  await expect(workspace.locator(".timetable-timing-set-create-form")).toHaveCount(0);
-  await expect(workspace.getByText("Save timing set", { exact: true })).toHaveCount(0);
-  await expect(workspace.getByLabel("Timing set 801 name")).toHaveCount(0);
-  await expect(workspace.getByLabel("Timing set 801 order")).toHaveCount(0);
-  await expect(workspace.locator(".timetable-version-periods-heading")).toContainText("Regular timings");
+  await expect(workspace.getByText("Weekly timetable", { exact: true })).toBeVisible();
+  const weekGrid = workspace.locator(".timetable-version-week-grid");
+  await expect(weekGrid).toBeVisible();
+  await expect(weekGrid.locator("thead th")).toHaveText(["Period", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]);
+  await expect(workspace.locator(".timetable-version-period-table")).toHaveCount(0);
+  await expect(workspace.locator(".timetable-version-entry-list")).toHaveCount(0);
+  await expect(weekGrid).toContainText("Mathematics");
+  await expect(weekGrid).toContainText("teacher.one");
+  const firstDayCell = weekGrid.locator("tbody tr").first().locator("td").first();
+  await expect(firstDayCell).toContainText("Mathematics");
+  await expect(firstDayCell.getByRole("button", { name: /Edit allocation Mathematics Monday Period 1/ })).toBeVisible();
 
-  const periodTableWrap = workspace.locator(".timetable-version-period-table-wrap").first();
-  const periodTable = periodTableWrap.locator(".timetable-version-period-table");
-  await expect(periodTable).toBeVisible();
-  const periodWrapBox = await periodTableWrap.boundingBox();
-  const periodTableBox = await periodTable.boundingBox();
-  expect(periodWrapBox).not.toBeNull();
-  expect(periodTableBox).not.toBeNull();
-  expect(Math.abs((periodTableBox?.width ?? 0) - (periodWrapBox?.width ?? 0))).toBeLessThan(2);
-  const periodColumnWidths = await periodTable.locator("tbody tr").first().locator("td").evaluateAll(cells => cells.map(cell => cell.getBoundingClientRect().width));
-  expect(periodColumnWidths[0]).toBeLessThan(periodColumnWidths[1]);
-  expect(periodColumnWidths[1]).toBeLessThanOrEqual(230);
-  expect(periodColumnWidths[3]).toBeGreaterThan(periodColumnWidths[1]);
-  const periodWrapClientWidth = await periodTableWrap.evaluate(element => element.clientWidth);
-  const periodTableScrollWidth = await periodTable.evaluate(element => element.scrollWidth);
-  expect(periodTableScrollWidth).toBeLessThanOrEqual(periodWrapClientWidth);
-
-  await expect(periodTable.locator("thead th")).toHaveText(["No.", "Period", "Time", "Actions"]);
-  const versionPeriodRows = workspace.locator(".timetable-version-period-table tbody tr");
-  await expect(versionPeriodRows).toHaveCount(2);
-  await expect(versionPeriodRows.nth(0).getByRole("cell").nth(2)).toHaveText("09:00 AM – 09:40 AM");
-  await versionPeriodRows.getByRole("button", { name: "Move Period 1 down" }).click();
-  await expect(versionPeriodRows.nth(0).getByRole("cell").nth(1)).toHaveText("Period 2");
-  await expect(versionPeriodRows.nth(1).getByRole("cell").nth(1)).toHaveText("Period 1");
-  const firstPeriodActions = versionPeriodRows.nth(0).locator(".timetable-version-period-table-actions button");
-  expect(await firstPeriodActions.evaluateAll(buttons => buttons.map(button => button.getAttribute("aria-label"))))
-    .toEqual(["Move Period 2 up", "Move Period 2 down", "Edit Period 2", "Remove Period 2"]);
+  await weekGrid.getByRole("button", { name: "Move Period 1 down" }).click();
+  await expect(weekGrid.locator("tbody tr").first().locator("td").first()).toContainText("Period 2");
+  await expect(weekGrid.locator("tbody tr").nth(1).locator("td").first()).toContainText("Period 1");
   expect(reorderPayload).toEqual({ academic_year_id: 2026, direction: "down" });
 
-  await workspace.getByRole("button", { name: "Remove Period 2" }).click();
+  await weekGrid.getByRole("button", { name: "Remove Period 2" }).first().click();
   await expect(page.getByText(/Remove Period 2 from the selected draft version/)).toBeVisible();
   await page.getByRole("button", { name: "Remove period", exact: true }).last().click();
-  await expect(workspace.locator(".timetable-version-period-table tbody tr")).toHaveCount(1);
+  await expect(weekGrid.locator("tbody tr")).toHaveCount(1);
   expect(deletedPeriodID).toBe(902);
 
-  await workspace.getByRole("button", { name: "Add period", exact: true }).click();
-  await workspace.getByRole("button", { name: "Add period", exact: true }).last().click();
+  await workspace.getByRole("button", { name: "Add period · Regular timings" }).click();
+  await page.getByRole("button", { name: "Add period", exact: true }).last().click();
   await expect(page.getByText("Enter a period name between 1 and 80 characters.")).toBeVisible();
   await expect(page.getByText("Choose a start time.")).toBeVisible();
   await expect(page.getByText("Choose an end time.")).toBeVisible();
   await page.getByRole("button", { name: "Cancel", exact: true }).last().click();
 
-  await workspace.getByRole("button", { name: "Edit Period 1" }).click();
+  await weekGrid.getByRole("button", { name: "Edit Period 1" }).first().click();
   const editPeriodSave = page.getByRole("button", { name: "Save changes", exact: true });
   await expect(editPeriodSave).toBeDisabled();
   await page.getByLabel("Period name *").fill("Period 1 revised");
   await expect(editPeriodSave).toBeEnabled();
   await page.getByRole("button", { name: "Cancel", exact: true }).last().click();
 
-  await workspace.getByRole("button", { name: "Add allocation", exact: true }).click();
-  await page.getByRole("button", { name: "Add allocation", exact: true }).last().click();
-  await expect(page.getByText("Choose a valid section for this version.")).toBeVisible();
-  await expect(page.getByText("Choose an active assignment for this section.")).toBeVisible();
-  await expect(page.getByText("Choose a configured working weekday.")).toBeVisible();
-  await expect(page.getByText("Choose a teaching period from this weekday's timing set.")).toBeVisible();
+  await weekGrid.getByRole("button", { name: "Add class" }).first().click();
+  await expect(page.getByRole("dialog", { name: "Add timetable allocation" })).toBeVisible();
+  await expect(page.getByLabel("Working weekday *")).toContainText("Monday");
   await page.getByRole("button", { name: "Cancel", exact: true }).last().click();
 
-  await workspace.getByRole("button", { name: "Edit allocation" }).click();
+  await weekGrid.getByRole("button", { name: /Edit allocation Mathematics Monday Period 1/ }).click();
   const saveAllocation = page.getByRole("button", { name: "Save allocation", exact: true });
   await expect(saveAllocation).toBeDisabled();
   await page.getByRole("button", { name: "Cancel", exact: true }).last().click();
