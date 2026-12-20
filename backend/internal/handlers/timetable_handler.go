@@ -47,6 +47,7 @@ type timetableVersionConfigurationService interface {
 type timetablePublicationScheduleService interface {
 	ScheduleVersionPublication(context.Context, int64, int64, int64, string, string) (*repository.TimetablePublicationScheduleResult, error)
 	ListVersionPublicationSchedules(context.Context, int64, int64, int64) ([]repository.TimetablePublicationSchedule, error)
+	CancelVersionPublicationSchedule(context.Context, int64, int64, int64) error
 }
 
 type timetablePublicationManagementService interface {
@@ -116,6 +117,8 @@ func timetableError(c *gin.Context,err error,resource string){
 	case errors.Is(err,repository.ErrTimetablePeriodBoundary):c.JSON(http.StatusConflict,gin.H{"status":"error","code":"timetable_period_boundary","message":"This period is already at the edge of the period order."})
 	case errors.Is(err, repository.ErrTimetablePublicationBlocked):
 		c.JSON(http.StatusConflict, gin.H{"status":"error","code":"timetable_publication_blocked","message":"Resolve the timetable conflicts and operational blockers before publishing"})
+	case errors.Is(err, repository.ErrTimetablePublicationScheduleNotCancellable):
+		c.JSON(http.StatusConflict, gin.H{"status":"error","code":"timetable_publication_schedule_not_cancellable","message":"This schedule can no longer be cancelled because the worker has started processing it or it has already completed."})
 	case errors.Is(err, repository.ErrTimetablePublicationConflict):
 		c.JSON(http.StatusConflict, gin.H{"status":"error","code":"timetable_publication_conflict","message":"The publication chain changed or this version was already published. Reload the impact preview."})
 		case errors.Is(err,repository.ErrTimetablePeriodInUse):c.JSON(http.StatusConflict,gin.H{"status":"error","code":"timetable_period_in_use","message":"Move the scheduled classes to another teaching period before converting this period into a break."})
@@ -586,6 +589,20 @@ func (h *TimetableHandler) ListVersionPublicationSchedules(c *gin.Context) {
 	items, err := service.ListVersionPublicationSchedules(timetableOperationContext(c), actor, schoolID, versionID)
 	if err != nil { timetableError(c, err, "Timetable publication schedule"); return }
 	c.JSON(http.StatusOK, gin.H{"status":"success","schedules":items})
+}
+
+func (h *TimetableHandler) CancelVersionPublicationSchedule(c *gin.Context) {
+	actor, schoolID, ok := h.ready(c)
+	if !ok { return }
+	scheduleID, valid := timetablePathID(c, "scheduleID")
+	if !valid { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid timetable publication schedule ID"}); return }
+	service, supported := h.service.(timetablePublicationScheduleService)
+	if !supported { c.JSON(http.StatusServiceUnavailable, gin.H{"status":"error","message":"Scheduled timetable publication is unavailable"}); return }
+	if err := service.CancelVersionPublicationSchedule(timetableOperationContext(c), actor, schoolID, scheduleID); err != nil {
+		timetableError(c, err, "Timetable publication schedule")
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"status":"success","message":"Timetable publication schedule cancelled"})
 }
 
 func (h *TimetableHandler) PublishVersion(c *gin.Context) {
