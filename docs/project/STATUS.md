@@ -11099,3 +11099,11 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **SAFETY:** Published versions remain read-only. Break periods do not offer allocation actions. Different weekday timing-set mappings are preserved; no assumption is made that a period ID or timing is shared across days.
 - **VALIDATION:** Source and E2E updates committed; GitHub CI and browser visual/manual acceptance remain pending. Do not publish the draft.
 - **SCOPE:** Timetable Versions frontend, scoped CSS, E2E and this status note only. No backend/API/SQL/migration/role/ACL/database/publication changes. PR #8 remains Draft.
+
+
+## CURRENT STATUS — Remove duplicated period labels from weekday cells (2026-12-20)
+
+- **DONE (source):** Monday–Saturday grid cells no longer repeat period names or start/end times. The Period column remains the single place showing period number, name, time range and period actions. Weekday cells now contain only allocation details with Edit/Remove, or the centred Add class action when empty; break cells remain free of allocation actions and duplicated period text.
+- **TEST COVERAGE:** Updated the timetable-version manager E2E to assert that populated and empty weekday cells do not render period headings/times, and that period reordering updates the Period column rather than weekday cells.
+- **VALIDATION:** Source and E2E assertions committed; CI and local browser visual confirmation remain pending.
+- **SCOPE / SAFETY:** Timetable Versions frontend, E2E and this status note only. No API/backend/SQL/migration/role/ACL/database/publication changes. PR #8 remains Draft; timetable remains unpublished.
