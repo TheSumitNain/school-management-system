@@ -199,7 +199,7 @@ test("recurring timetable assignment picker hides ended teacher assignments", as
       { id: 6, academic_year_id: 7, section_id: 301, section_name: "Science", class_name: "Class 12", subject_id: 9, subject_name: "Chemistry", teacher_principal_id: 41, teacher_username: "test.ananya27", effective_from: "2026-12-07", effective_to: "2026-12-07", revoked_at: null },
       { id: 151, academic_year_id: 7, section_id: 301, section_name: "Science", class_name: "Class 12", subject_id: 9, subject_name: "Chemistry", teacher_principal_id: 41, teacher_username: "test.ananya27", effective_from: "2026-12-08", effective_to: null, revoked_at: null },
     ] } });
-    if (path === "/school/timetable/periods") return route.fulfill({ json: { periods: [] } });
+    if (path === "/school/timetable/periods") return route.fulfill({ json: { periods: [{ id: 31, school_id: 10, academic_year_id: 7, period_number: 1, name: "Period 1", starts_at: "09:00", ends_at: "09:40", is_break: false }] } });
     if (path === "/school/timetable/entries") return route.fulfill({ json: { entries: [] } });
     if (path === "/school/timetable/operational-week") return route.fulfill({ json: { timetable: { week_start: "2026-12-14", periods: [], entries: [], has_published_timetable: false } } });
     return route.fulfill({ status: 404, json: { message: `No timetable fixture for ${method} ${path}.` } });
