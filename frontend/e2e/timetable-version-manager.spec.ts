@@ -144,35 +144,40 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await expect(workspace).toBeVisible();
   await expect(page.getByRole("button", { name: "Back to weekly timetable" })).toHaveCount(0);
   await expect(workspace).toContainText("No timetable versions have been created");
-  await expect(workspace.locator(".timetable-form > .timetable-workspace-card")).toHaveCount(2);
-  const versionName = workspace.getByLabel("Version name *");
-  await workspace.getByRole("button", { name: "Create draft version" }).click();
+  await expect(workspace.locator(".timetable-form > .timetable-workspace-card")).toHaveCount(1);
+  await expect(workspace.getByRole("button", { name: "+ Create version" })).toBeVisible();
+  await expect(createDialog.getByRole("button", { name: "Create draft version" })).toHaveCount(0);
+  await workspace.getByRole("button", { name: "+ Create version" }).click();
+  const createDialog = page.getByRole("dialog", { name: "Create timetable version" });
+  await expect(createDialog).toBeVisible();
+  const versionName = createDialog.getByLabel("Version name *");
+  await createDialog.getByRole("button", { name: "Create draft version" }).click();
   await expect(versionName).toHaveAttribute("aria-invalid", "true");
-  await expect(workspace.getByRole("alert")).toHaveText("Enter a version name between 1 and 120 characters.");
+  await expect(createDialog.getByRole("alert")).toHaveText("Enter a version name between 1 and 120 characters.");
   await versionName.fill("Regular");
   await expect(versionName).not.toHaveAttribute("aria-invalid", "true");
 
-  const priority = workspace.locator("#timetable-version-priority");
+  const priority = createDialog.locator("#timetable-version-priority");
   await priority.fill("1001");
-  await workspace.getByRole("button", { name: "Create draft version" }).click();
+  await createDialog.getByRole("button", { name: "Create draft version" }).click();
   await expect(priority).toHaveAttribute("aria-invalid", "true");
   await expect(priority).toHaveAttribute("aria-describedby", "timetable-version-priority-error timetable-version-priority-help");
-  await expect(workspace.locator("#timetable-version-priority-error")).toHaveText("Priority must be a whole number between -1000 and 1000.");
+  await expect(createDialog.locator("#timetable-version-priority-error")).toHaveText("Priority must be a whole number between -1000 and 1000.");
   await priority.fill("0");
   await expect(priority).not.toHaveAttribute("aria-invalid", "true");
 
-  await workspace.getByRole("button", { name: "Version scope" }).click();
+  await createDialog.getByRole("button", { name: "Version scope" }).click();
   await page.getByRole("option", { name: "Complete section override" }).click();
-  await workspace.getByRole("button", { name: "Create draft version" }).click();
-  const sectionSelect = workspace.getByRole("button", { name: "Version section" });
+  await createDialog.getByRole("button", { name: "Create draft version" }).click();
+  const sectionSelect = createDialog.getByRole("button", { name: "Version section" });
   await expect(sectionSelect).toHaveAttribute("aria-invalid", "true");
-  await expect(workspace.locator("#timetable-version-section-error")).toHaveText("Choose the section for this complete timetable override.");
-  await workspace.getByRole("button", { name: "Version scope" }).click();
+  await expect(createDialog.locator("#timetable-version-section-error")).toHaveText("Choose the section for this complete timetable override.");
+  await createDialog.getByRole("button", { name: "Version scope" }).click();
   await page.getByRole("option", { name: "School-wide default" }).click();
 
-  await workspace.getByRole("button", { name: "Version weekday scope" }).click();
+  await createDialog.getByRole("button", { name: "Version weekday scope" }).click();
   await page.getByRole("option", { name: "Selected weekdays only" }).click();
-  await workspace.getByRole("button", { name: "Create draft version" }).click();
+  await createDialog.getByRole("button", { name: "Create draft version" }).click();
   const weekdayFieldset = workspace.locator(".timetable-version-weekdays");
   await expect(weekdayFieldset).toHaveAttribute("aria-invalid", "true");
   await expect(workspace.locator("#timetable-version-weekdays-error")).toHaveText("Choose at least one, but not all seven, weekdays for a selected-weekday version.");
@@ -181,10 +186,10 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await expect(sundayCheckbox).toHaveCSS("height", "18px");
   await sundayCheckbox.uncheck();
   await expect(weekdayFieldset).not.toHaveAttribute("aria-invalid", "true");
-  await workspace.getByRole("button", { name: "Version weekday scope" }).click();
+  await createDialog.getByRole("button", { name: "Version weekday scope" }).click();
   await page.getByRole("option", { name: "All seven days" }).click();
 
-  await workspace.getByRole("button", { name: "Create draft version" }).click();
+  await createDialog.getByRole("button", { name: "Create draft version" }).click();
 
   await expect(workspace).toContainText("Regular · Rev 1");
   await expect(workspace.locator(".timetable-form > .timetable-workspace-card")).toHaveCount(6);
