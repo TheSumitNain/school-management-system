@@ -1112,3 +1112,8 @@
   .timetable-version-periods-heading,.timetable-version-entry-heading{align-items:flex-start;flex-direction:column}
   .timetable-version-periods-heading>button,.timetable-version-entry-heading>button{width:100%}
 }
+
+/* Override the shared modal shell sizing for the inline, full-width Versions tab. */
+.app-modal.timetable-modal.timetable-version-workspace{box-sizing:border-box;width:100%;max-width:none;max-height:none;min-height:0;overflow:visible;padding:0;border:0;border-radius:0;background:transparent;color:var(--color-text);box-shadow:none;animation:none}
+.timetable-period-list-card{background:var(--color-surface);box-shadow:none}
+.timetable-period-list-card>.timetable-workspace-card-body{padding-top:var(--space-2)}
