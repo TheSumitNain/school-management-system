@@ -132,9 +132,10 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await page.getByRole("navigation", { name: "Main navigation" }).getByRole("button", { name: "Timetable", exact: true }).click();
 
   await page.getByRole("button", { name: "Versions", exact: true }).click();
-  const workspace = page.locator(".timetable-version-workspace");
+  const workspace = page.locator(".timetable-version-page");
   await expect(workspace).toBeVisible();
   await expect(workspace).toContainText("No timetable versions have been created");
+  await expect(workspace.locator(".timetable-form > .timetable-workspace-card")).toHaveCount(2);
   const versionName = workspace.getByLabel("Version name *");
   await workspace.getByRole("button", { name: "Create draft version" }).click();
   await expect(versionName).toHaveAttribute("aria-invalid", "true");
@@ -177,6 +178,8 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await workspace.getByRole("button", { name: "Create draft version" }).click();
 
   await expect(workspace).toContainText("Regular · Rev 1");
+  await expect(workspace.locator(".timetable-form > .timetable-workspace-card")).toHaveCount(6);
+  await expect(workspace.locator(".timetable-workspace-card .timetable-workspace-card")).toHaveCount(0);
   await expect(workspace).toContainText("School default");
   await expect(workspace).toContainText("All week · Priority 0 · draft");
   await workspace.getByRole("button", { name: "Configure weekdays" }).click();
