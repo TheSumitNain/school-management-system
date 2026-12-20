@@ -1278,3 +1278,20 @@
  .app-modal.timetable-modal.timetable-version-entry-dialog .timetable-version-entry-form .timetable-version-entry-error,
  .app-modal.timetable-modal.timetable-version-entry-dialog .timetable-version-entry-form .timetable-version-dialog-actions{grid-column:1}
 }
+
+
+/* Small visual corrections requested after Versions-page review. */
+.timetable-version-page .timetable-version-weekday-table tbody th{background:transparent!important;background-color:transparent!important}
+.timetable-version-page .timetable-version-weekday-table tbody tr:hover th{background:transparent!important;background-color:transparent!important}
+.timetable-version-page .timetable-version-periods,
+.timetable-version-page .timetable-version-period-table-wrap{display:block;width:100%;max-width:none;min-width:0;box-sizing:border-box}
+.timetable-version-page .timetable-version-period-table{width:100%;min-width:620px;table-layout:auto}
+.timetable-version-page .timetable-version-period-table-actions .timetable-version-period-edit,
+.timetable-version-page .timetable-version-period-table-actions .timetable-period-move{display:inline-flex;align-items:center;justify-content:center;flex:0 0 32px;width:32px;height:32px;min-width:32px;min-height:32px;padding:0;border-radius:var(--radius-sm);line-height:1}
+.timetable-version-page .timetable-version-period-table-actions .timetable-version-period-edit{border:var(--border-width-thin) solid var(--color-border);background:var(--color-surface);color:var(--color-text)}
+.timetable-version-page .timetable-version-period-table-actions .timetable-version-period-edit:hover:not(:disabled){border-color:var(--color-border-strong);background:var(--color-surface-muted)}
+.timetable-version-page .timetable-version-entry-actions .timetable-icon-action{flex:0 0 32px;width:32px;height:32px;min-width:32px;min-height:32px;padding:0;border:var(--border-width-thin) solid var(--color-border);border-radius:var(--radius-sm);background:var(--color-surface);line-height:1}
+.timetable-version-page .timetable-version-entry-actions .timetable-icon-action:hover:not(:disabled){border-color:var(--color-border-strong);background:var(--color-surface-muted)}
+.timetable-version-page .timetable-version-entry-actions .timetable-icon-action.is-danger{color:var(--color-danger)}
+.timetable-version-page .timetable-version-entry-actions .timetable-icon-action:disabled,
+.timetable-version-page .timetable-version-period-table-actions button:disabled{opacity:.45}
