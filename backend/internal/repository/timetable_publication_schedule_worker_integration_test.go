@@ -225,7 +225,18 @@ func TestV140ScheduledPublicationWorkerRecoversCommittedPublicationPostgresInteg
 		WHERE id=$1
 	`, scheduleID))
 	if err != nil {
-		t.Fatalf("claim schedule left after publication commit: %v", err)
+		var diagnostic string
+		_ = fixture.pool.QueryRow(ctx, `
+			SELECT format('status=%s effective_from=%s next_attempt_at=%s local_today=%s version=%s/%s/%s/%s',
+			 s.status,s.effective_from,s.next_attempt_at,
+			 (statement_timestamp() AT TIME ZONE school.timezone)::date,
+			 v.scope_type,v.day_scope_type,v.weekday_mask,v.status)
+			FROM public.timetable_publication_schedules s
+			JOIN public.schools school ON school.id=s.school_id
+			JOIN public.timetable_versions v ON v.id=s.timetable_version_id
+			WHERE s.id=$1
+		`, scheduleID).Scan(&diagnostic)
+		t.Fatalf("claim schedule left after publication commit: %v (%s)", err, diagnostic)
 	}
 	if claimed.LeaseToken == "" || claimed.Status != "processing" {
 		t.Fatalf("claimed recovery schedule has no active lease: %+v", claimed)
