@@ -647,6 +647,9 @@ export function getTimetableVersions(academicYearID: number, signal?: AbortSigna
 export function createTimetableVersion(input: CreateTimetableVersionInput) {
   return api<{ version: TimetableVersion }>("/school/timetable/versions", { method: "POST", body: JSON.stringify(input) });
 }
+export function updateTimetableVersion(versionID: number, input: CreateTimetableVersionInput) {
+  return api<{ version: TimetableVersion }>("/school/timetable/versions/" + versionID, { method: "PATCH", body: JSON.stringify(input) });
+}
 
 export type TimetableTimingSet = {
   id: number; school_id: number; academic_year_id: number; timetable_version_id: number;
