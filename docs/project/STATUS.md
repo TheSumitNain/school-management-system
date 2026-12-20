@@ -10966,3 +10966,9 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **BEHAVIOUR CONFIRMED:** The preview explained that legacy weekly entries have no calendar dates, so the assignment end date must be today (2026-12-20); current/future dated substitutions must be cancelled before a legacy entry can be replaced or removed; and the timetable entry cannot be removed because substitution history is retained, so a replacement teacher assignment is required.
 - **SAFETY:** User was instructed to Cancel, not End assignment. No assignment end, timetable replacement/removal, substitution cancellation, publication, database, migration or ACL change was performed. Treat the linked-entry preview inspection as complete; do not repeat it.
 - **NEXT MANUAL ACCEPTANCE:** Complete the remaining authenticated read-only/no-manage and access-scope checks described in `docs/product/ACADEMIC-ASSIGNMENTS-SPECIFICATION.md`. Keep PR #8 Draft; no deploy or timetable publication.
+
+## CURRENT STATUS — Academic Assignment read-only/no-manage access test blocked (2026-12-20)
+
+- **BLOCKED — manual account prerequisite:** The user confirmed there is no separate authenticated read-only/no-manage test account available. The final manual access-scope acceptance cannot be performed with the current account setup.
+- **SAFETY:** Do not weaken or change the existing `abcadmin` account's permissions, create/alter roles, change ACLs, or modify the real `school_management` database as a workaround. No permission or account changes were made.
+- **NEXT:** Review existing backend/frontend automated permission and access-scope tests plus the latest branch CI evidence. This is supporting evidence only; it does not replace the blocked authenticated manual test. Keep PR #8 Draft and timetable unpublished.
