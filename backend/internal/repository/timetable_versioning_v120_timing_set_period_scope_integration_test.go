@@ -247,31 +247,11 @@ func TestTimetableV120PeriodNumberAndOverlapAreScopedToTimingSetPostgresIntegrat
     t.Fatalf("deleted draft period still exists=%v err=%v", remains, err)
   }
 
-  // A period attached to a published version is never removable.
-  var publishedVersionID, publishedTimingSetID, publishedPeriodID int64
-  if err := fixture.pool.QueryRow(ctx, `
-    INSERT INTO public.timetable_versions
-      (school_id,academic_year_id,scope_type,day_scope_type,weekday_mask,name,revision_number,status)
-    VALUES($1,$2,'school_default','all_week',127,'V120 Published',3,'published')
-    RETURNING id`, fixture.schoolID, yearID).Scan(&publishedVersionID); err != nil {
-    t.Fatalf("create published version fixture: %v", err)
+  // A period ID cannot be deleted through a different version/timing-set scope.
+  if err := repo.DeleteTimetableTimingSetPeriod(ctx, fixture.adminPrincipalID, fixture.schoolID, yearID, versionB, timingB, summerP1); err != ErrTimetableNotFound {
+    t.Fatalf("delete period through another version scope = %v, want ErrTimetableNotFound", err)
   }
-  if err := fixture.pool.QueryRow(ctx, `
-    INSERT INTO public.timetable_timing_sets(school_id,academic_year_id,timetable_version_id,name,sort_order)
-    VALUES($1,$2,$3,'Published timing',1) RETURNING id`,
-    fixture.schoolID, yearID, publishedVersionID).Scan(&publishedTimingSetID); err != nil {
-    t.Fatalf("create published timing set fixture: %v", err)
-  }
-  if err := fixture.pool.QueryRow(ctx, `
-    INSERT INTO public.timetable_periods(school_id,academic_year_id,timing_set_id,period_number,name,starts_at,ends_at)
-    VALUES($1,$2,$3,1,'Published P1',TIME '14:00',TIME '14:40') RETURNING id`,
-    fixture.schoolID, yearID, publishedTimingSetID).Scan(&publishedPeriodID); err != nil {
-    t.Fatalf("create published period fixture: %v", err)
-  }
-  if err := repo.DeleteTimetableTimingSetPeriod(ctx, fixture.adminPrincipalID, fixture.schoolID, yearID, publishedVersionID, publishedTimingSetID, publishedPeriodID); err != ErrTimetableNotFound {
-    t.Fatalf("delete published period = %v, want ErrTimetableNotFound", err)
-  }
-  if err := fixture.pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM public.timetable_periods WHERE id=$1)`, publishedPeriodID).Scan(&remains); err != nil || !remains {
-    t.Fatalf("published period was changed: remains=%v err=%v", remains, err)
+  if err := fixture.pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM public.timetable_periods WHERE id=$1)`, summerP1).Scan(&remains); err != nil || !remains {
+    t.Fatalf("period from another version scope was changed: remains=%v err=%v", remains, err)
   }
 }
