@@ -10908,3 +10908,11 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **TEST COVERAGE:** Added an E2E assertion that the redundant Back button is absent from the Versions page.
 - **VALIDATION:** Frontend CI for the latest branch commit is pending; local visual acceptance remains pending.
 - **SCOPE:** Frontend timetable-version page, scoped CSS, E2E assertion and this status note only. No database, migration, backend or publication changes.
+
+
+## CURRENT STATUS — Timetable version period table full-width correction (2026-12-20)
+
+- **FIXED IN SOURCE:** The dedicated Versions page now explicitly stretches the timing-set list, each timing-set row, the periods grid item, its table wrapper, and the period table itself. The period table uses the full available desktop width; narrower screens retain horizontal scrolling where the minimum readable table width requires it.
+- **TEST COVERAGE:** The timetable-version manager E2E now compares the rendered period table width with its wrapper width and fails if the table does not fill the wrapper.
+- **VALIDATION:** Source and E2E assertion committed. Frontend CI and local browser visual confirmation remain pending; do not mark manual UI acceptance PASS until observed.
+- **SCOPE:** Frontend timetable-version CSS, its E2E assertion and this status note only. No backend, API, SQL, migration, role/ACL, database or publication-state changes.
