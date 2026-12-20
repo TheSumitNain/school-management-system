@@ -7,7 +7,7 @@ import { Select } from "../../../shared/components/Select";
 import { DatePicker } from "../../../shared/components/DatePicker";
 import {
   getSchoolAcademicYears, getCurrentTimetableYear, getSchoolSections, getTeacherSubjectAssignments, getMyTimetableSubstitutionCovers,
-  getTimetablePeriods, getTimetableEntries, getOperationalTimetableWeek, getTimetableVersions, createTimetableVersion, getTimetableTimingSets, createTimetableTimingSet, updateTimetableTimingSet, getTimetableVersionWeekdays, getTimetableVersionReadiness, getTimetableVersionPeriods, saveTimetableTimingSetPeriod, updateTimetableTimingSetPeriod, getTimetableVersionEntries, saveTimetableVersionEntry, updateTimetableVersionEntry, deleteTimetableVersionEntry, setTimetableVersionWeekday, saveTimetablePeriod, updateTimetablePeriod, reorderTimetablePeriod, reorderTimetableTimingSetPeriod, createTimetableEntry, updateTimetableEntry, deleteTimetableEntry, previewTimetableVersionPublication, publishTimetableVersion,
+  getTimetablePeriods, getTimetableEntries, getOperationalTimetableWeek, getTimetableVersions, createTimetableVersion, getTimetableTimingSets, getTimetableVersionWeekdays, getTimetableVersionReadiness, getTimetableVersionPeriods, saveTimetableTimingSetPeriod, updateTimetableTimingSetPeriod, getTimetableVersionEntries, saveTimetableVersionEntry, updateTimetableVersionEntry, deleteTimetableVersionEntry, setTimetableVersionWeekday, saveTimetablePeriod, updateTimetablePeriod, reorderTimetablePeriod, reorderTimetableTimingSetPeriod, createTimetableEntry, updateTimetableEntry, deleteTimetableEntry, previewTimetableVersionPublication, publishTimetableVersion,
   type StudentAcademicYear, type StudentSection, type TeacherSubjectAssignment,
   type TimetablePeriod, type TimetableEntry, type OperationalTimetableWeek, type TimetableVersion, type TimetableTimingSet, type TimetableVersionWeekday, type TimetableVersionReadiness, type TimetablePublicationPreview, type StaffSubstitution,
 } from "../api";
@@ -158,8 +158,6 @@ export function TimetableManagementPage({ permissions }: Props) {
   const [editingVersionEntryID, setEditingVersionEntryID] = useState<number | null>(null);
   const [versionEntryDialogOpen, setVersionEntryDialogOpen] = useState(false);
   const [versionEntryFieldErrors, setVersionEntryFieldErrors] = useState<Record<string, string>>({});
-  const [timingSetName, setTimingSetName] = useState("");
-  const [timingSetSortOrder, setTimingSetSortOrder] = useState("1");
   const [configurationLoading, setConfigurationLoading] = useState(false);
   const [configurationSaving, setConfigurationSaving] = useState(false);
   const [configurationError, setConfigurationError] = useState("");
@@ -775,57 +773,6 @@ export function TimetableManagementPage({ permissions }: Props) {
     } finally { setConfigurationSaving(false); }
   }
 
-  async function submitTimingSet(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const name = timingSetName.trim();
-    const sortOrder = Number(timingSetSortOrder);
-    if (!selectedVersionID || !name || name.length > 80 || !Number.isInteger(sortOrder) || sortOrder < 1) {
-      setConfigurationError("Enter a timing-set name (1–80 characters) and a positive whole-number order.");
-      setFocusTarget(!name || name.length > 80 ? "timetable-new-timing-set-name" : "timetable-new-timing-set-order");
-      return;
-    }
-    setConfigurationSaving(true);
-    setConfigurationError("");
-    try {
-      const result = await createTimetableTimingSet(selectedVersionID, { academic_year_id: yearID, name, sort_order: sortOrder });
-      setTimingSets(current => [...current, result.timing_set].sort((a,b) => a.sort_order-b.sort_order || a.id-b.id));
-      setTimingSetName("");
-      setTimingSetSortOrder(String(sortOrder + 1));
-      notifyToast("success", "Timing set created.");
-    } catch (reason) {
-      const message = errorText(reason);
-      setConfigurationError(message);
-      notifyToast("error", message);
-    } finally {
-      setConfigurationSaving(false);
-    }
-  }
-
-  async function saveTimingSet(timingSet: TimetableTimingSet) {
-    if (!selectedVersionID || configurationSaving) return;
-    const name = timingSet.name.trim();
-    if (!name || name.length > 80 || !Number.isInteger(timingSet.sort_order) || timingSet.sort_order < 1) {
-      setConfigurationError("Enter a timing-set name (1–80 characters) and a positive whole-number order.");
-      setFocusTarget(!name || name.length > 80 ? `timetable-timing-set-${timingSet.id}-name` : `timetable-timing-set-${timingSet.id}-order`);
-      return;
-    }
-    setConfigurationSaving(true);
-    setConfigurationError("");
-    try {
-      const result = await updateTimetableTimingSet(selectedVersionID, timingSet.id, {
-        academic_year_id: yearID, name, sort_order: timingSet.sort_order,
-      });
-      setTimingSets(current => current.map(item => item.id === result.timing_set.id ? result.timing_set : item).sort((a,b) => a.sort_order-b.sort_order || a.id-b.id));
-      notifyToast("success", "Timing set updated.");
-    } catch (reason) {
-      const message = errorText(reason);
-      setConfigurationError(message);
-      notifyToast("error", message);
-    } finally {
-      setConfigurationSaving(false);
-    }
-  }
-
   async function changeVersionWeekday(weekday: TimetableVersionWeekday, dayState: TimetableVersionWeekday["day_state"], timingSetID?: number) {
     if (!selectedVersionID || configurationSaving) return;
     setConfigurationSaving(true);
@@ -1272,18 +1219,10 @@ export function TimetableManagementPage({ permissions }: Props) {
                 </table>
               </div>
               </div></details>
-              <details className="timetable-workspace-card" open><summary><b>Timing sets and periods</b><span className="timetable-card-toggle" aria-hidden="true"><ChevronUp className="is-open" size={16}/><ChevronDown className="is-closed" size={16}/></span></summary><div className="timetable-workspace-card-body">
-              <form onSubmit={submitTimingSet} className="timetable-timing-set-create-form" noValidate>
-                <label>New timing-set name *<input id="timetable-new-timing-set-name" value={timingSetName} maxLength={80} onChange={event => setTimingSetName(event.target.value)} placeholder="e.g. Summer timings" required/></label>
-                <label>Display order *<input id="timetable-new-timing-set-order" type="number" min="1" step="1" value={timingSetSortOrder} onChange={event => setTimingSetSortOrder(event.target.value)} required/></label>
-                <button type="submit" className="timetable-primary" disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"}>{configurationSaving ? "Saving…" : "Add timing set"}</button>
-              </form>
+              <details className="timetable-workspace-card" open><summary><b>Periods</b><span className="timetable-card-toggle" aria-hidden="true"><ChevronUp className="is-open" size={16}/><ChevronDown className="is-closed" size={16}/></span></summary><div className="timetable-workspace-card-body">
               {timingSets.length ? <ul className="timetable-timing-set-list">{timingSets.map(set => <li className="timetable-timing-set-card" key={set.id}>
-                  <label>Timing-set name<input id={"timetable-timing-set-" + set.id + "-name"} aria-label={"Timing set " + set.id + " name"} value={set.name} maxLength={80} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"} onChange={event => setTimingSets(current => current.map(item => item.id === set.id ? { ...item, name: event.target.value } : item))}/></label>
-                  <label>Display order<input id={"timetable-timing-set-" + set.id + "-order"} aria-label={"Timing set " + set.id + " order"} type="number" min="1" step="1" value={String(set.sort_order)} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"} onChange={event => setTimingSets(current => current.map(item => item.id === set.id ? { ...item, sort_order: Number(event.target.value) } : item))}/></label>
-                  <button type="button" className="timetable-primary timetable-timing-set-save" onClick={() => void saveTimingSet(set)} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"}>Save timing set</button>
                   <div className="timetable-version-periods">
-                    <div className="timetable-version-periods-heading"><button type="button" className="timetable-secondary" onClick={() => { setVersionPeriodDialogTimingSetID(set.id); setVersionPeriodFieldErrors({}); setConfigurationError(""); }} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"}><Plus size={14} aria-hidden="true"/> Add period</button></div>
+                    <div className="timetable-version-periods-heading"><b>{set.name}</b><button type="button" className="timetable-secondary" onClick={() => { setVersionPeriodDialogTimingSetID(set.id); setVersionPeriodFieldErrors({}); setConfigurationError(""); }} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"}><Plus size={14} aria-hidden="true"/> Add period</button></div>
                     {versionPeriods.filter(period => period.timing_set_id === set.id).length > 0 && <div className="timetable-version-period-table-wrap">
                       <table className="timetable-version-period-table">
                         <thead><tr><th scope="col">No.</th><th scope="col">Period</th><th scope="col">Starts</th><th scope="col">Ends</th><th scope="col">Actions</th></tr></thead>
@@ -1373,7 +1312,7 @@ export function TimetableManagementPage({ permissions }: Props) {
         </div>
       </section>
 
-      {versionPeriodDialogTimingSetID !== null && <Modal className="timetable-modal timetable-version-period-dialog" open={versionPeriodDialogTimingSetID !== null} title={"Add period · " + (timingSets.find(set => set.id === versionPeriodDialogTimingSetID)?.name ?? "Timing set")} description="Add a teaching period or break to this timing set." onClose={() => { if (!configurationSaving) setVersionPeriodDialogTimingSetID(null); }} closeDisabled={configurationSaving}>
+      {versionPeriodDialogTimingSetID !== null && <Modal className="timetable-modal timetable-version-period-dialog" open={versionPeriodDialogTimingSetID !== null} title={"Add period · " + (timingSets.find(set => set.id === versionPeriodDialogTimingSetID)?.name ?? "Timing set")} description="Add a teaching period or break to this timetable." onClose={() => { if (!configurationSaving) setVersionPeriodDialogTimingSetID(null); }} closeDisabled={configurationSaving}>
         {(() => { const timingSetID = versionPeriodDialogTimingSetID!; const draft = getVersionPeriodDraft(timingSetID); return <div className="timetable-version-period-new">
           <label>Number *<input id={"timetable-version-period-" + timingSetID + "-new-number"} type="number" min="1" step="1" required value={draft.period_number} aria-invalid={Boolean(versionPeriodFieldErrors.period_number)} aria-describedby={versionPeriodFieldErrors.period_number ? "version-period-number-error" : undefined} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"} onChange={event => updateVersionPeriodDraft(timingSetID,"period_number",event.target.value)}/>{versionPeriodFieldErrors.period_number && <small className="app-field-error" id="version-period-number-error" role="alert">{versionPeriodFieldErrors.period_number}</small>}</label>
           <label>Period name *<input id={"timetable-version-period-" + timingSetID + "-new-name"} required value={draft.name} maxLength={80} aria-invalid={Boolean(versionPeriodFieldErrors.name)} aria-describedby={versionPeriodFieldErrors.name ? "version-period-name-error" : undefined} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"} onChange={event => updateVersionPeriodDraft(timingSetID,"name",event.target.value)}/>{versionPeriodFieldErrors.name && <small className="app-field-error" id="version-period-name-error" role="alert">{versionPeriodFieldErrors.name}</small>}</label>
@@ -1388,7 +1327,7 @@ export function TimetableManagementPage({ permissions }: Props) {
         const period = versionPeriods.find(item => item.id === editingVersionPeriodID);
         if (!period) return null;
         const changed = versionPeriodHasChanges(period);
-        return <Modal className="timetable-modal timetable-version-period-dialog" open title={"Edit period · " + period.name} description="Update the period details for this timing set." onClose={() => { if (!configurationSaving) cancelVersionPeriodEdit(); }} closeDisabled={configurationSaving}>
+        return <Modal className="timetable-modal timetable-version-period-dialog" open title={"Edit period · " + period.name} description="Update the period details for this timetable." onClose={() => { if (!configurationSaving) cancelVersionPeriodEdit(); }} closeDisabled={configurationSaving}>
           <div className="timetable-version-period-new timetable-version-period-edit-form">
             <label>Number *<input id={"timetable-version-period-" + period.id + "-number"} type="number" min="1" step="1" required value={versionPeriodEditDraft.period_number} aria-invalid={Boolean(versionPeriodFieldErrors.period_number)} disabled={configurationSaving} onChange={event => { setVersionPeriodEditDraft(current => current ? { ...current, period_number: event.target.value } : current); setVersionPeriodFieldErrors(current => ({ ...current, period_number: "" })); }}/>{versionPeriodFieldErrors.period_number && <small className="app-field-error" role="alert">{versionPeriodFieldErrors.period_number}</small>}</label>
             <label>Period name *<input id={"timetable-version-period-" + period.id + "-name"} required value={versionPeriodEditDraft.name} maxLength={80} aria-invalid={Boolean(versionPeriodFieldErrors.name)} disabled={configurationSaving} onChange={event => { setVersionPeriodEditDraft(current => current ? { ...current, name: event.target.value } : current); setVersionPeriodFieldErrors(current => ({ ...current, name: "" })); }}/>{versionPeriodFieldErrors.name && <small className="app-field-error" role="alert">{versionPeriodFieldErrors.name}</small>}</label>
