@@ -7,7 +7,7 @@ import { Select } from "../../../shared/components/Select";
 import { DatePicker } from "../../../shared/components/DatePicker";
 import {
   getSchoolAcademicYears, getCurrentTimetableYear, getSchoolSections, getTeacherSubjectAssignments, getMyTimetableSubstitutionCovers,
-  getTimetablePeriods, getTimetableEntries, getOperationalTimetableWeek, getTimetableVersions, createTimetableVersion, getTimetableTimingSets, getTimetableVersionWeekdays, getTimetableVersionReadiness, getTimetableVersionPeriods, saveTimetableTimingSetPeriod, updateTimetableTimingSetPeriod, getTimetableVersionEntries, saveTimetableVersionEntry, updateTimetableVersionEntry, deleteTimetableVersionEntry, setTimetableVersionWeekday, saveTimetablePeriod, updateTimetablePeriod, reorderTimetablePeriod, reorderTimetableTimingSetPeriod, createTimetableEntry, updateTimetableEntry, deleteTimetableEntry, previewTimetableVersionPublication, publishTimetableVersion,
+  getTimetablePeriods, getTimetableEntries, getOperationalTimetableWeek, getTimetableVersions, createTimetableVersion, getTimetableTimingSets, getTimetableVersionWeekdays, getTimetableVersionReadiness, getTimetableVersionPeriods, saveTimetableTimingSetPeriod, updateTimetableTimingSetPeriod, getTimetableVersionEntries, saveTimetableVersionEntry, updateTimetableVersionEntry, deleteTimetableVersionEntry, deleteTimetableTimingSetPeriod, setTimetableVersionWeekday, saveTimetablePeriod, updateTimetablePeriod, reorderTimetablePeriod, reorderTimetableTimingSetPeriod, createTimetableEntry, updateTimetableEntry, deleteTimetableEntry, previewTimetableVersionPublication, publishTimetableVersion,
   type StudentAcademicYear, type StudentSection, type TeacherSubjectAssignment,
   type TimetablePeriod, type TimetableEntry, type OperationalTimetableWeek, type TimetableVersion, type TimetableTimingSet, type TimetableVersionWeekday, type TimetableVersionReadiness, type TimetablePublicationPreview, type StaffSubstitution,
 } from "../api";
@@ -152,6 +152,7 @@ export function TimetableManagementPage({ permissions }: Props) {
   const [editingVersionPeriodID, setEditingVersionPeriodID] = useState<number | null>(null);
   const [versionPeriodEditDraft, setVersionPeriodEditDraft] = useState<{ period_number: string; name: string; starts_at: string; ends_at: string; is_break: boolean } | null>(null);
   const [versionPeriodFieldErrors, setVersionPeriodFieldErrors] = useState<Record<string, string>>({});
+  const [versionPeriodToRemove, setVersionPeriodToRemove] = useState<TimetablePeriod | null>(null);
   const [versionEntries, setVersionEntries] = useState<TimetableEntry[]>([]);
   const [versionEntryToRemove, setVersionEntryToRemove] = useState<TimetableEntry | null>(null);
   const [versionEntryDraft, setVersionEntryDraft] = useState({ section_id: "", assignment_id: "", period_id: "", day_of_week: "1", room: "" });
@@ -666,6 +667,34 @@ export function TimetableManagementPage({ permissions }: Props) {
     } finally { setConfigurationSaving(false); }
   }
 
+  function requestRemoveVersionPeriod(period: TimetablePeriod) {
+    if (!selectedVersionID || configurationSaving || versionEntries.some(entry => entry.period_id === period.id)
+      || versions.find(version => version.id === selectedVersionID)?.status !== "draft") return;
+    setVersionPeriodToRemove(period);
+  }
+
+  async function confirmRemoveVersionPeriod() {
+    if (!selectedVersionID || !versionPeriodToRemove || configurationSaving) return;
+    const period = versionPeriodToRemove;
+    const timingSetID = period.timing_set_id ?? 0;
+    if (!timingSetID || versionEntries.some(entry => entry.period_id === period.id)) return;
+    setConfigurationSaving(true);
+    setConfigurationError("");
+    try {
+      await deleteTimetableTimingSetPeriod(selectedVersionID, timingSetID, period.id, yearID);
+      setVersionPeriods(current => current.filter(item => item.id !== period.id));
+      setVersionPeriodToRemove(null);
+      await refreshVersionReadiness(selectedVersionID);
+      notifyToast("success", "Version timetable period removed.");
+    } catch (reason) {
+      const message = errorText(reason);
+      setConfigurationError(message);
+      notifyToast("error", message);
+    } finally {
+      setConfigurationSaving(false);
+    }
+  }
+
   async function moveVersionPeriod(timingSetID: number, period: TimetablePeriod, direction: "up" | "down") {
     if (!selectedVersionID || configurationSaving || versions.find(item => item.id === selectedVersionID)?.status !== "draft") return;
     setConfigurationSaving(true);
@@ -1133,6 +1162,24 @@ export function TimetableManagementPage({ permissions }: Props) {
       {activeTab === "versions" && <>
       <Modal
         className="timetable-modal"
+        open={Boolean(versionPeriodToRemove)}
+        title="Remove timetable period?"
+        description={versionPeriodToRemove
+          ? <>Remove <span className="timetable-modal-value">{versionPeriodToRemove.name}</span> from the selected draft version? A period can be removed only when no timetable allocation or other record uses it. Published timetable versions cannot be changed.</>
+          : undefined}
+        onClose={() => { if (!configurationSaving) setVersionPeriodToRemove(null); }}
+        closeDisabled={configurationSaving}
+      >
+        <div className="app-modal-actions">
+          <button type="button" className="app-modal-cancel" onClick={() => setVersionPeriodToRemove(null)} disabled={configurationSaving}>Cancel</button>
+          <button type="button" className="app-modal-confirm" onClick={() => void confirmRemoveVersionPeriod()} disabled={configurationSaving || !versionPeriodToRemove || versionEntries.some(entry => entry.period_id === versionPeriodToRemove.id)}>
+            {configurationSaving ? "Removing…" : "Remove period"}
+          </button>
+        </div>
+      </Modal>
+
+      <Modal
+        className="timetable-modal"
         open={Boolean(versionEntryToRemove)}
         title="Remove timetable allocation?"
         description={versionEntryToRemove
@@ -1235,6 +1282,7 @@ export function TimetableManagementPage({ permissions }: Props) {
                             <td>{formatTimeWithMeridiem(period.ends_at)}</td>
                             <td><div className="timetable-version-period-table-actions">
                               <button type="button" className="timetable-secondary timetable-version-period-edit" aria-label={`Edit ${period.name}`} title="Edit period" onClick={() => beginVersionPeriodEdit(period)} disabled={configurationSaving || draftStatus !== "draft" || editingVersionPeriodID !== null}><Pencil size={14} aria-hidden="true"/></button>
+                              <button type="button" className="timetable-secondary timetable-icon-action is-danger" aria-label={`Remove ${period.name}`} title={versionEntries.some(entry => entry.period_id === period.id) ? "This period is used by a timetable allocation" : "Remove period"} onClick={() => requestRemoveVersionPeriod(period)} disabled={configurationSaving || draftStatus !== "draft" || editingVersionPeriodID !== null || versionEntries.some(entry => entry.period_id === period.id)}><Trash2 size={14} aria-hidden="true"/></button>
                               <div className="timetable-version-period-order-actions" role="group" aria-label={`Reorder ${period.name}`}>
                                 <button type="button" className="timetable-period-move" aria-label={`Move ${period.name} up`} title="Move period up" disabled={configurationSaving || draftStatus !== "draft" || periodIndex === 0 || editingVersionPeriodID !== null} onClick={() => void moveVersionPeriod(set.id, period, "up")}><ArrowUp size={14}/></button>
                                 <button type="button" className="timetable-period-move" aria-label={`Move ${period.name} down`} title="Move period down" disabled={configurationSaving || draftStatus !== "draft" || periodIndex === setPeriods.length - 1 || editingVersionPeriodID !== null} onClick={() => void moveVersionPeriod(set.id, period, "down")}><ArrowDown size={14}/></button>
