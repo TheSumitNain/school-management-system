@@ -59,10 +59,10 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
       return;
     }
     if (path === "/school/timetable/versions" && method === "GET") {
-      await route.fulfill({ json: { versions: published ? [{
+      await route.fulfill({ json: { versions: createdPayload ? [{
         id: 701, school_id: 10, academic_year_id: 2026, scope_type: "school_default",
         section_id: null, day_scope_type: "all_week", weekday_mask: 127, priority: 0,
-        name: "Regular", revision_number: 1, status: "published", legacy_compatibility: false,
+        name: "Regular", revision_number: 1, status: published ? "published" : "draft", legacy_compatibility: false,
         created_at: "2026-12-15T06:00:00Z", updated_at: "2026-12-16T06:00:00Z",
       }] : [] } });
       return;
