@@ -5,6 +5,7 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   let previewPayload: Record<string, unknown> | null = null;
   let publishPayload: Record<string, unknown> | null = null;
   let reorderPayload: Record<string, unknown> | null = null;
+  let deletedPeriodID: number | null = null;
   const periodOne = { id: 901, school_id: 10, academic_year_id: 2026, period_number: 1, name: "Period 1", starts_at: "09:00", ends_at: "09:40", is_break: false, timing_set_id: 801 };
   const periodTwo = { id: 902, school_id: 10, academic_year_id: 2026, period_number: 2, name: "Period 2", starts_at: "09:40", ends_at: "10:20", is_break: false, timing_set_id: 801 };
   let versionPeriods = [periodOne, periodTwo];
@@ -77,6 +78,12 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
     }
     if (path === "/school/timetable/version-periods" && method === "GET") {
       await route.fulfill({ json: { periods: versionPeriods } });
+      return;
+    }
+    if (path === "/school/timetable/versions/701/timing-sets/801/periods/902" && method === "DELETE") {
+      deletedPeriodID = 902;
+      versionPeriods = versionPeriods.filter(period => period.id !== 902);
+      await route.fulfill({ json: { message: "Timetable period removed" } });
       return;
     }
     if (path === "/school/timetable/versions/701/timing-sets/801/periods/901/reorder" && method === "POST") {
@@ -216,6 +223,12 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await expect(versionPeriodRows.nth(1).getByRole("cell").nth(1)).toHaveText("Period 1");
   expect(reorderPayload).toEqual({ academic_year_id: 2026, direction: "down" });
 
+  await workspace.getByRole("button", { name: "Remove Period 2" }).click();
+  await expect(page.getByText(/Remove Period 2 from the selected draft version/)).toBeVisible();
+  await page.getByRole("button", { name: "Remove period", exact: true }).last().click();
+  await expect(workspace.locator(".timetable-version-period-table tbody tr")).toHaveCount(1);
+  expect(deletedPeriodID).toBe(902);
+
   await workspace.getByRole("button", { name: "Add period", exact: true }).click();
   await workspace.getByRole("button", { name: "Add period", exact: true }).last().click();
   await expect(page.getByText("Enter a period name between 1 and 80 characters.")).toBeVisible();
@@ -252,6 +265,7 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await workspace.getByRole("button", { name: "Confirm publish" }).click();
   await expect(workspace).toContainText("published");
   await expect(workspace.getByRole("button", { name: "Confirm publish" })).toHaveCount(0);
+  await expect(workspace.getByRole("button", { name: "Remove Period 1" })).toHaveCount(0);
   expect(publishPayload).toEqual({ effective_from: "2026-12-21", reason: "Approved term timetable" });
   expect(createdPayload).toMatchObject({
     academic_year_id: 2026,
