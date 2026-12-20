@@ -1382,4 +1382,7 @@
 .timetable-version-page .timetable-version-grid-add{display:inline-flex;align-items:center;justify-content:center;gap:4px;align-self:center;min-height:27px;padding:3px 7px;border:1px dashed var(--color-border-strong);border-radius:var(--radius-sm);background:var(--color-surface-muted);color:var(--color-text);font-size:var(--font-size-xs);cursor:pointer}
 .timetable-version-page .timetable-version-grid-add:disabled{opacity:.45;cursor:not-allowed}
 .timetable-version-page .timetable-version-grid-empty{color:var(--color-text-muted)}
-.timetable-version-page .timetable-version-grid-period.is-break{opacity:.8}
+.timetable-version-page .timetable-version-grid-period.is-break{justify-content:center;align-items:center;min-height:54px;background:var(--color-surface-muted);border:1px dashed var(--color-border-strong);border-radius:var(--radius-sm)}
+.timetable-version-page .timetable-version-grid-break{display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center}
+.timetable-version-page .timetable-version-grid-break b{color:var(--color-text);font-size:var(--font-size-xs);letter-spacing:.04em}
+.timetable-version-page .timetable-version-grid-break span{color:var(--color-text-muted);font-size:var(--font-size-xs)}
