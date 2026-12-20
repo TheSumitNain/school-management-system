@@ -192,7 +192,7 @@ test("timetable conflict preview checks the teacher across all sections despite 
     document.body.append(spinner);
     const spinnerAnimation = getComputedStyle(spinner).animationName;
     spinner.remove();
-    const action = document.querySelector(".timetable-primary");
+    const action = document.querySelector(".timetable-secondary");
     return {
       spinnerAnimation,
       actionTransition: action ? getComputedStyle(action).transitionDuration : null,
