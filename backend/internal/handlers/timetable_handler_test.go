@@ -71,6 +71,11 @@ func (s *timetableListEntriesTestService) ListVersionPublicationSchedules(_ cont
 	return []repository.TimetablePublicationSchedule{{ID: 91, SchoolID: school, TimetableVersionID: version, EffectiveFrom: "2026-12-21", Status: "scheduled"}}, nil
 }
 
+func (s *timetableListEntriesTestService) CancelVersionPublicationSchedule(_ context.Context, actor, school, scheduleID int64) error {
+	s.gotActor, s.gotSchool, s.gotPublicationVersionID = actor, school, scheduleID
+	return nil
+}
+
 func (s *timetableListEntriesTestService) CurrentYear(context.Context, int64, int64) (*repository.AcademicYear, error) {
 	return nil, nil
 }
@@ -765,5 +770,23 @@ func TestTimetableListVersionPublicationSchedulesUsesAuthenticatedVersion(t *tes
 	}
 	if service.gotActor != 41 || service.gotSchool != 7 || service.gotPublicationVersionID != 502 {
 		t.Fatalf("unexpected authenticated schedule-list scope: %+v", service)
+	}
+}
+
+
+func TestTimetableCancelVersionPublicationScheduleUsesAuthenticatedSchool(t *testing.T) {
+	service := &timetableListEntriesTestService{}
+	handler := NewTimetableHandler(service)
+	ctx, recorder := newTimetableListEntriesTestContext("")
+	ctx.Request = httptest.NewRequest(http.MethodPost, "/school/timetable/publication-schedules/91/cancel", nil)
+	ctx.Params = gin.Params{{Key: "scheduleID", Value: "91"}}
+
+	handler.CancelVersionPublicationSchedule(ctx)
+
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d: %s", recorder.Code, http.StatusOK, recorder.Body.String())
+	}
+	if service.gotActor != 41 || service.gotSchool != 7 || service.gotPublicationVersionID != 91 {
+		t.Fatalf("unexpected cancellation scope: actor=%d school=%d schedule=%d", service.gotActor, service.gotSchool, service.gotPublicationVersionID)
 	}
 }
