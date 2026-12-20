@@ -1,3 +1,14 @@
+## CURRENT STATUS — Draft timetable metadata Edit (V145) (2026-12-20)
+
+- **APPROVAL:** User approved adding the additive migration for draft-only timetable Edit.
+- **V145 SOURCE ADDED:** `000145_timetable_version_draft_metadata_update.up.sql` adds an owner-owned SECURITY DEFINER function with fixed `search_path`. It requires the existing school schedule mutex, locks and verifies the target version, accepts only `draft`, validates academic-year/scope/section/weekday/priority/name, updates metadata and actor, and appends an audit event. Runtime receives EXECUTE only; no direct table UPDATE grant is added. Down migration drops only the new function and does not alter timetable data.
+- **BACKEND SOURCE:** Added repository update method, narrow service capability, PATCH handler and `PATCH /school/timetable/versions/:versionID` route. Existing create/list service contracts remain separate.
+- **FRONTEND SOURCE:** Added API client and Edit action only on draft timetable cards. The existing create form is reused for Edit; name, scope, section, day scope, weekday mask and priority are populated from the selected draft. Published versions have no Edit action.
+- **TEST SOURCE:** Added V145 PostgreSQL repository integration coverage for draft metadata changes and audit event, plus Playwright coverage for editing a draft's priority.
+- **VALIDATION:** Exact-head Backend and Frontend CI are running for the code/migration revision; results not yet confirmed. Earlier intermediate workflow runs were cancelled by subsequent pushes; do not dispatch duplicate runs.
+- **SAFETY / NOT DONE:** V145 has **not** been executed against `school_management` or any local database. No timetable was published, no role/ACL grant outside the migration function EXECUTE, no deployment, and no PR state change. PR #8 remains Draft.
+- **NEXT:** Review exact-head CI; fix any diagnosed failures, then user-side local acceptance of draft Edit and published-version immutability. Apply V145 to `school_management` only through the approved migration runner after the code revision is validated; this chat session has no connection to the user's local PostgreSQL service.
+
 ## CURRENT STATUS — Hide Add class for an allocated timetable slot (2026-12-20)
 
 - **UI FIX:** The Add class action is now rendered only when the selected weekday/period cell has no visible allocation. Once a class allocation exists, the cell shows its allocation details with Edit/Remove actions and no Add class button. Empty cells retain the centered Add class action; break cells remain without allocation actions.
