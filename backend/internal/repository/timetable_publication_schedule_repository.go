@@ -20,6 +20,7 @@ type TimetablePublicationSchedule struct {
 	Reason string `json:"reason"`
 	Status string `json:"status"`
 	Attempts int `json:"attempts"`
+	LeaseToken string `json:"-"`
 	PublicationID *int64 `json:"publication_id,omitempty"`
 	LastError *string `json:"last_error,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
@@ -45,6 +46,7 @@ func scanTimetablePublicationSchedule(row interface{ Scan(...any) error }) (*Tim
 	if err != nil {
 		return nil, timetableWriteError(err)
 	}
+	if leaseToken != nil { item.LeaseToken = *leaseToken }
 	return &item, nil
 }
 
