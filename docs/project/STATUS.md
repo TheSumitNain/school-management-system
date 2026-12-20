@@ -11173,3 +11173,13 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **TEST STATUS:** Integration test is source-only and has not been executed. It requires the repository's disposable PostgreSQL integration-test environment with V140/V141 applied. No test has been run against school_management.
 - **REMAINING:** Integration coverage for signed publish + commit-before-completion recovery and concurrent lease loss remains. UI toggle/date/status is still pending.
 - **SAFETY:** No migration execution, real timetable publication, deployment, role/ACL change, or PR state change. PR #8 remains Draft.
+
+
+## CURRENT STATUS — Timetable Versions auto-publish controls (2026-12-20)
+
+- **DONE (source):** Added the auto-publish toggle to the draft version publication panel. Admin chooses the effective date, previews impact/conflicts, enters the publication reason, then chooses either immediate manual publish or durable auto-publish scheduling.
+- **CONFLICT GATE:** Auto-schedule action calls the new schedule endpoint, which repeats the publication-impact check under the school timezone and schedule-write locks. A 409 conflict/blocker response is shown as an error; the UI does not report a schedule as created unless the API succeeds.
+- **STATUS HISTORY:** Draft version workspace loads and displays its schedule records with effective date, school timezone, attempt count, current status, and terminal/retry error detail. Schedule-history loading is non-blocking when V140/V141 are not yet installed, so the existing version editor remains usable before migration rollout.
+- **MANUAL FLOW:** Toggle off preserves the existing immediate publication flow; toggle on changes the confirmation action to schedule-only. Scheduling does not publish immediately.
+- **TEST STATUS:** Frontend build, browser verification, PostgreSQL integration tests, and CI are not confirmed. No migration has been executed against school_management. No timetable has been published or deployed.
+- **REMAINING:** Add cancellation/rescheduling controls only after defining the audited lifecycle and race semantics; add integration coverage for actual signed worker publication and commit-before-completion recovery. PR #8 remains Draft.
