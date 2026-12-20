@@ -1072,3 +1072,43 @@
   .app-modal.timetable-modal .timetable-publication-preview,
   .app-modal.timetable-modal .timetable-version-entry-panel{padding:var(--space-2)}
 }
+
+
+/* Timetable workspace tabs and the dedicated version-planning page. */
+.timetable-workspace-tabs{display:flex;align-items:center;gap:var(--space-2);width:100%;padding:4px;border:var(--border-width-thin) solid var(--color-border);border-radius:var(--radius-lg);background:var(--color-surface-muted)}
+.timetable-workspace-tabs>button{min-height:var(--button-height-md);padding:0 var(--space-4);border:1px solid transparent;border-radius:var(--radius-md);background:transparent;color:var(--color-text-muted);font:var(--font-weight-semibold) var(--form-control-font-size)/var(--form-control-line-height) var(--font-family);cursor:pointer;transition:background var(--motion-normal),color var(--motion-normal),border-color var(--motion-normal)}
+.timetable-workspace-tabs>button:hover:not(.active){background:var(--color-surface);color:var(--color-text)}
+.timetable-workspace-tabs>button.active{border-color:var(--color-border);background:var(--color-surface);color:var(--color-text);box-shadow:var(--shadow-xs)}
+.timetable-workspace-tabs>button:focus-visible,.timetable-version-workspace button:focus-visible{outline:var(--border-width-strong) solid var(--color-focus);outline-offset:2px}
+.timetable-version-workspace{box-sizing:border-box;width:100%;max-width:none;max-height:none;min-height:0;overflow:visible;display:flex;flex-direction:column;gap:var(--space-3);padding:0;border:0;border-radius:0;background:transparent;color:var(--color-text);box-shadow:none;animation:none}
+.timetable-version-workspace-heading{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);min-width:0}
+.timetable-version-workspace-heading h2{margin:0;color:var(--color-text);font:var(--font-weight-bold) var(--font-size-lg)/var(--line-height-snug) var(--font-heading)}
+.timetable-version-workspace-heading p{margin:var(--space-1) 0 0;color:var(--color-text-muted);font-size:var(--font-size-sm);line-height:var(--line-height-normal)}
+.timetable-version-workspace .timetable-form{width:100%;min-width:0;gap:var(--space-3)}
+.timetable-workspace-card{min-width:0;border:var(--border-width-thin) solid var(--color-border);border-radius:var(--radius-lg);background:var(--color-surface);box-shadow:var(--shadow-sm);overflow:hidden}
+.timetable-workspace-card>summary{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);min-height:48px;padding:var(--space-3) var(--space-4);list-style:none;cursor:pointer;color:var(--color-text);font-size:var(--font-size-sm);font-weight:var(--font-weight-semibold)}
+.timetable-workspace-card>summary::-webkit-details-marker{display:none}
+.timetable-workspace-card>summary::marker{content:""}
+.timetable-workspace-card>summary:hover{background:var(--color-surface-muted)}
+.timetable-workspace-card>summary:focus-visible{outline:var(--border-width-strong) solid var(--color-focus);outline-offset:-2px}
+.timetable-workspace-card>summary .timetable-card-toggle{flex:0 0 auto;color:var(--color-text-muted);font-size:var(--font-size-xs);font-weight:var(--font-weight-medium)}
+.timetable-workspace-card[open]>summary .timetable-card-toggle::before{content:"Minimize"}
+.timetable-workspace-card:not([open])>summary .timetable-card-toggle::before{content:"Maximize"}
+.timetable-workspace-card-body{display:flex;flex-direction:column;gap:var(--space-3);min-width:0;padding:0 var(--space-4) var(--space-4)}
+.timetable-workspace-card-body>.timetable-period-impact{margin:0}
+.timetable-version-periods-heading{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);margin-bottom:var(--space-2)}
+.timetable-version-periods-heading>b{color:var(--color-text);font-size:var(--font-size-sm)}
+.timetable-version-periods-heading>button{flex:0 0 auto}
+.timetable-version-entry-heading{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3)}
+.timetable-version-entry-heading>div{display:flex;flex-direction:column;gap:var(--space-1);min-width:0}
+.timetable-version-entry-heading>button{flex:0 0 auto}
+.timetable-version-workspace .timetable-version-period-new{margin-top:0}
+.timetable-version-workspace .timetable-version-entry-form{margin-top:0}
+@media(max-width:640px){
+  .timetable-version-workspace-heading{align-items:flex-start;flex-direction:column}
+  .timetable-version-workspace-heading>.timetable-secondary{width:100%}
+  .timetable-workspace-card>summary{padding:var(--space-3)}
+  .timetable-workspace-card-body{padding:0 var(--space-3) var(--space-3)}
+  .timetable-version-periods-heading,.timetable-version-entry-heading{align-items:flex-start;flex-direction:column}
+  .timetable-version-periods-heading>button,.timetable-version-entry-heading>button{width:100%}
+}
