@@ -226,6 +226,9 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await expect(weekGrid).toContainText("teacher.one");
   const firstDayCell = weekGrid.locator("tbody tr").first().locator("td").first();
   await expect(firstDayCell).toContainText("Mathematics");
+  await expect(firstDayCell).not.toContainText("Period 1");
+  await expect(firstDayCell.locator(".timetable-version-grid-period-heading")).toHaveCount(0);
+  await expect(firstDayCell.locator(".timetable-version-grid-time")).toHaveCount(0);
   await expect(firstDayCell.getByRole("button", { name: /Edit allocation Mathematics Monday Period 1/ })).toBeVisible();
   await expect(firstDayCell.getByRole("button", { name: "Add class" })).toHaveCount(0);
   await expect(firstDayCell.getByRole("button", { name: /Move .* (up|down)/ })).toHaveCount(0);
@@ -241,8 +244,9 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await expect(emptyTuesdayCell.getByRole("button", { name: /Edit allocation|Remove allocation/ })).toHaveCount(0);
 
   await weekGrid.getByRole("button", { name: "Move Period 1 down" }).click();
-  await expect(weekGrid.locator("tbody tr").first().locator("td").first()).toContainText("Period 2");
-  await expect(weekGrid.locator("tbody tr").nth(1).locator("td").first()).toContainText("Period 1");
+  await expect(weekGrid.locator("tbody tr").first().locator("th")).toContainText("Period 2");
+  await expect(weekGrid.locator("tbody tr").nth(1).locator("th")).toContainText("Period 1");
+  await expect(weekGrid.locator("tbody tr").first().locator("td").first()).not.toContainText("Period 2");
   expect(reorderPayload).toEqual({ academic_year_id: 2026, direction: "down" });
 
   await weekGrid.getByRole("button", { name: "Remove Period 2" }).first().click();
