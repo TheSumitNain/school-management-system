@@ -20,6 +20,17 @@ BEGIN
   IF p_limit IS NULL OR p_limit<1 OR p_limit>50 THEN
     RAISE EXCEPTION 'invalid timetable publication claim limit' USING ERRCODE='22023';
   END IF;
+
+  -- A worker may crash repeatedly without ever reaching the retry function.
+  -- Expire those leases terminally instead of reclaiming them forever.
+  UPDATE public.timetable_publication_schedules
+     SET status='failed',
+         last_error='Publication worker lease expired after the maximum number of attempts.',
+         lease_token=NULL,lease_expires_at=NULL,
+         completed_at=statement_timestamp(),updated_at=statement_timestamp()
+   WHERE status='processing' AND lease_expires_at<statement_timestamp()
+     AND attempts>=8;
+
   RETURN QUERY
   WITH due AS (
     SELECT s.id
