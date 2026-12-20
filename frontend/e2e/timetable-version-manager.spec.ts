@@ -185,7 +185,9 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await expect(workspace).toContainText("School default");
   await expect(workspace).toContainText("All week · Priority 0 · draft");
   await workspace.getByRole("button", { name: "Configure weekdays" }).click();
-  await expect(workspace.getByText("Configuration ready")).toBeVisible();
+  const readinessCard = workspace.locator("details.timetable-workspace-card").filter({ hasText: "Publication readiness and preview" });
+  await readinessCard.locator("summary").click();
+  await expect(readinessCard.getByText("Configuration ready")).toBeVisible();
   await expect(workspace.locator(".timetable-version-weekday-table")).toHaveCount(1);
   await expect(workspace.getByText("Weekday calendar", { exact: true })).toHaveCount(1);
   const timingSetList = workspace.locator(".timetable-timing-set-list").first();
