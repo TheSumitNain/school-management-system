@@ -11183,3 +11183,10 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **MANUAL FLOW:** Toggle off preserves the existing immediate publication flow; toggle on changes the confirmation action to schedule-only. Scheduling does not publish immediately.
 - **TEST STATUS:** Frontend build, browser verification, PostgreSQL integration tests, and CI are not confirmed. No migration has been executed against school_management. No timetable has been published or deployed.
 - **REMAINING:** Add cancellation/rescheduling controls only after defining the audited lifecycle and race semantics; add integration coverage for actual signed worker publication and commit-before-completion recovery. PR #8 remains Draft.
+
+
+## CURRENT STATUS — Auto-publication E2E coverage (2026-12-20)
+
+- **DONE (source):** Extended the timetable-version manager Playwright scenario to exercise the auto-publish checkbox, preview, schedule-only submission, schedule-history rendering, and then the existing manual-publish path with the toggle disabled. The test asserts that scheduling does not immediately publish the version and that the request contains the selected effective date and reason.
+- **VALIDATION:** Test source committed. The latest PR workflow run has not yet been returned for this new head; execution result remains pending. Earlier frontend production build succeeded for the prior head, not this E2E addition.
+- **SAFETY:** No migrations executed against school_management, no timetable publication, no deployment, and PR #8 remains Draft.
