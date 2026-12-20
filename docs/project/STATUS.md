@@ -10972,3 +10972,12 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **BLOCKED — manual account prerequisite:** The user confirmed there is no separate authenticated read-only/no-manage test account available. The final manual access-scope acceptance cannot be performed with the current account setup.
 - **SAFETY:** Do not weaken or change the existing `abcadmin` account's permissions, create/alter roles, change ACLs, or modify the real `school_management` database as a workaround. No permission or account changes were made.
 - **NEXT:** Review existing backend/frontend automated permission and access-scope tests plus the latest branch CI evidence. This is supporting evidence only; it does not replace the blocked authenticated manual test. Keep PR #8 Draft and timetable unpublished.
+
+
+## CURRENT STATUS — Academic Assignment automated access-scope review (2026-12-20)
+
+- **REVIEW COMPLETE:** Existing frontend Playwright coverage verifies that read-only users do not see Assign / End / Revoke lifecycle actions, that dependency preview/End/Revoke actions are not invoked, and that read-only assignment views avoid loading manage-only eligible-teacher/class/section/subject data.
+- **BACKEND COVERAGE:** Existing router tests assert 403 responses when required permissions are absent. Assignment repository access is scoped by school and uses separate `teacher_assignments.read` / `teacher_assignments.manage` permissions; linked timetable mutations also require `timetable.manage`.
+- **LIMITATION:** This automated coverage is supporting evidence only. Authenticated browser acceptance remains BLOCKED until a separate read-only/no-manage login is available; do not change `abcadmin`, create accounts/roles, alter ACLs, or modify the real database to bypass the blocker.
+- **NEXT UNBLOCKED UI FOLLOW-UP:** Audit other application pages that use native/custom time inputs and popups against the established timetable time-picker design rule (theme-aware surfaces, text, selected/hover/focus states, sizing, accessibility and popup layering). Keep this as a separate UI-only batch; do not reopen completed Timetable Versions acceptance.
+- **SCOPE / SAFETY:** Documentation and source review only in this batch. No account, role, ACL, database, migration, publication, deployment, or CI action. PR #8 remains Draft and the timetable remains unpublished.
