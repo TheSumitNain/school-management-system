@@ -217,6 +217,12 @@ export function TimetableManagementPage({ permissions }: Props) {
   const activeYears = useMemo(() => years.filter(year => year.status !== "closed"), [years]);
   const selectedYear = activeYears.find(year => year.id === yearID);
   const selectedSection = sections.find(section => section.id === sectionID);
+  const selectedVersion = versions.find(version => version.id === selectedVersionID);
+  const versionSectionFilterID = selectedVersion?.scope_type === "section_override" ? (selectedVersion.section_id ?? 0) : sectionID;
+  const visibleVersionEntries = useMemo(
+    () => versionSectionFilterID ? versionEntries.filter(entry => entry.section_id === versionSectionFilterID) : versionEntries,
+    [versionEntries, versionSectionFilterID],
+  );
   const publishedOperationalView = Boolean(operationalWeek?.has_published_timetable);
   const timetableLoading = loading || operationalWeekLoading;
   const visibleEntries = useMemo(
@@ -1266,7 +1272,10 @@ export function TimetableManagementPage({ permissions }: Props) {
               </div></details>
               <details className="timetable-workspace-card" open><summary><b>Weekly timetable</b><span className="timetable-card-toggle" aria-hidden="true"><ChevronUp className="is-open" size={16}/><ChevronDown className="is-closed" size={16}/></span></summary><div className="timetable-workspace-card-body">
                 <div className="timetable-version-grid-toolbar">
-                  <span>{versionEntries.length} {versionEntries.length === 1 ? "allocation" : "allocations"} · {versionGridDays.length} working days</span>
+                  <label>Class / section
+                    <Select ariaLabel="Class / section" value={String(versionSectionFilterID || "")} placeholder="All sections" disabled={selectedVersion?.scope_type === "section_override"} onChange={value => setSectionID(Number(value))} options={[{ value: "0", label: "All sections" }, ...sections.map(section => ({ value: String(section.id), label: `${section.class_name} · Section ${section.name}` }))]} />
+                  </label>
+                  <span>{visibleVersionEntries.length} {visibleVersionEntries.length === 1 ? "allocation" : "allocations"} · {versionGridDays.length} working days</span>
                   <div>{[...new Set(versionGridDays.map(day => day.timing_set_id).filter((id): id is number => Boolean(id)))].map(setID => {
                     const set = timingSets.find(item => item.id === setID);
                     return <button key={setID} type="button" className="timetable-secondary" onClick={() => { setVersionPeriodDialogTimingSetID(setID); setVersionPeriodFieldErrors({}); setConfigurationError(""); }} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"}><Plus size={14} aria-hidden="true"/> Add period{set ? " · " + set.name : ""}</button>;
@@ -1302,7 +1311,7 @@ export function TimetableManagementPage({ permissions }: Props) {
                         const dayPeriods = versionPeriods.filter(period => period.timing_set_id === day.timing_set_id).sort((a,b) => a.period_number-b.period_number || a.id-b.id);
                         const period = dayPeriods[rowIndex];
                         if (!period) return <td key={day.iso_weekday}><span className="timetable-version-grid-empty">—</span></td>;
-                        const periodEntries = versionEntries.filter(entry => entry.day_of_week === day.iso_weekday && entry.period_id === period.id);
+                        const periodEntries = visibleVersionEntries.filter(entry => entry.day_of_week === day.iso_weekday && entry.period_id === period.id);
                         return <td key={day.iso_weekday}>
                           <div className={"timetable-version-grid-period" + (period.is_break ? " is-break" : "")}>
                             {(period.is_break || periodEntries.length > 0) && <>
@@ -1323,7 +1332,7 @@ export function TimetableManagementPage({ permissions }: Props) {
                               <button type="button" className="timetable-version-grid-add" onClick={() => {
                                 setEditingVersionEntryID(null);
                                 setVersionEntryFieldErrors({});
-                                setVersionEntryDraft(current => ({...current, section_id: versions.find(item => item.id === selectedVersionID)?.scope_type === "section_override" ? String(versions.find(item => item.id === selectedVersionID)?.section_id ?? "") : (current.section_id || String(sections[0]?.id ?? "")), assignment_id: "", period_id: String(period.id), day_of_week: String(day.iso_weekday), room: ""}));
+                                setVersionEntryDraft(current => ({...current, section_id: String(versionSectionFilterID || current.section_id || sections[0]?.id || ""), assignment_id: "", period_id: String(period.id), day_of_week: String(day.iso_weekday), room: ""}));
                                 setConfigurationError("");
                                 setVersionEntryDialogOpen(true);
                               }} disabled={configurationSaving || draftStatus !== "draft"}><Plus size={13}/> Add class</button>
