@@ -330,3 +330,53 @@ func TestTimetableVersionEntryRepositoryLifecyclePostgresIntegration(t *testing.
  listed,err=repo.ListTimetableVersionEntries(ctx,fixture.adminPrincipalID,fixture.schoolID,academicYearID,version.ID)
  if err!=nil||len(listed)!=0{t.Fatalf("version entries after delete=%+v err=%v",listed,err)}
 }
+
+
+func TestTimetableVersionDraftMetadataUpdateV145PostgresIntegration(t *testing.T) {
+	fixture := newStaffLeaveIntegrationFixture(t)
+	repo := NewAcademicRepository(fixture.pool)
+	version, err := repo.CreateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
+		AcademicYearID: fixture.academicYearID,
+		ScopeType: "school_default",
+		DayScopeType: "all_week",
+		WeekdayMask: 127,
+		Priority: 0,
+		Name: "Original draft timetable",
+	})
+	if err != nil {
+		t.Fatalf("create draft timetable: %v", err)
+	}
+
+	sectionID := fixture.sectionID
+	updated, err := repo.UpdateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, version.ID, CreateTimetableVersionInput{
+		AcademicYearID: fixture.academicYearID,
+		ScopeType: "section_override",
+		SectionID: &sectionID,
+		DayScopeType: "selected_weekdays",
+		WeekdayMask: 62,
+		Priority: 25,
+		Name: "Updated draft timetable",
+	})
+	if err != nil {
+		t.Fatalf("update draft timetable through V145 function: %v", err)
+	}
+	if updated.ID != version.ID || updated.Status != "draft" || updated.Name != "Updated draft timetable" ||
+		updated.ScopeType != "section_override" || updated.SectionID == nil || *updated.SectionID != sectionID ||
+		updated.DayScopeType != "selected_weekdays" || updated.WeekdayMask != 62 || updated.Priority != 25 ||
+		updated.UpdatedByPrincipalID == nil || *updated.UpdatedByPrincipalID != fixture.adminPrincipalID {
+		t.Fatalf("updated timetable metadata mismatch: %+v", updated)
+	}
+
+	var auditCount int
+	if err := fixture.pool.QueryRow(fixture.ctx, `
+		SELECT count(*) FROM public.audit_events
+		 WHERE school_id=$1 AND actor_principal_id=$2
+		   AND action='school.timetable.version.updated'
+		   AND resource_type='timetable_version' AND resource_id=$3 AND outcome='success'`,
+		fixture.schoolID, fixture.adminPrincipalID, fmt.Sprint(version.ID)).Scan(&auditCount); err != nil {
+		t.Fatalf("count draft version update audit: %v", err)
+	}
+	if auditCount != 1 {
+		t.Fatalf("draft version update audit count=%d, want 1", auditCount)
+	}
+}
