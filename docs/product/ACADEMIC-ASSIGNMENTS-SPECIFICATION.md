@@ -281,7 +281,7 @@ Latest CI for commit `6e4b9a0549737d7e6469c48fd8379fe9740c387d`:
 ### Remaining acceptance gates
 
 - Local Windows validation by the user: full backend Go/PostgreSQL tests + vet; frontend design-token/typecheck/build; focused `e2e/teacher-assignments.spec.ts`.
-- Authenticated manual browser acceptance for School Admin with manage permissions and read-only/no-manage access, including date boundaries, overlap rejection, Subject Teacher roster scope, Class In-charge access scope, dependency replacement/removal, and successor history.
+- Authenticated manual browser acceptance for School Admin with manage permissions and read-only/no-manage access, including date boundaries, overlap rejection, Subject Teacher roster scope, Class In-charge access scope, dependency replacement/removal, and successor history. The linked-weekly-entry End Assignment preview was manually inspected and cancelled on 2026-12-20.
 - Confirm the local migration is applied only to `school_management_test` during validation; do not apply to the persistent `school_management` database as part of this checkpoint.
 - Acting/temporary Class In-charge coverage remains a separate deferred workflow (Phase 4). Date-aware timetable occurrences remain a future capability; weekly timetable rows have no occurrence dates.
 
@@ -342,7 +342,7 @@ The UI intentionally renders End Assignment only for assignments whose Effective
 - Read-only/no-manage and the remaining authenticated access-scope checks must be included in the final acceptance review; automated permission and roster-scope tests exist.
 - Acting/temporary Class In-charge and date-aware timetable occurrences remain deferred.
 
-**Release state:** Keep PR #8 Draft and unmerged. Remaining release acceptance is the linked-weekly-timetable manual preview/resolution review and final authenticated read-only/no-manage access-scope checks; qualification advisory implementation and local validation are complete.
+**Release state:** Keep PR #8 Draft and unmerged. The linked-weekly-timetable End Assignment preview was manually inspected and cancelled on 2026-12-20. Remaining release acceptance is the final authenticated read-only/no-manage access-scope checks; qualification advisory implementation and local validation are complete.
 
 ### Qualification mismatch advisory — implementation update
 
