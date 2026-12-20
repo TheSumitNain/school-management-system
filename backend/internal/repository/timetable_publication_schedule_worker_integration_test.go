@@ -199,13 +199,44 @@ func TestV140ScheduledPublicationWorkerRecoversCommittedPublicationPostgresInteg
 		t.Fatalf("insert schedule awaiting crash recovery: %v", err)
 	}
 
-	claimed := scanTimetablePublicationSchedule(fixture.pool.QueryRow(ctx, `
+
+	claimed, err := scanTimetablePublicationSchedule(fixture.pool.QueryRow(ctx, `
 		SELECT `+timetablePublicationScheduleColumns+`
 		FROM public.claim_due_timetable_publication_schedules(1)
 		WHERE id=$1
 	`, scheduleID))
-	if claimed != nil {
-		// Kept for clarity if scan signature changes; scan errors are checked below.
-		t.Fatal("unexpected schedule scan result")
+	if err != nil {
+		t.Fatalf("claim schedule left after publication commit: %v", err)
+	}
+	if claimed.LeaseToken == "" || claimed.Status != "processing" {
+		t.Fatalf("claimed recovery schedule has no active lease: %+v", claimed)
+	}
+
+	// This repository has no publisher DB or signing key. Recovery succeeds
+	// only if the worker recognizes the existing ledger row and completes it.
+	if err := repo.processClaimedTimetablePublicationSchedule(ctx, *claimed); err != nil {
+		t.Fatalf("recover schedule after committed publication: %v", err)
+	}
+
+	var status string
+	var linkedPublicationID *int64
+	if err := fixture.pool.QueryRow(ctx, `
+		SELECT status,publication_id
+		FROM public.timetable_publication_schedules WHERE id=$1
+	`, scheduleID).Scan(&status, &linkedPublicationID); err != nil {
+		t.Fatalf("read recovered schedule state: %v", err)
+	}
+	if status != "published" || linkedPublicationID == nil || *linkedPublicationID != publicationID {
+		t.Fatalf("recovered schedule status=%q publication_id=%v, want published and publication %d", status, linkedPublicationID, publicationID)
+	}
+
+	var publicationCount int
+	if err := fixture.pool.QueryRow(ctx, `
+		SELECT count(*) FROM public.timetable_publications WHERE timetable_version_id=$1
+	`, version.ID).Scan(&publicationCount); err != nil {
+		t.Fatalf("count publication rows after recovery: %v", err)
+	}
+	if publicationCount != 1 {
+		t.Fatalf("recovery created duplicate publication rows: got %d, want 1", publicationCount)
 	}
 }
