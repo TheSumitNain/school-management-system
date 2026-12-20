@@ -7,9 +7,9 @@ import { Select } from "../../../shared/components/Select";
 import { DatePicker } from "../../../shared/components/DatePicker";
 import {
   getSchoolAcademicYears, getCurrentTimetableYear, getSchoolSections, getTeacherSubjectAssignments, getMyTimetableSubstitutionCovers,
-  getTimetablePeriods, getTimetableEntries, getOperationalTimetableWeek, getTimetableVersions, createTimetableVersion, getTimetableTimingSets, getTimetableVersionWeekdays, getTimetableVersionReadiness, getTimetableVersionPeriods, saveTimetableTimingSetPeriod, updateTimetableTimingSetPeriod, getTimetableVersionEntries, saveTimetableVersionEntry, updateTimetableVersionEntry, deleteTimetableVersionEntry, deleteTimetableTimingSetPeriod, setTimetableVersionWeekday, saveTimetablePeriod, updateTimetablePeriod, reorderTimetablePeriod, reorderTimetableTimingSetPeriod, createTimetableEntry, updateTimetableEntry, deleteTimetableEntry, previewTimetableVersionPublication, publishTimetableVersion,
+  getTimetablePeriods, getTimetableEntries, getOperationalTimetableWeek, getTimetableVersions, createTimetableVersion, getTimetableTimingSets, getTimetableVersionWeekdays, getTimetableVersionReadiness, getTimetableVersionPeriods, saveTimetableTimingSetPeriod, updateTimetableTimingSetPeriod, getTimetableVersionEntries, saveTimetableVersionEntry, updateTimetableVersionEntry, deleteTimetableVersionEntry, deleteTimetableTimingSetPeriod, setTimetableVersionWeekday, saveTimetablePeriod, updateTimetablePeriod, reorderTimetablePeriod, reorderTimetableTimingSetPeriod, createTimetableEntry, updateTimetableEntry, deleteTimetableEntry, previewTimetableVersionPublication, publishTimetableVersion, getTimetableVersionPublicationSchedules, scheduleTimetableVersionPublication,
   type StudentAcademicYear, type StudentSection, type TeacherSubjectAssignment,
-  type TimetablePeriod, type TimetableEntry, type OperationalTimetableWeek, type TimetableVersion, type TimetableTimingSet, type TimetableVersionWeekday, type TimetableVersionReadiness, type TimetablePublicationPreview, type StaffSubstitution,
+  type TimetablePeriod, type TimetableEntry, type OperationalTimetableWeek, type TimetableVersion, type TimetableTimingSet, type TimetableVersionWeekday, type TimetableVersionReadiness, type TimetablePublicationPreview, type TimetablePublicationSchedule, type StaffSubstitution,
 } from "../api";
 import "./TimetableManagementPage.css";
 
@@ -147,6 +147,8 @@ export function TimetableManagementPage({ permissions }: Props) {
   const [publicationSaving, setPublicationSaving] = useState(false);
   const [publicationError, setPublicationError] = useState("");
   const [publicationSuccess, setPublicationSuccess] = useState("");
+  const [autoPublishEnabled, setAutoPublishEnabled] = useState(false);
+  const [publicationSchedules, setPublicationSchedules] = useState<TimetablePublicationSchedule[]>([]);
   const [versionPeriods, setVersionPeriods] = useState<TimetablePeriod[]>([]);
   const [versionPeriodDrafts, setVersionPeriodDrafts] = useState<Record<number, { period_number: string; name: string; starts_at: string; ends_at: string; is_break: boolean }>>({});
   const [versionPeriodDialogTimingSetID, setVersionPeriodDialogTimingSetID] = useState<number | null>(null);
@@ -437,17 +439,20 @@ export function TimetableManagementPage({ permissions }: Props) {
     setSelectedVersionID(version.id);
     setPublicationPreview(null);
     setPublicationReason("");
+    setAutoPublishEnabled(false);
+    setPublicationSchedules([]);
     setPublicationError("");
     setPublicationSuccess("");
     setConfigurationLoading(true);
     setConfigurationError("");
     try {
-      const [setsResult, weekdaysResult, readinessResult, periodsResult, entriesResult] = await Promise.all([
+      const [setsResult, weekdaysResult, readinessResult, periodsResult, entriesResult, schedulesResult] = await Promise.all([
         getTimetableTimingSets(yearID, version.id),
         getTimetableVersionWeekdays(yearID, version.id),
         getTimetableVersionReadiness(yearID, version.id),
         getTimetableVersionPeriods(yearID, version.id),
         getTimetableVersionEntries(yearID, version.id),
+        getTimetableVersionPublicationSchedules(version.id),
       ]);
       setTimingSets(setsResult.timing_sets ?? []);
       setVersionWeekdays(weekdaysResult.weekdays ?? []);
@@ -457,6 +462,7 @@ export function TimetableManagementPage({ permissions }: Props) {
       setEditingVersionPeriodID(null);
       setVersionPeriodEditDraft(null);
       setVersionEntries(entriesResult.entries ?? []);
+      setPublicationSchedules(schedulesResult.schedules ?? []);
       setEditingVersionEntryID(null);
       setVersionEntryDraft({ section_id: version.scope_type === "section_override" && version.section_id ? String(version.section_id) : String(sectionID || sections[0]?.id || ""), assignment_id: "", period_id: "", day_of_week: String(weekdaysResult.weekdays?.find(day => day.day_state === "working")?.iso_weekday ?? 1), room: "" });
     } catch (reason) {
@@ -467,6 +473,7 @@ export function TimetableManagementPage({ permissions }: Props) {
       setVersionPeriods([]);
       setVersionPeriodDrafts({});
       setVersionEntries([]);
+      setPublicationSchedules([]);
       setEditingVersionEntryID(null);
     } finally {
       setConfigurationLoading(false);
@@ -526,6 +533,41 @@ export function TimetableManagementPage({ permissions }: Props) {
       notifyToast("error", message);
     } finally {
       setPublicationPreviewLoading(false);
+    }
+  }
+
+  async function schedulePublication() {
+    if (!selectedVersionID || !publicationPreview?.can_publish || !publicationEffectiveFrom ||
+        !publicationReason.trim() || publicationReason.trim().length > 500 || publicationSaving) return;
+    setPublicationSaving(true);
+    setConfigurationSaving(true);
+    setPublicationError("");
+    setPublicationSuccess("");
+    try {
+      const result = await scheduleTimetableVersionPublication(selectedVersionID, {
+        effective_from: publicationEffectiveFrom,
+        reason: publicationReason.trim(),
+      });
+      setPublicationSuccess(result.message || "Timetable auto-publication scheduled successfully.");
+      notifyToast("success", result.message || "Timetable auto-publication scheduled successfully.");
+      setPublicationPreview(null);
+      setPublicationReason("");
+      const [schedulesResult, versionsResult] = await Promise.all([
+        getTimetableVersionPublicationSchedules(selectedVersionID),
+        getTimetableVersions(yearID),
+      ]);
+      setPublicationSchedules(schedulesResult.schedules ?? []);
+      setVersions(versionsResult.versions ?? []);
+    } catch (reason) {
+      const message = errorText(reason);
+      setPublicationError(message);
+      notifyToast("error", message);
+      // A preview is advisory; the API repeats the conflict gate while holding
+      // the schedule-write locks before persisting the durable schedule.
+      setPublicationPreview(null);
+    } finally {
+      setPublicationSaving(false);
+      setConfigurationSaving(false);
     }
   }
 
