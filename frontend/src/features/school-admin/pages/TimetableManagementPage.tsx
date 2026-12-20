@@ -1168,7 +1168,7 @@ export function TimetableManagementPage({ permissions }: Props) {
 
       <section className="app-modal timetable-modal timetable-version-workspace"><header className="timetable-version-workspace-heading"><div><h2>Timetable versions</h2><p>Configure draft schedules, review their effective-date impact, and publish only after all dependencies are clear.</p></div><button type="button" className="timetable-secondary" onClick={() => setActiveTab("schedule")}>Back to weekly timetable</button></header>
         <div className="timetable-form">
-          <details className="timetable-workspace-card" open><summary><b>Create timetable version</b><span>Minimize / Maximize</span></summary><div className="timetable-workspace-card-body">
+          <details className="timetable-workspace-card" open><summary><b>Create timetable version</b><span className="timetable-card-toggle" aria-hidden="true"></span></summary><div className="timetable-workspace-card-body">
           <form className="timetable-version-create-form" onSubmit={submitVersion} noValidate>
             <div className="timetable-version-form-row">
               <label>Version name *
@@ -1201,12 +1201,12 @@ export function TimetableManagementPage({ permissions }: Props) {
             {versionError && <div className="timetable-feedback error" role="alert">{versionError}</div>}
             <div className="timetable-form-actions"><button type="submit" className="timetable-primary" disabled={versionSaving || versionsLoading}>{versionSaving ? "Creating…" : "Create draft version"}</button></div>
           </form>
-          <p className="timetable-version-note">Draft timing sets and the seven-day working calendar can now be configured here. Period allocation and publication remain separate later steps.</p>
+          <p className="timetable-version-note">After creating a draft, select it below to configure weekdays, timing sets, periods and allocations, then review publication readiness.</p>
           </div></details>
 
-          <details className="timetable-workspace-card" open><summary><b>Existing versions</b><span>Minimize / Maximize</span></summary><div className="timetable-workspace-card-body">
+          <details className="timetable-workspace-card" open><summary><b>Existing versions</b><span className="timetable-card-toggle" aria-hidden="true"></span></summary><div className="timetable-workspace-card-body">
           <section className="timetable-period-impact timetable-version-list">
-            <div><b>Existing versions</b><strong>{versions.length} {versions.length === 1 ? "version" : "versions"}</strong></div>
+            <div><b>Available versions</b><strong>{versions.length} {versions.length === 1 ? "version" : "versions"}</strong></div>
             {versionsLoading ? <p role="status">Loading versions…</p>
               : versions.length ? <ul>{versions.map(version => <li key={version.id}>
                 <b>{version.name} · Rev {version.revision_number}</b>
@@ -1217,11 +1217,11 @@ export function TimetableManagementPage({ permissions }: Props) {
           </section>
           </div></details>
 
-          {selectedVersionID > 0 && <details className="timetable-workspace-card" open><summary><b>Version setup · {versions.find(version => version.id === selectedVersionID)?.name ?? "Selected version"}</b><span>Minimize / Maximize</span></summary><div className="timetable-workspace-card-body"><section className="timetable-period-impact timetable-version-configuration" aria-label="Timing set and weekday configuration">
+          {selectedVersionID > 0 && <details className="timetable-workspace-card" open><summary><b>Version setup · {versions.find(version => version.id === selectedVersionID)?.name ?? "Selected version"}</b><span className="timetable-card-toggle" aria-hidden="true"></span></summary><div className="timetable-workspace-card-body"><section className="timetable-period-impact timetable-version-configuration" aria-label="Timing set and weekday configuration">
             <div><b>Version configuration</b><strong>{versions.find(version => version.id === selectedVersionID)?.name ?? "Selected version"}</strong></div>
             {configurationLoading ? <p role="status">Loading timing sets and weekday calendar…</p> : <>
               {configurationSaving && <p className="timetable-config-progress" role="status" aria-live="polite">Saving timetable configuration…</p>}
-              <details className="timetable-workspace-card" open><summary><b>Weekday calendar</b><span>Minimize / Maximize</span></summary><div className="timetable-workspace-card-body">
+              <details className="timetable-workspace-card" open><summary><b>Weekday calendar</b><span className="timetable-card-toggle" aria-hidden="true"></span></summary><div className="timetable-workspace-card-body">
               <div className="timetable-period-impact">
                 <b>Weekday calendar</b>
                 {versionWeekdays.map(day => <div key={day.iso_weekday} className="timetable-slot-review-result timetable-version-weekday-row">
@@ -1235,7 +1235,7 @@ export function TimetableManagementPage({ permissions }: Props) {
                 </div>)}
               </div>
               </div></details>
-              <details className="timetable-workspace-card" open><summary><b>Timing sets and periods</b><span>Minimize / Maximize</span></summary><div className="timetable-workspace-card-body">
+              <details className="timetable-workspace-card" open><summary><b>Timing sets and periods</b><span className="timetable-card-toggle" aria-hidden="true"></span></summary><div className="timetable-workspace-card-body">
               <form onSubmit={submitTimingSet} className="timetable-form" noValidate>
                 <b>Timing sets</b>
                 {timingSets.length ? <ul className="timetable-timing-set-list">{timingSets.map(set => <li className="timetable-timing-set-card" key={set.id}>
@@ -1288,7 +1288,7 @@ export function TimetableManagementPage({ permissions }: Props) {
               </form>
               </div></details>
 
-              <details className="timetable-workspace-card" open><summary><b>Timetable allocations</b><span>Minimize / Maximize</span></summary><div className="timetable-workspace-card-body">
+              <details className="timetable-workspace-card" open><summary><b>Timetable allocations</b><span className="timetable-card-toggle" aria-hidden="true"></span></summary><div className="timetable-workspace-card-body">
               <section className="timetable-version-entry-panel" aria-label="Version timetable allocations">
                 <div className="timetable-version-entry-heading"><div><b>Timetable allocations</b><span>{versionEntries.length} entries in this version</span></div><button type="button" className="timetable-secondary" onClick={() => { setEditingVersionEntryID(null); setVersionEntryDraft(current => ({ ...current, assignment_id: "", period_id: "", room: "" })); setConfigurationError(""); setVersionEntryDialogOpen(true); }} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"}><Plus size={14} aria-hidden="true"/> Add allocation</button></div>
                 {versionEntries.length > 0 ? <ul className="timetable-version-entry-list">{versionEntries.map(entry => <li key={entry.id}>
@@ -1301,7 +1301,7 @@ export function TimetableManagementPage({ permissions }: Props) {
               </section>
               </div></details>
 
-              <details className="timetable-workspace-card"><summary><b>Publication readiness and preview</b><span>Minimize / Maximize</span></summary><div className="timetable-workspace-card-body">
+              <details className="timetable-workspace-card"><summary><b>Publication readiness and preview</b><span className="timetable-card-toggle" aria-hidden="true"></span></summary><div className="timetable-workspace-card-body">
               <section className={"timetable-version-readiness " + (versionReadiness?.is_ready ? "ready" : versionReadiness ? "blocked" : "pending")} aria-live="polite" aria-label="Publication prerequisites">
                 <div><b>Publication prerequisites</b><strong className={versionReadiness?.is_ready ? "ready" : "blocked"}>{versionReadiness?.is_ready ? "Configuration ready" : "Blocked"}</strong></div>
                 {versionReadiness ? <>
