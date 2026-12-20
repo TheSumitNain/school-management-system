@@ -219,6 +219,9 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   expect(periodColumnWidths[0]).toBeLessThan(periodColumnWidths[1]);
   expect(periodColumnWidths[1]).toBeLessThanOrEqual(230);
   expect(periodColumnWidths[3]).toBeGreaterThan(periodColumnWidths[1]);
+  const periodWrapClientWidth = await periodTableWrap.evaluate(element => element.clientWidth);
+  const periodTableScrollWidth = await periodTable.evaluate(element => element.scrollWidth);
+  expect(periodTableScrollWidth).toBeLessThanOrEqual(periodWrapClientWidth);
 
   await expect(periodTable.locator("thead th")).toHaveText(["No.", "Period", "Time", "Actions"]);
   const versionPeriodRows = workspace.locator(".timetable-version-period-table tbody tr");
