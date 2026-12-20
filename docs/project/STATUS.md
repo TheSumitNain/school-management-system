@@ -10951,3 +10951,10 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **MANUAL PASS — Remove action and immediate list state:** After confirming the custom modal, the app displayed “Version timetable allocation removed.” The Timetable allocations section showed 0 entries and the empty-state message “No timetable allocations have been added to this version.”
 - **NEXT MANUAL TEST:** Refresh the dedicated Versions page and confirm the allocation count remains 0 and the Monday · Period 1 · Chemistry row does not return. Do not publish the draft.
 - **SCOPE / SAFETY:** Remove action succeeded in the selected draft version; refresh persistence is not yet verified. No database schema, migration, role/ACL, backend, or deployment changes.
+
+## CURRENT STATUS — Timetable Versions allocation Remove persistence (2026-12-20)
+
+- **MANUAL PASS — refresh persistence:** User refreshed the dedicated Versions page after removing the Monday · Period 1 · Class 12 · Science · Chemistry · `priya.kapoor` allocation. The allocation remained absent; the section continued to show 0 entries and the empty state. This completes the new dedicated-page allocation Remove acceptance.
+- **ALLOCATION EDIT / REMOVE ACCEPTANCE:** Edit + refresh persistence PASS; Remove confirmation modal PASS; Remove action + immediate empty state PASS; Remove + refresh persistence PASS. The earlier Add/list/persistence checks remain historical evidence from the previous UI checkpoint, not newly repeated on the dedicated page.
+- **NEXT:** Continue with the next PENDING item in this document. Keep the draft unpublished; do not repeat completed allocation Edit/Remove checks.
+- **SCOPE / SAFETY:** Manual UI verification only. No database, migration, role/ACL, backend, or deployment changes.
