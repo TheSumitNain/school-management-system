@@ -10939,3 +10939,9 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **MANUAL PASS — allocation Edit and persistence:** On the dedicated Versions page, the user edited the remaining Monday · Period 1 · Class 12 · Science · Chemistry · `priya.kapoor` allocation's Room value, saved it, refreshed the page, and confirmed the updated value remained correct in the allocation list.
 - **NEXT MANUAL TEST:** Verify the allocation Remove icon opens the custom in-app confirmation modal and that the modal identifies the correct allocation. After confirming the modal, proceed with the Remove action and verify the row remains absent after refresh.
 - **SCOPE / SAFETY:** Manual UI acceptance only. Draft remains unpublished. No database schema, migration, role/ACL, backend, or deployment changes.
+
+## CURRENT STATUS — Timetable Versions allocation Remove confirmation modal (2026-12-20)
+
+- **MANUAL PASS — custom confirmation:** The dedicated Versions page Remove action opened the app's custom “Remove timetable allocation?” confirmation. It correctly identified Chemistry · Class 12 · Science · Monday · Period 1 and explicitly stated removal applies only to the selected draft version.
+- **NEXT MANUAL TEST:** User to confirm Remove allocation, verify the row disappears, refresh, and verify it remains absent. Do not publish the draft.
+- **SCOPE / SAFETY:** Confirmation UI verified only; the destructive Remove action has not yet been confirmed. No database schema, migration, role/ACL, backend, or deployment changes.
