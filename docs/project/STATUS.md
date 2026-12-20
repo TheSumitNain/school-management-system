@@ -11133,3 +11133,14 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **TESTS (source):** Added handler tests for successful schedule creation, required reason validation and listing schedule history. Tests have not yet been run in this batch.
 - **LIMITATION:** This batch does not yet compare against other not-yet-published schedule jobs; the worker must always revalidate against the live publication ledger immediately before publishing. The worker, idempotent crash recovery, UI, and full integration tests remain pending.
 - **SAFETY:** V140 and Go/API changes are source-only. No migration executed on school_management, no timetable published, no deployment, no role/ACL change; PR #8 remains Draft.
+
+
+## CURRENT STATUS — Scheduled publication worker lease and retry foundation (2026-12-20)
+
+- **DONE (source / V141):** Added a bounded retry schedule (next_attempt_at) for transient worker failures. Due-job claims now respect retry backoff while retaining school-local effective-date gating and FOR UPDATE SKIP LOCKED concurrency control.
+- **LEASE SAFETY:** Added a lease-renewal function for long-running publication attempts. Renewal is accepted only for the currently processing row with the matching token and an unexpired lease. This lets a worker keep ownership during the existing signed publication transaction without extending a stale or stolen lease.
+- **RETRY POLICY:** Added a token-guarded retry function with exponential backoff (15 seconds increasing to a one-hour cap); after eight claimed attempts the job becomes terminally failed with its last error retained. The runtime role receives function execution only; direct schedule-table privileges remain prohibited.
+- **ROLLBACK:** V141 down migration removes the worker helpers, restores the V140 claim behavior, and removes the retry timestamp column.
+- **NOT YET COMPLETE:** This is worker infrastructure only. No worker loop, live publication revalidation, idempotent crash recovery, or UI toggle/status view is implemented yet. The migration is source-only and has not been executed against school_management; V141 has not been tested against PostgreSQL.
+- **NEXT BATCH:** Implement the worker against the runtime claim/lease functions and the existing dedicated signed publisher path. Before enabling it, add idempotent recovery for a publication committed before schedule completion, revalidate current conflicts immediately before publish, and test lease loss/retry/failure paths.
+- **SAFETY:** No migration execution, timetable publication, deployment, role/ACL change, or PR state change. PR #8 remains Draft.
