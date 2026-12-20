@@ -9,6 +9,8 @@ import (
 	"school-management-system/internal/schooltime"
 )
 
+var ErrTimetablePublicationScheduleNotCancellable = fmt.Errorf("timetable publication schedule is not cancellable")
+
 type TimetablePublicationSchedule struct {
 	ID int64 `json:"id"`
 	SchoolID int64 `json:"school_id"`
@@ -163,4 +165,40 @@ func (r *AcademicRepository) ListTimetableVersionPublicationSchedules(
 		return items, fmt.Errorf("iterate timetable publication schedules: %w", err)
 	}
 	return items, nil
+}
+
+
+// CancelTimetableVersionPublicationSchedule permits cancellation only while a
+// job is still scheduled. The database function performs the status transition
+// and audit insert atomically; processing jobs are left to the active worker.
+func (r *AcademicRepository) CancelTimetableVersionPublicationSchedule(
+	ctx context.Context, actorID, schoolID, scheduleID int64,
+) error {
+	if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 || scheduleID <= 0 {
+		return ErrInvalidTimetableInput
+	}
+	if err := timetableAuthorize(ctx, r.db, actorID, schoolID, "timetable.manage"); err != nil {
+		return err
+	}
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("begin timetable publication schedule cancellation: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if err := timetableAuthorize(ctx, tx, actorID, schoolID, "timetable.manage"); err != nil {
+		return err
+	}
+	var cancelled bool
+	if err := tx.QueryRow(ctx, `
+		SELECT public.cancel_timetable_publication_schedule($1,$2,$3)
+	`, actorID, schoolID, scheduleID).Scan(&cancelled); err != nil {
+		return fmt.Errorf("cancel timetable publication schedule: %w", timetableWriteError(err))
+	}
+	if !cancelled {
+		return ErrTimetablePublicationScheduleNotCancellable
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("commit timetable publication schedule cancellation: %w", err)
+	}
+	return nil
 }
