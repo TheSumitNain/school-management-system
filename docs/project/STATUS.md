@@ -11271,3 +11271,11 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **V140 recovery diagnostics:** If the committed-publication recovery test cannot claim its schedule, it now reports schedule status, effective date, retry time, school-local date, and version scope/status to make the failure actionable.
 - **Conflict error typing:** The V143 trigger's named unique constraint is now mapped by the shared timetable PostgreSQL error mapper to `ErrTimetablePublicationScheduleConflict`; the schedule repository uses `errors.Is` rather than matching database error text.
 - **VALIDATION:** The previous backend run was still executing when checked; new CI runs are queued for the latest correction. No real database migration, timetable publication, or deployment was performed.
+
+## CURRENT STATUS — Scheduled publication CI follow-up (2026-12-20)
+
+- **BACKEND FAILURE IDENTIFIED:** The latest disposable PostgreSQL run showed both V140 commit-before-completion recovery and V141 lease lifecycle tests receive no row from the claim function, despite the schedule being marked `scheduled`, its effective date being the school-local current date, and its retry timestamp appearing due in the post-failure diagnostic.
+- **DIAGNOSTICS EXTENDED:** The integration failure output now captures the individual due-date and retry predicates, version-to-school/academic-year match, same-chain predecessor blocker, and installed claim function definition. The next disposable CI run should distinguish a claim predicate defect from a migration/function-version mismatch.
+- **FRONTEND DATE PICKER:** The E2E test now opens the accessible Effective from calendar button and selects the date from the calendar dialog rather than attempting to fill a button as a text input.
+- **FLAKY NAVIGATION:** The class in-charge replacement E2E test now scopes Academics navigation to the Main navigation landmark, avoiding a duplicate matching button in the page content.
+- **VALIDATION:** These fixes are committed; CI for the latest head is pending. No migration was executed against `school_management`, no timetable was published, and PR #8 remains Draft.
