@@ -204,6 +204,7 @@ test("timetable conflict preview checks the teacher across all sections despite 
   await expect(protectedRemove).toBeDisabled();
   await expect(protectedRemove).toHaveAttribute("data-tooltip", "Cannot delete: substitution history exists");
 
+  await page.getByRole("button", { name: "Advanced filters" }).click();
   await page.getByRole("button", { name: "Show days" }).click();
   await page.getByRole("option", { name: "Monday" }).click();
   await expect(page.locator(".timetable-grid thead")).toContainText("Monday");
