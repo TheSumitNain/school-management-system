@@ -1275,25 +1275,38 @@ export function TimetableManagementPage({ permissions }: Props) {
                 {versionGridDays.length && versionGridRowCount ? <div className="timetable-version-week-grid-wrap">
                   <table className="timetable-version-week-grid">
                     <thead><tr><th scope="col">Period</th>{versionGridDays.map(day => <th scope="col" key={day.iso_weekday}>{weekdays[day.iso_weekday - 1]}</th>)}</tr></thead>
-                    <tbody>{Array.from({length: versionGridRowCount}, (_, rowIndex) => <tr key={rowIndex}>
-                      <th scope="row">Period {rowIndex + 1}</th>
+                    <tbody>{Array.from({length: versionGridRowCount}, (_, rowIndex) => {
+                      const rowPeriods = versionGridDays
+                        .map(day => ({ day, period: versionPeriods.filter(item => item.timing_set_id === day.timing_set_id).sort((a,b) => a.period_number-b.period_number || a.id-b.id)[rowIndex] }))
+                        .filter(item => item.period && !versionPeriods.some(existing => existing.id === item.period!.id && existing.id !== item.period!.id));
+                      const uniqueRowPeriods = rowPeriods.filter((item, index, all) => all.findIndex(candidate => candidate.period?.id === item.period?.id) === index);
+                      const draftStatus = versions.find(version => version.id === selectedVersionID)?.status;
+                      return <tr key={rowIndex}>
+                      <th scope="row"><div className="timetable-version-grid-row-periods">{uniqueRowPeriods.length ? uniqueRowPeriods.map(({day, period}) => {
+                        if (!period) return null;
+                        const dayPeriods = versionPeriods.filter(item => item.timing_set_id === period.timing_set_id).sort((a,b) => a.period_number-b.period_number || a.id-b.id);
+                        const periodIndex = dayPeriods.findIndex(item => item.id === period.id);
+                        const used = versionEntries.some(entry => entry.period_id === period.id);
+                        return <div className="timetable-version-grid-row-period" key={period.id}>
+                          <b>{period.period_number}. {period.name}</b>
+                          <span>{formatTimeWithMeridiem(period.starts_at)} – {formatTimeWithMeridiem(period.ends_at)}</span>
+                          <div className="timetable-version-grid-period-actions">
+                            <button type="button" className="timetable-period-move" aria-label={`Move ${period.name} up`} title="Move period up" disabled={configurationSaving || draftStatus !== "draft" || periodIndex === 0 || editingVersionPeriodID !== null} onClick={() => void moveVersionPeriod(day.timing_set_id!, period, "up")}><ArrowUp size={13}/></button>
+                            <button type="button" className="timetable-period-move" aria-label={`Move ${period.name} down`} title="Move period down" disabled={configurationSaving || draftStatus !== "draft" || periodIndex === dayPeriods.length - 1 || editingVersionPeriodID !== null} onClick={() => void moveVersionPeriod(day.timing_set_id!, period, "down")}><ArrowDown size={13}/></button>
+                            <button type="button" className="timetable-secondary timetable-version-period-edit" aria-label={`Edit ${period.name}`} title="Edit period" onClick={() => beginVersionPeriodEdit(period)} disabled={configurationSaving || draftStatus !== "draft" || editingVersionPeriodID !== null}><Pencil size={13}/></button>
+                            {draftStatus === "draft" && <button type="button" className="timetable-secondary timetable-version-period-edit is-danger" aria-label={`Remove ${period.name}`} title={used ? "This period is used by a timetable allocation" : "Remove period"} onClick={() => requestRemoveVersionPeriod(period)} disabled={configurationSaving || editingVersionPeriodID !== null || used}><Trash2 size={13}/></button>}
+                          </div>
+                        </div>;
+                      }) : <>Period {rowIndex + 1}</>}</div></th>
                       {versionGridDays.map(day => {
                         const dayPeriods = versionPeriods.filter(period => period.timing_set_id === day.timing_set_id).sort((a,b) => a.period_number-b.period_number || a.id-b.id);
                         const period = dayPeriods[rowIndex];
                         if (!period) return <td key={day.iso_weekday}><span className="timetable-version-grid-empty">—</span></td>;
-                        const periodIndex = dayPeriods.findIndex(item => item.id === period.id);
                         const periodEntries = versionEntries.filter(entry => entry.day_of_week === day.iso_weekday && entry.period_id === period.id);
-                        const draftStatus = versions.find(version => version.id === selectedVersionID)?.status;
                         return <td key={day.iso_weekday}>
                           <div className={"timetable-version-grid-period" + (period.is_break ? " is-break" : "")}>
                             <div className="timetable-version-grid-period-heading"><b>{period.period_number}. {period.name}</b>{period.is_break && <span className="timetable-version-break-label">Break</span>}</div>
                             <span className="timetable-version-grid-time">{formatTimeWithMeridiem(period.starts_at)} – {formatTimeWithMeridiem(period.ends_at)}</span>
-                            <div className="timetable-version-grid-period-actions">
-                              <button type="button" className="timetable-period-move" aria-label={`Move ${period.name} up`} title="Move period up" disabled={configurationSaving || draftStatus !== "draft" || periodIndex === 0 || editingVersionPeriodID !== null} onClick={() => void moveVersionPeriod(day.timing_set_id!, period, "up")}><ArrowUp size={13}/></button>
-                              <button type="button" className="timetable-period-move" aria-label={`Move ${period.name} down`} title="Move period down" disabled={configurationSaving || draftStatus !== "draft" || periodIndex === dayPeriods.length - 1 || editingVersionPeriodID !== null} onClick={() => void moveVersionPeriod(day.timing_set_id!, period, "down")}><ArrowDown size={13}/></button>
-                              <button type="button" className="timetable-secondary timetable-version-period-edit" aria-label={`Edit ${period.name}`} title="Edit period" onClick={() => beginVersionPeriodEdit(period)} disabled={configurationSaving || draftStatus !== "draft" || editingVersionPeriodID !== null}><Pencil size={13}/></button>
-                              {draftStatus === "draft" && <button type="button" className="timetable-secondary timetable-version-period-edit is-danger" aria-label={`Remove ${period.name} (${weekdays[day.iso_weekday - 1]})`} title={periodEntries.length || versionEntries.some(entry => entry.period_id === period.id) ? "This period is used by a timetable allocation" : "Remove period"} onClick={() => requestRemoveVersionPeriod(period)} disabled={configurationSaving || editingVersionPeriodID !== null || versionEntries.some(entry => entry.period_id === period.id)}><Trash2 size={13}/></button>}
-                            </div>
                             {!period.is_break && <div className="timetable-version-grid-allocations">
                               {periodEntries.map(entry => <div className="timetable-version-grid-entry" key={entry.id}>
                                 <b>{entry.subject_name}</b>
