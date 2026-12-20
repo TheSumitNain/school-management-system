@@ -1,3 +1,12 @@
+## CURRENT STATUS — Draft timetable period removal with dependency protection (2026-12-20)
+
+- **DONE (backend source):** Added a dedicated DELETE endpoint for a period owned by a selected version timing set. The repository locks the school schedule, period set, draft version, timing set and target period; it rejects non-draft/published versions and cross-version/timing-set IDs.
+- **DEPENDENCY GUARD:** Deletion is rejected with HTTP 409 when any timetable allocation references the period. The database foreign-key restriction remains a second line of defence for any other dependent record; FK violations are mapped to the same safe conflict response. Successful removal is audited.
+- **UI:** Draft versions show a compact Remove icon. It is disabled when a loaded timetable allocation uses the period, and confirmation is required before calling the API. Published versions do not render the Remove action. Existing timing-set and period data are not bulk-deleted or migrated.
+- **TEST COVERAGE:** Added repository integration coverage for allocated-period rejection, unused draft-period deletion, and cross-version scope rejection. Updated the timetable-version Playwright flow for the custom confirmation, successful list removal, and absence of Remove controls after publication.
+- **VALIDATION PENDING:** Exact-head Backend and Frontend CI should run automatically after these commits. Do not dispatch duplicate runs. Manual Add period submit + refresh-persistence acceptance remains pending; manual Remove-period acceptance also remains pending.
+- **SCOPE / SAFETY:** Backend/API, frontend, E2E and this status record only. No schema migration, DB data mutation, role/ACL change, timetable publication, deployment, or PR state change. PR #8 remains Draft.
+
 ## CURRENT STATUS — Timetable Versions single-shift period setup simplification (2026-12-20)
 
 - **DONE (source):** Removed the timing-set creation form (New timing-set name, Display order, Add timing set) and the per-timing-set rename/order editor (Timing-set name, Display order, Save timing set) from the dedicated Versions page. The section is now labelled **Periods**; existing timing-set names remain as read-only labels above their period lists.
