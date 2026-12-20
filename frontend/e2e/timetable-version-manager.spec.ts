@@ -132,70 +132,70 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await page.getByRole("navigation", { name: "Main navigation" }).getByRole("button", { name: "Timetable", exact: true }).click();
 
   await page.getByRole("button", { name: "Versions", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Timetable versions" });
-  await expect(dialog).toBeVisible();
+  const workspace = page.locator(".timetable-version-workspace");
+  await expect(workspace).toBeVisible();
   await expect(dialog).toContainText("No timetable versions have been created");
-  const versionName = dialog.getByLabel("Version name *");
-  await dialog.getByRole("button", { name: "Create draft version" }).click();
+  const versionName = workspace.getByLabel("Version name *");
+  await workspace.getByRole("button", { name: "Create draft version" }).click();
   await expect(versionName).toHaveAttribute("aria-invalid", "true");
-  await expect(dialog.getByRole("alert")).toHaveText("Enter a version name between 1 and 120 characters.");
+  await expect(workspace.getByRole("alert")).toHaveText("Enter a version name between 1 and 120 characters.");
   await versionName.fill("Regular");
   await expect(versionName).not.toHaveAttribute("aria-invalid", "true");
 
-  const priority = dialog.locator("#timetable-version-priority");
+  const priority = workspace.locator("#timetable-version-priority");
   await priority.fill("1001");
-  await dialog.getByRole("button", { name: "Create draft version" }).click();
+  await workspace.getByRole("button", { name: "Create draft version" }).click();
   await expect(priority).toHaveAttribute("aria-invalid", "true");
   await expect(priority).toHaveAttribute("aria-describedby", "timetable-version-priority-error timetable-version-priority-help");
-  await expect(dialog.locator("#timetable-version-priority-error")).toHaveText("Priority must be a whole number between -1000 and 1000.");
+  await expect(workspace.locator("#timetable-version-priority-error")).toHaveText("Priority must be a whole number between -1000 and 1000.");
   await priority.fill("0");
   await expect(priority).not.toHaveAttribute("aria-invalid", "true");
 
-  await dialog.getByRole("button", { name: "Version scope" }).click();
+  await workspace.getByRole("button", { name: "Version scope" }).click();
   await page.getByRole("option", { name: "Complete section override" }).click();
-  await dialog.getByRole("button", { name: "Create draft version" }).click();
-  const sectionSelect = dialog.getByRole("button", { name: "Version section" });
+  await workspace.getByRole("button", { name: "Create draft version" }).click();
+  const sectionSelect = workspace.getByRole("button", { name: "Version section" });
   await expect(sectionSelect).toHaveAttribute("aria-invalid", "true");
-  await expect(dialog.locator("#timetable-version-section-error")).toHaveText("Choose the section for this complete timetable override.");
-  await dialog.getByRole("button", { name: "Version scope" }).click();
+  await expect(workspace.locator("#timetable-version-section-error")).toHaveText("Choose the section for this complete timetable override.");
+  await workspace.getByRole("button", { name: "Version scope" }).click();
   await page.getByRole("option", { name: "School-wide default" }).click();
 
-  await dialog.getByRole("button", { name: "Version weekday scope" }).click();
+  await workspace.getByRole("button", { name: "Version weekday scope" }).click();
   await page.getByRole("option", { name: "Selected weekdays only" }).click();
-  await dialog.getByRole("button", { name: "Create draft version" }).click();
-  const weekdayFieldset = dialog.locator(".timetable-version-weekdays");
+  await workspace.getByRole("button", { name: "Create draft version" }).click();
+  const weekdayFieldset = workspace.locator(".timetable-version-weekdays");
   await expect(weekdayFieldset).toHaveAttribute("aria-invalid", "true");
-  await expect(dialog.locator("#timetable-version-weekdays-error")).toHaveText("Choose at least one, but not all seven, weekdays for a selected-weekday version.");
+  await expect(workspace.locator("#timetable-version-weekdays-error")).toHaveText("Choose at least one, but not all seven, weekdays for a selected-weekday version.");
   const sundayCheckbox = weekdayFieldset.getByLabel("Sunday");
   await expect(sundayCheckbox).toHaveCSS("width", "16px");
   await expect(sundayCheckbox).toHaveCSS("height", "16px");
   await sundayCheckbox.uncheck();
   await expect(weekdayFieldset).not.toHaveAttribute("aria-invalid", "true");
-  await dialog.getByRole("button", { name: "Version weekday scope" }).click();
+  await workspace.getByRole("button", { name: "Version weekday scope" }).click();
   await page.getByRole("option", { name: "All seven days" }).click();
 
-  await dialog.getByRole("button", { name: "Create draft version" }).click();
+  await workspace.getByRole("button", { name: "Create draft version" }).click();
 
   await expect(dialog).toContainText("Regular · Rev 1");
   await expect(dialog).toContainText("School default");
   await expect(dialog).toContainText("All week · Priority 0 · draft");
-  await dialog.getByRole("button", { name: "Configure weekdays" }).click();
-  await expect(dialog.getByText("Configuration ready")).toBeVisible();
-  const versionPeriodRows = dialog.locator(".timetable-version-period-row");
+  await workspace.getByRole("button", { name: "Configure weekdays" }).click();
+  await expect(workspace.getByText("Configuration ready")).toBeVisible();
+  const versionPeriodRows = workspace.locator(".timetable-version-period-row");
   await expect(versionPeriodRows).toHaveCount(2);
   await versionPeriodRows.getByRole("button", { name: "Move Period 1 down" }).click();
   await expect(versionPeriodRows.nth(0).getByLabel("Period name")).toHaveValue("Period 2");
   await expect(versionPeriodRows.nth(1).getByLabel("Period name")).toHaveValue("Period 1");
   expect(reorderPayload).toEqual({ academic_year_id: 2026, direction: "down" });
-  await dialog.getByLabel("Effective from *").fill("2026-12-21");
-  await dialog.getByRole("button", { name: "Preview publication impact" }).click();
+  await workspace.getByLabel("Effective from *").fill("2026-12-21");
+  await workspace.getByRole("button", { name: "Preview publication impact" }).click();
   await expect(dialog).toContainText("Ready to publish");
   await expect(dialog).toContainText("Science Lab");
   expect(previewPayload).toEqual({ effective_from: "2026-12-21" });
-  await dialog.getByLabel("Publication reason *").fill("Approved term timetable");
-  await dialog.getByRole("button", { name: "Confirm publish" }).click();
+  await workspace.getByLabel("Publication reason *").fill("Approved term timetable");
+  await workspace.getByRole("button", { name: "Confirm publish" }).click();
   await expect(dialog).toContainText("published");
-  await expect(dialog.getByRole("button", { name: "Confirm publish" })).toHaveCount(0);
+  await expect(workspace.getByRole("button", { name: "Confirm publish" })).toHaveCount(0);
   expect(publishPayload).toEqual({ effective_from: "2026-12-21", reason: "Approved term timetable" });
   expect(createdPayload).toMatchObject({
     academic_year_id: 2026,
@@ -210,6 +210,6 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   for (const width of [320, 360, 390, 768, 1024, 1270, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    expect(await dialog.evaluate(element => element.scrollWidth <= element.clientWidth + 1), `Version manager should fit at ${width}px`).toBe(true);
+    expect(await workspace.evaluate(element => element.scrollWidth <= element.clientWidth + 1), `Version manager should fit at ${width}px`).toBe(true);
   }
 });
