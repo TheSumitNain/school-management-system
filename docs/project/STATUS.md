@@ -11107,3 +11107,10 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **TEST COVERAGE:** Updated the timetable-version manager E2E to assert that populated and empty weekday cells do not render period headings/times, and that period reordering updates the Period column rather than weekday cells.
 - **VALIDATION:** Source and E2E assertions committed; CI and local browser visual confirmation remain pending.
 - **SCOPE / SAFETY:** Timetable Versions frontend, E2E and this status note only. No API/backend/SQL/migration/role/ACL/database/publication changes. PR #8 remains Draft; timetable remains unpublished.
+
+
+## CURRENT STATUS — Show break periods in weekday grid cells (2026-12-20)
+
+- **DONE (source):** Weekday cells continue to omit regular period names and times. Break cells now visibly show a centred **Break** label and its time range, with a muted dashed treatment so the non-teaching interval is not mistaken for an empty slot. Break cells still have no Add class or allocation actions.
+- **VALIDATION:** Frontend source and styling updated; E2E/CI and browser visual acceptance pending.
+- **SCOPE / SAFETY:** Timetable Versions UI/CSS and this status note only. No API/backend/SQL/migration/role/ACL/database/publication changes. PR #8 remains Draft; timetable remains unpublished.
