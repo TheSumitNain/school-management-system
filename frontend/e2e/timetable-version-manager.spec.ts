@@ -224,8 +224,13 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   const firstDayCell = weekGrid.locator("tbody tr").first().locator("td").first();
   await expect(firstDayCell).toContainText("Mathematics");
   await expect(firstDayCell.getByRole("button", { name: /Edit allocation Mathematics Monday Period 1/ })).toBeVisible();
+  await expect(firstDayCell.getByRole("button", { name: /Move .* (up|down)/ })).toHaveCount(0);
+  const firstPeriodHeader = weekGrid.locator("tbody tr").first().locator("th");
+  await expect(firstPeriodHeader.getByRole("button", { name: "Move Period 1 up" })).toBeVisible();
+  await expect(firstPeriodHeader.getByRole("button", { name: "Move Period 1 down" })).toBeVisible();
+  await expect(firstPeriodHeader.getByRole("button", { name: "Edit Period 1" })).toBeVisible();
 
-  await weekGrid.getByRole("button", { name: "Move Period 1 down (Monday)" }).click();
+  await weekGrid.getByRole("button", { name: "Move Period 1 down" }).click();
   await expect(weekGrid.locator("tbody tr").first().locator("td").first()).toContainText("Period 2");
   await expect(weekGrid.locator("tbody tr").nth(1).locator("td").first()).toContainText("Period 1");
   expect(reorderPayload).toEqual({ academic_year_id: 2026, direction: "down" });
@@ -243,7 +248,7 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await expect(page.getByText("Choose an end time.")).toBeVisible();
   await page.getByRole("button", { name: "Cancel", exact: true }).last().click();
 
-  await weekGrid.getByRole("button", { name: "Edit Period 1 (Monday)" }).first().click();
+  await weekGrid.getByRole("button", { name: "Edit Period 1" }).first().click();
   const editPeriodSave = page.getByRole("button", { name: "Save changes", exact: true });
   await expect(editPeriodSave).toBeDisabled();
   await page.getByLabel("Period name *").fill("Period 1 revised");
