@@ -10958,3 +10958,11 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **ALLOCATION EDIT / REMOVE ACCEPTANCE:** Edit + refresh persistence PASS; Remove confirmation modal PASS; Remove action + immediate empty state PASS; Remove + refresh persistence PASS. The earlier Add/list/persistence checks remain historical evidence from the previous UI checkpoint, not newly repeated on the dedicated page.
 - **NEXT:** Continue with the next PENDING item in this document. Keep the draft unpublished; do not repeat completed allocation Edit/Remove checks.
 - **SCOPE / SAFETY:** Manual UI verification only. No database, migration, role/ACL, backend, or deployment changes.
+
+
+## CURRENT STATUS — Academic Assignment linked-weekly-entry End Assignment preview (2026-12-20)
+
+- **MANUAL PASS — linked dependency preview:** In Priya Kapoor's profile, the user opened End Assignment for the correct Class 12 · Science · Chemistry Subject Teacher assignment (effective from 14-Dec-2026). The preview identified one legacy weekly timetable entry: Day 1 · Period 1 · Science, and presented the required replacement teacher assignment control with `test.ananya27` selected.
+- **BEHAVIOUR CONFIRMED:** The preview explained that legacy weekly entries have no calendar dates, so the assignment end date must be today (2026-12-20); current/future dated substitutions must be cancelled before a legacy entry can be replaced or removed; and the timetable entry cannot be removed because substitution history is retained, so a replacement teacher assignment is required.
+- **SAFETY:** User was instructed to Cancel, not End assignment. No assignment end, timetable replacement/removal, substitution cancellation, publication, database, migration or ACL change was performed. Treat the linked-entry preview inspection as complete; do not repeat it.
+- **NEXT MANUAL ACCEPTANCE:** Complete the remaining authenticated read-only/no-manage and access-scope checks described in `docs/product/ACADEMIC-ASSIGNMENTS-SPECIFICATION.md`. Keep PR #8 Draft; no deploy or timetable publication.
