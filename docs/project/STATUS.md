@@ -11054,3 +11054,12 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **DONE (source):** Added horizontal and bottom padding to the nested version configuration workspace so its four sections no longer sit flush against the expanded version card's left, right, and bottom borders.
 - **SCOPE:** Dedicated timetable page CSS only; no data, API, backend, DB, migration, role/ACL, or publication behavior changes.
 - **VALIDATION:** Source change committed. Browser visual confirmation remains pending.
+
+
+## CURRENT STATUS — Timetable Versions weekly grid workspace (2026-12-20)
+
+- **DONE (source):** Replaced the separate Periods and Timetable allocations workspace cards with one weekly grid inside each expanded timetable version card. Working weekdays are columns; period rows are aligned by position while each day resolves periods from its own configured timing set.
+- **GRID ACTIONS:** Draft cells expose Add class and allocation Edit/Remove actions. Period controls (reorder, Edit, dependency-protected Remove) remain available in the matching day cell; Add period is available per timing set used by working days. Existing version-specific save/validation APIs and custom confirmation dialogs are reused.
+- **SAFETY:** Published versions remain read-only. Break periods do not offer allocation actions. Different weekday timing-set mappings are preserved; no assumption is made that a period ID or timing is shared across days.
+- **VALIDATION:** Source and E2E updates committed; GitHub CI and browser visual/manual acceptance remain pending. Do not publish the draft.
+- **SCOPE:** Timetable Versions frontend, scoped CSS, E2E and this status note only. No backend/API/SQL/migration/role/ACL/database/publication changes. PR #8 remains Draft.
