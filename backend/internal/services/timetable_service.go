@@ -237,6 +237,25 @@ func (s *TimetableService) SetVersionWeekday(ctx context.Context,actorID,schoolI
 	return repo.SetTimetableVersionWeekday(ctx,actorID,schoolID,yearID,versionID,isoWeekday,dayState,timingSetID)
 }
 
+type timetablePublicationScheduleRepository interface {
+	ScheduleTimetableVersionPublication(context.Context, int64, int64, int64, string, string) (*repository.TimetablePublicationScheduleResult, error)
+	ListTimetableVersionPublicationSchedules(context.Context, int64, int64, int64) ([]repository.TimetablePublicationSchedule, error)
+}
+
+func (s *TimetableService) ScheduleVersionPublication(ctx context.Context, actorID, schoolID, versionID int64, effectiveFrom, reason string) (*repository.TimetablePublicationScheduleResult, error) {
+	if s == nil || s.repository == nil { return nil, repository.ErrTimetableAccessDenied }
+	repo, ok := s.repository.(timetablePublicationScheduleRepository)
+	if !ok { return nil, repository.ErrTimetableAccessDenied }
+	return repo.ScheduleTimetableVersionPublication(ctx, actorID, schoolID, versionID, effectiveFrom, reason)
+}
+
+func (s *TimetableService) ListVersionPublicationSchedules(ctx context.Context, actorID, schoolID, versionID int64) ([]repository.TimetablePublicationSchedule, error) {
+	if s == nil || s.repository == nil { return nil, repository.ErrTimetableAccessDenied }
+	repo, ok := s.repository.(timetablePublicationScheduleRepository)
+	if !ok { return nil, repository.ErrTimetableAccessDenied }
+	return repo.ListTimetableVersionPublicationSchedules(ctx, actorID, schoolID, versionID)
+}
+
 type timetablePublicationRepository interface {
 	LoadTimetablePublicationImpactForVersion(context.Context, int64, int64, int64, repository.TimetablePublicationImpactInput) (*repository.TimetablePublicationImpactSnapshot, error)
 	PublishTimetableVersion(context.Context, int64, int64, int64, repository.PublishTimetableVersionInput) (*repository.TimetablePublication, error)
