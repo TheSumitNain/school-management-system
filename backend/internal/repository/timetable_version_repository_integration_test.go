@@ -347,7 +347,17 @@ func TestTimetableVersionDraftMetadataUpdateV145PostgresIntegration(t *testing.T
 		t.Fatalf("create draft timetable: %v", err)
 	}
 
-	sectionID := fixture.sectionID
+	var classID, sectionID int64
+	if err := fixture.pool.QueryRow(fixture.ctx, `
+		INSERT INTO public.classes(school_id,name)
+		VALUES($1,$2) RETURNING id`, fixture.schoolID, "V145 Draft Edit Class "+fmt.Sprint(time.Now().UnixNano())).Scan(&classID); err != nil {
+		t.Fatalf("create section class: %v", err)
+	}
+	if err := fixture.pool.QueryRow(fixture.ctx, `
+		INSERT INTO public.sections(school_id,academic_year_id,class_id,name)
+		VALUES($1,$2,$3,'A') RETURNING id`, fixture.schoolID, fixture.academicYearID, classID).Scan(&sectionID); err != nil {
+		t.Fatalf("create section for draft edit: %v", err)
+	}
 	updated, err := repo.UpdateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, version.ID, CreateTimetableVersionInput{
 		AcademicYearID: fixture.academicYearID,
 		ScopeType: "section_override",
