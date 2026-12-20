@@ -466,7 +466,7 @@
 
 /* Version timing-set periods: compact catalogue with one-row editing. */
 .app-modal.timetable-modal .timetable-version-period-table-wrap{width:100%;min-width:0;overflow-x:auto;border:var(--border-width-thin) solid var(--color-border);border-radius:var(--radius-md);background:var(--color-surface)}
-.app-modal.timetable-modal .timetable-version-period-table{width:100%;min-width:620px;border-collapse:collapse;font-size:var(--font-size-sm);color:var(--color-text)}
+.app-modal.timetable-modal .timetable-version-period-table{width:100%;min-width:560px;border-collapse:collapse;font-size:var(--font-size-sm);color:var(--color-text)}
 .app-modal.timetable-modal .timetable-version-period-table th{padding:var(--space-2) var(--space-3);background:var(--color-surface-muted);color:var(--color-text-muted);font-size:var(--font-size-xs);font-weight:var(--font-weight-semibold);text-align:left;white-space:nowrap}
 .app-modal.timetable-modal .timetable-version-period-table td{padding:var(--space-2) var(--space-3);border-top:var(--border-width-thin) solid var(--color-border);vertical-align:middle;white-space:nowrap}
 .app-modal.timetable-modal .timetable-version-period-table tbody tr.is-editing{background:var(--color-surface-muted)}
@@ -1183,7 +1183,7 @@
 .timetable-version-page .timetable-version-periods{border-top:0;padding-top:0}
 .timetable-version-page .timetable-version-periods-heading{margin:0 0 var(--space-2)}
 .timetable-version-page .timetable-version-period-table-wrap{width:100%;min-width:0;overflow-x:auto;border:1px solid var(--color-border);border-radius:var(--radius-md);background:var(--color-surface)}
-.timetable-version-page .timetable-version-period-table{width:100%;min-width:620px;border-collapse:collapse;color:var(--color-text);font-size:var(--font-size-sm)}
+.timetable-version-page .timetable-version-period-table{width:100%;min-width:560px;border-collapse:collapse;color:var(--color-text);font-size:var(--font-size-sm)}
 .timetable-version-page .timetable-version-period-table thead th{padding:var(--space-2) var(--space-3);background:var(--color-surface-muted);border-bottom:1px solid var(--color-border);color:var(--color-text-muted);font-size:var(--font-size-xs);font-weight:var(--font-weight-semibold);text-align:left;white-space:nowrap}
 .timetable-version-page .timetable-version-period-table tbody td{padding:var(--space-2) var(--space-3);border-top:1px solid var(--color-border);vertical-align:middle;white-space:nowrap}
 .timetable-version-page .timetable-version-period-table tbody tr:hover{background:color-mix(in srgb,var(--color-info) 4%,var(--color-surface))}
@@ -1285,11 +1285,12 @@
 .timetable-version-page .timetable-version-weekday-table tbody tr:hover th{background:transparent!important;background-color:transparent!important}
 .timetable-version-page .timetable-version-periods,
 .timetable-version-page .timetable-version-period-table-wrap{display:block;width:100%;max-width:none;min-width:0;box-sizing:border-box}
-.timetable-version-page .timetable-version-period-table{width:100%;min-width:620px;table-layout:auto}
+.timetable-version-page .timetable-version-period-table{width:100%;min-width:560px;table-layout:auto}
 .timetable-version-page .timetable-version-period-table-actions .timetable-version-period-edit,
 .timetable-version-page .timetable-version-period-table-actions .timetable-period-move{display:inline-flex;align-items:center;justify-content:center;flex:0 0 32px;width:32px;height:32px;min-width:32px;min-height:32px;padding:0;border-radius:var(--radius-sm);line-height:1}
 .timetable-version-page .timetable-version-period-table-actions .timetable-version-period-edit{border:var(--border-width-thin) solid var(--color-border);background:var(--color-surface);color:var(--color-text)}
 .timetable-version-page .timetable-version-period-table-actions .timetable-version-period-edit:hover:not(:disabled){border-color:var(--color-border-strong);background:var(--color-surface-muted)}
+.timetable-version-page .timetable-version-period-table-actions .timetable-version-period-edit.is-danger{color:var(--color-danger)}
 .timetable-version-page .timetable-version-entry-actions .timetable-icon-action{flex:0 0 32px;width:32px;height:32px;min-width:32px;min-height:32px;padding:0;border:var(--border-width-thin) solid var(--color-border);border-radius:var(--radius-sm);background:var(--color-surface);line-height:1}
 .timetable-version-page .timetable-version-entry-actions .timetable-icon-action:hover:not(:disabled){border-color:var(--color-border-strong);background:var(--color-surface-muted)}
 .timetable-version-page .timetable-version-entry-actions .timetable-icon-action.is-danger{color:var(--color-danger)}
@@ -1302,6 +1303,10 @@
 .timetable-version-page .timetable-timing-set-card{width:100%;min-width:0;box-sizing:border-box;align-self:stretch}
 .timetable-version-page .timetable-timing-set-card>.timetable-version-periods{grid-column:1/-1;justify-self:stretch;align-self:stretch;width:100%;min-width:0;max-width:none}
 .timetable-version-page .timetable-version-period-table-wrap{display:block;justify-self:stretch;align-self:stretch;width:100%;min-width:0;max-width:none;box-sizing:border-box}
-.timetable-version-page .timetable-version-period-table{display:table;width:100%!important;min-width:620px;max-width:none;table-layout:fixed}
+.timetable-version-page .timetable-version-period-table{display:table;width:100%!important;min-width:560px;max-width:none;table-layout:fixed}
+.timetable-version-page .timetable-version-period-table th:first-child,
+.timetable-version-page .timetable-version-period-table td:first-child{width:64px}
+.timetable-version-page .timetable-version-period-table th:nth-child(3),
+.timetable-version-page .timetable-version-period-table td:nth-child(3){width:180px}
 .timetable-version-page .timetable-version-period-table th:last-child,
-.timetable-version-page .timetable-version-period-table td:last-child{width:132px}
+.timetable-version-page .timetable-version-period-table td:last-child{width:148px}
