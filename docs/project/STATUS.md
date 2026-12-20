@@ -11114,3 +11114,13 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **DONE (source):** Weekday cells continue to omit regular period names and times. Break cells now visibly show a centred **Break** label and its time range, with a muted dashed treatment so the non-teaching interval is not mistaken for an empty slot. Break cells still have no Add class or allocation actions.
 - **VALIDATION:** Frontend source and styling updated; E2E/CI and browser visual acceptance pending.
 - **SCOPE / SAFETY:** Timetable Versions UI/CSS and this status note only. No API/backend/SQL/migration/role/ACL/database/publication changes. PR #8 remains Draft; timetable remains unpublished.
+
+
+## CURRENT STATUS — Scheduled timetable publication persistence foundation (2026-12-20)
+
+- **DONE (source / V140):** Added an additive migration for durable scheduled-publication records, school-timezone snapshots, academic-year/version/actor scoping, due-job indexes, lease tokens/expiry, attempt counts, publication linkage, and visible failure reasons.
+- **SECURITY:** Schedule creation, listing, claiming, completion and failure updates are exposed only through owner-owned SECURITY DEFINER functions. The runtime role receives function execution only, not direct table access. Scheduling requires the existing school schedule-write mutex and an active same-school actor; only an unpublished non-legacy draft in an open academic year can be scheduled.
+- **WORKER PRIMITIVES:** Added a database-backed due-job claim using FOR UPDATE SKIP LOCKED; expired processing leases can be reclaimed after a process crash. Completion verifies the claimed lease and links only a publication belonging to the same school, academic year and version.
+- **NOT YET COMPLETE:** No Go repository/service/handler integration, scheduler worker, retry/idempotent publish recovery, conflict revalidation, UI controls/status display, or automated tests have been added in this batch. The migration is source-only and has **not** been executed against school_management.
+- **NEXT BATCH:** Integrate schedule creation/listing through the authenticated timetable service and handler, including conflict/readiness revalidation under the school timezone lock and schedule-write mutex. Then add the durable worker using the dedicated publication path; only after that wire the Versions UI.
+- **SAFETY:** No migration execution, timetable publication, deployment, account/role/ACL change, or PR state change. PR #8 remains Draft.
