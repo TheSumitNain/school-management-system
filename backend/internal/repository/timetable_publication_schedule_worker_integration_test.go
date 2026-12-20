@@ -22,14 +22,16 @@ func TestV141ScheduledPublicationWorkerLeaseLifecyclePostgresIntegration(t *test
 	}
 
 	var versionID int64
-	versionName := fmt.Sprintf("V141 worker lease %d", time.Now().UnixNano())
+	versionNonce := time.Now().UnixNano()
+	versionName := fmt.Sprintf("V141 worker lease %d", versionNonce)
+	revisionNumber := int(versionNonce%2_000_000_000) + 1
 	if err := fixture.pool.QueryRow(ctx, `
 		INSERT INTO public.timetable_versions
 			(school_id,academic_year_id,scope_type,day_scope_type,weekday_mask,
 			 priority,name,revision_number,status,created_by_principal_id)
-		VALUES($1,$2,'school_default','all_week',127,0,$3,1,'draft',$4)
+		VALUES($1,$2,'school_default','all_week',127,0,$3,$4,'draft',$5)
 		RETURNING id
-	`, fixture.schoolID, fixture.academicYearID, versionName, fixture.adminPrincipalID).Scan(&versionID); err != nil {
+	`, fixture.schoolID, fixture.academicYearID, versionName, revisionNumber, fixture.adminPrincipalID).Scan(&versionID); err != nil {
 		t.Fatalf("create disposable draft timetable version: %v", err)
 	}
 	defer func() {
