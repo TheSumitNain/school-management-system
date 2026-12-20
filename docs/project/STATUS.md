@@ -1,3 +1,9 @@
+## CURRENT STATUS — Center Add class action in timetable cells (2026-12-20)
+
+- **UI CHANGE:** Centered the Add class action horizontally within each weekday cell using the existing grid flex layout. No behavior or data changes.
+- **VALIDATION:** CSS committed; browser confirmation pending.
+- **SCOPE / SAFETY:** CSS and this status note only. No backend/API, SQL, DB, role/ACL, publication or deployment changes. Keep PR #8 Draft and timetable unpublished.
+
 ## CURRENT STATUS — Empty timetable grid cells show Add class only (2026-12-20)
 
 - **UI CHANGE:** In Monday–Saturday teaching cells with no allocation, hide the period label and start/end time; show only the Add class action. Cells with allocations continue to show period/time and allocation details/actions. Break cells retain their Break label and time and do not show class actions.
