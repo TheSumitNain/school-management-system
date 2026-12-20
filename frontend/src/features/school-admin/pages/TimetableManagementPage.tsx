@@ -1272,21 +1272,20 @@ export function TimetableManagementPage({ permissions }: Props) {
                     <div className="timetable-version-periods-heading"><b>{set.name}</b><button type="button" className="timetable-secondary" onClick={() => { setVersionPeriodDialogTimingSetID(set.id); setVersionPeriodFieldErrors({}); setConfigurationError(""); }} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"}><Plus size={14} aria-hidden="true"/> Add period</button></div>
                     {versionPeriods.filter(period => period.timing_set_id === set.id).length > 0 && <div className="timetable-version-period-table-wrap">
                       <table className="timetable-version-period-table">
-                        <thead><tr><th scope="col">No.</th><th scope="col">Period</th><th scope="col">Starts</th><th scope="col">Ends</th><th scope="col">Actions</th></tr></thead>
+                        <thead><tr><th scope="col">No.</th><th scope="col">Period</th><th scope="col">Time</th><th scope="col">Actions</th></tr></thead>
                         <tbody>{versionPeriods.filter(period => period.timing_set_id === set.id).map((period, periodIndex, setPeriods) => {
                           const draftStatus = versions.find(version => version.id === selectedVersionID)?.status;
                           return <tr key={period.id}>
                             <td className="timetable-period-number-cell">{period.period_number}</td>
                             <td>{period.name}{period.is_break ? <span className="timetable-version-break-label">Break</span> : null}</td>
-                            <td>{formatTimeWithMeridiem(period.starts_at)}</td>
-                            <td>{formatTimeWithMeridiem(period.ends_at)}</td>
+                            <td>{formatTimeWithMeridiem(period.starts_at)} – {formatTimeWithMeridiem(period.ends_at)}</td>
                             <td><div className="timetable-version-period-table-actions">
-                              <button type="button" className="timetable-secondary timetable-version-period-edit" aria-label={`Edit ${period.name}`} title="Edit period" onClick={() => beginVersionPeriodEdit(period)} disabled={configurationSaving || draftStatus !== "draft" || editingVersionPeriodID !== null}><Pencil size={14} aria-hidden="true"/></button>
-                              {draftStatus === "draft" && <button type="button" className="timetable-secondary timetable-icon-action is-danger" aria-label={`Remove ${period.name}`} title={versionEntries.some(entry => entry.period_id === period.id) ? "This period is used by a timetable allocation" : "Remove period"} onClick={() => requestRemoveVersionPeriod(period)} disabled={configurationSaving || editingVersionPeriodID !== null || versionEntries.some(entry => entry.period_id === period.id)}><Trash2 size={14} aria-hidden="true"/></button>}
                               <div className="timetable-version-period-order-actions" role="group" aria-label={`Reorder ${period.name}`}>
                                 <button type="button" className="timetable-period-move" aria-label={`Move ${period.name} up`} title="Move period up" disabled={configurationSaving || draftStatus !== "draft" || periodIndex === 0 || editingVersionPeriodID !== null} onClick={() => void moveVersionPeriod(set.id, period, "up")}><ArrowUp size={14}/></button>
                                 <button type="button" className="timetable-period-move" aria-label={`Move ${period.name} down`} title="Move period down" disabled={configurationSaving || draftStatus !== "draft" || periodIndex === setPeriods.length - 1 || editingVersionPeriodID !== null} onClick={() => void moveVersionPeriod(set.id, period, "down")}><ArrowDown size={14}/></button>
                               </div>
+                              <button type="button" className="timetable-secondary timetable-version-period-edit" aria-label={`Edit ${period.name}`} title="Edit period" onClick={() => beginVersionPeriodEdit(period)} disabled={configurationSaving || draftStatus !== "draft" || editingVersionPeriodID !== null}><Pencil size={14} aria-hidden="true"/></button>
+                              {draftStatus === "draft" && <button type="button" className="timetable-secondary timetable-version-period-edit is-danger" aria-label={`Remove ${period.name}`} title={versionEntries.some(entry => entry.period_id === period.id) ? "This period is used by a timetable allocation" : "Remove period"} onClick={() => requestRemoveVersionPeriod(period)} disabled={configurationSaving || editingVersionPeriodID !== null || versionEntries.some(entry => entry.period_id === period.id)}><Trash2 size={14} aria-hidden="true"/></button>}
                             </div></td>
                           </tr>;
                         })}</tbody>
