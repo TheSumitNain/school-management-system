@@ -1,3 +1,12 @@
+## CURRENT STATUS — Timetable Versions single-shift period setup simplification (2026-12-20)
+
+- **DONE (source):** Removed the timing-set creation form (New timing-set name, Display order, Add timing set) and the per-timing-set rename/order editor (Timing-set name, Display order, Save timing set) from the dedicated Versions page. The section is now labelled **Periods**; existing timing-set names remain as read-only labels above their period lists.
+- **PRESERVED:** Existing timing-set records, weekday mappings, period catalogues, APIs and backend support are unchanged. This is a UI simplification for the common single-shift school workflow; no timing-set data was deleted or migrated.
+- **TEST COVERAGE:** Updated the timetable-version Playwright test to assert that timing-set create/rename/order controls are absent while the existing timing-set label and period list remain available.
+- **VALIDATION:** Source and E2E assertions committed; exact-head Frontend CI is expected to run automatically. No CI rerun was manually dispatched. Local browser confirmation remains pending.
+- **NEXT:** Continue the pending dedicated Versions page Add period submit + refresh-persistence manual acceptance. Period deletion with dependency protection remains a separate implementation item; it must be draft-only and reject any period referenced by timetable allocations or other dependent records. Published versions must remain immutable.
+- **SCOPE / SAFETY:** Frontend and E2E only, plus this status record. No backend/API, SQL, migration, role/ACL, database, timetable publication, or deployment changes. PR #8 remains Draft.
+
 ## SMS-CONTINUE — Continuous execution rule (2026-12-17)
 
 When the user says **SMS-CONTINUE** or **aage chalo**, treat it as an instruction to keep executing the next pending project work continuously—not as a request for a status-only update.
@@ -10979,5 +10988,5 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **REVIEW COMPLETE:** Existing frontend Playwright coverage verifies that read-only users do not see Assign / End / Revoke lifecycle actions, that dependency preview/End/Revoke actions are not invoked, and that read-only assignment views avoid loading manage-only eligible-teacher/class/section/subject data.
 - **BACKEND COVERAGE:** Existing router tests assert 403 responses when required permissions are absent. Assignment repository access is scoped by school and uses separate `teacher_assignments.read` / `teacher_assignments.manage` permissions; linked timetable mutations also require `timetable.manage`.
 - **LIMITATION:** This automated coverage is supporting evidence only. Authenticated browser acceptance remains BLOCKED until a separate read-only/no-manage login is available; do not change `abcadmin`, create accounts/roles, alter ACLs, or modify the real database to bypass the blocker.
-- **NEXT UNBLOCKED UI FOLLOW-UP:** Audit other application pages that use native/custom time inputs and popups against the established timetable time-picker design rule (theme-aware surfaces, text, selected/hover/focus states, sizing, accessibility and popup layering). Keep this as a separate UI-only batch; do not reopen completed Timetable Versions acceptance.
+- **NEXT UNBLOCKED UI FOLLOW-UP:** Resume the remaining dedicated Timetable Versions manual acceptance at Add period: submit the already-selected valid Starts/Ends values, verify the new period appears, refresh, and confirm persistence. Do not repeat the completed allocation Edit/Remove tests or time-picker selection check.
 - **SCOPE / SAFETY:** Documentation and source review only in this batch. No account, role, ACL, database, migration, publication, deployment, or CI action. PR #8 remains Draft and the timetable remains unpublished.
