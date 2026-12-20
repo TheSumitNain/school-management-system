@@ -11248,3 +11248,11 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **API:** Collision returns HTTP 409 with `code: timetable_publication_schedule_conflict` and asks the admin to choose another date or cancel the existing schedule.
 - **TESTS (source):** Added disposable PostgreSQL integration coverage for rejecting a duplicate same-chain effective date while allowing a different weekday-mask chain.
 - **VALIDATION / SAFETY:** CI for this revision is pending. V143 is source-only and has not been executed against `school_management`. No timetable has been published or deployed. PR #8 remains Draft.
+
+
+## CURRENT STATUS — Scheduled publication chain ordering (2026-12-20)
+
+- **GAP CLOSED (source / V144):** Worker claim now enforces chronological order within each immutable publication resolver chain. A later active schedule cannot be claimed while an earlier schedule in the same school, academic year, scope, section, day scope and weekday mask remains scheduled or processing.
+- **MULTI-INSTANCE SAFETY:** The ordering predicate is evaluated in the database claim function before `FOR UPDATE SKIP LOCKED`. If another worker owns the earlier lease, later chain jobs remain unclaimable rather than overtaking it. Different resolver chains can still run independently.
+- **TESTS (source):** Added disposable PostgreSQL integration coverage proving a later due schedule is not claimed while an earlier chain schedule has an active lease, and that the earlier job is claimed first after lease expiry.
+- **VALIDATION / SAFETY:** CI is pending. V144 has not been applied to `school_management`. No timetable has been published or deployed. PR #8 remains Draft.
