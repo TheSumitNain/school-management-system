@@ -11144,3 +11144,12 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **NOT YET COMPLETE:** This is worker infrastructure only. No worker loop, live publication revalidation, idempotent crash recovery, or UI toggle/status view is implemented yet. The migration is source-only and has not been executed against school_management; V141 has not been tested against PostgreSQL.
 - **NEXT BATCH:** Implement the worker against the runtime claim/lease functions and the existing dedicated signed publisher path. Before enabling it, add idempotent recovery for a publication committed before schedule completion, revalidate current conflicts immediately before publish, and test lease loss/retry/failure paths.
 - **SAFETY:** No migration execution, timetable publication, deployment, role/ACL change, or PR state change. PR #8 remains Draft.
+
+
+## CURRENT STATUS — Scheduled publication crash-loop guard (2026-12-20)
+
+- **DONE (source / V141):** The due-job claim function now terminally fails a processing job whose lease expired after eight attempts. This covers repeated process crashes where the worker never reaches the retry function, preventing the same job from being reclaimed forever. The failure reason and completion timestamp are retained; lease fields are cleared.
+- **WORKER DESIGN CHECK:** The existing signed publisher performs live database authorization for the stored actor, including active staff/school state and effective RBAC permissions. The worker must pass the stored actor through this existing authorization path and must not create a privileged bypass. It must also attach the schedule's validated school-timezone calendar before calling the publisher.
+- **NOT YET COMPLETE:** No background worker loop or API lifecycle integration has been added. No schedule has been published. V141 remains source-only and untested against PostgreSQL; no migration has been executed on school_management.
+- **NEXT:** Implement the worker and its repository boundary, including lease-token handling, school-calendar context, current-impact revalidation, idempotent lookup of an already-committed publication, and token-guarded completion/retry/failure. Add tests for permission revocation, lease loss, retries, and crash recovery before wiring the worker into API startup/shutdown.
+- **SAFETY:** PR #8 remains Draft. No migration execution, deployment, role/ACL change, or timetable publication.
