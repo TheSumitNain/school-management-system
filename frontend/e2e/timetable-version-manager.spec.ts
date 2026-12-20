@@ -204,8 +204,8 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   const versionConfiguration = workspace.locator(".timetable-version-configuration");
   await expect(versionConfiguration).toBeVisible();
   await expect(versionConfiguration.locator("xpath=..")).toHaveClass(/timetable-version-list-item/);
-  await expect(versionConfiguration.locator("details.timetable-workspace-card")).toHaveCount(4);
-  for (const heading of ["Weekday calendar", "Periods", "Timetable allocations", "Publication readiness and preview"]) {
+  await expect(versionConfiguration.locator("details.timetable-workspace-card")).toHaveCount(3);
+  for (const heading of ["Weekday calendar", "Weekly timetable", "Publication readiness and preview"]) {
     await expect(versionConfiguration.getByText(heading, { exact: true })).toBeVisible();
   }
   const readinessCard = versionConfiguration.locator("details.timetable-workspace-card").filter({ hasText: "Publication readiness and preview" });
