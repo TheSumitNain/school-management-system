@@ -42,6 +42,6 @@ BEGIN
    WHERE s.id=due.id
   RETURNING s.*;
 END;
-$ v141_restore_claim$;
+$v141_restore_claim$;
 
 ALTER TABLE public.timetable_publication_schedules DROP COLUMN next_attempt_at;
