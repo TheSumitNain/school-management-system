@@ -11678,3 +11678,12 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **CLASS/SECTION FILTER:** Changed the label and select to a stacked, full-width field layout using shared spacing and control sizing.
 - **VALIDATION:** Source edits only; frontend typecheck/build and Playwright remain pending.
 - **SAFETY:** No database, migration, publication, or deployment changes.
+
+
+## CURRENT STATUS — Timetable publication summary layout (2026-12-21)
+
+- **PUBLICATION ACTIONS:** READY TO PUBLISH / PUBLICATION BLOCKED and Publish Timetable remain grouped and right-aligned.
+- **SUMMARY CONTENT:** School Days, Auto-publish on/off, and the weekday/working-day readiness summary are grouped on the left, replacing the previous separate top action row. Publication blockers and schedule history remain available below.
+- **GRID SPACING:** Added vertical space between the Class / section filter row and the weekly timetable grid so the table no longer touches the field.
+- **VALIDATION:** Source update only; typecheck, build and E2E pending.
+- **SAFETY:** No database, migration, publication or deployment changes.
