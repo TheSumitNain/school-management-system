@@ -1,3 +1,10 @@
+## CURRENT STATUS — Null-safe timetable scope enforcement (2026-12-21)
+
+- **V155/V157 GUARDS:** Changed School Default + All Week comparisons to `IS DISTINCT FROM` so NULL scope/day/mask values fail closed instead of relying on SQL three-valued `<>` behavior. Existing valid rows are unaffected.
+- **COMMITS:** Worker fixture lifecycle fix `9340af0d84292472e9e0e11c32c5a944dd526062`; status `83551685b6dd6815bd5b0893d9f106ce6a415021`; V157 null-safe guard `f97b90bf1487d34e0339ccd4d01721c9f5edae6a`; V155 null-safe schedule guard `b44ea77159746bd3714c330b60331270f2fa43f2`.
+- **VALIDATION:** Source review only. No gofmt, Go tests, PostgreSQL integration tests, frontend build, CI or migrations executed. V146–V157 remain unapplied to local `school_management`; no local or production DB touched.
+- **NEXT:** Add actual V154 SQL operational-resolver cross-academic-year integration coverage, then run focused validation before asking separately about local DB migrations.
+
 ## CURRENT STATUS — Worker fixture cancellation lifecycle fix (2026-12-21)
 
 - **WORKER TEST FIX:** The worker queue isolation helper previously changed due Auto-publish schedules directly from `scheduled` to `cancelled`, which conflicts with V149's explicit-Auto-publish-OFF-only guard. It now acquires each affected school's schedule mutex and turns the owning draft's Auto-publish OFF, allowing the V149 audited cancellation path to run.
