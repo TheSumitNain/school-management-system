@@ -1,3 +1,14 @@
+## CURRENT STATUS — School-wide Auto-publish schedule enforcement (2026-12-21)
+
+- **V155 ADDED:** Adds a fail-closed preflight for existing active schedules, then enforces one active schedule per school/effective date across academic years. Scheduled/processing rows must belong to a School Default + All Week version, Auto-publish must be ON, and the schedule date must equal the configured Start Date within the inclusive version range.
+- **CONCURRENCY / SECURITY:** A partial unique index protects school + effective date for active jobs; the owner-controlled SECURITY DEFINER trigger rechecks the version and date contract on INSERT and relevant UPDATEs. Runtime retains no direct schedule-table INSERT privilege and uses the approved schedule function.
+- **APPLICATION GUARD:** The Go schedule repository now rejects Auto-publish OFF and any schedule date other than configured Start Date before persistence. V155 down restores the V143 trigger.
+- **WORKER FIXTURE:** Updated the crash-recovery integration fixture to create its pending row through the real Auto-publish metadata trigger and to seed the global lineage row for the already-committed publication.
+- **SCHEDULE CONFLICT FIXTURE:** Updated the old scope-chain test to assert that direct scheduling while Auto-publish is OFF and selected-weekday scheduling are rejected.
+- **IMPORTANT REMAINING WORK:** Audit remaining publication/leave concurrency integration fixtures for required Start/End dates and All Week scope; review the exact SQL/Go schedule error mapping; add PostgreSQL cross-AY lineage and worker-order integration coverage.
+- **VALIDATION:** No gofmt, Go tests, PostgreSQL migration/integration tests, frontend build, CI, or migration execution performed. V146–V155 remain source-only and unapplied to local `school_management`; no local or production DB touched.
+- **NEXT BATCH:** Complete the remaining fixture/error-mapping audit, then run focused Go and PostgreSQL integration tests before considering any local migration approval.
+
 ## CURRENT STATUS — Global lineage readers, school-wide resolver and rollback (2026-12-21)
 
 - **GO LEDGER READS:** Operational and impact loaders now read every publication for the school, joined to the V152 lineage table. The lineage's global predecessor is loaded separately from the legacy academic-year-local `supersedes_publication_id`.
