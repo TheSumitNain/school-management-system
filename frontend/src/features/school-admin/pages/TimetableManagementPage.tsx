@@ -7,7 +7,7 @@ import { Select } from "../../../shared/components/Select";
 import { DatePicker } from "../../../shared/components/DatePicker";
 import {
   getSchoolAcademicYears, getCurrentTimetableYear, getSchoolSections, getTeacherSubjectAssignments, getMyTimetableSubstitutionCovers,
-  getTimetablePeriods, getTimetableEntries, getOperationalTimetableWeek, getTimetableVersions, createTimetableVersion, updateTimetableVersion, getTimetableTimingSets, getTimetableVersionWeekdays, getTimetableVersionReadiness, getTimetableVersionPeriods, saveTimetableTimingSetPeriod, updateTimetableTimingSetPeriod, getTimetableVersionEntries, saveTimetableVersionEntry, updateTimetableVersionEntry, deleteTimetableVersionEntry, deleteTimetableTimingSetPeriod, setTimetableVersionWeekday, saveTimetablePeriod, updateTimetablePeriod, reorderTimetablePeriod, reorderTimetableTimingSetPeriod, createTimetableEntry, updateTimetableEntry, deleteTimetableEntry, previewTimetableVersionPublication, publishTimetableVersion, getTimetableVersionPublicationSchedules, scheduleTimetableVersionPublication, cancelTimetablePublicationSchedule, getTimetablePublicationAlerts, acknowledgeTimetablePublicationAlert,
+  getTimetablePeriods, getTimetableEntries, getOperationalTimetableWeek, getTimetableVersions, createTimetableVersion, updateTimetableVersion, getTimetableTimingSets, createTimetableTimingSet, getTimetableVersionWeekdays, getTimetableVersionReadiness, getTimetableVersionPeriods, saveTimetableTimingSetPeriod, updateTimetableTimingSetPeriod, getTimetableVersionEntries, saveTimetableVersionEntry, updateTimetableVersionEntry, deleteTimetableVersionEntry, deleteTimetableTimingSetPeriod, setTimetableVersionWeekday, setTimetableVersionWeekdays, saveTimetablePeriod, updateTimetablePeriod, reorderTimetablePeriod, reorderTimetableTimingSetPeriod, createTimetableEntry, updateTimetableEntry, deleteTimetableEntry, previewTimetableVersionPublication, publishTimetableVersion, getTimetableVersionPublicationSchedules, scheduleTimetableVersionPublication, cancelTimetablePublicationSchedule, getTimetablePublicationAlerts, acknowledgeTimetablePublicationAlert,
   type StudentAcademicYear, type StudentSection, type TeacherSubjectAssignment,
   type TimetablePeriod, type TimetableEntry, type OperationalTimetableWeek, type TimetableVersion, type TimetableTimingSet, type TimetableVersionWeekday, type TimetableVersionReadiness, type TimetablePublicationPreview, type TimetablePublicationSchedule, type TimetablePublicationAlert, type StaffSubstitution,
 } from "../api";
@@ -135,6 +135,7 @@ export function TimetableManagementPage({ permissions }: Props) {
   const [versionNameError, setVersionNameError] = useState("");
   const [versionFieldErrors, setVersionFieldErrors] = useState<Record<string, string>>({});
   const [versionDraft, setVersionDraft] = useState({ name: "", start_date: "", end_date: "", auto_publish: false });
+  const [versionWorkingDays, setVersionWorkingDays] = useState<number[]>([1, 2, 3, 4, 5, 6]);
   const [createVersionDialogOpen, setCreateVersionDialogOpen] = useState(false);
   const [editingVersionID, setEditingVersionID] = useState<number | null>(null);
   const [selectedVersionID, setSelectedVersionID] = useState(0);
@@ -940,6 +941,23 @@ export function TimetableManagementPage({ permissions }: Props) {
       const result = editingVersionID === null
         ? await createTimetableVersion(input)
         : await updateTimetableVersion(editingVersionID, input);
+      // Ensure a timing set exists so every selected working day references a
+      // timing set owned by this draft. The weekday calendar is then committed atomically.
+      let timingSetResult = await getTimetableTimingSets(yearID, result.version.id);
+      if (!(timingSetResult.timing_sets ?? []).length) {
+        await createTimetableTimingSet(result.version.id, { academic_year_id: yearID, name: "Regular timings", sort_order: 1 });
+        timingSetResult = await getTimetableTimingSets(yearID, result.version.id);
+      }
+      const defaultTimingSet = timingSetResult.timing_sets?.[0];
+      if (!defaultTimingSet) throw new Error("A timing set could not be prepared for the selected working days.");
+      await setTimetableVersionWeekdays(result.version.id, {
+        academic_year_id: yearID,
+        weekdays: Array.from({ length: 7 }, (_, index) => {
+          const isoWeekday = index + 1;
+          const working = versionWorkingDays.includes(isoWeekday);
+          return { iso_weekday: isoWeekday, day_state: working ? "working" as const : "non_working" as const, timing_set_id: working ? defaultTimingSet.id : null };
+        }),
+      });
       setVersions(current => editingVersionID === null
         ? [result.version, ...current]
         : current.map(version => version.id === result.version.id ? result.version : version));
@@ -1304,6 +1322,16 @@ export function TimetableManagementPage({ permissions }: Props) {
                 {versionNameError && <small className="app-field-error" id="timetable-version-name-error" role="alert">{versionNameError}</small>}
               </label>
               <p className="timetable-version-schoolwide-note">School-wide timetable · Applies to all classes and sections.</p>
+              <fieldset className="timetable-working-days" disabled={versionSaving}>
+                <legend>Working days</legend>
+                <div className="timetable-working-days-options">
+                  {weekdays.map((label, index) => {
+                    const day = index + 1;
+                    return <label key={day}><input type="checkbox" checked={versionWorkingDays.includes(day)} onChange={event => setVersionWorkingDays(current => event.target.checked ? [...current, day].sort((a,b) => a-b) : current.filter(value => value !== day))}/>{label}</label>;
+                  })}
+                </div>
+                <small>Choose the days on which the school operates. Sunday is off by default.</small>
+              </fieldset>
             </div>
             <div className="timetable-version-form-row">
               <label>Start Date *
@@ -1338,16 +1366,22 @@ export function TimetableManagementPage({ permissions }: Props) {
                   </button>
                   {version.status === "draft" && <div className="timetable-version-card-actions">
                     <button type="button" className="timetable-secondary" disabled={versionSaving || configurationSaving}
-                      onClick={() => {
-                        setEditingVersionID(version.id);
-                        setVersionDraft({
-                          name: version.name,
-                          start_date: version.start_date ?? "",
-                          end_date: version.end_date ?? "",
-                          auto_publish: version.auto_publish,
-                        });
-                        setVersionError(""); setVersionNameError(""); setVersionFieldErrors({});
-                        setCreateVersionDialogOpen(true);
+                      onClick={async () => {
+                        try {
+                          const calendar = await getTimetableVersionWeekdays(yearID, version.id);
+                          setVersionWorkingDays((calendar.weekdays ?? []).filter(day => day.day_state === "working").map(day => day.iso_weekday));
+                          setEditingVersionID(version.id);
+                          setVersionDraft({
+                            name: version.name,
+                            start_date: version.start_date ?? "",
+                            end_date: version.end_date ?? "",
+                            auto_publish: version.auto_publish,
+                          });
+                          setVersionError(""); setVersionNameError(""); setVersionFieldErrors({});
+                          setCreateVersionDialogOpen(true);
+                        } catch (reason) {
+                          notifyToast("error", errorText(reason));
+                        }
                       }}>Edit</button>
                   </div>}
                   {selectedVersionID > 0 && <div id="timetable-version-configuration" className="timetable-version-configuration">
