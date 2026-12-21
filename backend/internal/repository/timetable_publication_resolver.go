@@ -113,16 +113,11 @@ type timetablePublicationChainKey struct {
 	weekdayMask  int
 }
 
-// ResolveTimetablePublicationForDate returns the publication that supplies
-// one section's complete timetable on a school-local ISO date. An applicable
-// section override always replaces the school default; it is never merged.
-// Pass the complete append-only ledger for this school and academic year.
+// publicationGlobalPredecessor reads only the append-only school lineage.
+// The academic-year-local supersedes FK is retained for compatibility but is
+// never a substitute for the global predecessor.
 func publicationGlobalPredecessor(publication TimetablePublication) *int64 {
-	if publication.GlobalPredecessorPublicationID != nil {
-		return publication.GlobalPredecessorPublicationID
-	}
-	// Compatibility for in-memory legacy fixtures and pre-lineage callers.
-	return publication.SupersedesPublicationID
+	return publication.GlobalPredecessorPublicationID
 }
 
 // ResolveTimetablePublicationForDate selects the single school-wide timetable
@@ -220,10 +215,9 @@ func ResolveTimetablePublicationForDate(
 	return selected, nil
 }
 
-// timetablePublicationExistsForDate reports whether a publication has already
-// taken effect for this section/day, even if its configured End Date has passed.
-// Callers use this to distinguish "no publication yet" (legacy baseline may
-// remain) from "publication expired" (no timetable is active).
+// timetablePublicationExistsForDate reports whether the school-wide chain has
+// started by this date, even if its configured End Date has passed. Callers
+// use this to distinguish "no publication yet" from "publication expired".
 func timetablePublicationExistsForDate(
 	publications []TimetablePublication,
 	schoolID, academicYearID, sectionID int64,
@@ -262,8 +256,8 @@ func timetablePublicationExistsForDate(
 }
 
 // TimetablePublicationEffectiveUntilExclusive derives the end of a
-// publication's half-open effective interval from its immediate successor in
-// the same scope/day chain. The append-only ledger is never updated.
+// publication's half-open interval from its global school-wide successor.
+ // The append-only ledger is never updated.
 func TimetablePublicationEffectiveUntilExclusive(
 	publications []TimetablePublication,
 	selected TimetablePublication,
