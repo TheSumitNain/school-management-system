@@ -1298,6 +1298,19 @@ export function TimetableManagementPage({ permissions }: Props) {
               </label>}
             </div>
             <div className="timetable-version-form-row">
+              <label>Start Date *
+                <input id="timetable-version-start-date" type="date" value={versionDraft.start_date} onChange={event => setVersionDraft(current => ({ ...current, start_date: event.target.value }))} required aria-invalid={Boolean(versionFieldErrors.date_range)} />
+              </label>
+              <label>End Date *
+                <input id="timetable-version-end-date" type="date" min={versionDraft.start_date || undefined} value={versionDraft.end_date} onChange={event => setVersionDraft(current => ({ ...current, end_date: event.target.value }))} required aria-invalid={Boolean(versionFieldErrors.date_range)} />
+              </label>
+            </div>
+            <label className="timetable-checkbox">
+              <input type="checkbox" checked={versionDraft.auto_publish} onChange={event => setVersionDraft(current => ({ ...current, auto_publish: event.target.checked }))}/>
+              Auto-publish on Start Date
+            </label>
+            {versionFieldErrors.date_range && <small className="app-field-error" role="alert">{versionFieldErrors.date_range}</small>}
+            <div className="timetable-version-form-row">
               <label>Days covered *
                 <Select required ariaLabel="Days covered" value={versionDraft.day_scope_type} onChange={value => { setVersionDraft(current => ({ ...current, day_scope_type: value as "all_week" | "selected_weekdays" })); setVersionFieldErrors(current => ({ ...current, weekdays: "" })); }} options={[{value:"all_week",label:"All seven days"},{value:"selected_weekdays",label:"Selected weekdays only"}]}/>
               </label>
