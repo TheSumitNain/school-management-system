@@ -1274,23 +1274,26 @@ export function TimetableManagementPage({ permissions }: Props) {
         <div className="timetable-form">
           <Modal className="timetable-modal timetable-version-create-dialog" open={createVersionDialogOpen} title={editingVersionID === null ? "Create timetable" : "Edit timetable"} description={editingVersionID === null ? "Enter the timetable details. You can configure working days, periods and class allocations for all classes after creation." : "Update the school-wide draft timetable details. Existing periods and class allocations will be retained."} onClose={() => { if (!versionSaving) { setCreateVersionDialogOpen(false); setEditingVersionID(null); } }} closeDisabled={versionSaving}>
             <form className="timetable-version-create-form" onSubmit={submitVersion} noValidate>
-            <div className="timetable-version-form-row">
+            <div className="timetable-version-name-row">
               <label>Timetable name *
                 <input id="timetable-version-name" value={versionDraft.name} maxLength={120} placeholder="e.g. Regular, Summer, Winter" onChange={event => { setVersionDraft(current => ({ ...current, name: event.target.value })); if (event.target.value.trim()) setVersionNameError(""); }} aria-invalid={Boolean(versionNameError)} aria-describedby={versionNameError ? "timetable-version-name-error" : undefined} required/>
                 {versionNameError && <small className="app-field-error" id="timetable-version-name-error" role="alert">{versionNameError}</small>}
               </label>
               <p className="timetable-version-schoolwide-note">School-wide timetable · Applies to all classes and sections.</p>
-              <fieldset className="timetable-working-days" disabled={versionSaving}>
-                <legend>Working days</legend>
-                <div className="timetable-working-days-options">
-                  {weekdays.map((label, index) => {
-                    const day = index + 1;
-                    return <label key={day}><input type="checkbox" checked={versionWorkingDays.includes(day)} onChange={event => setVersionWorkingDays(current => event.target.checked ? [...current, day].sort((a,b) => a-b) : current.filter(value => value !== day))}/>{label}</label>;
-                  })}
-                </div>
-                <small>Choose the days on which the school operates. Sunday is off by default.</small>
-              </fieldset>
             </div>
+            <fieldset className="timetable-working-days" disabled={versionSaving}>
+              <legend>Working days</legend>
+              <div className="timetable-working-days-options">
+                {weekdays.map((label, index) => {
+                  const day = index + 1;
+                  return <label className={versionWorkingDays.includes(day) ? "is-selected" : ""} key={day}>
+                    <input type="checkbox" checked={versionWorkingDays.includes(day)} onChange={event => setVersionWorkingDays(current => event.target.checked ? [...current, day].sort((a,b) => a-b) : current.filter(value => value !== day))}/>
+                    <span>{label.slice(0, 3)}</span>
+                  </label>;
+                })}
+              </div>
+              <small>Choose the days the school operates. Sunday is off by default.</small>
+            </fieldset>
             <div className="timetable-version-form-row">
               <label>Start Date *
                 <DatePicker ariaLabel="Start Date" value={versionDraft.start_date} min={selectedYear?.starts_on} max={selectedYear?.ends_on} disabled={versionSaving} invalid={Boolean(versionFieldErrors.date_range)} describedBy={versionFieldErrors.date_range ? "timetable-version-date-range-error" : undefined} placeholder="Choose start date" withinModal onChange={value => { setVersionDraft(current => ({ ...current, start_date: value })); setVersionFieldErrors(current => ({ ...current, date_range: "" })); }}/>
@@ -1300,9 +1303,10 @@ export function TimetableManagementPage({ permissions }: Props) {
               </label>
             </div>
             {versionFieldErrors.date_range && <small className="app-field-error" id="timetable-version-date-range-error" role="alert">{versionFieldErrors.date_range}</small>}
-            <label className="timetable-checkbox">
-              <input type="checkbox" checked={versionDraft.auto_publish} onChange={event => setVersionDraft(current => ({ ...current, auto_publish: event.target.checked }))}/>
-              Auto-publish on Start Date
+            <label className="timetable-auto-publish-switch">
+              <span className="timetable-auto-publish-copy"><strong>Auto-publish</strong><small>Automatically publish this timetable on its Start Date.</small></span>
+              <input type="checkbox" role="switch" aria-label="Auto-publish on Start Date" checked={versionDraft.auto_publish} disabled={versionSaving} onChange={event => setVersionDraft(current => ({ ...current, auto_publish: event.target.checked }))}/>
+              <span className="timetable-switch-track" aria-hidden="true"><i/></span>
             </label>
 
             {versionError && <div className="timetable-feedback error" role="alert">{versionError}</div>}
