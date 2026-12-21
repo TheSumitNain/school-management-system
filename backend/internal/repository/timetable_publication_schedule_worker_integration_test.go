@@ -9,30 +9,56 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// isolateDueTimetablePublicationWorkerQueue clears only already-due active jobs
-// from the disposable integration database. The production claim function is
-// intentionally global across schools; tests that filter its limited result to
-// one fixture schedule must not let stale jobs from other fixtures consume the
-// claim limit first.
+// isolateDueTimetablePublicationWorkerQueue clears already-due scheduled jobs
+// through the approved Auto-publish OFF lifecycle. Directly changing a pending
+// schedule to cancelled is forbidden while its timetable still has Auto-publish
+// enabled. The production claim function is global across schools, so acquire
+// each affected school's schedule mutex before toggling the owning drafts OFF.
 func isolateDueTimetablePublicationWorkerQueue(t *testing.T, ctx context.Context, pool *pgxpool.Pool) {
 	t.Helper()
-	_, err := pool.Exec(ctx, `
-		UPDATE public.timetable_publication_schedules s
-		   SET status='cancelled',
-		       last_error='Cleared by isolated worker integration test.',
-		       lease_token=NULL,lease_expires_at=NULL,
-		       completed_at=statement_timestamp(),updated_at=statement_timestamp()
-		  FROM public.schools school
-		 WHERE school.id=s.school_id
-		   AND (
-		     (s.status='scheduled'
-		      AND s.next_attempt_at<=statement_timestamp()
-		      AND (statement_timestamp() AT TIME ZONE school.timezone)::date>=s.effective_from)
-		     OR (s.status='processing' AND s.lease_expires_at<statement_timestamp())
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatalf("begin worker queue isolation: %v", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if _, err := tx.Exec(ctx, `
+		SELECT pg_catalog.pg_advisory_xact_lock(
+			pg_catalog.hashtextextended('school-schedule-write:' || school.id::TEXT, 0)
+		)
+		FROM public.schools school
+		WHERE EXISTS (
+			SELECT 1
+			FROM public.timetable_publication_schedules s
+			WHERE s.school_id=school.id
+			  AND s.status='scheduled'
+			  AND s.next_attempt_at<=statement_timestamp()
+			  AND (statement_timestamp() AT TIME ZONE school.timezone)::date>=s.effective_from
+		)
+		ORDER BY school.id
+	`); err != nil {
+		t.Fatalf("lock schools for worker queue isolation: %v", err)
+	}
+	_, err = tx.Exec(ctx, `
+		UPDATE public.timetable_versions v
+		   SET auto_publish=FALSE,updated_at=statement_timestamp()
+		 WHERE v.auto_publish
+		   AND EXISTS (
+			 SELECT 1
+			   FROM public.timetable_publication_schedules s
+			   JOIN public.schools school ON school.id=s.school_id
+			  WHERE s.timetable_version_id=v.id
+			    AND s.school_id=v.school_id
+			    AND s.academic_year_id=v.academic_year_id
+			    AND s.status='scheduled'
+			    AND s.next_attempt_at<=statement_timestamp()
+			    AND (statement_timestamp() AT TIME ZONE school.timezone)::date>=s.effective_from
 		   )
 	`)
 	if err != nil {
-		t.Fatalf("isolate due timetable publication worker queue: %v", err)
+		t.Fatalf("turn off Auto-publish for due fixture schedules: %v", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatalf("commit worker queue isolation: %v", err)
 	}
 }
 
