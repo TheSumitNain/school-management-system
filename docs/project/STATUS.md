@@ -1,10 +1,10 @@
-## CURRENT STATUS — Timetable version allocation-create E2E coverage (2026-12-21)
+## CURRENT STATUS — Timetable version period/allocation create E2E coverage (2026-12-21)
 
-- **ADD ALLOCATION (source):** Extended the version-manager Playwright fixture with the POST `/school/timetable/versions/:versionID/entries` contract and mutable in-memory allocation state. The browser scenario now creates a Tuesday allocation from the selected section, active teacher-subject assignment, configured working weekday, and matching teaching period, including an optional room.
-- **ASSERTIONS:** Verifies the request payload and returned allocation metadata, then checks the new allocation appears in the Tuesday grid cell. The later Monday removal assertion is scoped to Monday and confirms the independently created Tuesday allocation remains intact.
-- **CONTRACT REVIEW:** Confirmed the handler's required `academic_year_id`, `section_id`, `teacher_subject_assignment_id`, `period_id`, `day_of_week`, and optional `room` fields and the HTTP 201 `{ entry }` response shape.
-- **VALIDATION:** Source review only. Playwright, frontend typecheck/build, Go tests, CI, and database migrations were not run. No local or production database was accessed.
-- **NEXT:** Run the focused timetable version-manager Playwright test and frontend typecheck/build; use actual browser/type failures to guide the next batch. Add-period successful-save coverage remains open.
+- **ADD ALLOCATION:** The version-manager Playwright fixture covers POST `/school/timetable/versions/:versionID/entries`, creating a Tuesday allocation from the selected section, active teacher-subject assignment, configured working weekday, and matching teaching period, including an optional room. It asserts the request payload, returned metadata, and Tuesday grid cell while confirming Monday removal does not affect Tuesday.
+- **ADD PERIOD:** Added successful draft timing-set period creation coverage for POST `/school/timetable/versions/:versionID/timing-sets/:timingSetID/periods`. The browser scenario fills the period number/name, uses the themed time pickers for start/end, and asserts the created period metadata and new weekly-grid row. Existing invalid-form coverage remains.
+- **CONTRACT REVIEW:** Confirmed the period endpoint's required `academic_year_id`, `period_number`, `name`, `starts_at`, `ends_at`, and `is_break` fields plus HTTP 201 `{ period }` response; allocation contract remains as above.
+- **VALIDATION:** Source review only. New commit `983ab90dac80692db20fc62607f4c6f629ba6c74`. Frontend and backend CI were queued on this commit; focused Playwright/build and Go/PostgreSQL results are not yet available. No local or production database was accessed.
+- **NEXT:** Inspect the new CI results, fix concrete failures, then run the focused version-manager browser test when the local environment is available. Do not apply V146–V157 to local `school_management` without separate approval.
 
 ## CURRENT STATUS — Timetable version grid CRUD acceptance coverage (2026-12-21)
 
