@@ -73,6 +73,7 @@ type TimetableEntry struct {
 
 var ErrTimetableAutoPublishOverlap = errors.New("auto-publish timetable date range overlaps another timetable")
 var ErrTimetablePublicationScheduleInvalid = errors.New("timetable auto-publish schedule does not match its configured lifecycle")
+var ErrTimetableScopeUnsupported = errors.New("only school-wide all-week timetable versions are supported")
 
 func timetableWriteError(err error) error {
 	var pgErr *pgconn.PgError
@@ -85,6 +86,9 @@ func timetableWriteError(err error) error {
 		}
 		if pgErr.Code == "23514" {
 			message := strings.ToLower(pgErr.Message)
+			if strings.Contains(message, "only school default + all week timetable versions are supported") {
+				return ErrTimetableScopeUnsupported
+			}
 			if strings.Contains(message, "auto-publish is off") ||
 				strings.Contains(message, "only a school-wide all week timetable") ||
 				strings.Contains(message, "auto-publish schedule date must equal") {
