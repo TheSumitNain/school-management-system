@@ -66,7 +66,9 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
       await route.fulfill({ json: { versions: createdPayload ? [{
         id: 701, school_id: 10, academic_year_id: 2026, scope_type: "school_default",
         section_id: null, day_scope_type: "all_week", weekday_mask: 127, priority: 0,
-        name: "Regular", revision_number: 1, status: published ? "published" : "draft", legacy_compatibility: false,
+        name: String(createdPayload?.name ?? "Regular"), revision_number: 1, status: published ? "published" : "draft", legacy_compatibility: false,
+        start_date: String(createdPayload?.start_date ?? "2026-04-01"), end_date: String(createdPayload?.end_date ?? "2027-03-31"),
+        auto_publish: Boolean(createdPayload?.auto_publish),
         created_at: "2026-12-15T06:00:00Z", updated_at: "2026-12-16T06:00:00Z",
       }] : [] } });
       return;
@@ -169,8 +171,10 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
       await route.fulfill({ json: { version: {
         id: 701, school_id: 10, academic_year_id: 2026, scope_type: "school_default",
         section_id: null, day_scope_type: "all_week", weekday_mask: 127, priority: 0,
-        name: "Regular", revision_number: 1, status: "draft", legacy_compatibility: false,
-        start_date: "2026-04-01", end_date: "2027-03-30",
+        name: String((request.postDataJSON() as Record<string, unknown>).name ?? "Regular"), revision_number: 1, status: "draft", legacy_compatibility: false,
+        start_date: String((request.postDataJSON() as Record<string, unknown>).start_date ?? "2026-04-01"),
+        end_date: String((request.postDataJSON() as Record<string, unknown>).end_date ?? "2027-03-30"),
+        auto_publish: Boolean((request.postDataJSON() as Record<string, unknown>).auto_publish),
         created_at: "2026-12-15T06:00:00Z", updated_at: "2026-12-20T06:00:00Z",
       } } });
       return;
@@ -181,7 +185,9 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
       await route.fulfill({ status: 201, json: { version: {
         id: 701, school_id: 10, academic_year_id: 2026, scope_type: "school_default",
         section_id: null, day_scope_type: "all_week", weekday_mask: 127, priority: 0,
-        name: "Regular", revision_number: 1, status: "draft", legacy_compatibility: false,
+        name: String(createdPayload.name ?? "Regular"), revision_number: 1, status: "draft", legacy_compatibility: false,
+        start_date: String(createdPayload.start_date ?? "2026-04-01"), end_date: String(createdPayload.end_date ?? "2027-03-31"),
+        auto_publish: Boolean(createdPayload.auto_publish),
         created_at: "2026-12-15T06:00:00Z", updated_at: "2026-12-15T06:00:00Z",
       } } });
       return;
