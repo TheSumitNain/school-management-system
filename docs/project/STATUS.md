@@ -1,3 +1,10 @@
+## CURRENT STATUS — Compact weekly schedule heading and toolbar (2026-12-21)
+
+- **USER FEEDBACK:** Show a compact range such as “MON – FRI” for consecutive working days rather than listing every weekday; remove the redundant allocation-count / working-days summary beside the class filter.
+- **FIX:** Consecutive configured weekdays are summarized as a start–end range (e.g. MON – FRI). Non-consecutive selections remain individually listed so no working day is hidden. Removed the “N allocation(s) · N working days” toolbar summary while keeping the class/section filter.
+- **VALIDATION:** Source-only adjustment; no build, typecheck, browser test, database, migration, timetable data, publication, or deployment action.
+- **NEXT:** Pull and visually verify the compact heading and cleaner toolbar.
+
 ## CURRENT STATUS — Dynamic school days and weekly schedule labels (2026-12-21)
 
 - **USER FEEDBACK:** Increase teacher-name text slightly in Weekly Class Schedule; remove the separate “Sun off” text and show Sunday as an inactive day chip; make the Weekly Class Schedule weekday label reflect the timetable's configured working days instead of always showing MON – SAT.
