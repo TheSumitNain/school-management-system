@@ -1,3 +1,12 @@
+## CURRENT STATUS — Date-aware draft API and first UI integration batch (2026-12-21)
+
+- **API TYPES / UI:** Frontend timetable version contracts now expose `start_date`, `end_date`, and `auto_publish`. Create/Edit dialog includes required Start Date and End Date controls plus an Auto-publish-on-Start-Date checkbox. Edit preloads saved values. The collapsed version row now displays the configured date range (or an explicit legacy "Dates not configured" state) and Auto-publish ON status.
+- **SERVER CONFLICT RESPONSE:** PostgreSQL exclusion-style SQLSTATE 23P01 from the new date-range overlap guard is preserved as `ErrTimetableAutoPublishOverlap`; the HTTP handler returns 409 with the database's conflicting timetable name/ID and exact overlap dates.
+- **TEST SOURCE:** Added a unit test for preserving the overlap error details. Existing repository integration fixtures still need the new date fields, and broader database tests have not been run.
+- **COMMITS:** Migration V147 `ee71dbe4012f017f470500f2fa3dd8f84685797b`; repository `4c4bf0026385d2747863817581145a420e198040`; frontend API `5735e7a0196aa5e7fd18c5108306ce46662d4c0a`; version editor `9506875882472e48ee246f7a5b5ee2fc523324cc`; overlap mapping/HTTP response/test `bb89f29883a0e579f163669a9dcec38e4e31191a` and `24dcda265ad07db7f4d4607e380827df75cb636c`.
+- **IMPORTANT VALIDATION GAP:** No Go test, frontend build, CI, or PostgreSQL migration was executed. The old repository integration tests construct create/update inputs without date fields and must be updated before treating the suite as passing. V146/V147 remain unapplied to `school_management`.
+- **NEXT:** Update repository integration fixtures and add database integration coverage for inclusive overlap boundaries and concurrent attempts. Then validate exact-head Go tests and frontend build/CI. Scheduler job creation/cancellation, manual Apply Now date-range enforcement, school-wide single-active publication resolver, seven-day alerts and publication confirmation remain pending.
+
 ## CURRENT STATUS — V147 date-aware draft write contracts (2026-12-21)
 
 - **DATABASE FUNCTION SOURCE ADDED:** V147 adds date-aware overloads for the owner-owned SECURITY DEFINER timetable draft create/update functions. Both require ISO date inputs, enforce End Date >= Start Date, persist the inclusive range and Auto-publish flag, and append a dedicated audit event.
