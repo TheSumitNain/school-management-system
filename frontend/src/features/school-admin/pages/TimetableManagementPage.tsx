@@ -1349,17 +1349,17 @@ export function TimetableManagementPage({ permissions }: Props) {
             </div>
             <div className="timetable-version-form-row">
               <label>Start Date *
-                <input id="timetable-version-start-date" type="date" value={versionDraft.start_date} onChange={event => setVersionDraft(current => ({ ...current, start_date: event.target.value }))} required aria-invalid={Boolean(versionFieldErrors.date_range)} />
+                <DatePicker ariaLabel="Start Date" value={versionDraft.start_date} min={selectedYear?.starts_on} max={selectedYear?.ends_on} disabled={versionSaving} invalid={Boolean(versionFieldErrors.date_range)} describedBy={versionFieldErrors.date_range ? "timetable-version-date-range-error" : undefined} placeholder="Choose start date" withinModal onChange={value => { setVersionDraft(current => ({ ...current, start_date: value })); setVersionFieldErrors(current => ({ ...current, date_range: "" })); }}/>
               </label>
               <label>End Date *
-                <input id="timetable-version-end-date" type="date" min={versionDraft.start_date || undefined} value={versionDraft.end_date} onChange={event => setVersionDraft(current => ({ ...current, end_date: event.target.value }))} required aria-invalid={Boolean(versionFieldErrors.date_range)} />
+                <DatePicker ariaLabel="End Date" value={versionDraft.end_date} min={versionDraft.start_date || selectedYear?.starts_on} max={selectedYear?.ends_on} disabled={versionSaving} invalid={Boolean(versionFieldErrors.date_range)} describedBy={versionFieldErrors.date_range ? "timetable-version-date-range-error" : undefined} placeholder="Choose end date" withinModal onChange={value => { setVersionDraft(current => ({ ...current, end_date: value })); setVersionFieldErrors(current => ({ ...current, date_range: "" })); }}/>
               </label>
             </div>
             <label className="timetable-checkbox">
               <input type="checkbox" checked={versionDraft.auto_publish} onChange={event => setVersionDraft(current => ({ ...current, auto_publish: event.target.checked }))}/>
               Auto-publish on Start Date
             </label>
-            {versionFieldErrors.date_range && <small className="app-field-error" role="alert">{versionFieldErrors.date_range}</small>}
+            {versionFieldErrors.date_range && <small className="app-field-error" id="timetable-version-date-range-error" role="alert">{versionFieldErrors.date_range}</small>}
 
             {versionError && <div className="timetable-feedback error" role="alert">{versionError}</div>}
             <div className="timetable-form-actions"><button type="submit" className="timetable-primary" disabled={versionSaving || versionsLoading}>{versionSaving ? (editingVersionID === null ? "Creating…" : "Saving…") : (editingVersionID === null ? "Create timetable" : "Save changes")}</button></div>
