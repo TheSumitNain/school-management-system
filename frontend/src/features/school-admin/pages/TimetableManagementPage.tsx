@@ -911,10 +911,8 @@ export function TimetableManagementPage({ permissions }: Props) {
   async function submitVersion(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const name = versionDraft.name.trim();
-    const priority = Number(versionDraft.priority);
-    const weekdayMask = versionDraft.day_scope_type === "all_week"
-      ? 127
-      : versionDraft.weekdays.reduce((mask, day) => mask | (1 << (day - 1)), 0);
+    const priority = 0;
+    const weekdayMask = 127;
     if (!name || name.length > 120) {
       setVersionNameError("Enter a version name between 1 and 120 characters.");
       setFocusTarget("timetable-version-name");
@@ -922,26 +920,20 @@ export function TimetableManagementPage({ permissions }: Props) {
     }
     setVersionNameError("");
     const fieldErrors: Record<string, string> = {};
-    if (!Number.isInteger(priority) || priority < -1000 || priority > 1000) fieldErrors.priority = "Priority must be a whole number between -1000 and 1000.";
-    if (versionDraft.scope_type === "section_override" && !versionDraft.section_id) fieldErrors.section_id = "Choose the section for this complete timetable override.";
-    if (versionDraft.day_scope_type === "selected_weekdays" && (weekdayMask < 1 || weekdayMask > 126)) fieldErrors.weekdays = "Choose at least one, but not all seven, weekdays for a selected-weekday version.";
     if (!versionDraft.start_date || !versionDraft.end_date || versionDraft.end_date < versionDraft.start_date) fieldErrors.date_range = "Enter a valid Start Date and End Date; End Date must be on or after Start Date.";
     setVersionFieldErrors(fieldErrors);
-    if (fieldErrors.priority) setFocusTarget("timetable-version-priority");
-    else if (fieldErrors.section_id) setFocusTarget("select:Version section");
-    else if (fieldErrors.weekdays) setFocusTarget("timetable-version-weekdays");
-    else if (fieldErrors.date_range) setFocusTarget("timetable-version-start-date");
+    if (fieldErrors.date_range) setFocusTarget("timetable-version-start-date");
     if (Object.keys(fieldErrors).length) return;
     setVersionSaving(true);
     setVersionError("");
     try {
       const input = {
         academic_year_id: yearID,
-        scope_type: versionDraft.scope_type,
-        section_id: versionDraft.scope_type === "section_override" ? Number(versionDraft.section_id) : null,
-        day_scope_type: versionDraft.day_scope_type,
-        weekday_mask: weekdayMask,
-        priority,
+        scope_type: "school_default" as const,
+        section_id: null,
+        day_scope_type: "all_week" as const,
+        weekday_mask: 127,
+        priority: 0,
         name,
         start_date: versionDraft.start_date,
         end_date: versionDraft.end_date,
@@ -1306,20 +1298,14 @@ export function TimetableManagementPage({ permissions }: Props) {
 
       <section className="timetable-version-page"><header className="timetable-version-workspace-heading"><div><h2>Timetable versions</h2><p>{selectedYear ? "Academic year · " + selectedYear.name + ". " : "Select an academic year in Weekly timetable first. "}Configure draft schedules, review their effective-date impact, and publish only after all dependencies are clear.</p></div><button type="button" className="timetable-primary" onClick={() => { setVersionError(""); setVersionNameError(""); setVersionFieldErrors({}); setEditingVersionID(null); setVersionDraft({ name: "", scope_type: "school_default", section_id: "", day_scope_type: "all_week", weekdays: [1, 2, 3, 4, 5, 6, 7], priority: "0" }); setCreateVersionDialogOpen(true); }} disabled={versionsLoading || !yearID}>+ Create timetable</button></header>
         <div className="timetable-form">
-          <Modal className="timetable-modal timetable-version-create-dialog" open={createVersionDialogOpen} title={editingVersionID === null ? "Create timetable" : "Edit timetable"} description={editingVersionID === null ? "Enter the timetable details. You can configure weekdays, periods and class allocations after creation." : "Update the draft timetable details. Existing periods and class allocations will be retained."} onClose={() => { if (!versionSaving) { setCreateVersionDialogOpen(false); setEditingVersionID(null); } }} closeDisabled={versionSaving}>
+          <Modal className="timetable-modal timetable-version-create-dialog" open={createVersionDialogOpen} title={editingVersionID === null ? "Create timetable" : "Edit timetable"} description={editingVersionID === null ? "Enter the timetable details. You can configure working days, periods and class allocations for all classes after creation." : "Update the school-wide draft timetable details. Existing periods and class allocations will be retained."} onClose={() => { if (!versionSaving) { setCreateVersionDialogOpen(false); setEditingVersionID(null); } }} closeDisabled={versionSaving}>
             <form className="timetable-version-create-form" onSubmit={submitVersion} noValidate>
             <div className="timetable-version-form-row">
               <label>Timetable name *
                 <input id="timetable-version-name" value={versionDraft.name} maxLength={120} placeholder="e.g. Regular, Summer, Winter" onChange={event => { setVersionDraft(current => ({ ...current, name: event.target.value })); if (event.target.value.trim()) setVersionNameError(""); }} aria-invalid={Boolean(versionNameError)} aria-describedby={versionNameError ? "timetable-version-name-error" : undefined} required/>
                 {versionNameError && <small className="app-field-error" id="timetable-version-name-error" role="alert">{versionNameError}</small>}
               </label>
-              <label>Applies to *
-                <Select required ariaLabel="Timetable applies to" value={versionDraft.scope_type} onChange={value => { setVersionDraft(current => ({ ...current, scope_type: value as "school_default" | "section_override", section_id: value === "school_default" ? "" : current.section_id })); setVersionFieldErrors(current => ({ ...current, section_id: "" })); }} options={[{value:"school_default",label:"School-wide timetable"},{value:"section_override",label:"Specific class / section"}]}/>
-              </label>
-              {versionDraft.scope_type === "section_override" && <label>Class / section *
-                <Select required ariaLabel="Class / section" value={versionDraft.section_id} onChange={value => { setVersionDraft(current => ({ ...current, section_id: value })); setVersionFieldErrors(current => ({ ...current, section_id: "" })); }} options={sections.map(section => ({value:String(section.id),label:section.class_name + " · Section " + section.name}))} placeholder="Choose section" disabled={!sections.length} invalid={Boolean(versionFieldErrors.section_id)} describedBy={versionFieldErrors.section_id ? "timetable-version-section-error" : undefined}/>
-                {versionFieldErrors.section_id && <small className="app-field-error" id="timetable-version-section-error" role="alert">{versionFieldErrors.section_id}</small>}
-              </label>}
+              <p className="timetable-version-schoolwide-note">School-wide timetable · Applies to all classes and sections.</p>
             </div>
             <div className="timetable-version-form-row">
               <label>Start Date *
@@ -1334,21 +1320,7 @@ export function TimetableManagementPage({ permissions }: Props) {
               Auto-publish on Start Date
             </label>
             {versionFieldErrors.date_range && <small className="app-field-error" role="alert">{versionFieldErrors.date_range}</small>}
-            <div className="timetable-version-form-row">
-              <label>Days covered *
-                <Select required ariaLabel="Days covered" value={versionDraft.day_scope_type} onChange={value => { setVersionDraft(current => ({ ...current, day_scope_type: value as "all_week" | "selected_weekdays" })); setVersionFieldErrors(current => ({ ...current, weekdays: "" })); }} options={[{value:"all_week",label:"All seven days"},{value:"selected_weekdays",label:"Selected weekdays only"}]}/>
-              </label>
-              <label>Priority (advanced)
-                <input id="timetable-version-priority" type="number" step="1" min="-1000" max="1000" value={versionDraft.priority} onChange={event => { setVersionDraft(current => ({ ...current, priority: event.target.value })); setVersionFieldErrors(current => ({ ...current, priority: "" })); }} aria-invalid={Boolean(versionFieldErrors.priority)} aria-describedby={versionFieldErrors.priority ? "timetable-version-priority-error timetable-version-priority-help" : "timetable-version-priority-help"}/>
-                {versionFieldErrors.priority && <small className="app-field-error" id="timetable-version-priority-error" role="alert">{versionFieldErrors.priority}</small>}
-                <small id="timetable-version-priority-help">Higher priority wins when published weekday scopes overlap.</small>
-              </label>
-            </div>
-            {versionDraft.day_scope_type === "selected_weekdays" && <fieldset id="timetable-version-weekdays" className="timetable-version-weekdays" tabIndex={-1} aria-invalid={Boolean(versionFieldErrors.weekdays)} aria-describedby={versionFieldErrors.weekdays ? "timetable-version-weekdays-error" : undefined}>
-              <legend>Included weekdays *</legend>
-              {weekdays.map((day,index) => <label key={day} className="timetable-checkbox"><input type="checkbox" checked={versionDraft.weekdays.includes(index + 1)} onChange={event => { setVersionDraft(current => ({ ...current, weekdays: event.target.checked ? [...current.weekdays, index + 1].sort((a,b) => a-b) : current.weekdays.filter(value => value !== index + 1) })); setVersionFieldErrors(current => ({ ...current, weekdays: "" })); }}/>{day}</label>)}
-              {versionFieldErrors.weekdays && <small className="app-field-error" id="timetable-version-weekdays-error" role="alert">{versionFieldErrors.weekdays}</small>}
-            </fieldset>}
+
             {versionError && <div className="timetable-feedback error" role="alert">{versionError}</div>}
             <div className="timetable-form-actions"><button type="submit" className="timetable-primary" disabled={versionSaving || versionsLoading}>{versionSaving ? (editingVersionID === null ? "Creating…" : "Saving…") : (editingVersionID === null ? "Create timetable" : "Save changes")}</button></div>
           </form>
@@ -1362,7 +1334,7 @@ export function TimetableManagementPage({ permissions }: Props) {
                 const expanded = selectedVersionID === version.id;
                 return <article key={version.id} className={"timetable-version-list-item" + (expanded ? " is-expanded" : "")}>
                   <button type="button" className="timetable-version-list-trigger" aria-expanded={expanded} aria-controls={expanded ? "timetable-version-configuration" : undefined} onClick={() => expanded ? setSelectedVersionID(0) : void loadVersionConfiguration(version)} disabled={configurationLoading && !expanded}>
-                    <span className="timetable-version-list-main">{version.auto_publish && <span className="timetable-auto-publish-flag">Auto-publish: ON</span>}<b>{version.name} · Rev {version.revision_number}</b><span>{version.start_date && version.end_date ? version.start_date + " – " + version.end_date : "Dates not configured"}</span><span>{version.scope_type === "section_override" ? "Section override" : "School default"}{version.section_id ? " · Section " + version.section_id : ""} · {version.day_scope_type === "all_week" ? "All week" : "Selected weekdays"} · Priority {version.priority}</span></span>
+                    <span className="timetable-version-list-main">{version.auto_publish && <span className="timetable-auto-publish-flag">Auto-publish: ON</span>}<b>{version.name} · Rev {version.revision_number}</b><span>{version.start_date && version.end_date ? version.start_date + " – " + version.end_date : "Dates not configured"}</span><span>School-wide · All classes and sections</span></span>
                     <span className={"timetable-version-status " + version.status}>{version.status}</span>
                     {expanded ? <ChevronUp size={18} aria-hidden="true"/> : <ChevronDown size={18} aria-hidden="true"/>}
                   </button>
