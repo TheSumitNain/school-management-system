@@ -9,7 +9,7 @@ async function chooseDate(dialog: import("@playwright/test").Locator, label: str
   await calendar.getByRole("button", { name: String(year), exact: true }).click();
   await calendar.getByRole("button", { name: "Choose month" }).click();
   await calendar.getByRole("group", { name: "Months" }).getByRole("button", { name: monthLabel, exact: true }).click();
-  await calendar.locator(".app-date-day").filter({ hasText: new RegExp(`^${day}) }).click();
+  await calendar.locator(".app-date-day").filter({ hasText: new RegExp("^" + day + "$") }).click();
 }
 
 test("School Admin creates and reviews a draft timetable version", async ({ page }) => {
