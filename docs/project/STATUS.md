@@ -1,3 +1,11 @@
+## CURRENT STATUS — V154 SQL operational resolver cross-year coverage (2026-12-21)
+
+- **INTEGRATION TEST ADDED:** Extended `TestV152GlobalPublicationLineageCrossesAcademicYearBoundaryPostgresIntegration` to create real versioned recurring entries in adjacent academic years and invoke the actual `v135_timetable_entry_is_operational_on_date()` SQL function.
+- **ASSERTIONS:** The first-year entry resolves before transition; the successor entry resolves in the next academic year; the previous-year entry is rejected after transition; a legacy unversioned entry does not fall back while the successor is active or after its configured inclusive End Date expires.
+- **COMMITS:** Resolver coverage `6c515c780c17612e00d786d9a76fceab4b1fd181`; fixture cleanup `f58628b4cdaefe91441dc1355672d614c0b7c2c0`; timing-set reuse `afe4883a7286237aad6721c0e3d832dc99ed1ce7`.
+- **VALIDATION:** Source review only. No gofmt, Go tests, PostgreSQL integration tests, frontend build, CI or migrations executed. V146–V157 remain unapplied to local `school_management`; no local or production DB touched.
+- **NEXT:** Review this fixture and V154 SQL for schema/trigger compatibility, then run non-destructive Go formatting and focused validation in an approved test environment. Ask separately before any local database migration.
+
 ## CURRENT STATUS — Null-safe timetable scope enforcement (2026-12-21)
 
 - **V155/V157 GUARDS:** Changed School Default + All Week comparisons to `IS DISTINCT FROM` so NULL scope/day/mask values fail closed instead of relying on SQL three-valued `<>` behavior. Existing valid rows are unaffected.
