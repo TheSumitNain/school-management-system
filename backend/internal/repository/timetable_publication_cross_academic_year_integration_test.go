@@ -86,13 +86,7 @@ func TestV152GlobalPublicationLineageCrossesAcademicYearBoundaryPostgresIntegrat
 			VALUES($1,$2,$3,$4) RETURNING id`,fixture.schoolID,yearID,classID,label).Scan(&sectionID);err!=nil {
 			t.Fatalf("create %s section: %v",label,err)
 		}
-		if legacy {
-			if err:=fixture.pool.QueryRow(ctx,`SELECT id FROM public.timetable_timing_sets
-				WHERE school_id=$1 AND academic_year_id=$2 AND timetable_version_id=$3 ORDER BY id LIMIT 1`,
-				fixture.schoolID,yearID,versionID).Scan(&timingSetID);err!=nil {
-				t.Fatalf("reuse %s version timing set for legacy period: %v",label,err)
-			}
-		} else {
+		if !legacy {
 			if err:=fixture.pool.QueryRow(ctx,`INSERT INTO public.timetable_timing_sets
 				(school_id,academic_year_id,timetable_version_id,name,sort_order,created_by_principal_id)
 				VALUES($1,$2,$3,$4,1,$5) RETURNING id`,fixture.schoolID,yearID,versionID,label+" timing",fixture.adminPrincipalID).Scan(&timingSetID);err!=nil {
@@ -107,13 +101,12 @@ func TestV152GlobalPublicationLineageCrossesAcademicYearBoundaryPostgresIntegrat
 				t.Fatalf("configure %s weekdays: %v",label,err)
 			}
 		}
-		periodNumber:=1
-		periodStart,periodEnd:="09:00","09:40"
-		if legacy { periodNumber=2; periodStart,periodEnd="09:40","10:20" }
+		periodTimingSetID:=any(timingSetID)
+		if legacy { periodTimingSetID=nil }
 		if err:=fixture.pool.QueryRow(ctx,`INSERT INTO public.timetable_periods
 			(school_id,academic_year_id,period_number,name,starts_at,ends_at,timing_set_id)
-			VALUES($1,$2,$3,$4,$5::time,$6::time,$7) RETURNING id`,
-			fixture.schoolID,yearID,periodNumber,label+" period",periodStart,periodEnd,timingSetID).Scan(&periodID);err!=nil {
+			VALUES($1,$2,1,$3,TIME '09:00',TIME '09:40',$4) RETURNING id`,
+			fixture.schoolID,yearID,label+" period",periodTimingSetID).Scan(&periodID);err!=nil {
 			t.Fatalf("create %s period: %v",label,err)
 		}
 		if err:=fixture.pool.QueryRow(ctx,`INSERT INTO public.teacher_subject_assignments
