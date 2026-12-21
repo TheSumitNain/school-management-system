@@ -790,3 +790,18 @@ func TestTimetableCancelVersionPublicationScheduleUsesAuthenticatedSchool(t *tes
 		t.Fatalf("unexpected cancellation scope: actor=%d school=%d schedule=%d", service.gotActor, service.gotSchool, service.gotPublicationVersionID)
 	}
 }
+
+
+func TestTimetableErrorMapsSchoolWideAutoPublishScheduleRules(t *testing.T) {
+	for _, tt := range []struct{err error; code string}{
+		{repository.ErrTimetablePublicationScheduleConflict,"timetable_publication_schedule_conflict"},
+		{repository.ErrTimetablePublicationScheduleInvalid,"timetable_publication_schedule_invalid"},
+	} {
+		recorder:=httptest.NewRecorder()
+		ctx,_:=gin.CreateTestContext(recorder)
+		timetableError(ctx,tt.err,"Timetable publication schedule")
+		if recorder.Code!=http.StatusConflict || !strings.Contains(recorder.Body.String(),tt.code) {
+			t.Fatalf("error %v response status=%d body=%s; want 409 and %s",tt.err,recorder.Code,recorder.Body.String(),tt.code)
+		}
+	}
+}
