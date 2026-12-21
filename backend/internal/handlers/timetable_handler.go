@@ -561,6 +561,28 @@ func (h *TimetableHandler) ListVersionWeekdays(c *gin.Context) {
 	c.JSON(http.StatusOK,gin.H{"status":"success","weekdays":items})
 }
 
+type timetableVersionWeekdayBatchService interface {
+	SetVersionWeekdays(context.Context, int64, int64, int64, int64, []repository.TimetableVersionWeekdayUpdate) ([]repository.TimetableVersionWeekday, error)
+}
+
+func (h *TimetableHandler) SetVersionWeekdays(c *gin.Context) {
+	actor, schoolID, ok := h.ready(c); if !ok { return }
+	versionID, valid := timetablePathID(c, "versionID")
+	if !valid { c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid timetable version ID"}); return }
+	var req struct {
+		AcademicYearID int64 `json:"academic_year_id"`
+		Weekdays []repository.TimetableVersionWeekdayUpdate `json:"weekdays"`
+	}
+	if c.ShouldBindJSON(&req) != nil || req.AcademicYearID <= 0 || len(req.Weekdays) != 7 {
+		c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Provide an academic year and all seven weekday settings"}); return
+	}
+	service, supported := h.service.(timetableVersionWeekdayBatchService)
+	if !supported { c.JSON(http.StatusServiceUnavailable, gin.H{"status":"error","message":"Atomic timetable weekday updates are unavailable"}); return }
+	items, err := service.SetVersionWeekdays(timetableOperationContext(c), actor, schoolID, req.AcademicYearID, versionID, req.Weekdays)
+	if err != nil { timetableError(c, err, "Timetable weekday"); return }
+	c.JSON(http.StatusOK, gin.H{"status":"success","weekdays":items})
+}
+
 func (h *TimetableHandler) SetVersionWeekday(c *gin.Context) {
 	actor,schoolID,ok:=h.ready(c);if !ok{return}
 	versionID,valid:=timetablePathID(c,"versionID");if !valid{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid timetable version ID"});return}
