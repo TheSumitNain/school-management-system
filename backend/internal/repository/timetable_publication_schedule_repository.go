@@ -98,13 +98,18 @@ func (r *AcademicRepository) ScheduleTimetableVersionPublication(
 		return nil, err
 	}
 	var yearID int64
+	var versionStartDate string
+	var autoPublish bool
 	if err := tx.QueryRow(ctx, `
-		SELECT academic_year_id FROM public.timetable_versions
+		SELECT academic_year_id,COALESCE(to_char(start_date,'YYYY-MM-DD'),''),auto_publish
+		FROM public.timetable_versions
 		WHERE id=$1 AND school_id=$2
-	`, versionID, schoolID).Scan(&yearID); err != nil {
+	`, versionID, schoolID).Scan(&yearID,&versionStartDate,&autoPublish); err != nil {
 		return nil, timetableWriteError(err)
 	}
-
+	if !autoPublish || versionStartDate=="" || effectiveFrom!=versionStartDate {
+		return nil, ErrInvalidTimetableInput
+	}
 
 	txRepo := NewAcademicRepository(tx)
 	impact, err := txRepo.LoadTimetablePublicationImpact(
@@ -122,7 +127,7 @@ func (r *AcademicRepository) ScheduleTimetableVersionPublication(
 		FROM public.schedule_timetable_version_publication($1,$2,$3,$4,$5::date,$6)
 	`, actorID, schoolID, yearID, versionID, effectiveFrom, reason))
 	if err != nil {
-		// V143's owner-controlled SECURITY DEFINER trigger performs the
+		// V155's owner-controlled SECURITY DEFINER trigger performs the
 		// authoritative conflict check without granting runtime table SELECT.
 		if errors.Is(err, ErrTimetablePublicationScheduleConflict) {
 			return nil, ErrTimetablePublicationScheduleConflict
