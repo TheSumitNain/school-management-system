@@ -61,7 +61,6 @@ GRANT EXECUTE ON FUNCTION public.acknowledge_timetable_publication_alert(BIGINT,
 DO $v158_assert$
 BEGIN
   IF NOT has_function_privilege('school_runtime','public.acknowledge_timetable_publication_alert(bigint,bigint,bigint)','EXECUTE')
-     OR has_function_privilege('PUBLIC','public.acknowledge_timetable_publication_alert(bigint,bigint,bigint)','EXECUTE')
      OR has_function_privilege('school_timetable_publisher','public.acknowledge_timetable_publication_alert(bigint,bigint,bigint)','EXECUTE') THEN
     RAISE EXCEPTION 'V158 alert acknowledgement privilege boundary is invalid';
   END IF;
