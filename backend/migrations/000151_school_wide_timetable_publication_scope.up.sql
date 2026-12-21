@@ -55,8 +55,13 @@ BEGIN
      AND school_id=NEW.school_id
      AND academic_year_id=NEW.academic_year_id;
 
-  IF NOT FOUND
-     OR v_version.scope_type <> 'school_default'
+  IF NOT FOUND THEN
+    RAISE EXCEPTION
+      'published timetable version does not exist in the requested school and academic year'
+      USING ERRCODE='23503';
+  END IF;
+
+  IF v_version.scope_type <> 'school_default'
      OR v_version.section_id IS NOT NULL
      OR v_version.day_scope_type <> 'all_week'
      OR v_version.weekday_mask <> 127 THEN
