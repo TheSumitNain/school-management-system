@@ -11765,3 +11765,12 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **GRID SPACING:** Added vertical space between the Class / section filter row and the weekly timetable grid so the table no longer touches the field.
 - **VALIDATION:** Source update only; typecheck, build and E2E pending.
 - **SAFETY:** No database, migration, publication or deployment changes.
+
+
+## CURRENT STATUS — Timetable draft update owner-read privilege (2026-12-21)
+
+- **ROOT CAUSE:** Local PATCH logs show SQLSTATE 42501 while the V147 date-aware update_timetable_version_draft SECURITY DEFINER function calls the V145 metadata function, which checks public.academic_years. The SECURITY DEFINER owner (school_owner) lacks the required SELECT privilege on that legacy table.
+- **FIX (SOURCE):** Added V159 to grant only SELECT on public.academic_years to school_owner, the owner of the narrow draft-update function. No new direct table privilege is granted to school_runtime; writes remain inside the owner-controlled function.
+- **REGRESSION COVERAGE:** Extended the PostgreSQL timetable-version integration test to update a draft through the repository/runtime connection and verify the same version ID and updated name.
+- **VALIDATION:** Source and migration added; no local database migration, Go test, CI, publication, or deployment has been run. Local migration remains pending.
+- **NEXT:** Pull latest branch, run the normal local DB backup/preflight, apply V159 with the established migrator role, restart API, and retry the same draft edit.
