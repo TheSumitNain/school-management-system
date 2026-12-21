@@ -40,6 +40,9 @@ DECLARE
   v_count INTEGER:=0;
   v_rows INTEGER;
   v_upcoming RECORD;
+  v_next_name TEXT;
+  v_next_date DATE;
+  v_message TEXT;
 BEGIN
   FOR v_school IN SELECT id,timezone FROM public.schools ORDER BY id LOOP
     IF v_school.timezone IS NULL OR NOT EXISTS (
@@ -84,44 +87,38 @@ BEGIN
 
     IF FOUND THEN
       IF v_upcoming.end_date>v_today AND v_upcoming.end_date<=v_today+7 THEN
-        DECLARE
-          v_next_name TEXT;
-          v_next_date DATE;
-          v_message TEXT;
-        BEGIN
-          SELECT v.name,s.effective_from INTO v_next_name,v_next_date
-            FROM public.timetable_publication_schedules s
-            JOIN public.timetable_versions v
-              ON v.id=s.timetable_version_id AND v.school_id=s.school_id
-             AND v.academic_year_id=s.academic_year_id
-           WHERE s.school_id=v_school.id AND s.status='scheduled'
-             AND v.auto_publish AND s.effective_from>=v_upcoming.end_date+1
-           ORDER BY s.effective_from,s.id
-           LIMIT 1;
-          IF FOUND THEN
-            v_message:=format('Current timetable "%s" expires on %s. Upcoming timetable "%s" is scheduled to auto-publish on %s.',
-              v_upcoming.current_name,to_char(v_upcoming.end_date,'DD Mon YYYY'),
-              v_next_name,to_char(v_next_date,'DD Mon YYYY'));
-          ELSE
-            v_message:=format('Current timetable "%s" expires on %s. Extend its End Date or create a new timetable and enable Auto-publish.',
-              v_upcoming.current_name,to_char(v_upcoming.end_date,'DD Mon YYYY'));
-          END IF;
-          INSERT INTO public.timetable_publication_alerts(
-            school_id,alert_type,dedupe_key,title,message,timetable_version_id,publication_id,alert_date
-          ) VALUES(
-            v_school.id,'timetable_expiring',
-            'timetable-expiring:'||v_upcoming.publication_id::TEXT,
-            'Current timetable expires soon',v_message,
-            v_upcoming.version_id,v_upcoming.publication_id,v_today
-          ) ON CONFLICT(school_id,dedupe_key) DO UPDATE
-              SET title=EXCLUDED.title,message=EXCLUDED.message,alert_date=EXCLUDED.alert_date
-            WHERE public.timetable_publication_alerts.acknowledged_at IS NULL
-              AND (public.timetable_publication_alerts.title IS DISTINCT FROM EXCLUDED.title
-                OR public.timetable_publication_alerts.message IS DISTINCT FROM EXCLUDED.message
-                OR public.timetable_publication_alerts.alert_date IS DISTINCT FROM EXCLUDED.alert_date);
-          GET DIAGNOSTICS v_rows=ROW_COUNT;
-          v_count:=v_count+v_rows;
-        END;
+        SELECT v.name,s.effective_from INTO v_next_name,v_next_date
+          FROM public.timetable_publication_schedules s
+          JOIN public.timetable_versions v
+            ON v.id=s.timetable_version_id AND v.school_id=s.school_id
+           AND v.academic_year_id=s.academic_year_id
+         WHERE s.school_id=v_school.id AND s.status='scheduled'
+           AND v.auto_publish AND s.effective_from>=v_upcoming.end_date+1
+         ORDER BY s.effective_from,s.id
+         LIMIT 1;
+        IF FOUND THEN
+          v_message:=format('Current timetable "%s" expires on %s. Upcoming timetable "%s" is scheduled to auto-publish on %s.',
+            v_upcoming.current_name,to_char(v_upcoming.end_date,'DD Mon YYYY'),
+            v_next_name,to_char(v_next_date,'DD Mon YYYY'));
+        ELSE
+          v_message:=format('Current timetable "%s" expires on %s. Extend its End Date or create a new timetable and enable Auto-publish.',
+            v_upcoming.current_name,to_char(v_upcoming.end_date,'DD Mon YYYY'));
+        END IF;
+        INSERT INTO public.timetable_publication_alerts(
+          school_id,alert_type,dedupe_key,title,message,timetable_version_id,publication_id,alert_date
+        ) VALUES(
+          v_school.id,'timetable_expiring',
+          'timetable-expiring:'||v_upcoming.publication_id::TEXT,
+          'Current timetable expires soon',v_message,
+          v_upcoming.version_id,v_upcoming.publication_id,v_today
+        ) ON CONFLICT(school_id,dedupe_key) DO UPDATE
+            SET title=EXCLUDED.title,message=EXCLUDED.message,alert_date=EXCLUDED.alert_date
+          WHERE public.timetable_publication_alerts.acknowledged_at IS NULL
+            AND (public.timetable_publication_alerts.title IS DISTINCT FROM EXCLUDED.title
+              OR public.timetable_publication_alerts.message IS DISTINCT FROM EXCLUDED.message
+              OR public.timetable_publication_alerts.alert_date IS DISTINCT FROM EXCLUDED.alert_date);
+        GET DIAGNOSTICS v_rows=ROW_COUNT;
+        v_count:=v_count+v_rows;
       END IF;
     END IF;
 
