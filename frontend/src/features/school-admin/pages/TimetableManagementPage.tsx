@@ -134,7 +134,7 @@ export function TimetableManagementPage({ permissions }: Props) {
   const [versionError, setVersionError] = useState("");
   const [versionNameError, setVersionNameError] = useState("");
   const [versionFieldErrors, setVersionFieldErrors] = useState<Record<string, string>>({});
-  const [versionDraft, setVersionDraft] = useState({ name: "", scope_type: "school_default" as "school_default" | "section_override", section_id: "", day_scope_type: "all_week" as "all_week" | "selected_weekdays", weekdays: [1, 2, 3, 4, 5, 6, 7] as number[], priority: "0", start_date: "", end_date: "", auto_publish: false });
+  const [versionDraft, setVersionDraft] = useState({ name: "", start_date: "", end_date: "", auto_publish: false });
   const [createVersionDialogOpen, setCreateVersionDialogOpen] = useState(false);
   const [editingVersionID, setEditingVersionID] = useState<number | null>(null);
   const [selectedVersionID, setSelectedVersionID] = useState(0);
@@ -944,7 +944,7 @@ export function TimetableManagementPage({ permissions }: Props) {
         ? [result.version, ...current]
         : current.map(version => version.id === result.version.id ? result.version : version));
       await loadVersionConfiguration(result.version);
-      setVersionDraft({ name: "", scope_type: "school_default", section_id: "", day_scope_type: "all_week", weekdays: [1, 2, 3, 4, 5, 6, 7], priority: "0", start_date: "", end_date: "", auto_publish: false });
+      setVersionDraft({ name: "", start_date: "", end_date: "", auto_publish: false });
       setVersionFieldErrors({});
       setEditingVersionID(null);
       setCreateVersionDialogOpen(false);
@@ -1294,7 +1294,7 @@ export function TimetableManagementPage({ permissions }: Props) {
         </div>
       </Modal>
 
-      <section className="timetable-version-page"><header className="timetable-version-workspace-heading"><div><h2>Timetable versions</h2><p>{selectedYear ? "Academic year · " + selectedYear.name + ". " : "Select an academic year in Weekly timetable first. "}Configure draft schedules, review their effective-date impact, and publish only after all dependencies are clear.</p></div><button type="button" className="timetable-primary" onClick={() => { setVersionError(""); setVersionNameError(""); setVersionFieldErrors({}); setEditingVersionID(null); setVersionDraft({ name: "", scope_type: "school_default", section_id: "", day_scope_type: "all_week", weekdays: [1, 2, 3, 4, 5, 6, 7], priority: "0" }); setCreateVersionDialogOpen(true); }} disabled={versionsLoading || !yearID}>+ Create timetable</button></header>
+      <section className="timetable-version-page"><header className="timetable-version-workspace-heading"><div><h2>Timetable versions</h2><p>{selectedYear ? "Academic year · " + selectedYear.name + ". " : "Select an academic year in Weekly timetable first. "}Configure draft schedules, review their effective-date impact, and publish only after all dependencies are clear.</p></div><button type="button" className="timetable-primary" onClick={() => { setVersionError(""); setVersionNameError(""); setVersionFieldErrors({}); setEditingVersionID(null); setVersionDraft({ name: "", start_date: "", end_date: "", auto_publish: false }); setCreateVersionDialogOpen(true); }} disabled={versionsLoading || !yearID}>+ Create timetable</button></header>
         <div className="timetable-form">
           <Modal className="timetable-modal timetable-version-create-dialog" open={createVersionDialogOpen} title={editingVersionID === null ? "Create timetable" : "Edit timetable"} description={editingVersionID === null ? "Enter the timetable details. You can configure working days, periods and class allocations for all classes after creation." : "Update the school-wide draft timetable details. Existing periods and class allocations will be retained."} onClose={() => { if (!versionSaving) { setCreateVersionDialogOpen(false); setEditingVersionID(null); } }} closeDisabled={versionSaving}>
             <form className="timetable-version-create-form" onSubmit={submitVersion} noValidate>
