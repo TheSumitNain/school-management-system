@@ -95,6 +95,11 @@ func TestTimetablePublicationAndStaffLeaveApprovalShareSchoolScheduleMutexPostgr
 	if _, err := repo.SetTimetableVersionWeekday(ctx, fixture.adminPrincipalID, fixture.schoolID, fixture.academicYearID, version.ID, 1, "working", &set.ID); err != nil {
 		t.Fatalf("set publication Monday as working: %v", err)
 	}
+	for day:=2;day<=7;day++ {
+		if _,err:=repo.SetTimetableVersionWeekday(ctx,fixture.adminPrincipalID,fixture.schoolID,fixture.academicYearID,version.ID,day,"non_working",nil);err!=nil {
+			t.Fatalf("set publication weekday %d non-working: %v",day,err)
+		}
+	}
 	if _, err := repo.SaveTimetableTimingSetPeriod(ctx, fixture.adminPrincipalID, fixture.schoolID, 0, fixture.academicYearID, version.ID, set.ID, 1, "Leave race period", "09:00", "09:40", false); err != nil {
 		t.Fatalf("create publication period: %v", err)
 	}
@@ -235,6 +240,11 @@ func TestTimetablePublicationAndTeacherAssignmentRevocationShareSchoolScheduleMu
 	if _, err := repo.SetTimetableVersionWeekday(ctx, fixture.adminPrincipalID, fixture.schoolID, fixture.academicYearID, version.ID, 1, "working", &set.ID); err != nil {
 		t.Fatalf("set publication Monday as working: %v", err)
 	}
+	for day:=2;day<=7;day++ {
+		if _,err:=repo.SetTimetableVersionWeekday(ctx,fixture.adminPrincipalID,fixture.schoolID,fixture.academicYearID,version.ID,day,"non_working",nil);err!=nil {
+			t.Fatalf("set publication weekday %d non-working: %v",day,err)
+		}
+	}
 	if _, err := repo.SaveTimetableTimingSetPeriod(ctx, fixture.adminPrincipalID, fixture.schoolID, 0, fixture.academicYearID, version.ID, set.ID, 1, "Assignment race period", "09:00", "09:40", false); err != nil {
 		t.Fatalf("create publication period: %v", err)
 	}
@@ -373,6 +383,11 @@ func TestTimetablePublicationAndTeacherAssignmentEndShareSchoolScheduleMutexPost
 	}
 	if _, err := repo.SetTimetableVersionWeekday(ctx, fixture.adminPrincipalID, fixture.schoolID, fixture.academicYearID, version.ID, 1, "working", &set.ID); err != nil {
 		t.Fatalf("set publication Monday as working: %v", err)
+	}
+	for day:=2;day<=7;day++ {
+		if _,err:=repo.SetTimetableVersionWeekday(ctx,fixture.adminPrincipalID,fixture.schoolID,fixture.academicYearID,version.ID,day,"non_working",nil);err!=nil {
+			t.Fatalf("set publication weekday %d non-working: %v",day,err)
+		}
 	}
 	if _, err := repo.SaveTimetableTimingSetPeriod(ctx, fixture.adminPrincipalID, fixture.schoolID, 0, fixture.academicYearID, version.ID, set.ID, 1, "Assignment race period", "09:00", "09:40", false); err != nil {
 		t.Fatalf("create publication period: %v", err)
@@ -589,6 +604,11 @@ func runTimetablePublicationAssignmentResolutionRace(t *testing.T, publisherFirs
 	if _, err := repo.SetTimetableVersionWeekday(ctx, fixture.adminPrincipalID, fixture.schoolID, academicYearID, version.ID, 1, "working", &set.ID); err != nil {
 		t.Fatalf("set publication Monday as working: %v", err)
 	}
+	for day:=2;day<=7;day++ {
+		if _,err:=repo.SetTimetableVersionWeekday(ctx,fixture.adminPrincipalID,fixture.schoolID,academicYearID,version.ID,day,"non_working",nil);err!=nil {
+			t.Fatalf("set publication weekday %d non-working: %v",day,err)
+		}
+	}
 	if _, err := repo.SaveTimetableTimingSetPeriod(ctx, fixture.adminPrincipalID, fixture.schoolID, 0, academicYearID, version.ID, set.ID, 1, "Resolution race period", "09:00", "09:40", false); err != nil {
 		t.Fatalf("create publication period: %v", err)
 	}
@@ -743,6 +763,11 @@ func runTimetablePublicationLeaveCancellationRace(t *testing.T, publisherFirst b
 	}
 	if _, err := repo.SetTimetableVersionWeekday(ctx, fixture.adminPrincipalID, fixture.schoolID, fixture.academicYearID, version.ID, 1, "working", &set.ID); err != nil {
 		t.Fatalf("set publication Monday as working: %v", err)
+	}
+	for day:=2;day<=7;day++ {
+		if _,err:=repo.SetTimetableVersionWeekday(ctx,fixture.adminPrincipalID,fixture.schoolID,fixture.academicYearID,version.ID,day,"non_working",nil);err!=nil {
+			t.Fatalf("set publication weekday %d non-working: %v",day,err)
+		}
 	}
 	if _, err := repo.SaveTimetableTimingSetPeriod(ctx, fixture.adminPrincipalID, fixture.schoolID, 0, fixture.academicYearID, version.ID, set.ID, 1, "Leave cancellation race period", "09:00", "09:40", false); err != nil {
 		t.Fatalf("create publication period: %v", err)
