@@ -370,81 +370,115 @@ func TestV140ScheduledPublicationWorkerRecoversCommittedPublicationPostgresInteg
 }
 
 
-func TestV142ScheduledPublicationCancellationPostgresIntegration(t *testing.T) {
+func TestV149ExplicitAutoPublishOffCancelsPendingSchedulePostgresIntegration(t *testing.T) {
 	fixture := newStaffLeaveIntegrationFixture(t)
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(fixture.ctx), 30*time.Second)
 	defer cancel()
 
 	repo := NewAcademicRepository(fixture.pool)
+	var timezone, today, yearStart, yearEnd string
+	if err := fixture.pool.QueryRow(ctx, `
+		SELECT s.timezone,(statement_timestamp() AT TIME ZONE s.timezone)::date::text,
+		       to_char(ay.starts_on,'YYYY-MM-DD'),to_char(ay.ends_on,'YYYY-MM-DD')
+		FROM public.schools s
+		JOIN public.academic_years ay ON ay.id=$2 AND ay.school_id=s.id
+		WHERE s.id=$1
+	`, fixture.schoolID, fixture.academicYearID).Scan(&timezone,&today,&yearStart,&yearEnd); err != nil {
+		t.Fatalf("load school timezone and academic-year bounds: %v",err)
+	}
+	effectiveDate, err := time.Parse("2006-01-02",today)
+	if err != nil { t.Fatal(err) }
+	yearStartDate, err := time.Parse("2006-01-02",yearStart)
+	if err != nil { t.Fatal(err) }
+	yearEndDate, err := time.Parse("2006-01-02",yearEnd)
+	if err != nil { t.Fatal(err) }
+	if effectiveDate.Before(yearStartDate) { effectiveDate=yearStartDate }
+	if effectiveDate.After(yearEndDate) { t.Skip("fixture academic year has expired") }
+	startDate := effectiveDate.Format("2006-01-02")
+	endDate := startDate
+
 	version, err := repo.CreateTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
 		AcademicYearID: fixture.academicYearID,
 		ScopeType: "school_default",
 		DayScopeType: "all_week",
 		WeekdayMask: 127,
 		Priority: 0,
-		Name: fmt.Sprintf("V142 cancellation %d", time.Now().UnixNano()),
+		Name: fmt.Sprintf("V149 cancellation %d",time.Now().UnixNano()),
+		StartDate: &startDate,
+		EndDate: &endDate,
 	})
-	if err != nil {
-		t.Fatalf("create disposable timetable version: %v", err)
-	}
+	if err != nil { t.Fatalf("create disposable timetable version: %v",err) }
 
-	var timezone, today string
-	if err := fixture.pool.QueryRow(ctx, `
-		SELECT timezone,(statement_timestamp() AT TIME ZONE timezone)::date::text
-		FROM public.schools WHERE id=$1
-	`, fixture.schoolID).Scan(&timezone, &today); err != nil {
-		t.Fatalf("load school timezone and local date: %v", err)
+	// Enable Auto-publish; the metadata trigger creates the pending schedule.
+	if _,err:=fixture.pool.Exec(ctx,`
+		UPDATE public.timetable_versions
+		   SET auto_publish=TRUE,updated_by_principal_id=$2,updated_at=statement_timestamp()
+		 WHERE id=$1 AND school_id=$3 AND status='draft'
+	`,version.ID,fixture.adminPrincipalID,fixture.schoolID);err!=nil {
+		t.Fatalf("enable Auto-publish: %v",err)
 	}
-
-	var scheduledID int64
-	if err := fixture.pool.QueryRow(ctx, `
-		INSERT INTO public.timetable_publication_schedules
-			(school_id,academic_year_id,timetable_version_id,actor_principal_id,
-			 effective_from,school_timezone,reason,status)
-		VALUES($1,$2,$3,$4,$5::date,$6,'V142 cancellable schedule','scheduled')
-		RETURNING id
-	`, fixture.schoolID, fixture.academicYearID, version.ID, fixture.adminPrincipalID, today, timezone).Scan(&scheduledID); err != nil {
-		t.Fatalf("create scheduled cancellation fixture: %v", err)
+	loadScheduledID:=func() int64 {
+		t.Helper()
+		var id int64
+		if err:=fixture.pool.QueryRow(ctx,`
+			SELECT id FROM public.timetable_publication_schedules
+			 WHERE school_id=$1 AND timetable_version_id=$2 AND status='scheduled'
+			 ORDER BY id DESC LIMIT 1
+		`,fixture.schoolID,version.ID).Scan(&id);err!=nil { t.Fatalf("load pending Auto-publish schedule: %v",err) }
+		return id
 	}
+	scheduledID:=loadScheduledID()
 
-	if err := repo.CancelTimetableVersionPublicationSchedule(ctx, fixture.adminPrincipalID, fixture.schoolID, scheduledID); err != nil {
-		t.Fatalf("cancel scheduled publication: %v", err)
+	// Generic cancellation cannot bypass the explicit Auto-publish OFF switch.
+	if err:=repo.CancelTimetableVersionPublicationSchedule(ctx,fixture.adminPrincipalID,fixture.schoolID,scheduledID);err!=ErrTimetablePublicationScheduleNotCancellable {
+		t.Fatalf("generic cancellation while Auto-publish is ON returned %v; want ErrTimetablePublicationScheduleNotCancellable",err)
 	}
 	var status string
-	if err := fixture.pool.QueryRow(ctx, `
-		SELECT status FROM public.timetable_publication_schedules WHERE id=$1
-	`, scheduledID).Scan(&status); err != nil {
-		t.Fatalf("read cancelled schedule status: %v", err)
+	if err:=fixture.pool.QueryRow(ctx,"SELECT status FROM public.timetable_publication_schedules WHERE id=$1",scheduledID).Scan(&status);err!=nil {
+		t.Fatalf("read still-pending schedule: %v",err)
 	}
-	if status != "cancelled" {
-		t.Fatalf("schedule status=%q, want cancelled", status)
+	if status!="scheduled" { t.Fatalf("generic cancellation changed schedule status to %q; want scheduled",status) }
+
+	// Only changing the timetable's Auto-publish flag OFF cancels the pending row.
+	version,err=repo.UpdateTimetableVersion(ctx,fixture.adminPrincipalID,fixture.schoolID,version.ID,CreateTimetableVersionInput{
+		AcademicYearID:fixture.academicYearID,ScopeType:"school_default",DayScopeType:"all_week",
+		WeekdayMask:127,Priority:version.Priority,Name:version.Name,
+		StartDate:&startDate,EndDate:&endDate,AutoPublish:false,
+	})
+	if err!=nil { t.Fatalf("turn Auto-publish OFF: %v",err) }
+	if err:=fixture.pool.QueryRow(ctx,"SELECT status FROM public.timetable_publication_schedules WHERE id=$1",scheduledID).Scan(&status);err!=nil {
+		t.Fatalf("read explicitly cancelled schedule: %v",err)
 	}
+	if status!="cancelled" { t.Fatalf("explicit Auto-publish OFF left schedule status=%q; want cancelled",status) }
 	var auditCount int
-	if err := fixture.pool.QueryRow(ctx, `
+	if err:=fixture.pool.QueryRow(ctx,`
 		SELECT count(*)::integer FROM public.audit_events
 		WHERE actor_principal_id=$1 AND school_id=$2
 		  AND action='school.timetable.publication.schedule_cancelled'
 		  AND resource_type='timetable_publication_schedule' AND resource_id=$3
 		  AND outcome='success'
-	`, fixture.adminPrincipalID, fixture.schoolID, fmt.Sprint(scheduledID)).Scan(&auditCount); err != nil {
-		t.Fatalf("verify cancellation audit event: %v", err)
+	`,fixture.adminPrincipalID,fixture.schoolID,fmt.Sprint(scheduledID)).Scan(&auditCount);err!=nil {
+		t.Fatalf("verify cancellation audit event: %v",err)
 	}
-	if auditCount != 1 {
-		t.Fatalf("cancellation audit event count=%d, want 1", auditCount)
-	}
+	if auditCount!=1 { t.Fatalf("cancellation audit event count=%d, want 1",auditCount) }
 
-	var processingID int64
-	if err := fixture.pool.QueryRow(ctx, `
-		INSERT INTO public.timetable_publication_schedules
-			(school_id,academic_year_id,timetable_version_id,actor_principal_id,
-			 effective_from,school_timezone,reason,status,lease_token,lease_expires_at)
-		VALUES($1,$2,$3,$4,$5::date,$6,'V142 processing schedule','processing',
-		       gen_random_uuid(),statement_timestamp()+INTERVAL '2 minutes')
-		RETURNING id
-	`, fixture.schoolID, fixture.academicYearID, version.ID, fixture.adminPrincipalID, today, timezone).Scan(&processingID); err != nil {
-		t.Fatalf("create processing cancellation fixture: %v", err)
+	// Re-enable Auto-publish, move the new pending row to processing, and prove
+	// that a processing job cannot be cancelled by the generic endpoint.
+	if _,err:=fixture.pool.Exec(ctx,`
+		UPDATE public.timetable_versions
+		   SET auto_publish=TRUE,updated_by_principal_id=$2,updated_at=statement_timestamp()
+		 WHERE id=$1 AND school_id=$3 AND status='draft'
+	`,version.ID,fixture.adminPrincipalID,fixture.schoolID);err!=nil {
+		t.Fatalf("re-enable Auto-publish for processing guard: %v",err)
 	}
-	if err := repo.CancelTimetableVersionPublicationSchedule(ctx, fixture.adminPrincipalID, fixture.schoolID, processingID); err != ErrTimetablePublicationScheduleNotCancellable {
-		t.Fatalf("processing schedule cancellation error=%v, want ErrTimetablePublicationScheduleNotCancellable", err)
+	processingID:=loadScheduledID()
+	if _,err:=fixture.pool.Exec(ctx,`
+		UPDATE public.timetable_publication_schedules
+		   SET status='processing',attempts=1,lease_token=gen_random_uuid(),
+		       lease_expires_at=statement_timestamp()+interval '2 minutes'
+		 WHERE id=$1
+	`,processingID);err!=nil { t.Fatalf("mark schedule processing: %v",err) }
+	if err:=repo.CancelTimetableVersionPublicationSchedule(ctx,fixture.adminPrincipalID,fixture.schoolID,processingID);err!=ErrTimetablePublicationScheduleNotCancellable {
+		t.Fatalf("processing schedule cancellation error=%v; want ErrTimetablePublicationScheduleNotCancellable",err)
 	}
 }
