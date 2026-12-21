@@ -243,6 +243,17 @@ func (s *TimetableService) UpdateTimingSet(ctx context.Context,actorID,schoolID,
 	repo,ok:=s.repository.(timetableVersionConfigurationRepository);if !ok{return nil,repository.ErrTimetableAccessDenied}
 	return repo.UpdateTimetableTimingSet(ctx,actorID,schoolID,yearID,versionID,timingSetID,name,sortOrder)
 }
+type timetableVersionWeekdayBatchRepository interface {
+	SetTimetableVersionWeekdays(context.Context, int64, int64, int64, int64, []repository.TimetableVersionWeekdayUpdate) ([]repository.TimetableVersionWeekday, error)
+}
+
+func (s *TimetableService) SetVersionWeekdays(ctx context.Context, actorID, schoolID, yearID, versionID int64, updates []repository.TimetableVersionWeekdayUpdate) ([]repository.TimetableVersionWeekday, error) {
+	if s == nil || s.repository == nil { return nil, repository.ErrTimetableAccessDenied }
+	repo, ok := s.repository.(timetableVersionWeekdayBatchRepository)
+	if !ok { return nil, repository.ErrTimetableAccessDenied }
+	return repo.SetTimetableVersionWeekdays(ctx, actorID, schoolID, yearID, versionID, updates)
+}
+
 func (s *TimetableService) SetVersionWeekday(ctx context.Context,actorID,schoolID,yearID,versionID int64,isoWeekday int,dayState string,timingSetID *int64)(*repository.TimetableVersionWeekday,error){
 	if s==nil||s.repository==nil{return nil,repository.ErrTimetableAccessDenied}
 	repo,ok:=s.repository.(timetableVersionConfigurationRepository);if !ok{return nil,repository.ErrTimetableAccessDenied}
