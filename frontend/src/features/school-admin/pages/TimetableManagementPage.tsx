@@ -1342,12 +1342,9 @@ export function TimetableManagementPage({ permissions }: Props) {
                         setEditingVersionID(version.id);
                         setVersionDraft({
                           name: version.name,
-                          scope_type: version.scope_type,
-                          section_id: version.section_id ? String(version.section_id) : "",
-                          day_scope_type: version.day_scope_type,
-                          weekdays: [1,2,3,4,5,6,7].filter(day => (version.weekday_mask & (1 << (day - 1))) !== 0),
-                          priority: String(version.priority),
-                          start_date: version.start_date ?? "", end_date: version.end_date ?? "", auto_publish: version.auto_publish,
+                          start_date: version.start_date ?? "",
+                          end_date: version.end_date ?? "",
+                          auto_publish: version.auto_publish,
                         });
                         setVersionError(""); setVersionNameError(""); setVersionFieldErrors({});
                         setCreateVersionDialogOpen(true);
