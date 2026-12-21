@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-func TestV156UpcomingAndExpiryAlertsNameConfiguredTimetablesPostgresIntegration(t *testing.T) {
+func TestV158UpcomingReminderPersistsUntilScheduledDatePostgresIntegration(t *testing.T) {
 	fixture:=newStaffLeaveIntegrationFixture(t)
 	ctx,cancel:=context.WithTimeout(context.WithoutCancel(fixture.ctx),45*time.Second)
 	defer cancel()
@@ -108,6 +108,48 @@ func TestV156UpcomingAndExpiryAlertsNameConfiguredTimetablesPostgresIntegration(
 	}
 	if !strings.Contains(upcomingMessage,nextName) || !strings.Contains(upcomingMessage,nextDisplay) {
 		t.Fatalf("upcoming reminder omitted timetable/date: %s",upcomingMessage)
+	}
+
+	// The upcoming reminder is a persistent seven-day warning, not a
+	// one-time toast: repeated refresh/list cycles must retain the same row,
+	// and admins cannot dismiss it before the scheduled date.
+	var upcomingAlertID, refreshedUpcomingAlertID int64
+	if err:=fixture.pool.QueryRow(ctx,`
+		SELECT id FROM public.list_timetable_publication_alerts($1,$2)
+		WHERE alert_type='auto_publish_upcoming' AND timetable_version_id=$3
+	`,fixture.adminPrincipalID,fixture.schoolID,nextVersion.ID).Scan(&upcomingAlertID);err!=nil {
+		t.Fatalf("load persistent upcoming alert ID: %v",err)
+	}
+	if _,err:=fixture.pool.Exec(ctx,`SELECT public.refresh_timetable_publication_alerts()`);err!=nil {
+		t.Fatalf("repeat upcoming alert refresh: %v",err)
+	}
+	if err:=fixture.pool.QueryRow(ctx,`
+		SELECT id FROM public.list_timetable_publication_alerts($1,$2)
+		WHERE alert_type='auto_publish_upcoming' AND timetable_version_id=$3
+	`,fixture.adminPrincipalID,fixture.schoolID,nextVersion.ID).Scan(&refreshedUpcomingAlertID);err!=nil {
+		t.Fatalf("reload persistent upcoming alert: %v",err)
+	}
+	if refreshedUpcomingAlertID!=upcomingAlertID {
+		t.Fatalf("upcoming reminder was not retained across refresh: before=%d after=%d",upcomingAlertID,refreshedUpcomingAlertID)
+	}
+	var acknowledged bool
+	if err:=fixture.pool.QueryRow(ctx,`
+		SELECT public.acknowledge_timetable_publication_alert($1,$2,$3)
+	`,fixture.adminPrincipalID,fixture.schoolID,upcomingAlertID).Scan(&acknowledged);err!=nil {
+		t.Fatalf("attempt to acknowledge upcoming reminder: %v",err)
+	}
+	if acknowledged {
+		t.Fatal("upcoming reminder was dismissible before its scheduled date")
+	}
+	var pendingUpcomingCount int
+	if err:=fixture.pool.QueryRow(ctx,`
+		SELECT count(*) FROM public.list_timetable_publication_alerts($1,$2)
+		WHERE alert_type='auto_publish_upcoming' AND timetable_version_id=$3
+	`,fixture.adminPrincipalID,fixture.schoolID,nextVersion.ID).Scan(&pendingUpcomingCount);err!=nil {
+		t.Fatalf("verify upcoming reminder remains visible: %v",err)
+	}
+	if pendingUpcomingCount!=1 {
+		t.Fatalf("upcoming reminder should remain visible once throughout its window; got %d rows",pendingUpcomingCount)
 	}
 	if err:=fixture.pool.QueryRow(ctx,`
 		SELECT message FROM public.list_timetable_publication_alerts($1,$2)
