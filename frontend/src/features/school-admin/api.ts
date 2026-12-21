@@ -588,6 +588,7 @@ export type TimetableVersion = {
   section_id?: number | null; day_scope_type: "all_week" | "selected_weekdays"; weekday_mask: number;
   priority: number; name: string; revision_number: number; status: "draft" | "published";
   legacy_compatibility: boolean; source_version_id?: number | null; created_at: string; updated_at: string;
+  start_date?: string | null; end_date?: string | null; auto_publish: boolean;
 };
 export type TimetablePublicationBlocker = {
   code: string; kind: string; date: string; timetable_entry_id: number; related_timetable_entry_id?: number;
@@ -640,6 +641,7 @@ export function publishTimetableVersion(versionID: number, input: { effective_fr
 export type CreateTimetableVersionInput = {
   academic_year_id: number; scope_type: "school_default" | "section_override"; section_id?: number | null;
   day_scope_type: "all_week" | "selected_weekdays"; weekday_mask: number; priority: number; name: string;
+  start_date: string; end_date: string; auto_publish: boolean;
 };
 export function getTimetableVersions(academicYearID: number, signal?: AbortSignal) {
   return api<{ versions: TimetableVersion[] }>(`/school/timetable/versions?academic_year_id=${academicYearID}`, { signal });
