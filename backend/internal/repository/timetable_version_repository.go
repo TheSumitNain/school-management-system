@@ -312,6 +312,51 @@ func (r *AcademicRepository) UpdateTimetableTimingSet(ctx context.Context,actorI
 	return item,nil
 }
 
+type TimetableVersionWeekdayUpdate struct {
+	ISOWeekday int `json:"iso_weekday"`
+	DayState string `json:"day_state"`
+	TimingSetID *int64 `json:"timing_set_id"`
+}
+
+// SetTimetableVersionWeekdays applies a complete seven-day calendar atomically.
+// Every row is validated before opening the transaction; the existing secured
+// SQL function remains the authority for draft ownership, scope and timing-set checks.
+func (r *AcademicRepository) SetTimetableVersionWeekdays(ctx context.Context, actorID, schoolID, yearID, versionID int64, updates []TimetableVersionWeekdayUpdate) ([]TimetableVersionWeekday, error) {
+	if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 || yearID <= 0 || versionID <= 0 || len(updates) != 7 {
+		return nil, ErrInvalidTimetableInput
+	}
+	seen := [8]bool{}
+	for _, update := range updates {
+		if update.ISOWeekday < 1 || update.ISOWeekday > 7 || seen[update.ISOWeekday] {
+			return nil, ErrInvalidTimetableInput
+		}
+		seen[update.ISOWeekday] = true
+		switch update.DayState {
+		case "working":
+			if update.TimingSetID == nil || *update.TimingSetID <= 0 { return nil, ErrInvalidTimetableInput }
+		case "non_working":
+			if update.TimingSetID != nil { return nil, ErrInvalidTimetableInput }
+		default:
+			return nil, ErrInvalidTimetableInput
+		}
+	}
+	if err := timetableAuthorize(ctx, r.db, actorID, schoolID, "timetable.manage"); err != nil { return nil, err }
+	tx, err := r.db.Begin(ctx)
+	if err != nil { return nil, fmt.Errorf("begin timetable weekday calendar update: %w", err) }
+	defer func() { _ = tx.Rollback(ctx) }()
+	if err := lockAcademicScheduleWrite(ctx, tx, schoolID); err != nil { return nil, err }
+	items := make([]TimetableVersionWeekday, 0, 7)
+	for _, update := range updates {
+		item, err := scanTimetableVersionWeekday(tx.QueryRow(ctx,
+			`SELECT `+timetableWeekdayColumns+` FROM public.set_timetable_version_weekday($1,$2,$3,$4,$5,$6,$7)`,
+			actorID, schoolID, yearID, versionID, update.ISOWeekday, update.DayState, update.TimingSetID))
+		if err != nil { return nil, fmt.Errorf("set timetable version weekday %d: %w", update.ISOWeekday, err) }
+		items = append(items, *item)
+	}
+	if err := tx.Commit(ctx); err != nil { return nil, fmt.Errorf("commit timetable weekday calendar update: %w", err) }
+	return items, nil
+}
+
 func (r *AcademicRepository) SetTimetableVersionWeekday(ctx context.Context,actorID,schoolID,yearID,versionID int64,isoWeekday int,dayState string,timingSetID *int64)(*TimetableVersionWeekday,error){
 	if r==nil||r.db==nil||actorID<=0||schoolID<=0||yearID<=0||versionID<=0||isoWeekday<1||isoWeekday>7{return nil,ErrInvalidTimetableInput}
 	switch dayState{case "out_of_scope","needs_review","working","non_working":default:return nil,ErrInvalidTimetableInput}
