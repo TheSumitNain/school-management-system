@@ -450,7 +450,7 @@ test("ends subject teacher and class in-charge assignments with retained effecti
   await chooseDate(inchargeDialog, "Assignment Effective To", "2026-12-21");
   await inchargeDialog.getByRole("button",{name:"End assignment"}).click();
   await expect(inchargeDialog).not.toBeVisible();
-  await expect(page.getByRole("cell",{name: new RegExp(`${formatAssignmentDate("2026-04-01")} – ${formatAssignmentDate("2026-12-21")}`)})).toBeVisible();
+  await expect(inchargeTeacherRow.getByRole("cell",{name: new RegExp(`${formatAssignmentDate("2026-04-01")} – ${formatAssignmentDate("2026-12-21")}`)})).toBeVisible();
   expect(inchargeEndCalls).toBe(1);
 });
 
