@@ -144,6 +144,65 @@ func TestTimetableVersionCreateInitializesSchoolWideSevenDayReviewCalendarPostgr
 	}
 }
 
+func TestTimetableVersionWeekdayBatchIsAtomicPostgresIntegration(t *testing.T) {
+	fixture := newStaffLeaveIntegrationFixture(t)
+	repo := NewAcademicRepository(fixture.pool)
+
+	var yearStart, yearEnd string
+	if err := fixture.pool.QueryRow(fixture.ctx, `
+		SELECT to_char(starts_on,'YYYY-MM-DD'),to_char(ends_on,'YYYY-MM-DD')
+		FROM public.academic_years WHERE id=$1 AND school_id=$2
+	`, fixture.academicYearID, fixture.schoolID).Scan(&yearStart, &yearEnd); err != nil {
+		t.Fatalf("load weekday test academic-year bounds: %v", err)
+	}
+	version, err := repo.CreateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
+		AcademicYearID: fixture.academicYearID, ScopeType: "school_default", DayScopeType: "all_week",
+		WeekdayMask: 127, Priority: 0, Name: "Atomic weekday calendar",
+		StartDate: &yearStart, EndDate: &yearEnd, AutoPublish: false,
+	})
+	if err != nil { t.Fatalf("create weekday test version: %v", err) }
+	timingSet, err := repo.CreateTimetableTimingSet(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID,
+		fixture.academicYearID, version.ID, "Regular timings", 1)
+	if err != nil { t.Fatalf("create weekday timing set: %v", err) }
+
+	updates := make([]TimetableVersionWeekdayUpdate, 7)
+	for day := 1; day <= 7; day++ {
+		updates[day-1] = TimetableVersionWeekdayUpdate{ISOWeekday: day, DayState: "working", TimingSetID: &timingSet.ID}
+	}
+	updates[6] = TimetableVersionWeekdayUpdate{ISOWeekday: 7, DayState: "non_working"}
+	invalidTimingSetID := int64(999999999)
+	invalidBatch := append([]TimetableVersionWeekdayUpdate(nil), updates...)
+	invalidBatch[1].TimingSetID = &invalidTimingSetID
+	if _, err := repo.SetTimetableVersionWeekdays(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID,
+		fixture.academicYearID, version.ID, invalidBatch); err == nil {
+		t.Fatal("expected invalid timing-set reference to reject the complete weekday batch")
+	}
+
+	afterRollback, err := repo.ListTimetableVersionWeekdays(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID,
+		fixture.academicYearID, version.ID)
+	if err != nil { t.Fatalf("reload weekdays after rejected batch: %v", err) }
+	if len(afterRollback) != 7 { t.Fatalf("weekday rows after rollback=%d, want 7", len(afterRollback)) }
+	for _, day := range afterRollback {
+		if day.DayState != "needs_review" || day.TimingSetID != nil {
+			t.Fatalf("failed batch partially persisted weekday %d: state=%q timing_set=%v", day.ISOWeekday, day.DayState, day.TimingSetID)
+		}
+	}
+
+	saved, err := repo.SetTimetableVersionWeekdays(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID,
+		fixture.academicYearID, version.ID, updates)
+	if err != nil { t.Fatalf("save complete seven-day calendar: %v", err) }
+	if len(saved) != 7 { t.Fatalf("saved weekday rows=%d, want 7", len(saved)) }
+	for _, day := range saved {
+		if day.ISOWeekday == 7 {
+			if day.DayState != "non_working" || day.TimingSetID != nil {
+				t.Fatalf("Sunday state=%q timing_set=%v, want non_working with no timing set", day.DayState, day.TimingSetID)
+			}
+		} else if day.DayState != "working" || day.TimingSetID == nil || *day.TimingSetID != timingSet.ID {
+			t.Fatalf("weekday %d state=%q timing_set=%v, want working and timing set %d", day.ISOWeekday, day.DayState, day.TimingSetID, timingSet.ID)
+		}
+	}
+}
+
 
 func TestTimetableVersionConfigurationFunctionsPostgresIntegration(t *testing.T) {
 	fixture := newStaffLeaveIntegrationFixture(t)
