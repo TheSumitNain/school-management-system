@@ -88,7 +88,7 @@ func TestV156UpcomingAndExpiryAlertsNameConfiguredTimetablesPostgresIntegration(
 	var upcomingMessage,expiryMessage string
 	if err:=fixture.pool.QueryRow(ctx,`
 		SELECT message FROM public.list_timetable_publication_alerts($1,$2)
-		WHERE alert_type='auto_publish_upcoming' AND timetable_version_id=$2
+		WHERE alert_type='auto_publish_upcoming' AND timetable_version_id=$3
 	`,fixture.adminPrincipalID,fixture.schoolID,nextVersion.ID).Scan(&upcomingMessage);err!=nil {
 		t.Fatalf("load upcoming timetable reminder: %v",err)
 	}
@@ -97,7 +97,7 @@ func TestV156UpcomingAndExpiryAlertsNameConfiguredTimetablesPostgresIntegration(
 	}
 	if err:=fixture.pool.QueryRow(ctx,`
 		SELECT message FROM public.list_timetable_publication_alerts($1,$2)
-		WHERE alert_type='timetable_expiring' AND publication_id=$2
+		WHERE alert_type='timetable_expiring' AND publication_id=$3
 	`,fixture.adminPrincipalID,fixture.schoolID,publicationID).Scan(&expiryMessage);err!=nil {
 		t.Fatalf("load current timetable expiry reminder: %v",err)
 	}
@@ -123,14 +123,14 @@ func TestV156UpcomingAndExpiryAlertsNameConfiguredTimetablesPostgresIntegration(
 	var staleUpcomingCount int
 	if err:=fixture.pool.QueryRow(ctx,`
 		SELECT count(*) FROM public.list_timetable_publication_alerts($1,$2)
-		WHERE alert_type='auto_publish_upcoming' AND timetable_version_id=$2
+		WHERE alert_type='auto_publish_upcoming' AND timetable_version_id=$3
 	`,fixture.adminPrincipalID,fixture.schoolID,nextVersion.ID).Scan(&staleUpcomingCount);err!=nil {
 		t.Fatalf("count stale upcoming reminders: %v",err)
 	}
 	if staleUpcomingCount!=0 { t.Fatalf("stale upcoming reminder remains after Auto-publish OFF: %d",staleUpcomingCount) }
 	if err:=fixture.pool.QueryRow(ctx,`
 		SELECT message FROM public.list_timetable_publication_alerts($1,$2)
-		WHERE alert_type='timetable_expiring' AND publication_id=$2
+		WHERE alert_type='timetable_expiring' AND publication_id=$3
 	`,fixture.adminPrincipalID,fixture.schoolID,publicationID).Scan(&expiryMessage);err!=nil {
 		t.Fatalf("reload expiry alert after Auto-publish OFF: %v",err)
 	}
@@ -181,7 +181,7 @@ func TestV156FailedAutoPublishCreatesDeduplicatedAdminAlertPostgresIntegration(t
 	var title,message string
 	if err:=fixture.pool.QueryRow(ctx,`
 		SELECT id,title,message FROM public.list_timetable_publication_alerts($1,$2)
-		WHERE schedule_id=$2 AND alert_type='auto_publish_failed'
+		WHERE schedule_id=$3 AND alert_type='auto_publish_failed'
 	`,fixture.adminPrincipalID,fixture.schoolID,scheduleID).Scan(&alertID,&title,&message);err!=nil {
 		t.Fatalf("load failed Auto-publish admin alert: %v",err)
 	}
@@ -280,7 +280,7 @@ func TestV156ExpiryAlertWithoutUpcomingScheduleExplainsNextAdminActionPostgresIn
 	var message string
 	if err:=fixture.pool.QueryRow(ctx,`
 		SELECT message FROM public.list_timetable_publication_alerts($1,$2)
-		WHERE alert_type='timetable_expiring' AND publication_id=$2
+		WHERE alert_type='timetable_expiring' AND publication_id=$3
 	`,fixture.adminPrincipalID,fixture.schoolID,publicationID).Scan(&message);err!=nil {
 		t.Fatalf("load no-upcoming expiry alert: %v",err)
 	}
