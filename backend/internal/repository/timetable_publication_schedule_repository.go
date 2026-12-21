@@ -251,7 +251,7 @@ func (r *AcademicRepository) ListTimetablePublicationAlerts(ctx context.Context,
 	rows,err:=r.db.Query(ctx,`
 		SELECT id,school_id,alert_type,title,message,timetable_version_id,schedule_id,
 		       publication_id,to_char(alert_date,'YYYY-MM-DD'),created_at
-		FROM public.list_timetable_publication_alerts($1)
+		FROM public.list_timetable_publication_alerts($1,$2)
 	`,schoolID)
 	if err!=nil { return items,fmt.Errorf("list timetable publication alerts: %w",err) }
 	defer rows.Close()
