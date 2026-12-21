@@ -1620,3 +1620,8 @@
 .timetable-version-page .timetable-weekly-class-schedule>.timetable-version-grid-toolbar{padding:0 var(--space-4)}
 .timetable-version-page .timetable-weekly-class-schedule>.timetable-version-week-grid-wrap{margin:0 var(--space-4) var(--space-4);width:auto}
 @media(max-width:640px){.timetable-version-page .timetable-basic-details-heading,.timetable-version-page .timetable-weekly-class-heading{align-items:flex-start;flex-direction:column}.timetable-version-page .timetable-basic-publish-actions,.timetable-version-page .timetable-weekly-class-actions{width:100%;flex-wrap:wrap}.timetable-version-page .timetable-basic-publish-actions button{margin-left:auto}}
+
+.timetable-version-page .timetable-version-list-item{position:relative}
+.timetable-version-page .timetable-version-card-actions{position:absolute;top:14px;right:52px;z-index:2;padding:0}
+.timetable-version-page .timetable-version-list-trigger{padding-right:190px}
+@media(max-width:640px){.timetable-version-page .timetable-version-card-actions{position:static;justify-content:flex-end;padding:0 var(--space-3) var(--space-2)}.timetable-version-page .timetable-version-list-trigger{padding-right:var(--space-3)}}
