@@ -12,6 +12,15 @@ import (
 var ErrTimetablePublisherUnavailable = errors.New("timetable publisher database connection is not configured")
 var ErrTimetablePublicationDateOutsideConfiguredRange = errors.New("publication effective date is outside the timetable configured Start Date–End Date range")
 
+
+func validateTimetablePublicationConfiguredDateRange(startDate, endDate *string, effectiveFrom string) error {
+	if startDate == nil || endDate == nil || *startDate == "" || *endDate == "" ||
+		effectiveFrom < *startDate || effectiveFrom > *endDate {
+		return ErrTimetablePublicationDateOutsideConfiguredRange
+	}
+	return nil
+}
+
 type PublishTimetableVersionInput struct {
 	EffectiveFrom string
 	Reason        string
