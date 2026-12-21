@@ -259,13 +259,20 @@ func TestV140ScheduledPublicationWorkerRecoversCommittedPublicationPostgresInteg
 	if err != nil {
 		t.Fatalf("create disposable timetable version: %v", err)
 	}
-	if _, err := fixture.pool.Exec(ctx, `
+	tx,err:=fixture.pool.Begin(ctx)
+	if err!=nil { t.Fatalf("begin crash-recovery Auto-publish setup: %v",err) }
+	defer func(){ _=tx.Rollback(ctx) }()
+	if err:=lockAcademicScheduleWrite(ctx,tx,fixture.schoolID);err!=nil {
+		t.Fatalf("lock school schedule before crash-recovery Auto-publish: %v",err)
+	}
+	if _,err:=tx.Exec(ctx,`
 		UPDATE public.timetable_versions
 		   SET auto_publish=TRUE,updated_by_principal_id=$2,updated_at=statement_timestamp()
 		 WHERE id=$1 AND school_id=$3 AND status='draft'
-	`, version.ID, fixture.adminPrincipalID, fixture.schoolID); err != nil {
-		t.Fatalf("enable Auto-publish for crash recovery fixture: %v", err)
+	`,version.ID,fixture.adminPrincipalID,fixture.schoolID);err!=nil {
+		t.Fatalf("enable Auto-publish for crash recovery fixture: %v",err)
 	}
+	if err:=tx.Commit(ctx);err!=nil { t.Fatalf("commit crash-recovery Auto-publish setup: %v",err) }
 
 	// The ledger row represents a publication transaction that committed just
 	// before a worker crash. The schedule is deliberately left in scheduled
