@@ -1140,11 +1140,11 @@ export function TimetableManagementPage({ permissions }: Props) {
         <div className="timetable-publication-alerts-heading"><b>Timetable alerts</b><span>{publicationAlerts.length} pending</span></div>
         {publicationAlerts.map(alert => <article className={`timetable-publication-alert ${alert.alert_type}`} key={alert.id}>
           <div><strong>{alert.title}</strong><p>{alert.message}</p><small>{alert.alert_date}</small></div>
-          <button type="button" className="timetable-secondary" onClick={() => {
+          {alert.alert_type !== "auto_publish_upcoming" && <button type="button" className="timetable-secondary" onClick={() => {
             void acknowledgeTimetablePublicationAlert(alert.id)
               .then(() => setPublicationAlerts(current => current.filter(item => item.id !== alert.id)))
               .catch(reason => notifyToast("error", errorText(reason)));
-          }}>Dismiss</button>
+          }}>Dismiss</button>}
         </article>)}
       </section>}
       {canManage && publicationAlertsError && <p className="timetable-alerts-load-error" role="status">Timetable alerts could not be loaded: {publicationAlertsError}</p>}
