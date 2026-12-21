@@ -160,6 +160,12 @@ func (r *AcademicRepository) UpdateTimetableVersion(ctx context.Context, actorID
 		return nil, ErrInvalidTimetableInput
 	}
 	input.Name = strings.TrimSpace(input.Name)
+	if input.StartDate == nil || input.EndDate == nil || strings.TrimSpace(*input.StartDate) == "" || strings.TrimSpace(*input.EndDate) == "" { return nil, ErrInvalidTimetableInput }
+	startDate, startErr := time.Parse("2006-01-02", strings.TrimSpace(*input.StartDate))
+	endDate, endErr := time.Parse("2006-01-02", strings.TrimSpace(*input.EndDate))
+	if startErr != nil || endErr != nil || endDate.Before(startDate) { return nil, ErrInvalidTimetableInput }
+	*input.StartDate = startDate.Format("2006-01-02")
+	*input.EndDate = endDate.Format("2006-01-02")
 	if len(input.Name) == 0 || len(input.Name) > 120 {
 		return nil, ErrInvalidTimetableInput
 	}
