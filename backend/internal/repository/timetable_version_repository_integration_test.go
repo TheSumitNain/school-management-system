@@ -25,6 +25,9 @@ func TestTimetableVersionDraftMetadataCreateListAndRevisionPostgresIntegration(t
 	StartDate: timetableVersionTestDate("2026-01-01"), EndDate: timetableVersionTestDate("2026-12-31"), AutoPublish: false,
 	})
 	if err != nil { t.Fatalf("create first school-default version: %v", err) }
+	if first.StartDate == nil || *first.StartDate != "2026-01-01" || first.EndDate == nil || *first.EndDate != "2026-12-31" || first.AutoPublish {
+		t.Fatalf("configured date metadata was not persisted: %+v", first)
+	}
 	if first.RevisionNumber != 1 || first.Status != "draft" || first.ScopeType != "school_default" || first.WeekdayMask != 127 {
 		t.Fatalf("unexpected first version metadata: %+v", first)
 	}
@@ -437,6 +440,23 @@ func TestTimetableVersionAutoPublishRejectsInclusiveDateOverlapPostgresIntegrati
 			}
 		})
 	}
+	// Auto-publish OFF permits overlapping configured date windows. Turning it
+	// ON through Edit must run the same authoritative overlap guard.
+	offVersion, err := repo.CreateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
+		AcademicYearID:fixture.academicYearID, ScopeType:"school_default", DayScopeType:"all_week",
+		WeekdayMask:127, Priority:0, Name:"Manual-only overlapping window",
+		StartDate:timetableVersionTestDate("2026-01-15"), EndDate:timetableVersionTestDate("2026-02-15"), AutoPublish:false,
+	})
+	if err != nil { t.Fatalf("create manual-only overlapping window: %v", err) }
+	_, err = repo.UpdateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, offVersion.ID, CreateTimetableVersionInput{
+		AcademicYearID:fixture.academicYearID, ScopeType:"school_default", DayScopeType:"all_week",
+		WeekdayMask:127, Priority:0, Name:"Manual-only overlapping window",
+		StartDate:timetableVersionTestDate("2026-01-15"), EndDate:timetableVersionTestDate("2026-02-15"), AutoPublish:true,
+	})
+	if !errors.Is(err, ErrTimetableAutoPublishOverlap) {
+		t.Fatalf("enabling Auto-publish on overlapping date window error=%v, want ErrTimetableAutoPublishOverlap", err)
+	}
+
 	// Adjacent, non-overlapping windows remain valid because the configured
 	// End Date is inclusive and the next timetable starts the following day.
 	if _, err := repo.CreateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
