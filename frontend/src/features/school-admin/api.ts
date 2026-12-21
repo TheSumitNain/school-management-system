@@ -596,6 +596,10 @@ export type TimetablePublicationBlocker = {
 };
 export type TimetablePublicationPreview = {
   version: TimetableVersion; effective_from: string; effective_until_exclusive: string;
+  current_publication?: {
+    publication_id: number; timetable_version_id: number; name: string;
+    effective_from: string; end_date?: string;
+  };
   affected_dates: string[]; affected_sections: number[]; affected_teachers: number[]; affected_rooms: string[];
   conflicts: Array<{ date: string; conflict: Record<string, unknown> }>;
   blockers: TimetablePublicationBlocker[]; warnings: string[]; can_publish: boolean;
