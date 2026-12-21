@@ -19,16 +19,18 @@ func TestTimetableV120PeriodNumberAndOverlapAreScopedToTimingSetPostgresIntegrat
   var versionA, versionB, timingA, timingB int64
   if err := fixture.pool.QueryRow(ctx, `
     INSERT INTO public.timetable_versions
-      (school_id,academic_year_id,scope_type,day_scope_type,weekday_mask,name,revision_number,status)
-    VALUES($1,$2,'school_default','all_week',127,'V120 Summer',1,'draft')
-    RETURNING id`, fixture.schoolID, yearID).Scan(&versionA); err != nil {
+      (school_id,academic_year_id,scope_type,day_scope_type,weekday_mask,name,revision_number,status,
+       created_by_principal_id,updated_by_principal_id,start_date,end_date)
+    VALUES($1,$2,'school_default','all_week',127,'V120 Summer',1,'draft',$3,$3,CURRENT_DATE - 30,CURRENT_DATE + 335)
+    RETURNING id`, fixture.schoolID, yearID, fixture.adminPrincipalID).Scan(&versionA); err != nil {
     t.Fatalf("create Summer version: %v", err)
   }
   if err := fixture.pool.QueryRow(ctx, `
     INSERT INTO public.timetable_versions
-      (school_id,academic_year_id,scope_type,day_scope_type,weekday_mask,name,revision_number,status)
-    VALUES($1,$2,'school_default','all_week',127,'V120 Winter',2,'draft')
-    RETURNING id`, fixture.schoolID, yearID).Scan(&versionB); err != nil {
+      (school_id,academic_year_id,scope_type,day_scope_type,weekday_mask,name,revision_number,status,
+       created_by_principal_id,updated_by_principal_id,start_date,end_date)
+    VALUES($1,$2,'school_default','all_week',127,'V120 Winter',2,'draft',$3,$3,CURRENT_DATE - 30,CURRENT_DATE + 335)
+    RETURNING id`, fixture.schoolID, yearID, fixture.adminPrincipalID).Scan(&versionB); err != nil {
     t.Fatalf("create Winter version: %v", err)
   }
   for _, item := range []struct {
