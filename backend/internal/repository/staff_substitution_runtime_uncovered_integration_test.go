@@ -222,14 +222,14 @@ func TestStaffSubstitutionRuntimeRoleCanMarkAndListUncoveredPostgresIntegration(
 	publicationRepo := newTimetablePublicationIntegrationRepository(t, ctx, setupPool)
 	publishedEntryID, _ := createRuntimeSubstitutionVersionedEntry(t, ctx, publicationRepo, setupPool,
 		actorID, schoolID, yearID, sectionID, subjectID, teacherID, assignmentID,
-		"Runtime Published Cover Entry", "10:00", coverDate, true)
+		"Runtime Published Cover Entry", "10:00", coverDate, "2027-01-10", true)
 	draftEntryID, _ := createRuntimeSubstitutionVersionedEntry(t, ctx, publicationRepo, setupPool,
 		actorID, schoolID, yearID, sectionID, subjectID, teacherID, assignmentID,
-		"Runtime Draft Cover Entry", "12:00", coverDate, false)
+		"Runtime Draft Cover Entry", "12:00", coverDate, "2027-03-31", false)
 	successorDate := "2027-01-11"
 	successorEntryID, _ := createRuntimeSubstitutionVersionedEntry(t, ctx, publicationRepo, setupPool,
 		actorID, schoolID, yearID, sectionID, subjectID, teacherID, assignmentID,
-		"Runtime Successor Cover Entry", "11:00", successorDate, true)
+		"Runtime Successor Cover Entry", "11:00", successorDate, "2027-03-31", true)
 	assertRuntimeTriggerRejected(t,ctx,runtimePool,fmt.Sprintf(
 		`INSERT INTO public.staff_substitution_uncovered_periods
 			(school_id,timetable_entry_id,cover_date,reason,recorded_by_principal_id)
@@ -343,13 +343,14 @@ func createRuntimeSubstitutionVersionedEntry(
 	repo *AcademicRepository,
 	pool *pgxpool.Pool,
 	actorID, schoolID, yearID, sectionID, subjectID, teacherID, assignmentID int64,
-	name, periodStart, effectiveFrom string,
+	name, periodStart, effectiveFrom, endDate string,
 	publish bool,
 ) (int64, int64) {
 	t.Helper()
 	version, err := repo.CreateTimetableVersion(ctx, actorID, schoolID, CreateTimetableVersionInput{
 		AcademicYearID: yearID, ScopeType: "school_default", DayScopeType: "all_week",
 		WeekdayMask: 127, Priority: 0, Name: name,
+		StartDate: &effectiveFrom, EndDate: &endDate,
 	})
 	if err != nil { t.Fatalf("create %s version: %v", name, err) }
 	timingSet, err := repo.CreateTimetableTimingSet(ctx, actorID, schoolID, yearID, version.ID, name+" timings", 1)
