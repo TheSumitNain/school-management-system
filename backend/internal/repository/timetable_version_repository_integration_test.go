@@ -1,7 +1,10 @@
+func timetableVersionTestDate(value string) *string { return &value }
+
 package repository
 
 import (
 	"fmt"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -18,6 +21,7 @@ func TestTimetableVersionDraftMetadataCreateListAndRevisionPostgresIntegration(t
 		WeekdayMask: 127,
 		Priority: 0,
 		Name: "Regular",
+	StartDate: timetableVersionTestDate("2026-01-01"), EndDate: timetableVersionTestDate("2026-12-31"), AutoPublish: false,
 	})
 	if err != nil { t.Fatalf("create first school-default version: %v", err) }
 	if first.RevisionNumber != 1 || first.Status != "draft" || first.ScopeType != "school_default" || first.WeekdayMask != 127 {
@@ -31,6 +35,7 @@ func TestTimetableVersionDraftMetadataCreateListAndRevisionPostgresIntegration(t
 		WeekdayMask: 127,
 		Priority: 5,
 		Name: "Regular revised",
+	StartDate: timetableVersionTestDate("2026-01-01"), EndDate: timetableVersionTestDate("2026-12-31"), AutoPublish: false,
 	})
 	if err != nil { t.Fatalf("create second school-default version: %v", err) }
 	if second.RevisionNumber != 2 {
@@ -44,6 +49,7 @@ func TestTimetableVersionDraftMetadataCreateListAndRevisionPostgresIntegration(t
 		WeekdayMask: 32,
 		Priority: 10,
 		Name: "Saturday",
+	StartDate: timetableVersionTestDate("2026-01-01"), EndDate: timetableVersionTestDate("2026-12-31"), AutoPublish: false,
 	})
 	if err != nil { t.Fatalf("create selected-weekday version: %v", err) }
 	if selected.RevisionNumber != 1 || selected.WeekdayMask != 32 || selected.DayScopeType != "selected_weekdays" {
@@ -80,6 +86,7 @@ func TestTimetableVersionCreateRejectsInvalidScopeAndWeekdayMask(t *testing.T) {
 		{AcademicYearID: fixture.academicYearID, ScopeType:"section_override", DayScopeType:"all_week", WeekdayMask:127, Name:"Missing section"},
 		{AcademicYearID: fixture.academicYearID, ScopeType:"school_default", DayScopeType:"selected_weekdays", WeekdayMask:127, Name:"Invalid all-days mask"},
 		{AcademicYearID: fixture.academicYearID, ScopeType:"school_default", DayScopeType:"selected_weekdays", WeekdayMask:0, Name:"Empty weekday mask"},
+	StartDate: timetableVersionTestDate("2026-01-01"), EndDate: timetableVersionTestDate("2026-12-31"), AutoPublish: false,
 	}
 	for i, input := range cases {
 		if _, err := repo.CreateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, input); err != ErrInvalidTimetableInput {
@@ -100,6 +107,7 @@ func TestTimetableVersionCreateInitializesSevenDayReviewCalendarPostgresIntegrat
 		WeekdayMask: 32, // ISO Saturday: bit 5.
 		Priority: 10,
 		Name: "Saturday review",
+	StartDate: timetableVersionTestDate("2026-01-01"), EndDate: timetableVersionTestDate("2026-12-31"), AutoPublish: false,
 	})
 	if err != nil {
 		t.Fatalf("create selected-weekday version: %v", err)
@@ -153,6 +161,7 @@ func TestTimetableVersionCreateInitializesSevenDayReviewCalendarPostgresIntegrat
 		WeekdayMask: 127,
 		Priority: 0,
 		Name: "All week review",
+	StartDate: timetableVersionTestDate("2026-01-01"), EndDate: timetableVersionTestDate("2026-12-31"), AutoPublish: false,
 	})
 	if err != nil {
 		t.Fatalf("create all-week version: %v", err)
@@ -175,7 +184,8 @@ func TestTimetableVersionCreateInitializesSevenDayReviewCalendarPostgresIntegrat
 func TestTimetableVersionConfigurationFunctionsPostgresIntegration(t *testing.T) {
 	fixture := newStaffLeaveIntegrationFixture(t)
 	repo := NewAcademicRepository(fixture.pool)
-	version, err := repo.CreateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{AcademicYearID: fixture.academicYearID, ScopeType: "school_default", DayScopeType: "selected_weekdays", WeekdayMask: 32, Priority: 0, Name: "Saturday configuration"})
+	version, err := repo.CreateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{AcademicYearID: fixture.academicYearID, ScopeType: "school_default", DayScopeType: "selected_weekdays", WeekdayMask: 32, Priority: 0, Name: "Saturday configuration"StartDate: timetableVersionTestDate("2026-01-01"), EndDate: timetableVersionTestDate("2026-12-31"), AutoPublish: false,
+	})
 	if err != nil { t.Fatalf("create timetable version: %v", err) }
 	tx, err := fixture.pool.Begin(fixture.ctx); if err != nil { t.Fatalf("begin configuration transaction: %v", err) }; defer func(){ _ = tx.Rollback(fixture.ctx) }()
 	if err := lockAcademicScheduleWrite(fixture.ctx, tx, fixture.schoolID); err != nil { t.Fatalf("lock schedule before configuration functions: %v", err) }
@@ -238,7 +248,8 @@ func TestTimetableVersionTimingSetPeriodCataloguePostgresIntegration(t *testing.
  repo:=NewAcademicRepository(fixture.pool)
  version,err:=repo.CreateTimetableVersion(fixture.ctx,fixture.adminPrincipalID,fixture.schoolID,CreateTimetableVersionInput{
   AcademicYearID:fixture.academicYearID,ScopeType:"school_default",DayScopeType:"selected_weekdays",WeekdayMask:32,Priority:0,Name:"Summer period catalogue",
- })
+ StartDate: timetableVersionTestDate("2026-01-01"), EndDate: timetableVersionTestDate("2026-12-31"), AutoPublish: false,
+	})
  if err!=nil{t.Fatalf("create timetable version: %v",err)}
  firstSet,err:=repo.CreateTimetableTimingSet(fixture.ctx,fixture.adminPrincipalID,fixture.schoolID,fixture.academicYearID,version.ID,"Summer",1)
  if err!=nil{t.Fatalf("create first timing set: %v",err)}
@@ -292,7 +303,8 @@ func TestTimetableVersionEntryRepositoryLifecyclePostgresIntegration(t *testing.
  if err=tx.QueryRow(ctx,"INSERT INTO public.teacher_subject_assignments(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,assigned_by_principal_id,effective_from,effective_to) VALUES($1,$2,$3,$4,$5,$6,(CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date,NULL) RETURNING id",fixture.schoolID,academicYearID,sectionID,subjectID,teacherID,fixture.adminPrincipalID).Scan(&assignmentID);err!=nil{t.Fatalf("create teacher subject assignment: %v",err)}
  if err=tx.Commit(ctx);err!=nil{t.Fatalf("commit entry fixture: %v",err)}
  repo:=NewAcademicRepository(fixture.pool)
- version,err:=repo.CreateTimetableVersion(ctx,fixture.adminPrincipalID,fixture.schoolID,CreateTimetableVersionInput{AcademicYearID:academicYearID,ScopeType:"school_default",DayScopeType:"all_week",WeekdayMask:127,Priority:0,Name:"Version entry lifecycle"})
+ version,err:=repo.CreateTimetableVersion(ctx,fixture.adminPrincipalID,fixture.schoolID,CreateTimetableVersionInput{AcademicYearID:academicYearID,ScopeType:"school_default",DayScopeType:"all_week",WeekdayMask:127,Priority:0,Name:"Version entry lifecycle"StartDate: timetableVersionTestDate("2026-01-01"), EndDate: timetableVersionTestDate("2026-12-31"), AutoPublish: false,
+	})
  if err!=nil{t.Fatalf("create version: %v",err)}
  set,err:=repo.CreateTimetableTimingSet(ctx,fixture.adminPrincipalID,fixture.schoolID,academicYearID,version.ID,"Regular",1)
  if err!=nil{t.Fatalf("create timing set: %v",err)}
@@ -342,6 +354,7 @@ func TestTimetableVersionDraftMetadataUpdateV145PostgresIntegration(t *testing.T
 		WeekdayMask: 127,
 		Priority: 0,
 		Name: "Original draft timetable",
+	StartDate: timetableVersionTestDate("2026-01-01"), EndDate: timetableVersionTestDate("2026-12-31"), AutoPublish: false,
 	})
 	if err != nil {
 		t.Fatalf("create draft timetable: %v", err)
@@ -366,6 +379,7 @@ func TestTimetableVersionDraftMetadataUpdateV145PostgresIntegration(t *testing.T
 		WeekdayMask: 62,
 		Priority: 25,
 		Name: "Updated draft timetable",
+	StartDate: timetableVersionTestDate("2026-01-01"), EndDate: timetableVersionTestDate("2026-12-31"), AutoPublish: false,
 	})
 	if err != nil {
 		t.Fatalf("update draft timetable through V145 function: %v", err)
@@ -389,4 +403,44 @@ func TestTimetableVersionDraftMetadataUpdateV145PostgresIntegration(t *testing.T
 	if auditCount != 1 {
 		t.Fatalf("draft version update audit count=%d, want 1", auditCount)
 	}
+}
+
+
+func TestTimetableVersionAutoPublishRejectsInclusiveDateOverlapPostgresIntegration(t *testing.T) {
+	fixture := newStaffLeaveIntegrationFixture(t)
+	repo := NewAcademicRepository(fixture.pool)
+	first, err := repo.CreateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
+		AcademicYearID: fixture.academicYearID, ScopeType: "school_default", DayScopeType: "all_week",
+		WeekdayMask: 127, Priority: 0, Name: "Auto-publish January",
+		StartDate: timetableVersionTestDate("2026-01-01"), EndDate: timetableVersionTestDate("2026-01-31"), AutoPublish: true,
+	})
+	if err != nil { t.Fatalf("create first auto-publish timetable: %v", err) }
+	_ = first
+	cases := []struct{name, start, end string}{
+		{name:"same-day inclusive boundary", start:"2026-01-31", end:"2026-02-15"},
+		{name:"contained range", start:"2026-01-10", end:"2026-01-20"},
+		{name:"covering range", start:"2025-12-15", end:"2026-02-15"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := repo.CreateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
+				AcademicYearID: fixture.academicYearID, ScopeType:"school_default", DayScopeType:"all_week",
+					WeekdayMask:127, Priority:0, Name:"Conflicting "+tc.name,
+					StartDate:timetableVersionTestDate(tc.start), EndDate:timetableVersionTestDate(tc.end), AutoPublish:true,
+				})
+			if !errors.Is(err, ErrTimetableAutoPublishOverlap) {
+				t.Fatalf("overlap create error=%v, want ErrTimetableAutoPublishOverlap", err)
+			}
+			if !strings.Contains(err.Error(), "Auto-publish January") || !strings.Contains(err.Error(), tc.start) {
+				t.Fatalf("overlap error lacks conflicting timetable/date details: %v", err)
+			}
+		})
+	}
+	// Adjacent, non-overlapping windows remain valid because the configured
+	// End Date is inclusive and the next timetable starts the following day.
+	if _, err := repo.CreateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
+		AcademicYearID:fixture.academicYearID, ScopeType:"school_default", DayScopeType:"all_week",
+		WeekdayMask:127, Priority:0, Name:"Auto-publish February",
+		StartDate:timetableVersionTestDate("2026-02-01"), EndDate:timetableVersionTestDate("2026-02-28"), AutoPublish:true,
+	}); err != nil { t.Fatalf("adjacent non-overlapping auto-publish window should be accepted: %v", err) }
 }
