@@ -499,3 +499,38 @@ func TestTimetableVersionAutoPublishRejectsInclusiveDateOverlapPostgresIntegrati
 	}
 	if cancelledCount != 1 { t.Fatalf("cancelled schedule count=%d, want 1", cancelledCount) }
 }
+
+
+func TestTimetableVersionAutoPublishRequiresPublicationReadinessPostgresIntegration(t *testing.T) {
+	fixture := newStaffLeaveIntegrationFixture(t)
+	repo := NewAcademicRepository(fixture.pool)
+	startDate, endDate := fixture.fixtureDate(3,1), fixture.fixtureDate(3,31)
+	version, err := repo.CreateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
+		AcademicYearID:fixture.academicYearID, ScopeType:"school_default", DayScopeType:"all_week",
+		WeekdayMask:127, Priority:0, Name:"Not-ready Auto-publish candidate",
+		StartDate:timetableVersionTestDate(startDate), EndDate:timetableVersionTestDate(endDate), AutoPublish:false,
+	})
+	if err != nil { t.Fatalf("create manual-only draft: %v", err) }
+	_, err = repo.UpdateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, version.ID, CreateTimetableVersionInput{
+		AcademicYearID:fixture.academicYearID, ScopeType:"school_default", DayScopeType:"all_week",
+		WeekdayMask:127, Priority:0, Name:"Not-ready Auto-publish candidate",
+		StartDate:timetableVersionTestDate(startDate), EndDate:timetableVersionTestDate(endDate), AutoPublish:true,
+	})
+	if !errors.Is(err, ErrTimetablePublicationBlocked) {
+		t.Fatalf("enable Auto-publish for unready timetable error=%v, want ErrTimetablePublicationBlocked", err)
+	}
+	var autoPublish bool
+	var schedules int
+	if err := fixture.pool.QueryRow(fixture.ctx, `
+		SELECT v.auto_publish,
+		       (SELECT count(*) FROM public.timetable_publication_schedules s
+		         WHERE s.school_id=v.school_id AND s.timetable_version_id=v.id
+		           AND s.status IN ('scheduled','processing'))
+		FROM public.timetable_versions v WHERE v.id=$1 AND v.school_id=$2
+	`, version.ID, fixture.schoolID).Scan(&autoPublish, &schedules); err != nil {
+		t.Fatalf("verify rejected Auto-publish update rolled back: %v", err)
+	}
+	if autoPublish || schedules != 0 {
+		t.Fatalf("rejected Auto-publish persisted flag=%v pending schedules=%d; want false and zero", autoPublish, schedules)
+	}
+}
