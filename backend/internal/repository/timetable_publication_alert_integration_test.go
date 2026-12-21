@@ -211,7 +211,7 @@ func TestV156FailedAutoPublishCreatesDeduplicatedAdminAlertPostgresIntegration(t
 	if !acknowledged { t.Fatal("expected first alert acknowledgement to succeed") }
 	var remaining int
 	if err:=fixture.pool.QueryRow(ctx,`
-		SELECT count(*)::integer FROM public.list_timetable_publication_alerts($1,$2) WHERE id=$2
+		SELECT count(*)::integer FROM public.list_timetable_publication_alerts($1,$2) WHERE id=$3
 	`,fixture.adminPrincipalID,fixture.schoolID,alertID).Scan(&remaining);err!=nil {
 		t.Fatalf("verify acknowledged alert is no longer pending: %v",err)
 	}
