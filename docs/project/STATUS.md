@@ -1,3 +1,10 @@
+## CURRENT STATUS — Restore working-day helper below day cards (2026-12-21)
+
+- **USER FEEDBACK:** The helper sentence “Choose the days the school operates. Sunday is off by default.” looked better in its earlier position below the weekday cards. Keep it there, but reduce the vertical gap between the “Working days” label and the cards.
+- **FIX:** Moved the helper sentence back below the day selector. Tightened the fieldset vertical gap from the larger spacing token to the compact spacing token, so the label sits closer to the cards. Shared Create/Edit modal and day-selection behaviour remain unchanged.
+- **VALIDATION:** Source/CSS-only adjustment; no build, typecheck, browser test, database, migration, timetable data, publication, or deployment action.
+- **NEXT:** Pull and visually verify both Create and Edit timetable modals.
+
 ## CURRENT STATUS — Place Auto-publish switch first and move working-day helper (2026-12-21)
 
 - **USER CORRECTION:** Auto-publish toggle must appear on the LEFT, immediately before the “Auto-publish” title and its helper sentence. “Choose the days the school operates. Sunday is off by default.” must sit directly below the Working days heading and ABOVE the weekday selector cards.
