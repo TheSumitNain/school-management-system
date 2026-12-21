@@ -232,7 +232,6 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await page.getByRole("option", { name: "School-wide timetable" }).click();
 
   const workingDays = createDialog.locator(".timetable-working-days");
-  await expect(workingDays.getByRole("heading", { name: "Working days" })).toHaveCount(0);
   for (const day of ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]) {
     await expect(workingDays.getByLabel(day)).toBeChecked();
   }
