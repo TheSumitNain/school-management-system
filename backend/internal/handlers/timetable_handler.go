@@ -121,6 +121,8 @@ func timetableError(c *gin.Context,err error,resource string){
 	case errors.Is(err,repository.ErrTimetableSubstitutionConflict):c.JSON(http.StatusConflict,gin.H{"status":"error","code":"timetable_substitution_conflict","message":"A current or future substitute assignment uses this timetable slot. Cancel it before changing the recurring class or period timing."})
 	case errors.Is(err,repository.ErrTimetableHistoryProtected):c.JSON(http.StatusConflict,gin.H{"status":"error","code":"timetable_history_protected","message":"This class has substitution history and cannot be removed. Keep the historical record and edit only if no current or future substitution is active."})
 	case errors.Is(err,repository.ErrTimetablePeriodBoundary):c.JSON(http.StatusConflict,gin.H{"status":"error","code":"timetable_period_boundary","message":"This period is already at the edge of the period order."})
+	case errors.Is(err, repository.ErrTimetablePublicationDateOutsideConfiguredRange):
+		c.JSON(http.StatusConflict, gin.H{"status":"error","code":"timetable_publication_outside_configured_dates","message":"Apply Now is allowed only between this timetable's configured Start Date and End Date (inclusive). Edit the dates first if you need to publish outside this range."})
 	case errors.Is(err, repository.ErrTimetablePublicationBlocked):
 		c.JSON(http.StatusConflict, gin.H{"status":"error","code":"timetable_publication_blocked","message":"Resolve the timetable conflicts and operational blockers before publishing"})
 	case errors.Is(err, repository.ErrTimetablePublicationScheduleConflict):
