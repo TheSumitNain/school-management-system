@@ -14,8 +14,8 @@ SECURITY DEFINER
 SET search_path=pg_catalog,public
 AS $v157_scope$
 BEGIN
-  IF NEW.scope_type<>'school_default' OR NEW.section_id IS NOT NULL
-     OR NEW.day_scope_type<>'all_week' OR NEW.weekday_mask<>127 THEN
+  IF NEW.scope_type IS DISTINCT FROM 'school_default' OR NEW.section_id IS NOT NULL
+     OR NEW.day_scope_type IS DISTINCT FROM 'all_week' OR NEW.weekday_mask IS DISTINCT FROM 127 THEN
     RAISE EXCEPTION 'only School Default + All Week timetable versions are supported; include every class and section in one school-wide timetable'
       USING ERRCODE='23514';
   END IF;
