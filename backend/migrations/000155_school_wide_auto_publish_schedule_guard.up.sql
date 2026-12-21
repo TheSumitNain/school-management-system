@@ -20,8 +20,8 @@ BEGIN
       ON v.id=s.timetable_version_id AND v.school_id=s.school_id
      AND v.academic_year_id=s.academic_year_id
    WHERE s.status IN ('scheduled','processing')
-     AND (v.scope_type<>'school_default' OR v.section_id IS NOT NULL
-       OR v.day_scope_type<>'all_week' OR v.weekday_mask<>127
+     AND (v.scope_type IS DISTINCT FROM 'school_default' OR v.section_id IS NOT NULL
+       OR v.day_scope_type IS DISTINCT FROM 'all_week' OR v.weekday_mask IS DISTINCT FROM 127
        OR NOT v.auto_publish OR v.start_date IS NULL OR v.end_date IS NULL
        OR s.effective_from<>v.start_date
        OR s.effective_from<v.start_date OR s.effective_from>v.end_date);
@@ -73,8 +73,8 @@ BEGIN
   END IF;
 
   IF NEW.status IN ('scheduled','processing') THEN
-    IF v_version.scope_type<>'school_default' OR v_version.section_id IS NOT NULL
-       OR v_version.day_scope_type<>'all_week' OR v_version.weekday_mask<>127 THEN
+    IF v_version.scope_type IS DISTINCT FROM 'school_default' OR v_version.section_id IS NOT NULL
+       OR v_version.day_scope_type IS DISTINCT FROM 'all_week' OR v_version.weekday_mask IS DISTINCT FROM 127 THEN
       RAISE EXCEPTION 'only a school-wide All Week timetable can have an Auto-publish schedule'
         USING ERRCODE='23514';
     END IF;
