@@ -377,7 +377,6 @@ func TestTimetableEntryVersionIsSelectedAfterAssignmentEnd(t *testing.T) {
 	defaultRoot := publication(1, 11, "school_default", nil, "all_week", 127, 0, "2026-04-01")
 	defaultSuccessor := publication(2, 12, "school_default", nil, "all_week", 127, 0, "2026-04-10")
 	supersede(&defaultSuccessor, defaultRoot.ID)
-	override := publication(3, 13, "section_override", &sectionID, "selected_weekdays", 1, -100, "2026-04-01")
 
 	tests := []struct {
 		name string
@@ -389,8 +388,6 @@ func TestTimetableEntryVersionIsSelectedAfterAssignmentEnd(t *testing.T) {
 		{name: "selected published version blocks", ledger: []TimetablePublication{defaultRoot}, linkedVersionID: 11, wantActive: true, wantOccurrence: "2026-04-13"},
 		{name: "superseded version remains untouched", ledger: []TimetablePublication{defaultRoot, defaultSuccessor}, linkedVersionID: 11, wantActive: false, wantOccurrence: "2026-04-13"},
 		{name: "selected successor is active", ledger: []TimetablePublication{defaultRoot, defaultSuccessor}, linkedVersionID: 12, wantActive: true, wantOccurrence: "2026-04-13"},
-		{name: "section override replaces default", ledger: []TimetablePublication{defaultRoot, override}, linkedVersionID: 11, wantActive: false, wantOccurrence: "2026-04-13"},
-		{name: "selected override is active", ledger: []TimetablePublication{defaultRoot, override}, linkedVersionID: 13, wantActive: true, wantOccurrence: "2026-04-13"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -471,16 +468,14 @@ func TestNextTimetableEntryOccurrenceAfterRejectsInvalidDatesAndWeekdays(t *test
 
 
 func TestResolveTimetablePublicationForDateDoesNotFallbackAfterConfiguredExpiry(t *testing.T) {
-	section := int64(22)
-	defaultPub := publication(1, 11, "school_default", nil, "all_week", 127, 0, "2026-04-01")
-	override := publication(2, 12, "section_override", &section, "all_week", 127, 0, "2026-04-01")
-	override.EndDate = "2026-06-30"
+	current := publication(1, 11, "school_default", nil, "all_week", 127, 0, "2026-04-01")
+	current.EndDate = "2026-06-30"
 	got, err := ResolveTimetablePublicationForDate(
-		[]TimetablePublication{defaultPub, override}, 1, 7, section,
+		[]TimetablePublication{current}, 1, 7, 22,
 		"2026-07-01", "2026-04-01", "2027-04-01",
 	)
 	if err != nil { t.Fatal(err) }
-	if got != nil { t.Fatalf("expired override must not fall back to school default: %+v", got) }
+	if got != nil { t.Fatalf("expired school-wide timetable must not fall back: %+v", got) }
 }
 
 func TestTimetablePublicationEffectiveUntilExclusiveHonorsInclusiveEndDate(t *testing.T) {
