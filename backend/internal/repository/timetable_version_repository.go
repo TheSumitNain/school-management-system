@@ -393,13 +393,21 @@ func loadTimetablePublicationLedger(
 		return nil, fmt.Errorf("publication ledger contains a version that is not published")
 	}
 	rows, err := queryer.Query(ctx, `
-		SELECT id, school_id, academic_year_id, scope_type, section_id,
-		       day_scope_type, weekday_mask, priority, timetable_version_id,
-		       to_char(effective_from, 'YYYY-MM-DD'), supersedes_publication_id
-		FROM public.timetable_publications
-		WHERE school_id = $1 AND academic_year_id = $2
-		ORDER BY scope_type, COALESCE(section_id, 0), day_scope_type,
-		         weekday_mask, effective_from, id
+		SELECT publication.id, publication.school_id, publication.academic_year_id,
+		       publication.scope_type, publication.section_id, publication.day_scope_type,
+		       publication.weekday_mask, publication.priority, publication.timetable_version_id,
+		       to_char(publication.effective_from, 'YYYY-MM-DD'),
+		       COALESCE(to_char(version.end_date, 'YYYY-MM-DD'), ''),
+		       publication.supersedes_publication_id
+		FROM public.timetable_publications publication
+		JOIN public.timetable_versions version
+		  ON version.id = publication.timetable_version_id
+		 AND version.school_id = publication.school_id
+		 AND version.academic_year_id = publication.academic_year_id
+		WHERE publication.school_id = $1 AND publication.academic_year_id = $2
+		ORDER BY publication.scope_type, COALESCE(publication.section_id, 0),
+		         publication.day_scope_type, publication.weekday_mask,
+		         publication.effective_from, publication.id
 	`, schoolID, academicYearID)
 	if err != nil {
 		return nil, fmt.Errorf("list timetable publication ledger: %w", err)
@@ -411,7 +419,7 @@ func loadTimetablePublicationLedger(
 		if err := rows.Scan(
 			&item.ID, &item.SchoolID, &item.AcademicYearID, &item.ScopeType,
 			&item.SectionID, &item.DayScopeType, &item.WeekdayMask, &item.Priority,
-			&item.TimetableVersionID, &item.EffectiveFrom, &item.SupersedesPublicationID,
+			&item.TimetableVersionID, &item.EffectiveFrom, &item.EndDate, &item.SupersedesPublicationID,
 		); err != nil {
 			return nil, fmt.Errorf("scan timetable publication ledger: %w", err)
 		}
