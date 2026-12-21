@@ -5,7 +5,8 @@
 - **FIXTURE ALIGNMENT:** Reuses the version-owned timing set for the legacy control entry, updates the seven weekday rows seeded by V121 rather than attempting duplicate inserts, and gives the second same-day period a non-overlapping clock range under V120.
 - **COMMITS:** Resolver coverage `6c515c780c17612e00d786d9a76fceab4b1fd181`; expiry-date cleanup `f58628b4cdaefe91441dc1355672d614c0b7c2c0`; timing-set reuse `afe4883a7286237aad6721c0e3d832dc99ed1ce7`; V121 weekday-seed alignment `70a9056a844abf2a9e705d59ba8e82a3b798daba`; non-overlapping legacy period `9cc49828b12d2b46d21b3abd567577c99de9c7bc`; status documentation `6f015aa03d2f7d4ae8c0d9ef09bc6f2f43390b1c`.
 - **VALIDATION:** Source review only. No gofmt, Go tests, PostgreSQL integration tests, frontend build, CI or migrations executed. V146–V157 remain unapplied to local `school_management`; no local or production DB touched.
-- **NEXT:** Review this fixture and V154 SQL for schema/trigger compatibility, then run non-destructive Go formatting and focused validation in an approved test environment. Ask separately before any local database migration.
+- **SOURCE AUDIT:** Cross-checked the fixture against V120 period overlap/numbering, V121's pre-seeded weekday calendar, V118 versioned-entry guard, V154 resolver, and V154 rollback to the V150 resolver. The fixture now reuses the version timing set, updates rather than duplicates weekday rows, and uses adjacent non-overlapping period clocks. This remains source inspection, not runtime proof.
+- **NEXT:** Run gofmt and focused Go tests, then PostgreSQL integration tests only in an approved disposable test environment. Ask separately before any local `school_management` migration.
 
 ## CURRENT STATUS — Null-safe timetable scope enforcement (2026-12-21)
 
