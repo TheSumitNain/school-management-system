@@ -78,6 +78,9 @@ var ErrTimetableScopeUnsupported = errors.New("only school-wide all-week timetab
 func timetableWriteError(err error) error {
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) {
+		if strings.Contains(strings.ToLower(pgErr.Message), "timetable version configuration is not ready") {
+			return ErrTimetablePublicationBlocked
+		}
 		if pgErr.Code == "55000" && strings.Contains(strings.ToLower(pgErr.Message), "published timetable content is immutable") {
 			return ErrTimetablePublishedVersionImmutable
 		}
@@ -88,9 +91,6 @@ func timetableWriteError(err error) error {
 			message := strings.ToLower(pgErr.Message)
 			if strings.Contains(message, "only school default + all week timetable versions are supported") {
 				return ErrTimetableScopeUnsupported
-			}
-			if strings.Contains(message, "timetable version configuration is not ready") {
-				return ErrTimetablePublicationBlocked
 			}
 			if strings.Contains(message, "auto-publish is off") ||
 				strings.Contains(message, "only a school-wide all week timetable") ||
