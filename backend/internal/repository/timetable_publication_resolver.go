@@ -164,6 +164,10 @@ func ResolveTimetablePublicationForDate(
 		if parseErr != nil {
 			return nil, fmt.Errorf("publication %d has invalid effective date: %w", publication.ID, parseErr)
 		}
+		if publication.EndDate == "" {
+			chain = append(chain, publication)
+			continue
+		}
 		endDate, endErr := parseTimetablePublicationDate(publication.EndDate)
 		if endErr != nil || endDate.Before(effectiveDate) {
 			return nil, fmt.Errorf("publication %d has invalid configured End Date", publication.ID)
