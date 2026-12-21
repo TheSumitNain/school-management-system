@@ -26,7 +26,16 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 	if daysUntilMonday == 0 {
 		daysUntilMonday = 7
 	}
-	effectiveFrom := today.AddDate(0, 0, daysUntilMonday).Format("2006-01-02")
+	effectiveDate, err := time.Parse("2006-01-02", today.AddDate(0, 0, daysUntilMonday).Format("2006-01-02"))
+	if err != nil {
+		t.Fatalf("parse first publication effective date: %v", err)
+	}
+	effectiveFrom := effectiveDate.Format("2006-01-02")
+	firstEndDate := effectiveDate.AddDate(0, 0, 6).Format("2006-01-02")
+	secondEffectiveFrom := effectiveDate.AddDate(0, 0, 7).Format("2006-01-02")
+	secondEndDate := effectiveDate.AddDate(0, 0, 13).Format("2006-01-02")
+	nextDate := effectiveDate.AddDate(0, 0, 14).Format("2006-01-02")
+	yearEndInclusive := today.AddDate(0, 0, 335).Format("2006-01-02")
 
 	var academicYearID int64
 	if err := fixture.pool.QueryRow(ctx, `
@@ -92,6 +101,7 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 	version, err := repo.CreateTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
 		AcademicYearID: academicYearID, ScopeType: "school_default",
 		DayScopeType: "all_week", WeekdayMask: 127, Priority: 0, Name: "Impact Monday",
+		StartDate: &effectiveFrom, EndDate: &firstEndDate,
 	})
 	if err != nil {
 		t.Fatalf("create impact timetable version: %v", err)
@@ -366,6 +376,7 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 	draftWednesday, err := repo.CreateTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
 		AcademicYearID: academicYearID, ScopeType: "school_default",
 		DayScopeType: "all_week", WeekdayMask: 127, Priority: 5, Name: "Unpublished Wednesday draft",
+		StartDate: &effectiveFrom, EndDate: &firstEndDate,
 	})
 	if err != nil { t.Fatalf("create unpublished Wednesday draft: %v", err) }
 	draftWednesdaySet, err := repo.CreateTimetableTimingSet(ctx, fixture.adminPrincipalID, fixture.schoolID, academicYearID, draftWednesday.ID, "Draft Wednesday clock", 1)
@@ -453,6 +464,7 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 	secondVersion, err := repo.CreateTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
 		AcademicYearID: academicYearID, ScopeType: "school_default", DayScopeType: "all_week",
 		WeekdayMask: 127, Priority: 0, Name: "Impact Monday Second Revision",
+		StartDate: &secondEffectiveFrom, EndDate: &secondEndDate,
 	})
 	if err != nil { t.Fatalf("create second revision for publisher-first race: %v", err) }
 	secondSet, err := repo.CreateTimetableTimingSet(ctx, fixture.adminPrincipalID, fixture.schoolID, academicYearID, secondVersion.ID, "Second revision clock", 1)
@@ -465,10 +477,6 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 	if _, err := repo.SaveTimetableVersionEntry(ctx, fixture.adminPrincipalID, fixture.schoolID, 0, academicYearID, secondVersion.ID, sectionID, assignmentID, secondPeriod.ID, 1, nil); err != nil {
 		t.Fatalf("create second revision entry: %v", err)
 	}
-	firstEffectiveDate, err := time.Parse("2006-01-02", effectiveFrom)
-	if err != nil { t.Fatalf("parse first publication effective date: %v", err) }
-	secondEffectiveFrom := firstEffectiveDate.AddDate(0, 0, 7).Format("2006-01-02")
-
 	versionBarrier, err := fixture.pool.Begin(ctx)
 	if err != nil { t.Fatalf("begin publisher-first version row barrier: %v", err) }
 	defer func() { _ = versionBarrier.Rollback(context.Background()) }()
@@ -531,13 +539,11 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 	// same effective date must not both append as successors of the same tip.
 	// This is distinct from the duplicate-request test above: each contender
 	// owns a different version row and can otherwise pass its own draft checks.
-	secondEffectiveDate, err := time.Parse("2006-01-02", secondEffectiveFrom)
-	if err != nil { t.Fatalf("parse second publication effective date: %v", err) }
-	nextDate := secondEffectiveDate.AddDate(0, 0, 7).Format("2006-01-02")
 	makeReadyCandidate := func(name string) (*TimetableVersion, error) {
 		candidate, createErr := repo.CreateTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
 			AcademicYearID: academicYearID, ScopeType: "school_default",
 			DayScopeType: "all_week", WeekdayMask: 127, Priority: 0, Name: name,
+			StartDate: &nextDate, EndDate: &yearEndInclusive,
 		})
 		if createErr != nil { return nil, createErr }
 		candidateSet, setErr := repo.CreateTimetableTimingSet(ctx, fixture.adminPrincipalID, fixture.schoolID,
