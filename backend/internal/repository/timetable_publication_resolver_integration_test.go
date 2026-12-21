@@ -135,7 +135,7 @@ func TestResolvePublishedTimetableForDatePostgresIntegration(t *testing.T) {
 			school_id, academic_year_id, scope_type, section_id,
 			day_scope_type, weekday_mask, priority, timetable_version_id,
 			effective_from, supersedes_publication_id, published_by_principal_id, reason
-		) VALUES ($1, $2, 'school_default', NULL, 'all_week', 127, 0, $3, $4::date, $5, $6, 'unpublished guard')
+		) VALUES ($1, $2, 'school_default', NULL, 'all_week', 127, 1, $3, $4::date, $5, $6, 'unpublished guard')
 	`, fixture.schoolID, fixture.academicYearID, draft.ID, dayAfterConfiguredEnd, publicationID, fixture.adminPrincipalID); err != nil {
 		t.Fatalf("insert unpublished ledger fixture: %v", err)
 	}
