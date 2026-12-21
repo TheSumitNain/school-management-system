@@ -329,8 +329,8 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await expect(workspace.locator(".timetable-version-list-item")).toHaveCount(1);
   await expect(createDialog).toHaveCount(0);
   await expect(workspace.locator(".timetable-version-list-trigger")).toHaveAttribute("aria-expanded", "true");
-  await expect(workspace).toContainText("School default");
-  await expect(workspace).toContainText("All week · Priority 0");
+  await expect(workspace).toContainText("School-wide · All classes and sections");
+  await expect(workspace).not.toContainText("Legacy draft");
   await workspace.locator(".timetable-version-card-actions").getByRole("button", { name: "Edit" }).click();
   const editDialog = page.getByRole("dialog", { name: "Edit timetable" });
   await expect(editDialog).toBeVisible();
