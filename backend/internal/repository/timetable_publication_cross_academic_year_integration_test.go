@@ -108,11 +108,12 @@ func TestV152GlobalPublicationLineageCrossesAcademicYearBoundaryPostgresIntegrat
 			}
 		}
 		periodNumber:=1
-		if legacy { periodNumber=2 }
+		periodStart,periodEnd:="09:00","09:40"
+		if legacy { periodNumber=2; periodStart,periodEnd="09:40","10:20" }
 		if err:=fixture.pool.QueryRow(ctx,`INSERT INTO public.timetable_periods
 			(school_id,academic_year_id,period_number,name,starts_at,ends_at,timing_set_id)
-			VALUES($1,$2,$3,$4,TIME '09:00',TIME '09:40',$5) RETURNING id`,
-			fixture.schoolID,yearID,periodNumber,label+" period",timingSetID).Scan(&periodID);err!=nil {
+			VALUES($1,$2,$3,$4,$5::time,$6::time,$7) RETURNING id`,
+			fixture.schoolID,yearID,periodNumber,label+" period",periodStart,periodEnd,timingSetID).Scan(&periodID);err!=nil {
 			t.Fatalf("create %s period: %v",label,err)
 		}
 		if err:=fixture.pool.QueryRow(ctx,`INSERT INTO public.teacher_subject_assignments
