@@ -1587,3 +1587,36 @@
   align-items: center;
   gap: var(--space-2);
 }
+
+/* Timetable card layout aligned to the approved SchoolDesk scheduling design. */
+.timetable-version-page .timetable-version-list-trigger{min-height:68px}
+.timetable-version-page .timetable-version-list-main>span{display:flex;align-items:center;gap:var(--space-2)}
+.timetable-version-page .timetable-version-status{font-size:var(--font-size-xs);font-weight:var(--font-weight-semibold)}
+.timetable-version-page .timetable-version-card-actions{display:flex;justify-content:flex-end;gap:var(--space-2);padding:0 var(--space-4) var(--space-2)}
+.timetable-version-page .timetable-version-card-actions button{min-height:var(--control-height-sm)}
+.timetable-version-page .timetable-version-basic-details{display:flex;flex-direction:column;gap:var(--space-3);padding:var(--space-3) var(--space-4);border-bottom:var(--border-width-thin) solid var(--color-border)}
+.timetable-version-page .timetable-basic-details-heading{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3)}
+.timetable-version-page .timetable-basic-details-heading h3,.timetable-version-page .timetable-weekly-class-heading h3{margin:0;color:var(--color-text);font-size:var(--font-size-md);font-weight:var(--font-weight-semibold)}
+.timetable-version-page .timetable-basic-publish-actions{display:flex;align-items:center;gap:var(--space-2)}
+.timetable-version-page .timetable-basic-publish-actions>span{padding:4px 8px;border-radius:var(--radius-full);background:var(--color-success-soft);color:var(--color-success);font-size:var(--font-size-xs);font-weight:var(--font-weight-semibold)}
+.timetable-version-page .timetable-basic-publish-actions>span.blocked{background:var(--color-danger-soft);color:var(--color-danger)}
+.timetable-version-page .timetable-basic-days{display:flex;flex-direction:column;gap:var(--space-2)}
+.timetable-version-page .timetable-basic-days>b{color:var(--color-text-muted);font-size:var(--font-size-xs);font-weight:var(--font-weight-semibold);text-transform:uppercase}
+.timetable-version-page .timetable-basic-days>div{display:flex;align-items:center;gap:var(--space-1);flex-wrap:wrap}
+.timetable-version-page .timetable-basic-days>div>span{min-width:34px;padding:4px 8px;border-radius:var(--radius-full);background:var(--color-surface-muted);color:var(--color-text-muted);font-size:var(--font-size-xs);text-align:center}
+.timetable-version-page .timetable-basic-days>div>span.is-working{background:var(--color-brand-soft);color:var(--color-brand)}
+.timetable-version-page .timetable-basic-days>div>small{margin-left:var(--space-1);color:var(--color-text-muted);font-size:var(--font-size-xs)}
+.timetable-version-page .timetable-basic-auto-publish{display:flex;align-items:center;gap:var(--space-2);color:var(--color-text-muted);font-size:var(--font-size-xs)}
+.timetable-version-page .timetable-toggle-indicator{width:32px;height:18px;display:inline-flex;align-items:center;padding:2px;border-radius:var(--radius-full);background:var(--color-border)}
+.timetable-version-page .timetable-toggle-indicator i{width:14px;height:14px;border-radius:50%;background:var(--color-surface)}
+.timetable-version-page .timetable-toggle-indicator.is-on{justify-content:flex-end;background:var(--color-brand)}
+.timetable-version-page .timetable-basic-readiness{display:flex;flex-direction:column;gap:var(--space-1);font-size:var(--font-size-xs);color:var(--color-text-muted)}
+.timetable-version-page .timetable-basic-readiness ul{margin:0;padding-left:var(--space-4);color:var(--color-danger)}
+.timetable-version-page .timetable-weekly-class-heading{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);padding:var(--space-3) var(--space-4) 0}
+.timetable-version-page .timetable-weekly-class-heading p{margin:var(--space-1) 0 0;color:var(--color-text-muted);font-size:var(--font-size-xs)}
+.timetable-version-page .timetable-weekly-class-actions{display:flex;align-items:center;gap:var(--space-2)}
+.timetable-version-page .timetable-weekly-class-actions>span{padding:4px 8px;color:var(--color-text-muted);font-size:var(--font-size-xs);white-space:nowrap}
+.timetable-version-page .timetable-weekly-class-actions button{display:inline-flex;align-items:center;gap:var(--space-1);white-space:nowrap}
+.timetable-version-page .timetable-weekly-class-schedule>.timetable-version-grid-toolbar{padding:0 var(--space-4)}
+.timetable-version-page .timetable-weekly-class-schedule>.timetable-version-week-grid-wrap{margin:0 var(--space-4) var(--space-4);width:auto}
+@media(max-width:640px){.timetable-version-page .timetable-basic-details-heading,.timetable-version-page .timetable-weekly-class-heading{align-items:flex-start;flex-direction:column}.timetable-version-page .timetable-basic-publish-actions,.timetable-version-page .timetable-weekly-class-actions{width:100%;flex-wrap:wrap}.timetable-version-page .timetable-basic-publish-actions button{margin-left:auto}}
