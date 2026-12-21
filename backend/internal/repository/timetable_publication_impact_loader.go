@@ -180,7 +180,7 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 			  ON version.id=publication.timetable_version_id
 			 AND version.school_id=publication.school_id
 			 AND version.academic_year_id=publication.academic_year_id
-			WHERE publication.school_id=$1 AND publication.academic_year_id=$2
+			WHERE publication.school_id=$1
 			  AND version.status <> 'published'
 		)`, schoolID, academicYearID).Scan(&unpublishedLedgerEntry); err != nil {
 		return nil, fmt.Errorf("verify publication ledger version states: %w", err)
@@ -194,15 +194,17 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 		       publication.scope_type,publication.section_id,publication.day_scope_type,
 		       publication.weekday_mask,publication.priority,publication.timetable_version_id,
 		       to_char(publication.effective_from,'YYYY-MM-DD'),
-		       COALESCE(to_char(version.end_date,'YYYY-MM-DD'),''),publication.supersedes_publication_id
+		       COALESCE(to_char(version.end_date,'YYYY-MM-DD'),''),publication.supersedes_publication_id,
+		       lineage.predecessor_publication_id
 		FROM public.timetable_publications publication
 		JOIN public.timetable_versions version
 		  ON version.id=publication.timetable_version_id
 		 AND version.school_id=publication.school_id
 		 AND version.academic_year_id=publication.academic_year_id
-		WHERE publication.school_id=$1 AND publication.academic_year_id=$2
-		ORDER BY publication.scope_type,COALESCE(publication.section_id,0),
-		         publication.day_scope_type,publication.weekday_mask,publication.effective_from,publication.id`,
+		JOIN public.timetable_publication_school_lineage lineage
+		  ON lineage.publication_id=publication.id AND lineage.school_id=publication.school_id
+		WHERE publication.school_id=$1
+		ORDER BY lineage.effective_from,lineage.publication_id`,
 		schoolID, academicYearID)
 	if err != nil {
 		return nil, fmt.Errorf("load timetable publication impact ledger: %w", err)
@@ -213,7 +215,7 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 		if err := publicationRows.Scan(
 			&item.ID, &item.SchoolID, &item.AcademicYearID, &item.ScopeType,
 			&item.SectionID, &item.DayScopeType, &item.WeekdayMask, &item.Priority,
-			&item.TimetableVersionID, &item.EffectiveFrom, &item.EndDate, &item.SupersedesPublicationID,
+			&item.TimetableVersionID, &item.EffectiveFrom, &item.EndDate, &item.SupersedesPublicationID, &item.GlobalPredecessorPublicationID,
 		); err != nil {
 			publicationRows.Close()
 			return nil, fmt.Errorf("scan timetable publication impact ledger: %w", err)
