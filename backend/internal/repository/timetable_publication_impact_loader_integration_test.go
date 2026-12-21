@@ -484,6 +484,16 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 	if _, err := repo.SaveTimetableVersionEntry(ctx, fixture.adminPrincipalID, fixture.schoolID, 0, academicYearID, secondVersion.ID, sectionID, assignmentID, secondPeriod.ID, 1, nil); err != nil {
 		t.Fatalf("create second revision entry: %v", err)
 	}
+	replacementPreview, err := repo.LoadTimetablePublicationImpact(ctx, fixture.adminPrincipalID, fixture.schoolID, academicYearID, secondVersion.ID, TimetablePublicationImpactInput{
+		EffectiveFrom: secondEffectiveFrom, Reason: "Confirm current timetable replacement",
+	})
+	if err != nil { t.Fatalf("preview current timetable replacement: %v", err) }
+	if replacementPreview.CurrentPublication == nil ||
+		replacementPreview.CurrentPublication.TimetableVersionID != version.ID ||
+		replacementPreview.CurrentPublication.Name != version.Name {
+		t.Fatalf("replacement preview current timetable=%+v; want version %d (%s)",
+			replacementPreview.CurrentPublication, version.ID, version.Name)
+	}
 	versionBarrier, err := fixture.pool.Begin(ctx)
 	if err != nil { t.Fatalf("begin publisher-first version row barrier: %v", err) }
 	defer func() { _ = versionBarrier.Rollback(context.Background()) }()
