@@ -476,3 +476,31 @@ func TestNextTimetableEntryOccurrenceAfterRejectsInvalidDatesAndWeekdays(t *test
 		})
 	}
 }
+
+
+func TestResolveTimetablePublicationForDateDoesNotFallbackAfterConfiguredExpiry(t *testing.T) {
+	section := int64(22)
+	defaultPub := publication(1, 11, "school_default", nil, "all_week", 127, 0, "2026-04-01")
+	override := publication(2, 12, "section_override", &section, "all_week", 127, 0, "2026-04-01")
+	override.EndDate = "2026-06-30"
+	got, err := ResolveTimetablePublicationForDate(
+		[]TimetablePublication{defaultPub, override}, 1, 7, section,
+		"2026-07-01", "2026-04-01", "2027-04-01",
+	)
+	if err != nil { t.Fatal(err) }
+	if got != nil { t.Fatalf("expired override must not fall back to school default: %+v", got) }
+}
+
+func TestTimetablePublicationEffectiveUntilExclusiveHonorsInclusiveEndDate(t *testing.T) {
+	current := publication(1, 11, "school_default", nil, "all_week", 127, 0, "2026-04-01")
+	current.EndDate = "2026-06-30"
+	until, err := TimetablePublicationEffectiveUntilExclusive([]TimetablePublication{current}, current, "2027-04-01")
+	if err != nil { t.Fatal(err) }
+	if until != "2026-07-01" { t.Fatalf("effective end=%s, want day after inclusive End Date", until) }
+
+	next := publication(2, 12, "school_default", nil, "all_week", 127, 0, "2026-06-15")
+	supersede(&next, current.ID)
+	until, err = TimetablePublicationEffectiveUntilExclusive([]TimetablePublication{current, next}, current, "2027-04-01")
+	if err != nil { t.Fatal(err) }
+	if until != "2026-06-15" { t.Fatalf("successor should end the interval earlier, got %s", until) }
+}
