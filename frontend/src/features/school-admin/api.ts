@@ -691,6 +691,9 @@ export function getTimetableVersionWeekdays(academicYearID: number, versionID: n
 export function setTimetableVersionWeekday(versionID: number, weekday: number, input: { academic_year_id: number; day_state: TimetableVersionWeekday["day_state"]; timing_set_id?: number | null }) {
   return api<{ weekday: TimetableVersionWeekday }>(`/school/timetable/versions/${versionID}/weekdays/${weekday}`, { method: "PATCH", body: JSON.stringify(input) });
 }
+export function setTimetableVersionWeekdays(versionID: number, input: { academic_year_id: number; weekdays: Array<{ iso_weekday: number; day_state: "working" | "non_working"; timing_set_id?: number | null }> }) {
+  return api<{ weekdays: TimetableVersionWeekday[] }>(`/school/timetable/versions/${versionID}/weekdays`, { method: "PUT", body: JSON.stringify(input) });
+}
 export type TimetableVersionReadiness = {
   is_ready: boolean; weekday_count: number; unresolved_weekday_count: number; scope_mismatch_count: number;
   working_weekday_count: number; invalid_timing_set_count: number; missing_period_count: number; blockers: string[];
