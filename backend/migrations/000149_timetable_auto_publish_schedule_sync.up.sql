@@ -117,7 +117,7 @@ BEGIN
           AND v.school_id=OLD.school_id
           AND v.auto_publish=TRUE
      ) THEN
-    RAISE EXCEPTION 'Auto-publish must be turned OFF in the timetable editor to cancel its pending schedule'
+    RAISE EXCEPTION 'Auto-publish schedule can only be cancelled by turning Auto-publish OFF in the timetable editor'
       USING ERRCODE='55000';
   END IF;
   RETURN NEW;
