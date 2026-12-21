@@ -2,6 +2,8 @@ import { expect, test } from "@playwright/test";
 
 test("School Admin creates and reviews a draft timetable version", async ({ page }) => {
   let createdPayload: Record<string, unknown> | null = null;
+  let createVersionRequests = 0;
+  let weekdayBatchAttempts = 0;
   let updatedPayload: Record<string, unknown> | null = null;
   let weekdayBatchPayload: { academic_year_id: number; weekdays: Array<{ iso_weekday: number; day_state: string; timing_set_id?: number | null }> } | null = null;
   let previewPayload: Record<string, unknown> | null = null;
@@ -74,6 +76,11 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
       return;
     }
     if (path === "/school/timetable/versions/701/weekdays" && method === "PUT") {
+      weekdayBatchAttempts += 1;
+      if (weekdayBatchAttempts === 1) {
+        await route.fulfill({ status: 503, json: { message: "Temporary weekday configuration failure." } });
+        return;
+      }
       const payload = request.postDataJSON() as { academic_year_id: number; weekdays: Array<{ iso_weekday: number; day_state: string; timing_set_id?: number | null }> };
       weekdayBatchPayload = payload;
       expect(payload.weekdays).toHaveLength(7);
@@ -168,6 +175,7 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
       return;
     }
     if (path === "/school/timetable/versions" && method === "POST") {
+      createVersionRequests += 1;
       createdPayload = request.postDataJSON() as Record<string, unknown>;
       await route.fulfill({ status: 201, json: { version: {
         id: 701, school_id: 10, academic_year_id: 2026, scope_type: "school_default",
@@ -233,6 +241,12 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await workingDays.getByLabel("Saturday").uncheck();
 
   await createDialog.getByRole("button", { name: "Create timetable" }).click();
+  await expect(createDialog.getByRole("alert")).toHaveText("Temporary weekday configuration failure.");
+  await expect(createDialog.getByRole("button", { name: "Save changes" })).toBeVisible();
+  await createDialog.getByRole("button", { name: "Save changes" }).click();
+  await expect(createDialog).toHaveCount(0);
+  expect(createVersionRequests).toBe(1);
+  expect(weekdayBatchAttempts).toBe(2);
 
   expect(weekdayBatchPayload?.weekdays).toHaveLength(7);
   expect(weekdayBatchPayload?.weekdays.filter(day => day.day_state === "working").map(day => day.iso_weekday)).toEqual([1, 2, 3, 4, 5]);
@@ -249,6 +263,10 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   const editDialog = page.getByRole("dialog", { name: "Edit timetable" });
   await expect(editDialog).toBeVisible();
   await expect(editDialog.getByLabel("Timetable name *")).toHaveValue("Regular");
+  const editWorkingDays = editDialog.locator(".timetable-working-days");
+  for (const day of ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]) await expect(editWorkingDays.getByLabel(day)).toBeChecked();
+  await expect(editWorkingDays.getByLabel("Saturday")).not.toBeChecked();
+  await expect(editWorkingDays.getByLabel("Sunday")).not.toBeChecked();
   await editDialog.locator("#timetable-version-priority").fill("10");
   await editDialog.getByRole("button", { name: "Save changes" }).click();
   await expect(editDialog).toHaveCount(0);
