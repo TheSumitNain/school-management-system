@@ -1,6 +1,6 @@
 # School-wide single-active timetable publication
 
-Status: design review required before V151 implementation.
+Status: product decision approved on 2026-12-21; implement the school-wide model.
 
 ## Approved product invariant
 
@@ -24,16 +24,16 @@ The simplest consistent model is:
 1. One published version per school + academic year at a time, represented as a single chronological append-only chain.
 2. The published version is a school-wide timetable (`school_default`, no section, `all_week`, weekday mask 127). Individual section/class allocations remain rows inside that one version.
 3. Section-specific and selected-weekday publication scopes are not independently publishable. If the product must retain these as separate active timetable overrides, the approved one-active-timetable-across-the-whole-school invariant cannot be guaranteed.
-4. V151 must preflight existing published ledger rows and existing drafts. It must fail closed rather than silently reinterpret or discard any section-override/selected-weekday data.
+4. V151 must preflight existing published ledger rows and existing drafts. It must fail closed rather than silently reinterpret or discard any section-override/selected-weekday data. The product decision to disable these independent scopes is approved.
 5. V151 should replace the underlying unverified append function while leaving the V130 signed wrapper and canonical assertion payload unchanged. The predecessor parameter remains the expected global chain tip; the same nonce consumption and signature checks remain intact.
 6. V151 should update SQL and Go resolution to select the single school-wide chain for every section. Expiry returns no active timetable; no legacy or previous-version fallback.
 7. Worker ordering and pending-schedule guards become school + academic-year-wide, not scope/day-chain-specific. The existing V147 school-wide Auto-publish overlap check remains authoritative.
 8. Impact validation compares every section against the same school-wide candidate version and treats an expired active publication as an empty before-state.
 9. Add migration integration tests for cross-scope predecessor rejection, one global chain, no fallback after expiry, same-date conflicts, pending schedule order, and signature compatibility using the unchanged V130 signer/verifier.
 
-## Open product decision
+## Product decision — APPROVED 2026-12-21
 
-The current UI/API allows section-override and selected-weekday versions. The safe single-active model above disables those as independent publication scopes; all sections are represented in one school-default/all-week version. Confirm whether that reduction is acceptable before implementing V151. Do not auto-convert existing records.
+The user confirmed: one timetable applies to all classes and sections across the school. Section overrides and selected-weekday publication are not supported as independent active timetables. All sections are represented inside one school-default/all-week version. Implement this model; do not ask for this decision again. Do not auto-convert existing records.
 
 ## Migration safety
 
