@@ -4,6 +4,8 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   let createdPayload: Record<string, unknown> | null = null;
   let createVersionRequests = 0;
   let weekdayBatchAttempts = 0;
+  let publicationAlertRequests = 0;
+  let alertAcknowledgementRequests = 0;
   let updatedPayload: Record<string, unknown> | null = null;
   let weekdayBatchPayload: { academic_year_id: number; weekdays: Array<{ iso_weekday: number; day_state: string; timing_set_id?: number | null }> } | null = null;
   let previewPayload: Record<string, unknown> | null = null;
@@ -47,6 +49,21 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
     }
     if (path === "/school/academic-years" && method === "GET") {
       await route.fulfill({ json: { academic_years: [{ id: 2026, name: "2026–27", starts_on: "2026-04-01", ends_on: "2027-03-31", status: "active", is_current: true }] } });
+      return;
+    }
+    if (path === "/school/timetable/publication-alerts" && method === "GET") {
+      publicationAlertRequests += 1;
+      await route.fulfill({ json: { alerts: [{
+        id: 1901, school_id: 10, alert_type: "auto_publish_upcoming",
+        title: "Upcoming timetable auto-publish",
+        message: 'Timetable "Annual timetable" is scheduled to auto-publish on 21 Dec 2026.',
+        alert_date: "2026-12-14", created_at: "2026-12-14T06:00:00Z",
+      }] } });
+      return;
+    }
+    if (path === "/school/timetable/publication-alerts/1901/acknowledge" && method === "POST") {
+      alertAcknowledgementRequests += 1;
+      await route.fulfill({ json: { message: "Timetable alert acknowledged" } });
       return;
     }
     if (path === "/school/timetable/periods" && method === "GET") {
@@ -257,7 +274,15 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await page.getByRole("button", { name: /Continue/ }).click();
   await page.getByRole("navigation", { name: "Main navigation" }).getByRole("button", { name: "Timetable", exact: true }).click();
 
+  const alertsPanel = page.getByRole("region", { name: "Timetable alerts" });
+  await expect(alertsPanel).toContainText("Upcoming timetable auto-publish");
+  await expect(alertsPanel).toContainText("Annual timetable");
+  await expect(alertsPanel.getByRole("button", { name: "Dismiss" })).toHaveCount(0);
+
   await page.getByRole("button", { name: "Versions", exact: true }).click();
+  await expect(alertsPanel).toContainText("Annual timetable");
+  expect(publicationAlertRequests).toBeGreaterThanOrEqual(2);
+  expect(alertAcknowledgementRequests).toBe(0);
   const workspace = page.locator(".timetable-version-page");
   await expect(workspace).toBeVisible();
   await expect(page.getByRole("button", { name: "Back to weekly timetable" })).toHaveCount(0);
@@ -287,10 +312,11 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await workingDays.getByLabel("Saturday").uncheck();
 
   await createDialog.getByRole("button", { name: "Create timetable" }).click();
-  await expect(createDialog.getByRole("alert")).toHaveText("Temporary weekday configuration failure.");
-  await expect(createDialog.getByRole("button", { name: "Save changes" })).toBeVisible();
-  await createDialog.getByRole("button", { name: "Save changes" }).click();
-  await expect(createDialog).toHaveCount(0);
+  const retryDialog = page.getByRole("dialog", { name: "Edit timetable" });
+  await expect(retryDialog.getByRole("alert")).toHaveText("Temporary weekday configuration failure.");
+  await expect(retryDialog.getByRole("button", { name: "Save changes" })).toBeVisible();
+  await retryDialog.getByRole("button", { name: "Save changes" }).click();
+  await expect(retryDialog).toHaveCount(0);
   expect(createVersionRequests).toBe(1);
   expect(weekdayBatchAttempts).toBe(2);
 
