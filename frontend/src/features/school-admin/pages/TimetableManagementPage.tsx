@@ -7,9 +7,9 @@ import { Select } from "../../../shared/components/Select";
 import { DatePicker } from "../../../shared/components/DatePicker";
 import {
   getSchoolAcademicYears, getCurrentTimetableYear, getSchoolSections, getTeacherSubjectAssignments, getMyTimetableSubstitutionCovers,
-  getTimetablePeriods, getTimetableEntries, getOperationalTimetableWeek, getTimetableVersions, createTimetableVersion, updateTimetableVersion, getTimetableTimingSets, getTimetableVersionWeekdays, getTimetableVersionReadiness, getTimetableVersionPeriods, saveTimetableTimingSetPeriod, updateTimetableTimingSetPeriod, getTimetableVersionEntries, saveTimetableVersionEntry, updateTimetableVersionEntry, deleteTimetableVersionEntry, deleteTimetableTimingSetPeriod, setTimetableVersionWeekday, saveTimetablePeriod, updateTimetablePeriod, reorderTimetablePeriod, reorderTimetableTimingSetPeriod, createTimetableEntry, updateTimetableEntry, deleteTimetableEntry, previewTimetableVersionPublication, publishTimetableVersion, getTimetableVersionPublicationSchedules, scheduleTimetableVersionPublication, cancelTimetablePublicationSchedule,
+  getTimetablePeriods, getTimetableEntries, getOperationalTimetableWeek, getTimetableVersions, createTimetableVersion, updateTimetableVersion, getTimetableTimingSets, getTimetableVersionWeekdays, getTimetableVersionReadiness, getTimetableVersionPeriods, saveTimetableTimingSetPeriod, updateTimetableTimingSetPeriod, getTimetableVersionEntries, saveTimetableVersionEntry, updateTimetableVersionEntry, deleteTimetableVersionEntry, deleteTimetableTimingSetPeriod, setTimetableVersionWeekday, saveTimetablePeriod, updateTimetablePeriod, reorderTimetablePeriod, reorderTimetableTimingSetPeriod, createTimetableEntry, updateTimetableEntry, deleteTimetableEntry, previewTimetableVersionPublication, publishTimetableVersion, getTimetableVersionPublicationSchedules, scheduleTimetableVersionPublication, cancelTimetablePublicationSchedule, getTimetablePublicationAlerts, acknowledgeTimetablePublicationAlert,
   type StudentAcademicYear, type StudentSection, type TeacherSubjectAssignment,
-  type TimetablePeriod, type TimetableEntry, type OperationalTimetableWeek, type TimetableVersion, type TimetableTimingSet, type TimetableVersionWeekday, type TimetableVersionReadiness, type TimetablePublicationPreview, type TimetablePublicationSchedule, type StaffSubstitution,
+  type TimetablePeriod, type TimetableEntry, type OperationalTimetableWeek, type TimetableVersion, type TimetableTimingSet, type TimetableVersionWeekday, type TimetableVersionReadiness, type TimetablePublicationPreview, type TimetablePublicationSchedule, type TimetablePublicationAlert, type StaffSubstitution,
 } from "../api";
 import "./TimetableManagementPage.css";
 
@@ -150,6 +150,8 @@ export function TimetableManagementPage({ permissions }: Props) {
   const [publicationSuccess, setPublicationSuccess] = useState("");
   const [autoPublishEnabled, setAutoPublishEnabled] = useState(false);
   const [publicationSchedules, setPublicationSchedules] = useState<TimetablePublicationSchedule[]>([]);
+  const [publicationAlerts, setPublicationAlerts] = useState<TimetablePublicationAlert[]>([]);
+  const [publicationAlertsError, setPublicationAlertsError] = useState("");
   const [scheduleToCancel, setScheduleToCancel] = useState<number | null>(null);
   const [versionPeriods, setVersionPeriods] = useState<TimetablePeriod[]>([]);
   const [versionPeriodDrafts, setVersionPeriodDrafts] = useState<Record<number, { period_number: string; name: string; starts_at: string; ends_at: string; is_break: boolean }>>({});
@@ -325,6 +327,15 @@ export function TimetableManagementPage({ permissions }: Props) {
     }
     if (!controller.signal.aborted) await loadOperationalWeek(nextYearID, sectionID, operationalWeekOf);
   }
+
+  useEffect(() => {
+    if (!canManage) { setPublicationAlerts([]); return; }
+    let alive = true;
+    getTimetablePublicationAlerts()
+      .then(result => { if (alive) { setPublicationAlerts(result.alerts ?? []); setPublicationAlertsError(""); } })
+      .catch(reason => { if (alive) setPublicationAlertsError(errorText(reason)); });
+    return () => { alive = false; };
+  }, [canManage]);
 
   useEffect(() => {
     let alive = true;
@@ -1108,6 +1119,19 @@ export function TimetableManagementPage({ permissions }: Props) {
         <div><span className="eyebrow">SCHOOL OPERATIONS</span><h1>Timetable</h1><p>Plan the weekly teaching schedule and keep class and teacher periods conflict-free.</p></div>
         {canManage && activeTab === "schedule" && <div className="timetable-actions">{!publishedOperationalView && <><button type="button" className="timetable-secondary" onClick={() => openPeriodDialog()} disabled={!yearID}><CalendarClock size={16} aria-hidden="true"/> Add Period</button><button type="button" className="timetable-secondary" onClick={() => openEntryDialog()} disabled={!yearID || !periods.some(period => !period.is_break) || !sections.length || !assignments.length} title={!periods.some(period => !period.is_break) || !sections.length || !assignments.length ? "Add teaching periods, sections and active teacher-subject assignments before adding a class." : undefined}><Plus size={16} aria-hidden="true"/> Add Class</button></>}</div>}
       </div>
+
+      {canManage && publicationAlerts.length > 0 && <section className="timetable-publication-alerts" aria-label="Timetable alerts">
+        <div className="timetable-publication-alerts-heading"><b>Timetable alerts</b><span>{publicationAlerts.length} pending</span></div>
+        {publicationAlerts.map(alert => <article className={`timetable-publication-alert ${alert.alert_type}`} key={alert.id}>
+          <div><strong>{alert.title}</strong><p>{alert.message}</p><small>{alert.alert_date}</small></div>
+          <button type="button" className="timetable-secondary" onClick={() => {
+            void acknowledgeTimetablePublicationAlert(alert.id)
+              .then(() => setPublicationAlerts(current => current.filter(item => item.id !== alert.id)))
+              .catch(reason => notifyToast("error", errorText(reason)));
+          }}>Dismiss</button>
+        </article>)}
+      </section>}
+      {canManage && publicationAlertsError && <p className="timetable-alerts-load-error" role="status">Timetable alerts could not be loaded: {publicationAlertsError}</p>}
 
       <nav className="timetable-workspace-tabs" aria-label="Timetable workspace"><button type="button" className={activeTab === "schedule" ? "active" : ""} aria-pressed={activeTab === "schedule"} onClick={() => setActiveTab("schedule")}>Weekly timetable</button>{canManage && <button type="button" className={activeTab === "versions" ? "active" : ""} aria-pressed={activeTab === "versions"} disabled={!yearID} title={!yearID ? "Select an academic year in Weekly timetable first." : undefined} onClick={() => void openVersionManager()}>Versions</button>}</nav>
       {activeTab === "schedule" && <>
