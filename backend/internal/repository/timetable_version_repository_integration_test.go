@@ -52,6 +52,22 @@ func TestTimetableVersionDraftMetadataCreateListAndRevisionPostgresIntegration(t
 		t.Fatalf("unexpected first version metadata: %+v", first)
 	}
 
+	updated, err := repo.UpdateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, first.ID, CreateTimetableVersionInput{
+		AcademicYearID: fixture.academicYearID,
+		ScopeType: "school_default",
+		DayScopeType: "all_week",
+		WeekdayMask: 127,
+		Priority: 0,
+		Name: "Regular updated",
+		StartDate: timetableVersionTestDate("2026-01-01"),
+		EndDate: timetableVersionTestDate("2026-12-31"),
+		AutoPublish: false,
+	})
+	if err != nil { t.Fatalf("update school-default draft through runtime connection: %v", err) }
+	if updated.ID != first.ID || updated.Name != "Regular updated" {
+		t.Fatalf("updated draft id=%d name=%q, want id=%d name=Regular updated", updated.ID, updated.Name, first.ID)
+	}
+
 	second, err := repo.CreateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
 		AcademicYearID: fixture.academicYearID,
 		ScopeType: "school_default",
