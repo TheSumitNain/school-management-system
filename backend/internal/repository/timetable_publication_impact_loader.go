@@ -182,7 +182,7 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 			 AND version.academic_year_id=publication.academic_year_id
 			WHERE publication.school_id=$1
 			  AND version.status <> 'published'
-		)`, schoolID, academicYearID).Scan(&unpublishedLedgerEntry); err != nil {
+		)`, schoolID).Scan(&unpublishedLedgerEntry); err != nil {
 		return nil, fmt.Errorf("verify publication ledger version states: %w", err)
 	}
 	if unpublishedLedgerEntry {
@@ -205,7 +205,7 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 		  ON lineage.publication_id=publication.id AND lineage.school_id=publication.school_id
 		WHERE publication.school_id=$1
 		ORDER BY lineage.effective_from,lineage.publication_id`,
-		schoolID, academicYearID)
+		schoolID)
 	if err != nil {
 		return nil, fmt.Errorf("load timetable publication impact ledger: %w", err)
 	}
