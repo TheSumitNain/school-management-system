@@ -69,9 +69,10 @@ func TestV152GlobalPublicationLineageCrossesAcademicYearBoundaryPostgresIntegrat
 		AND scope_type='school' AND role_key='teacher' AND is_system=TRUE`,fixture.schoolID).Scan(&teacherRoleID);err!=nil {
 		t.Fatalf("load Teacher role: %v",err)
 	}
-	if _,err:=fixture.pool.Exec(ctx,`UPDATE public.staff_profiles SET staff_type='teaching'
-		WHERE principal_id=$1 AND school_id=$2`,fixture.staffPrincipalID,fixture.schoolID);err!=nil {
-		t.Fatalf("classify integration teacher as Teaching staff: %v",err)
+	if _,err:=fixture.pool.Exec(ctx,`UPDATE public.staff_profiles
+		SET staff_type='teaching',joining_date=$3::date
+		WHERE principal_id=$1 AND school_id=$2`,fixture.staffPrincipalID,fixture.schoolID,firstStart);err!=nil {
+		t.Fatalf("align integration teacher profile with first academic year: %v",err)
 	}
 	if _,err:=fixture.pool.Exec(ctx,`INSERT INTO public.principal_roles(principal_id,role_id,assigned_by)
 		VALUES($1,$2,$3) ON CONFLICT DO NOTHING`,fixture.staffPrincipalID,teacherRoleID,fixture.adminPrincipalID);err!=nil {
