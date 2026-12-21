@@ -126,7 +126,9 @@ func timetableError(c *gin.Context,err error,resource string){
 	case errors.Is(err, repository.ErrTimetablePublicationBlocked):
 		c.JSON(http.StatusConflict, gin.H{"status":"error","code":"timetable_publication_blocked","message":"Resolve the timetable conflicts and operational blockers before publishing"})
 	case errors.Is(err, repository.ErrTimetablePublicationScheduleConflict):
-		c.JSON(http.StatusConflict, gin.H{"status":"error","code":"timetable_publication_schedule_conflict","message":"Another timetable version is already scheduled for this scope and effective date. Choose a different date or cancel the existing schedule."})
+		c.JSON(http.StatusConflict, gin.H{"status":"error","code":"timetable_publication_schedule_conflict","message":"Another timetable is already scheduled for this school on this date. Choose a different Start Date."})
+	case errors.Is(err, repository.ErrTimetablePublicationScheduleInvalid):
+		c.JSON(http.StatusConflict, gin.H{"status":"error","code":"timetable_publication_schedule_invalid","message":"Auto-publish requires Auto-publish ON, a School Default + All Week timetable, and a schedule date matching its configured Start Date. Update the timetable settings and try again."})
 	case errors.Is(err, repository.ErrTimetablePublicationScheduleNotCancellable):
 		c.JSON(http.StatusConflict, gin.H{"status":"error","code":"timetable_publication_schedule_not_cancellable","message":"This schedule can no longer be cancelled because the worker has started processing it or it has already completed."})
 	case errors.Is(err, repository.ErrTimetablePublicationConflict):
