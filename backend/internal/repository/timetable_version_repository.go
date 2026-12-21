@@ -102,7 +102,7 @@ func (r *AcademicRepository) CreateTimetableVersion(ctx context.Context, actorID
 	if len(input.Name) == 0 || len(input.Name) > 120 { return nil, ErrInvalidTimetableInput }
 	if input.ScopeType!="school_default" || input.SectionID!=nil ||
 		input.DayScopeType!="all_week" || input.WeekdayMask!=127 {
-		return nil,ErrInvalidTimetableInput
+		return nil,ErrTimetableScopeUnsupported
 	}
 	if input.Priority < -1000 || input.Priority > 1000 { return nil, ErrInvalidTimetableInput }
 	if err := timetableAuthorize(ctx, r.db, actorID, schoolID, "timetable.manage"); err != nil { return nil, err }
@@ -168,7 +168,7 @@ func (r *AcademicRepository) UpdateTimetableVersion(ctx context.Context, actorID
 	}
 	if input.ScopeType!="school_default" || input.SectionID!=nil ||
 		input.DayScopeType!="all_week" || input.WeekdayMask!=127 {
-		return nil,ErrInvalidTimetableInput
+		return nil,ErrTimetableScopeUnsupported
 	}
 	if input.Priority < -1000 || input.Priority > 1000 { return nil, ErrInvalidTimetableInput }
 	if err := timetableAuthorize(ctx, r.db, actorID, schoolID, "timetable.manage"); err != nil { return nil, err }
