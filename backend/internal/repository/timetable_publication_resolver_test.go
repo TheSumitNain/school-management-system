@@ -16,6 +16,7 @@ func publication(id, versionID int64, scope string, sectionID *int64, dayScope s
 
 func supersede(current *TimetablePublication, predecessorID int64) {
 	current.SupersedesPublicationID = &predecessorID
+	current.GlobalPredecessorPublicationID = &predecessorID
 }
 
 func TestResolveTimetablePublicationForDateUsesLatestWithinEachChain(t *testing.T) {
