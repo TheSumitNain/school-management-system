@@ -52,6 +52,8 @@ type timetablePublicationScheduleService interface {
 	ScheduleVersionPublication(context.Context, int64, int64, int64, string, string) (*repository.TimetablePublicationScheduleResult, error)
 	ListVersionPublicationSchedules(context.Context, int64, int64, int64) ([]repository.TimetablePublicationSchedule, error)
 	CancelVersionPublicationSchedule(context.Context, int64, int64, int64) error
+	ListTimetablePublicationAlerts(context.Context,int64,int64)([]repository.TimetablePublicationAlert,error)
+	AcknowledgeTimetablePublicationAlert(context.Context,int64,int64,int64) error
 }
 
 type timetablePublicationManagementService interface {
@@ -657,4 +659,25 @@ func (h *TimetableHandler) PublishVersion(c *gin.Context) {
 		repository.PublishTimetableVersionInput{EffectiveFrom:req.EffectiveFrom, Reason:req.Reason})
 	if err != nil { timetableError(c, err, "Timetable publication"); return }
 	c.JSON(http.StatusCreated, gin.H{"status":"success","publication":publication,"message":"Timetable version published successfully"})
+}
+
+func (h *TimetableHandler) ListPublicationAlerts(c *gin.Context) {
+	actor,schoolID,ok:=h.ready(c); if !ok { return }
+	service,supported:=h.service.(timetablePublicationScheduleService)
+	if !supported { c.JSON(http.StatusServiceUnavailable,gin.H{"status":"error","message":"Timetable alerts are unavailable"}); return }
+	items,err:=service.ListTimetablePublicationAlerts(timetableOperationContext(c),actor,schoolID)
+	if err!=nil { timetableError(c,err,"Timetable publication alert"); return }
+	c.JSON(http.StatusOK,gin.H{"status":"success","alerts":items})
+}
+
+func (h *TimetableHandler) AcknowledgePublicationAlert(c *gin.Context) {
+	actor,schoolID,ok:=h.ready(c); if !ok { return }
+	alertID,valid:=timetablePathID(c,"alertID")
+	if !valid { c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid timetable publication alert ID"}); return }
+	service,supported:=h.service.(timetablePublicationScheduleService)
+	if !supported { c.JSON(http.StatusServiceUnavailable,gin.H{"status":"error","message":"Timetable alerts are unavailable"}); return }
+	if err:=service.AcknowledgeTimetablePublicationAlert(timetableOperationContext(c),actor,schoolID,alertID);err!=nil {
+		timetableError(c,err,"Timetable publication alert"); return
+	}
+	c.JSON(http.StatusOK,gin.H{"status":"success","message":"Timetable alert acknowledged"})
 }
