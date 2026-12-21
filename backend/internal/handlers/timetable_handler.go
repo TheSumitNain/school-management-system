@@ -3,6 +3,7 @@ package handlers
 import (
 	"context"
 	"errors"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -400,7 +401,11 @@ func (h *TimetableHandler) CreateVersion(c *gin.Context) {
 		return
 	}
 	item, err := service.CreateVersion(timetableOperationContext(c), actor, schoolID, input)
-	if err != nil { timetableError(c, err, "Timetable version"); return }
+	if err != nil {
+		log.Printf("[timetable] CreateVersion failed: school_id=%d actor_id=%d academic_year_id=%d auto_publish=%t err=%v", schoolID, actor, input.AcademicYearID, input.AutoPublish, err)
+		timetableError(c, err, "Timetable version")
+		return
+	}
 	c.JSON(http.StatusCreated, gin.H{"status":"success","version":item})
 }
 
