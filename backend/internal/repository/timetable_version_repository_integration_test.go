@@ -90,7 +90,6 @@ func TestTimetableVersionCreateRejectsInvalidScopeAndWeekdayMask(t *testing.T) {
 		{AcademicYearID: fixture.academicYearID, ScopeType:"section_override", DayScopeType:"all_week", WeekdayMask:127, Name:"Missing section"},
 		{AcademicYearID: fixture.academicYearID, ScopeType:"school_default", DayScopeType:"selected_weekdays", WeekdayMask:127, Name:"Invalid all-days mask"},
 		{AcademicYearID: fixture.academicYearID, ScopeType:"school_default", DayScopeType:"selected_weekdays", WeekdayMask:0, Name:"Empty weekday mask"},
-	StartDate: timetableVersionTestDate("2026-01-01"), EndDate: timetableVersionTestDate("2026-12-31"), AutoPublish: false,
 	}
 	for i, input := range cases {
 		if _, err := repo.CreateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, input); err != ErrInvalidTimetableInput {
@@ -188,7 +187,7 @@ func TestTimetableVersionCreateInitializesSevenDayReviewCalendarPostgresIntegrat
 func TestTimetableVersionConfigurationFunctionsPostgresIntegration(t *testing.T) {
 	fixture := newStaffLeaveIntegrationFixture(t)
 	repo := NewAcademicRepository(fixture.pool)
-	version, err := repo.CreateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{AcademicYearID: fixture.academicYearID, ScopeType: "school_default", DayScopeType: "selected_weekdays", WeekdayMask: 32, Priority: 0, Name: "Saturday configuration"StartDate: timetableVersionTestDate("2026-01-01"), EndDate: timetableVersionTestDate("2026-12-31"), AutoPublish: false,
+	version, err := repo.CreateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{AcademicYearID: fixture.academicYearID, ScopeType: "school_default", DayScopeType: "selected_weekdays", WeekdayMask: 32, Priority: 0, Name: "Saturday configuration", StartDate: timetableVersionTestDate("2026-01-01"), EndDate: timetableVersionTestDate("2026-12-31"), AutoPublish: false,
 	})
 	if err != nil { t.Fatalf("create timetable version: %v", err) }
 	tx, err := fixture.pool.Begin(fixture.ctx); if err != nil { t.Fatalf("begin configuration transaction: %v", err) }; defer func(){ _ = tx.Rollback(fixture.ctx) }()
@@ -307,7 +306,7 @@ func TestTimetableVersionEntryRepositoryLifecyclePostgresIntegration(t *testing.
  if err=tx.QueryRow(ctx,"INSERT INTO public.teacher_subject_assignments(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,assigned_by_principal_id,effective_from,effective_to) VALUES($1,$2,$3,$4,$5,$6,(CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date,NULL) RETURNING id",fixture.schoolID,academicYearID,sectionID,subjectID,teacherID,fixture.adminPrincipalID).Scan(&assignmentID);err!=nil{t.Fatalf("create teacher subject assignment: %v",err)}
  if err=tx.Commit(ctx);err!=nil{t.Fatalf("commit entry fixture: %v",err)}
  repo:=NewAcademicRepository(fixture.pool)
- version,err:=repo.CreateTimetableVersion(ctx,fixture.adminPrincipalID,fixture.schoolID,CreateTimetableVersionInput{AcademicYearID:academicYearID,ScopeType:"school_default",DayScopeType:"all_week",WeekdayMask:127,Priority:0,Name:"Version entry lifecycle"StartDate: timetableVersionTestDate("2026-01-01"), EndDate: timetableVersionTestDate("2026-12-31"), AutoPublish: false,
+ version,err:=repo.CreateTimetableVersion(ctx,fixture.adminPrincipalID,fixture.schoolID,CreateTimetableVersionInput{AcademicYearID:academicYearID,ScopeType:"school_default",DayScopeType:"all_week",WeekdayMask:127,Priority:0,Name:"Version entry lifecycle", StartDate: timetableVersionTestDate("2026-01-01"), EndDate: timetableVersionTestDate("2026-12-31"), AutoPublish: false,
 	})
  if err!=nil{t.Fatalf("create version: %v",err)}
  set,err:=repo.CreateTimetableTimingSet(ctx,fixture.adminPrincipalID,fixture.schoolID,academicYearID,version.ID,"Regular",1)
@@ -413,17 +412,29 @@ func TestTimetableVersionDraftMetadataUpdateV145PostgresIntegration(t *testing.T
 func TestTimetableVersionAutoPublishRejectsInclusiveDateOverlapPostgresIntegration(t *testing.T) {
 	fixture := newStaffLeaveIntegrationFixture(t)
 	repo := NewAcademicRepository(fixture.pool)
+	firstStart, firstEnd := fixture.fixtureDate(3, 1), fixture.fixtureDate(3, 31)
 	first, err := repo.CreateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
 		AcademicYearID: fixture.academicYearID, ScopeType: "school_default", DayScopeType: "all_week",
-		WeekdayMask: 127, Priority: 0, Name: "Auto-publish January",
-		StartDate: timetableVersionTestDate("2026-01-01"), EndDate: timetableVersionTestDate("2026-01-31"), AutoPublish: true,
+		WeekdayMask: 127, Priority: 0, Name: "Auto-publish March",
+		StartDate: timetableVersionTestDate(firstStart), EndDate: timetableVersionTestDate(firstEnd), AutoPublish: true,
 	})
 	if err != nil { t.Fatalf("create first auto-publish timetable: %v", err) }
-	_ = first
+	if first.StartDate == nil || *first.StartDate != firstStart || first.EndDate == nil || *first.EndDate != firstEnd || !first.AutoPublish {
+		t.Fatalf("configured date metadata was not persisted: %+v", first)
+	}
+	var scheduledCount int
+	if err := fixture.pool.QueryRow(fixture.ctx, `
+		SELECT count(*) FROM public.timetable_publication_schedules
+		WHERE school_id=$1 AND timetable_version_id=$2 AND status='scheduled' AND effective_from=$3::date
+	`, fixture.schoolID, first.ID, firstStart).Scan(&scheduledCount); err != nil {
+		t.Fatalf("verify Auto-publish schedule was created: %v", err)
+	}
+	if scheduledCount != 1 { t.Fatalf("pending schedule count=%d, want 1", scheduledCount) }
+
 	cases := []struct{name, start, end, overlapStart string}{
-		{name:"same-day inclusive boundary", start:"2026-01-31", end:"2026-02-15", overlapStart:"2026-01-31"},
-		{name:"contained range", start:"2026-01-10", end:"2026-01-20", overlapStart:"2026-01-10"},
-		{name:"covering range", start:"2025-12-15", end:"2026-02-15", overlapStart:"2026-01-01"},
+		{name:"same-day inclusive boundary", start:firstEnd, end:fixture.fixtureDate(4,15), overlapStart:firstEnd},
+		{name:"contained range", start:fixture.fixtureDate(3,10), end:fixture.fixtureDate(3,20), overlapStart:fixture.fixtureDate(3,10)},
+		{name:"covering range", start:fixture.fixtureDate(2,15), end:fixture.fixtureDate(4,15), overlapStart:firstStart},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -435,33 +446,48 @@ func TestTimetableVersionAutoPublishRejectsInclusiveDateOverlapPostgresIntegrati
 			if !errors.Is(err, ErrTimetableAutoPublishOverlap) {
 				t.Fatalf("overlap create error=%v, want ErrTimetableAutoPublishOverlap", err)
 			}
-			if !strings.Contains(err.Error(), "Auto-publish January") || !strings.Contains(err.Error(), tc.overlapStart) {
-				t.Fatalf("overlap error lacks conflicting timetable/date details: %v", err)
+			if !strings.Contains(err.Error(), "Auto-publish March") || !strings.Contains(err.Error(), tc.overlapStart) {
+				t.Fatalf("overlap error lacks conflicting timetable name/exact overlap date: %v", err)
 			}
 		})
 	}
+
 	// Auto-publish OFF permits overlapping configured date windows. Turning it
 	// ON through Edit must run the same authoritative overlap guard.
 	offVersion, err := repo.CreateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
 		AcademicYearID:fixture.academicYearID, ScopeType:"school_default", DayScopeType:"all_week",
 		WeekdayMask:127, Priority:0, Name:"Manual-only overlapping window",
-		StartDate:timetableVersionTestDate("2026-01-15"), EndDate:timetableVersionTestDate("2026-02-15"), AutoPublish:false,
+		StartDate:timetableVersionTestDate(fixture.fixtureDate(3,15)), EndDate:timetableVersionTestDate(fixture.fixtureDate(4,15)), AutoPublish:false,
 	})
 	if err != nil { t.Fatalf("create manual-only overlapping window: %v", err) }
 	_, err = repo.UpdateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, offVersion.ID, CreateTimetableVersionInput{
 		AcademicYearID:fixture.academicYearID, ScopeType:"school_default", DayScopeType:"all_week",
 		WeekdayMask:127, Priority:0, Name:"Manual-only overlapping window",
-		StartDate:timetableVersionTestDate("2026-01-15"), EndDate:timetableVersionTestDate("2026-02-15"), AutoPublish:true,
+		StartDate:timetableVersionTestDate(fixture.fixtureDate(3,15)), EndDate:timetableVersionTestDate(fixture.fixtureDate(4,15)), AutoPublish:true,
 	})
 	if !errors.Is(err, ErrTimetableAutoPublishOverlap) {
 		t.Fatalf("enabling Auto-publish on overlapping date window error=%v, want ErrTimetableAutoPublishOverlap", err)
 	}
 
-	// Adjacent, non-overlapping windows remain valid because the configured
-	// End Date is inclusive and the next timetable starts the following day.
+	// Adjacent, non-overlapping windows remain valid because End Date is inclusive.
 	if _, err := repo.CreateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
 		AcademicYearID:fixture.academicYearID, ScopeType:"school_default", DayScopeType:"all_week",
-		WeekdayMask:127, Priority:0, Name:"Auto-publish February",
-		StartDate:timetableVersionTestDate("2026-02-01"), EndDate:timetableVersionTestDate("2026-02-28"), AutoPublish:true,
+		WeekdayMask:127, Priority:0, Name:"Auto-publish April",
+		StartDate:timetableVersionTestDate(fixture.fixtureDate(4,1)), EndDate:timetableVersionTestDate(fixture.fixtureDate(4,30)), AutoPublish:true,
 	}); err != nil { t.Fatalf("adjacent non-overlapping auto-publish window should be accepted: %v", err) }
+
+	// Explicit OFF cancels only this version's pending schedule.
+	if _, err := repo.UpdateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, first.ID, CreateTimetableVersionInput{
+		AcademicYearID:fixture.academicYearID, ScopeType:"school_default", DayScopeType:"all_week",
+		WeekdayMask:127, Priority:0, Name:"Auto-publish March",
+		StartDate:timetableVersionTestDate(firstStart), EndDate:timetableVersionTestDate(firstEnd), AutoPublish:false,
+	}); err != nil { t.Fatalf("turn Auto-publish OFF: %v", err) }
+	var cancelledCount int
+	if err := fixture.pool.QueryRow(fixture.ctx, `
+		SELECT count(*) FROM public.timetable_publication_schedules
+		WHERE school_id=$1 AND timetable_version_id=$2 AND status='cancelled'
+	`, fixture.schoolID, first.ID).Scan(&cancelledCount); err != nil {
+		t.Fatalf("verify pending schedule cancellation: %v", err)
+	}
+	if cancelledCount != 1 { t.Fatalf("cancelled schedule count=%d, want 1", cancelledCount) }
 }
