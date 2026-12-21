@@ -614,6 +614,20 @@ export type TimetablePublicationSchedule = {
   attempts: number; publication_id?: number | null; last_error?: string | null;
   created_at: string; updated_at: string; completed_at?: string | null;
 };
+export type TimetablePublicationAlert = {
+  id: number; school_id: number;
+  alert_type: "auto_publish_upcoming" | "timetable_expiring" | "auto_publish_failed";
+  title: string; message: string; timetable_version_id?: number | null;
+  schedule_id?: number | null; publication_id?: number | null;
+  alert_date: string; created_at: string;
+};
+export function getTimetablePublicationAlerts() {
+  return api<{ alerts: TimetablePublicationAlert[] }>("/school/timetable/publication-alerts");
+}
+export function acknowledgeTimetablePublicationAlert(alertID: number) {
+  return api<{ message: string }>(`/school/timetable/publication-alerts/${alertID}/acknowledge`, { method: "POST" });
+}
+
 export function getTimetableVersionPublicationSchedules(versionID: number) {
   return api<{ schedules: TimetablePublicationSchedule[] }>(`/school/timetable/versions/${versionID}/publication-schedules`);
 }
