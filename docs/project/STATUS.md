@@ -1,3 +1,10 @@
+## CURRENT STATUS — Dynamic school days and weekly schedule labels (2026-12-21)
+
+- **USER FEEDBACK:** Increase teacher-name text slightly in Weekly Class Schedule; remove the separate “Sun off” text and show Sunday as an inactive day chip; make the Weekly Class Schedule weekday label reflect the timetable's configured working days instead of always showing MON – SAT.
+- **FIX:** Increased only the teacher-name line's size/weight for clearer hierarchy. School Days now renders all seven weekdays uniformly, with non-working days using the existing inactive chip state (no extra “Sun off” text). The weekly heading now derives its abbreviated day list from the configured working weekdays, so Monday–Friday displays MON – FRI and other configurations follow their saved days.
+- **VALIDATION:** Source/CSS-only adjustment; no build, typecheck, browser test, database, migration, timetable data, publication, or deployment action.
+- **NEXT:** Pull and visually verify teacher-name hierarchy, inactive Sunday styling, and the configured weekday label after changing working days in Edit.
+
 ## CURRENT STATUS — Separate room line and remove allocation card border (2026-12-21)
 
 - **USER FEEDBACK:** In Weekly Class Schedule allocation cards, show class and section on the third line and room number on a separate fourth line. Remove the card border.
