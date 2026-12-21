@@ -85,6 +85,12 @@ func TestV156UpcomingAndExpiryAlertsNameConfiguredTimetablesPostgresIntegration(
 	if err:=fixture.pool.QueryRow(ctx,`SELECT public.refresh_timetable_publication_alerts()`).Scan(&refreshed);err!=nil {
 		t.Fatalf("refresh upcoming/expiry alerts: %v",err)
 	}
+	var crossSchoolCount int
+	if err:=fixture.pool.QueryRow(ctx,`
+		SELECT count(*) FROM public.list_timetable_publication_alerts($1,$2)
+	`,fixture.adminPrincipalID,fixture.schoolID+999999).Scan(&crossSchoolCount);err==nil {
+		t.Fatalf("alert listing accepted a principal outside the requested school; returned %d rows",crossSchoolCount)
+	}
 	var upcomingMessage,expiryMessage string
 	if err:=fixture.pool.QueryRow(ctx,`
 		SELECT message FROM public.list_timetable_publication_alerts($1,$2)
