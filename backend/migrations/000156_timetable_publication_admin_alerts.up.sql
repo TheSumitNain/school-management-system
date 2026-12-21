@@ -191,10 +191,14 @@ BEGIN
     RAISE EXCEPTION 'invalid timetable publication alert list input' USING ERRCODE='23514';
   END IF;
   IF NOT EXISTS (
-    SELECT 1 FROM public.users u
-     WHERE u.principal_id=p_actor_principal_id AND u.school_id=p_school_id AND u.status='active'
+    SELECT 1
+      FROM public.auth_principals ap
+      JOIN public.users u ON u.principal_id=ap.id
+      JOIN public.schools s ON s.id=u.school_id
+     WHERE ap.id=p_actor_principal_id AND ap.principal_type='staff' AND ap.status='active'
+       AND u.school_id=p_school_id AND u.status='active' AND s.status='active'
   ) THEN
-    RAISE EXCEPTION 'timetable publication alert actor is not active in this school' USING ERRCODE='42501';
+    RAISE EXCEPTION 'timetable publication alert actor is not an active staff principal in this school' USING ERRCODE='42501';
   END IF;
   RETURN QUERY
     SELECT a.* FROM public.timetable_publication_alerts a
