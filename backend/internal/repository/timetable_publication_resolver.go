@@ -479,29 +479,14 @@ func PrepareTimetablePublicationAppend(
 	if reasonErr != nil {
 		return nil, fmt.Errorf("publication reason must contain 1 to 500 UTF-8 bytes after ASCII-space trimming")
 	}
-	switch candidate.ScopeType {
-	case "school_default":
-		if candidate.SectionID != nil {
-			return nil, fmt.Errorf("school-default candidate cannot name a section")
-		}
-	case "section_override":
-		if candidate.SectionID == nil || *candidate.SectionID <= 0 {
-			return nil, fmt.Errorf("section-override candidate requires a section")
-		}
-	default:
-		return nil, fmt.Errorf("invalid timetable publication scope %q", candidate.ScopeType)
+	// The approved product model has exactly one published timetable for
+	// every class and section: School Default + All Week. Scope-specific
+	// overrides and selected-weekday publications are no longer publishable.
+	if candidate.ScopeType != "school_default" || candidate.SectionID != nil {
+		return nil, fmt.Errorf("only a School Default timetable covering all sections can be published")
 	}
-	switch candidate.DayScopeType {
-	case "all_week":
-		if candidate.WeekdayMask != 127 {
-			return nil, fmt.Errorf("invalid all-week weekday mask")
-		}
-	case "selected_weekdays":
-		if candidate.WeekdayMask < 1 || candidate.WeekdayMask > 126 {
-			return nil, fmt.Errorf("invalid selected-weekday mask")
-		}
-	default:
-		return nil, fmt.Errorf("invalid timetable publication day scope %q", candidate.DayScopeType)
+	if candidate.DayScopeType != "all_week" || candidate.WeekdayMask != 127 {
+		return nil, fmt.Errorf("only an All Week timetable can be published")
 	}
 
 	yearStart, err := parseTimetablePublicationDate(academicYearStart)
