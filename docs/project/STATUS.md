@@ -11559,3 +11559,12 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **RETRY SAFETY:** If timing-set creation/reload or the atomic weekday batch fails, the dialog remains open with the saved draft ID. Retrying updates that same draft instead of creating a duplicate timetable version.
 - **VALIDATION:** API helper signatures were reviewed against the current frontend call sites. No TypeScript build, Go tests, Playwright, or CI run has been performed for this commit; validation remains pending.
 - **SAFETY:** No database was accessed, no migrations or role/ACL changes were made, and no timetable was published or deployed.
+
+
+## CURRENT STATUS — Working-day selector and draft retry E2E coverage (2026-12-21)
+
+- **E2E UPDATED:** Replaced stale "Days covered / Selected weekdays" assertions with the current Working days selector contract. The scenario verifies Monday–Saturday selected by default, Sunday off, and a custom Monday–Friday payload persisted as seven weekday records.
+- **RETRY REGRESSION COVERED:** The mocked weekday batch endpoint now fails once with a temporary error, then succeeds on retry. The test asserts the dialog stays open, retry changes to the saved-draft update action, and only one version-create request was sent.
+- **EDIT PREFILL COVERED:** The edit dialog is checked against the saved weekday calendar (Monday–Friday working, Saturday/Sunday off).
+- **VALIDATION:** Test source committed; Playwright has not yet been executed for this revision. No build or CI result is claimed.
+- **SAFETY:** No database access, migration, publication, deployment, or RBAC change.
