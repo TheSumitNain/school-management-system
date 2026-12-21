@@ -140,14 +140,15 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 	var candidate TimetablePublicationCandidate
 	if err := r.db.QueryRow(ctx, `
 		SELECT id,school_id,academic_year_id,scope_type,section_id,
-		       day_scope_type,weekday_mask,priority,status,legacy_compatibility
+		       day_scope_type,weekday_mask,priority,status,legacy_compatibility,
+		       to_char(end_date,'YYYY-MM-DD')
 		FROM public.timetable_versions
 		WHERE id=$1 AND school_id=$2 AND academic_year_id=$3`,
 		versionID, schoolID, academicYearID).Scan(
 		&candidate.VersionID, &candidate.SchoolID, &candidate.AcademicYearID,
 		&candidate.ScopeType, &candidate.SectionID, &candidate.DayScopeType,
 		&candidate.WeekdayMask, &candidate.Priority, &candidate.VersionStatus,
-		&candidate.LegacyCompatibility,
+		&candidate.LegacyCompatibility, &candidate.EndDate,
 	); err != nil {
 		return nil, timetableWriteError(err)
 	}
@@ -187,12 +188,19 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 	}
 
 	publicationRows, err := r.db.Query(ctx, `
-		SELECT id,school_id,academic_year_id,scope_type,section_id,
-		       day_scope_type,weekday_mask,priority,timetable_version_id,
-		       to_char(effective_from,'YYYY-MM-DD'),supersedes_publication_id
-		FROM public.timetable_publications
-		WHERE school_id=$1 AND academic_year_id=$2
-		ORDER BY scope_type,COALESCE(section_id,0),day_scope_type,weekday_mask,effective_from,id`,
+		SELECT publication.id,publication.school_id,publication.academic_year_id,
+		       publication.scope_type,publication.section_id,publication.day_scope_type,
+		       publication.weekday_mask,publication.priority,publication.timetable_version_id,
+		       to_char(publication.effective_from,'YYYY-MM-DD'),
+		       to_char(version.end_date,'YYYY-MM-DD'),publication.supersedes_publication_id
+		FROM public.timetable_publications publication
+		JOIN public.timetable_versions version
+		  ON version.id=publication.timetable_version_id
+		 AND version.school_id=publication.school_id
+		 AND version.academic_year_id=publication.academic_year_id
+		WHERE publication.school_id=$1 AND publication.academic_year_id=$2
+		ORDER BY publication.scope_type,COALESCE(publication.section_id,0),
+		         publication.day_scope_type,publication.weekday_mask,publication.effective_from,publication.id`,
 		schoolID, academicYearID)
 	if err != nil {
 		return nil, fmt.Errorf("load timetable publication impact ledger: %w", err)
@@ -203,7 +211,7 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 		if err := publicationRows.Scan(
 			&item.ID, &item.SchoolID, &item.AcademicYearID, &item.ScopeType,
 			&item.SectionID, &item.DayScopeType, &item.WeekdayMask, &item.Priority,
-			&item.TimetableVersionID, &item.EffectiveFrom, &item.SupersedesPublicationID,
+			&item.TimetableVersionID, &item.EffectiveFrom, &item.EndDate, &item.SupersedesPublicationID,
 		); err != nil {
 			publicationRows.Close()
 			return nil, fmt.Errorf("scan timetable publication impact ledger: %w", err)
