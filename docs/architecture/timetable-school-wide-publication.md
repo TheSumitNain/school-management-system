@@ -41,3 +41,17 @@ The user confirmed: one timetable applies to all classes and sections across the
 - Do not add End Date, scope, or any new field to the V130 signed assertion payload.
 - Do not run V151 against local or production DB without explicit approval.
 - If preflight finds existing published overrides or non-default scope drafts, stop and report the exact records; do not silently migrate them.
+
+## Global predecessor lineage across academic years
+
+The existing `timetable_publications.supersedes_publication_id` foreign key includes `academic_year_id`; it cannot represent a successor whose predecessor belongs to the previous academic year. Do not weaken that historical FK or update old publication rows.
+
+The next migration should introduce a separate append-only school-wide lineage table:
+- one row per publication, keyed by publication ID + school ID;
+- a nullable predecessor publication ID referencing the previous school publication, without academic-year scoping;
+- unique one-successor-per-predecessor and unique school/effective-date constraints;
+- preflight all existing publications ordered by school-local effective date, fail on duplicate dates or configured End Date overlap, then backfill the separate lineage table without modifying `timetable_publications`;
+- replace the unverified append function to compare the V130-signed expected predecessor ID against the global lineage tip, insert the publication row using the existing same-year predecessor FK only when valid, and append the global lineage row;
+- keep the V130 signed assertion payload, canonical byte encoding, key lookup and nonce consumption exactly unchanged.
+
+The Go publication ledger loader and impact planner must load the global lineage predecessor alongside the publication rows. Resolver behavior remains academic-year scoped for timetable-entry data, but append concurrency and the “one active timetable across the school” boundary must be school-wide.
