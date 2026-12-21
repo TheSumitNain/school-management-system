@@ -335,7 +335,7 @@ export function TimetableManagementPage({ permissions }: Props) {
       .then(result => { if (alive) { setPublicationAlerts(result.alerts ?? []); setPublicationAlertsError(""); } })
       .catch(reason => { if (alive) setPublicationAlertsError(errorText(reason)); });
     return () => { alive = false; };
-  }, [canManage, activeTab, yearID]);
+  }, [canManage, activeTab]);
 
   useEffect(() => {
     let alive = true;
