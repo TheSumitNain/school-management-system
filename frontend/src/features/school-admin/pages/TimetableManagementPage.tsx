@@ -1283,7 +1283,6 @@ export function TimetableManagementPage({ permissions }: Props) {
             </div>
             <fieldset className="timetable-working-days" disabled={versionSaving}>
               <legend>Working days</legend>
-              <small>Choose the days the school operates. Sunday is off by default.</small>
               <div className="timetable-working-days-options">
                 {weekdays.map((label, index) => {
                   const day = index + 1;
@@ -1293,6 +1292,7 @@ export function TimetableManagementPage({ permissions }: Props) {
                   </label>;
                 })}
               </div>
+              <small>Choose the days the school operates. Sunday is off by default.</small>
             </fieldset>
             <div className="timetable-version-form-row">
               <label>Start Date *
