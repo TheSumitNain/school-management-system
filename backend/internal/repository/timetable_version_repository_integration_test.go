@@ -90,6 +90,13 @@ func TestTimetableVersionDraftMetadataCreateListAndRevisionPostgresIntegration(t
 func TestTimetableVersionCreateRejectsInvalidScopeAndWeekdayMask(t *testing.T) {
 	fixture := newStaffLeaveIntegrationFixture(t)
 	repo := NewAcademicRepository(fixture.pool)
+	var startDate,endDate string
+	if err:=fixture.pool.QueryRow(fixture.ctx,`
+		SELECT to_char(starts_on,'YYYY-MM-DD'),to_char(ends_on,'YYYY-MM-DD')
+		FROM public.academic_years WHERE id=$1 AND school_id=$2
+	`,fixture.academicYearID,fixture.schoolID).Scan(&startDate,&endDate);err!=nil {
+		t.Fatalf("load scope validation date range: %v",err)
+	}
 	sectionID := int64(10)
 	cases := []CreateTimetableVersionInput{
 		{AcademicYearID: fixture.academicYearID, ScopeType:"school_default", SectionID:&sectionID, DayScopeType:"all_week", WeekdayMask:127, Name:"Invalid default"},
@@ -97,9 +104,11 @@ func TestTimetableVersionCreateRejectsInvalidScopeAndWeekdayMask(t *testing.T) {
 		{AcademicYearID: fixture.academicYearID, ScopeType:"school_default", DayScopeType:"selected_weekdays", WeekdayMask:127, Name:"Invalid all-days mask"},
 		{AcademicYearID: fixture.academicYearID, ScopeType:"school_default", DayScopeType:"selected_weekdays", WeekdayMask:0, Name:"Empty weekday mask"},
 	}
-	for i, input := range cases {
-		if _, err := repo.CreateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, input); !errors.Is(err, ErrTimetableScopeUnsupported) {
-			t.Fatalf("unsupported scope case %d error=%v, want ErrTimetableScopeUnsupported", i+1, err)
+	for i,input := range cases {
+		input.StartDate=&startDate
+		input.EndDate=&endDate
+		if _,err:=repo.CreateTimetableVersion(fixture.ctx,fixture.adminPrincipalID,fixture.schoolID,input);!errors.Is(err,ErrTimetableScopeUnsupported) {
+			t.Fatalf("unsupported scope case %d error=%v, want ErrTimetableScopeUnsupported",i+1,err)
 		}
 	}
 }
