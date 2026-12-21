@@ -78,6 +78,20 @@ func TestTimetableWriteErrorPreservesAutoPublishOverlapDetails(t *testing.T) {
 }
 
 
+func TestTimetableWriteErrorMapsSchoolWideScheduleGuard(t *testing.T) {
+	for _, message := range []string{
+		"Auto-publish is OFF; a pending automatic schedule is not allowed",
+		"only a school-wide All Week timetable can have an Auto-publish schedule",
+		"Auto-publish schedule date must equal the timetable configured Start Date",
+	} {
+		if got := timetableWriteError(&pgconn.PgError{Code:"23514",Message:message}); got != ErrTimetablePublicationScheduleInvalid {
+			t.Errorf("message %q mapped to %v, want ErrTimetablePublicationScheduleInvalid",message,got)
+		}
+	}
+	got:=timetableWriteError(&pgconn.PgError{Code:"23505",ConstraintName:"ux_timetable_publication_schedule_school_effective_date"})
+	if got!=ErrTimetablePublicationScheduleConflict { t.Fatalf("school-wide schedule unique index mapped to %v",got) }
+}
+
 func TestTimetableWriteErrorMapsAutoPublishInFlightScheduleState(t *testing.T) {
 	messages := []string{
 		"Auto-publish schedule is already processing and cannot be turned off yet",
