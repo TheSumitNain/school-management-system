@@ -105,8 +105,8 @@ func TestResolvePublishedTimetableForDatePostgresIntegration(t *testing.T) {
 	draft, err := repo.CreateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
 		AcademicYearID: fixture.academicYearID,
 		ScopeType: "school_default",
-		DayScopeType: "selected_weekdays",
-		WeekdayMask: 1,
+		DayScopeType: "all_week",
+		WeekdayMask: 127,
 		Priority: 1,
 		Name: "Unpublished ledger guard",
 		StartDate: &yearStart,
@@ -128,7 +128,7 @@ func TestResolvePublishedTimetableForDatePostgresIntegration(t *testing.T) {
 			school_id, academic_year_id, scope_type, section_id,
 			day_scope_type, weekday_mask, priority, timetable_version_id,
 			effective_from, supersedes_publication_id, published_by_principal_id, reason
-		) VALUES ($1, $2, 'school_default', NULL, 'selected_weekdays', 1, 1, $3, $4, NULL, $5, 'unpublished guard')
+		) VALUES ($1, $2, 'school_default', NULL, 'all_week', 127, 1, $3, $4, NULL, $5, 'unpublished guard')
 	`, fixture.schoolID, fixture.academicYearID, draft.ID, yearStart, fixture.adminPrincipalID); err != nil {
 		t.Fatalf("insert unpublished ledger fixture: %v", err)
 	}
