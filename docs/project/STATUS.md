@@ -1,4 +1,11 @@
-## CURRENT STATUS — Manual acceptance in progress; timetable form UI correction (2026-12-21)
+## CURRENT STATUS — Remove duplicate Weekday Calendar section (2026-12-21)
+
+- **USER-APPROVED UI CHANGE:** Removed the separate editable Weekday Calendar section from the expanded timetable-version card. The Add/Edit Timetable modal remains the single place to select working days; its Monday–Saturday defaults, Sunday-off selection, date picker, atomic seven-day save, and validation are unchanged.
+- **VERSION WORKSPACE:** The expanded version card now moves directly to Weekly timetable, followed by Publication readiness and preview. The weekly grid still reads the saved weekday configuration to show only working days and the matching timing-set periods; no weekday data/API/migration was removed.
+- **CODE:** Removed the now-unused per-day weekday editor handler from the page. Updated the focused Playwright assertions to expect two workspace sections and no Weekday Calendar section/table.
+- **COMMITS:** UI fdfd7df3f8cfe7a287ec9be5bc389df86e0f7b05; E2E af639a8dd191408f89f50832047b84a65a836b32.
+- **VALIDATION:** Source changes committed; frontend typecheck/build and focused Playwright test are pending. User previously confirmed the themed Create/Edit date picker works. No database changes, migrations, timetable publication, schedule cancellation, or production actions were performed.
+- **NEXT:** Pull latest branch and run frontend typecheck/build plus the focused timetable version-manager Playwright test. Preserve all local untracked files.
 
 - **LOCAL DATABASE:** User-confirmed local `school_management` migration is now V158 with `dirty=false`. The pre-V146 backup was created successfully. This applies only to the local development database; no production database or deployment was touched.
 - **ALERTS API MANUAL FINDING / FIX:** First browser acceptance exposed `GET /school/timetable/publication-alerts` returning 503. Root cause was missing alert-list/acknowledgement forwarding methods on `TimetableService`, causing the handler's service-interface assertion to fail. Added the repository interface methods and service forwarding in commit `1c2952f0268e0f08173694f312ebf64d3b0c0683`.
