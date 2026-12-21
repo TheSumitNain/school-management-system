@@ -416,10 +416,10 @@ func TestTimetableVersionAutoPublishRejectsInclusiveDateOverlapPostgresIntegrati
 	})
 	if err != nil { t.Fatalf("create first auto-publish timetable: %v", err) }
 	_ = first
-	cases := []struct{name, start, end string}{
-		{name:"same-day inclusive boundary", start:"2026-01-31", end:"2026-02-15"},
-		{name:"contained range", start:"2026-01-10", end:"2026-01-20"},
-		{name:"covering range", start:"2025-12-15", end:"2026-02-15"},
+	cases := []struct{name, start, end, overlapStart string}{
+		{name:"same-day inclusive boundary", start:"2026-01-31", end:"2026-02-15", overlapStart:"2026-01-31"},
+		{name:"contained range", start:"2026-01-10", end:"2026-01-20", overlapStart:"2026-01-10"},
+		{name:"covering range", start:"2025-12-15", end:"2026-02-15", overlapStart:"2026-01-01"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -431,7 +431,7 @@ func TestTimetableVersionAutoPublishRejectsInclusiveDateOverlapPostgresIntegrati
 			if !errors.Is(err, ErrTimetableAutoPublishOverlap) {
 				t.Fatalf("overlap create error=%v, want ErrTimetableAutoPublishOverlap", err)
 			}
-			if !strings.Contains(err.Error(), "Auto-publish January") || !strings.Contains(err.Error(), tc.start) {
+			if !strings.Contains(err.Error(), "Auto-publish January") || !strings.Contains(err.Error(), tc.overlapStart) {
 				t.Fatalf("overlap error lacks conflicting timetable/date details: %v", err)
 			}
 		})
