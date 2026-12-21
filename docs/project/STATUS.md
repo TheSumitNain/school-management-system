@@ -1,3 +1,11 @@
+## CURRENT STATUS — Place Auto-publish switch first and move working-day helper (2026-12-21)
+
+- **USER CORRECTION:** Auto-publish toggle must appear on the LEFT, immediately before the “Auto-publish” title and its helper sentence. “Choose the days the school operates. Sunday is off by default.” must sit directly below the Working days heading and ABOVE the weekday selector cards.
+- **FIX:** Reordered the switch markup so the accessible checkbox/track comes first and the title/helper copy follows on the same row. Moved the working-day helper line between the legend and the weekday cards, with compact spacing. Applies to the shared Create/Edit timetable form; selection and auto-publish behaviour remain unchanged.
+- **COMMITS:** UI markup `2fcd1fcda7b1f7687e0ffb95bb37a7eead469822`; CSS `4882eff715f07b104c41bed9bf136004734e39b3`.
+- **VALIDATION:** Source-only UI adjustment; no build, typecheck, browser test, database, migration, timetable data, publication, or deployment action.
+- **NEXT:** Pull and visually verify both modal layouts.
+
 ## CURRENT STATUS — Correct Auto-publish switch alignment (2026-12-21)
 
 - **USER FEEDBACK:** Auto-publish control was still visually incorrect. Required layout is the toggle on the right, with “Auto-publish” and “Automatically publish this timetable on its Start Date.” stacked on the left.
