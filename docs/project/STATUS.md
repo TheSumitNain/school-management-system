@@ -11551,3 +11551,11 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **E2E FIX:** The timetable-version mock now retains the newly created draft in subsequent version-list refreshes. Previously it returned an empty list until publication, causing the page to lose the draft after scheduling and making the schedule-history assertion fail.
 - **E2E DATE / NAV FIXES:** The auto-publication test selects its effective date through the calendar dialog using a locale-independent day locator; teacher assignment navigation is scoped to the main sidebar.
 - **VALIDATION PASS — exact head `f00400232a7806dc41b5ebadd0e7fd196ab99f73`:** Backend CI runs `50640785600` and `50640780716` passed; Frontend CI run `50640785611` passed production build and all four Playwright shards. The worker fixture-order correction is validated. No migration was executed against `school_management`; no timetable was published; PR #8 remains Draft.
+
+
+## CURRENT STATUS — Timetable draft retry safety (2026-12-21)
+
+- **FIXED (source):** Create/Edit now stores the returned version ID and refreshes the in-memory version list immediately after the version metadata API succeeds, before timing-set and weekday-calendar setup.
+- **RETRY SAFETY:** If timing-set creation/reload or the atomic weekday batch fails, the dialog remains open with the saved draft ID. Retrying updates that same draft instead of creating a duplicate timetable version.
+- **VALIDATION:** API helper signatures were reviewed against the current frontend call sites. No TypeScript build, Go tests, Playwright, or CI run has been performed for this commit; validation remains pending.
+- **SAFETY:** No database was accessed, no migrations or role/ACL changes were made, and no timetable was published or deployed.
