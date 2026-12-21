@@ -11667,3 +11667,14 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **E2E SOURCE:** Updated the timetable-version Playwright scenario to cover the new header, Basic Details, weekly schedule actions and simplified publish flow. The previous preview/reason assertions were removed.
 - **VALIDATION PENDING:** No typecheck, production build, Playwright run, or CI result is claimed for this revision. The earlier E2E run failure (expected two version cards but received one) remains a separate fixture/listing issue and still needs investigation; this redesign does not claim to fix it.
 - **SAFETY:** Source-only UI change. No database, migrations, role/ACL changes, timetable publication, or deployment.
+
+
+## CURRENT STATUS — Timetable card header and compact details polish (2026-12-21)
+
+- **CARD HEADER:** Draft now has a soft status-chip background. Edit settings appears before the right-aligned up/down chevron. Only the chevron button expands/collapses the timetable; clicking the card title/header no longer toggles it.
+- **DATE DISPLAY:** Card date range now uses `dd-MMM-yyyy` (for example, `01-Dec-2026`).
+- **BASIC DETAILS:** Removed the Basic Details heading; publish/readiness actions remain at the top, followed immediately by School Days and Auto-publish status.
+- **WEEKLY HEADER:** Removed the helper sentence under Weekly Class Schedule. MON–SAT now has a muted background chip.
+- **CLASS/SECTION FILTER:** Changed the label and select to a stacked, full-width field layout using shared spacing and control sizing.
+- **VALIDATION:** Source edits only; frontend typecheck/build and Playwright remain pending.
+- **SAFETY:** No database, migration, publication, or deployment changes.
