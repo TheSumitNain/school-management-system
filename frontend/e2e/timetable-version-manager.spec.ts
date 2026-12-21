@@ -205,6 +205,7 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
       await route.fulfill({ json: { preview: {
         version: { id: 701, name: "Regular", revision_number: 1, status: "draft" },
         effective_from: "2026-12-21", effective_until_exclusive: "2027-04-01",
+        current_publication: { publication_id: 800, timetable_version_id: 600, name: "Current timetable", effective_from: "2026-04-01", end_date: "2026-12-20" },
         affected_dates: ["2026-12-21", "2026-12-28"], affected_sections: [12], affected_teachers: [51],
         affected_rooms: ["Science Lab"], conflicts: [], blockers: [], warnings: [], can_publish: true,
       } } });
@@ -472,6 +473,7 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await expect(workspace).toContainText("Ready to publish");
   await workspace.getByLabel("Publication reason *").fill("Approved term timetable");
   await workspace.getByRole("button", { name: "Schedule auto-publish" }).click();
+  await expect(page.getByRole("dialog", { name: "Replace published timetable?" })).toHaveCount(0);
   await expect(workspace).toContainText("Automatic publication schedule");
   await expect(workspace).toContainText("scheduled");
   expect(schedulePayload).toEqual({ effective_from: "2026-12-21", reason: "Approved term timetable" });
@@ -489,6 +491,14 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   expect(previewPayload).toEqual({ effective_from: "2026-12-21" });
   await workspace.getByLabel("Publication reason *").fill("Approved term timetable");
   await workspace.getByRole("button", { name: "Confirm publish" }).click();
+  const replacementDialog = page.getByRole("dialog", { name: "Replace published timetable?" });
+  await expect(replacementDialog).toBeVisible();
+  await expect(replacementDialog).toContainText("Current timetable");
+  await expect(replacementDialog).toContainText("Will become inactive");
+  await expect(replacementDialog).toContainText("Regular");
+  await expect(replacementDialog).toContainText("Will become active from 2026-12-21");
+  await replacementDialog.getByRole("button", { name: "Confirm replacement" }).click();
+  await expect(replacementDialog).toHaveCount(0);
   await expect(workspace).toContainText("published");
   await expect(workspace.getByRole("button", { name: "Confirm publish" })).toHaveCount(0);
   await expect(workspace.getByRole("button", { name: "Remove Period 1" })).toHaveCount(0);
