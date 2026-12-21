@@ -89,6 +89,9 @@ func timetableWriteError(err error) error {
 			if strings.Contains(message, "only school default + all week timetable versions are supported") {
 				return ErrTimetableScopeUnsupported
 			}
+			if strings.Contains(message, "timetable version configuration is not ready") {
+				return ErrTimetablePublicationBlocked
+			}
 			if strings.Contains(message, "auto-publish is off") ||
 				strings.Contains(message, "only a school-wide all week timetable") ||
 				strings.Contains(message, "auto-publish schedule date must equal") {
