@@ -336,8 +336,8 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await expect(workspace).toContainText("Regular · Draft");
   await expect(workspace.locator(".timetable-version-list-item")).toHaveCount(2);
   const versionCards = workspace.locator(".timetable-version-list-item");
-  const firstVersionTrigger = versionCards.nth(0).locator(".timetable-version-list-trigger");
-  const secondVersionTrigger = versionCards.nth(1).locator(".timetable-version-list-trigger");
+  const firstVersionTrigger = versionCards.nth(0).locator(".timetable-version-expand-toggle");
+  const secondVersionTrigger = versionCards.nth(1).locator(".timetable-version-expand-toggle");
   await expect(firstVersionTrigger).toHaveAttribute("aria-expanded", "true");
   await expect(secondVersionTrigger).toHaveAttribute("aria-expanded", "false");
   await expect(createDialog).toHaveCount(0);
@@ -370,10 +370,11 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await expect(versionCards.nth(1).locator(".timetable-version-configuration")).toHaveCount(0);
   await expect(versionConfiguration.locator("xpath=..")).toHaveClass(/timetable-version-list-item/);
   await expect(versionConfiguration.locator("details.timetable-workspace-card")).toHaveCount(0);
-  await expect(versionConfiguration.getByRole("heading", { name: "Basic Details" })).toBeVisible();
+  await expect(versionConfiguration.getByRole("heading", { name: "Basic Details" })).toHaveCount(0);
   await expect(versionConfiguration.getByText("School Days", { exact: true })).toBeVisible();
   await expect(versionConfiguration.getByText("Auto-publish off")).toBeVisible();
   await expect(versionConfiguration.getByRole("heading", { name: "Weekly Class Schedule" })).toBeVisible();
+  await expect(versionConfiguration.getByText("Select an empty slot to schedule a class.", { exact: true })).toHaveCount(0);
   await expect(versionConfiguration.getByRole("button", { name: "Add period", exact: true })).toBeVisible();
   await expect(versionConfiguration.locator(".timetable-weekly-class-actions").getByRole("button", { name: "Add class", exact: true })).toBeVisible();
   await expect(workspace.locator(".timetable-version-weekday-table")).toHaveCount(0);
