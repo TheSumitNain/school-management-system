@@ -197,8 +197,7 @@ func (r *AcademicRepository) SaveTimetablePeriod(ctx context.Context, actorID, s
 	if err := timetableAuthorize(ctx, tx, actorID, schoolID, "timetable.manage"); err != nil { return nil, err }
 	timezone, today, calendarErr := attendanceCalendarSnapshot(ctx, time.Now().UTC())
 	if calendarErr != nil { return nil, calendarErr }
-	if err := lockAndVerifySchoolTimezone(ctx, tx, schoolID, timezone); err != nil { return nil, err }
-	if err := lockSchoolScheduleWrite(ctx, tx, schoolID); err != nil { return nil, err }
+	if err := lockSchoolScheduleWriteAndVerifyTimezone(ctx, tx, schoolID, timezone); err != nil { return nil, err }
 	if err := lockTimetablePeriodSet(ctx, tx, schoolID, yearID); err != nil { return nil, err }
 	name = strings.TrimSpace(name)
 	if yearID <= 0 || number <= 0 || name == "" || len([]rune(name)) > 80 { return nil, ErrInvalidTimetableInput }
@@ -313,8 +312,7 @@ func (r *AcademicRepository) SaveTimetableTimingSetPeriod(ctx context.Context,ac
  defer func(){_=tx.Rollback(ctx)}()
  if err:=timetableAuthorize(ctx,tx,actorID,schoolID,"timetable.manage");err!=nil{return nil,err}
  timezone,today,calendarErr:=attendanceCalendarSnapshot(ctx,time.Now().UTC());if calendarErr!=nil{return nil,calendarErr}
- if err:=lockAndVerifySchoolTimezone(ctx,tx,schoolID,timezone);err!=nil{return nil,err}
- if err:=lockSchoolScheduleWrite(ctx,tx,schoolID);err!=nil{return nil,err}
+ if err:=lockSchoolScheduleWriteAndVerifyTimezone(ctx,tx,schoolID,timezone);err!=nil{return nil,err}
  if err:=lockTimetablePeriodSet(ctx,tx,schoolID,yearID);err!=nil{return nil,err}
  var lockedVersionID int64
  if err:=tx.QueryRow(ctx,`SELECT v.id FROM public.timetable_versions v
@@ -379,8 +377,7 @@ func (r *AcademicRepository) DeleteTimetableTimingSetPeriod(ctx context.Context,
 	if err := timetableAuthorize(ctx, tx, actorID, schoolID, "timetable.manage"); err != nil { return err }
 	timezone, _, calendarErr := attendanceCalendarSnapshot(ctx, time.Now().UTC())
 	if calendarErr != nil { return calendarErr }
-	if err := lockAndVerifySchoolTimezone(ctx, tx, schoolID, timezone); err != nil { return err }
-	if err := lockSchoolScheduleWrite(ctx, tx, schoolID); err != nil { return err }
+	if err := lockSchoolScheduleWriteAndVerifyTimezone(ctx, tx, schoolID, timezone); err != nil { return err }
 	if err := lockTimetablePeriodSet(ctx, tx, schoolID, yearID); err != nil { return err }
 
 	var lockedVersionID int64
@@ -438,8 +435,7 @@ func (r *AcademicRepository) ReorderTimetablePeriod(ctx context.Context, actorID
 	if err := timetableAuthorize(ctx, tx, actorID, schoolID, "timetable.manage"); err != nil { return nil, err }
 	timezone, today, calendarErr := attendanceCalendarSnapshot(ctx, time.Now().UTC())
 	if calendarErr != nil { return nil, calendarErr }
-	if err := lockAndVerifySchoolTimezone(ctx, tx, schoolID, timezone); err != nil { return nil, err }
-	if err := lockSchoolScheduleWrite(ctx, tx, schoolID); err != nil { return nil, err }
+	if err := lockSchoolScheduleWriteAndVerifyTimezone(ctx, tx, schoolID, timezone); err != nil { return nil, err }
 	if err := lockTimetablePeriodSet(ctx, tx, schoolID, yearID); err != nil { return nil, err }
 
 	// Lock recurring entries first, in the same order as period edits and
@@ -801,8 +797,7 @@ func (r *AcademicRepository) SaveTimetableEntry(ctx context.Context, actorID, sc
 	if err:=timetableAuthorize(ctx,tx,actorID,schoolID,"timetable.manage");err!=nil{return nil,err}
 	timezone, _, calendarErr := attendanceCalendarSnapshot(ctx, time.Now().UTC())
 	if calendarErr != nil { return nil, calendarErr }
-	if err := lockAndVerifySchoolTimezone(ctx, tx, schoolID, timezone); err != nil { return nil, err }
-	if err := lockSchoolScheduleWrite(ctx, tx, schoolID); err != nil { return nil, err }
+	if err := lockSchoolScheduleWriteAndVerifyTimezone(ctx, tx, schoolID, timezone); err != nil { return nil, err }
 	if yearID<=0||sectionID<=0||subjectID<=0||teacherID<=0||assignmentID<=0||periodID<=0||day<1||day>7{return nil,ErrInvalidTimetableInput}
 	if room!=nil { v:=strings.TrimSpace(*room);if len([]rune(v))>80{return nil,ErrInvalidTimetableInput};if v==""{room=nil}else{room=&v} }
 	var v TimetableEntry
@@ -860,8 +855,7 @@ func (r *AcademicRepository) SaveTimetableVersionEntry(ctx context.Context,actor
  defer func(){_=tx.Rollback(ctx)}()
  if err:=timetableAuthorize(ctx,tx,actorID,schoolID,"timetable.manage");err!=nil{return nil,err}
  timezone,_,calendarErr:=attendanceCalendarSnapshot(ctx,time.Now().UTC());if calendarErr!=nil{return nil,calendarErr}
- if err:=lockAndVerifySchoolTimezone(ctx,tx,schoolID,timezone);err!=nil{return nil,err}
- if err:=lockSchoolScheduleWrite(ctx,tx,schoolID);err!=nil{return nil,err}
+ if err:=lockSchoolScheduleWriteAndVerifyTimezone(ctx,tx,schoolID,timezone);err!=nil{return nil,err}
  var lockedVersionID int64
  if err:=tx.QueryRow(ctx,"SELECT id FROM public.timetable_versions WHERE id=$1 AND school_id=$2 AND academic_year_id=$3 AND status='draft' FOR UPDATE",versionID,schoolID,yearID).Scan(&lockedVersionID);err!=nil{return nil,timetableWriteError(err)}
  var subjectID,teacherID int64
@@ -896,8 +890,7 @@ func (r *AcademicRepository) DeleteTimetableVersionEntry(ctx context.Context,act
  defer func(){_=tx.Rollback(ctx)}()
  if err:=timetableAuthorize(ctx,tx,actorID,schoolID,"timetable.manage");err!=nil{return err}
  timezone,_,calendarErr:=attendanceCalendarSnapshot(ctx,time.Now().UTC());if calendarErr!=nil{return calendarErr}
- if err:=lockAndVerifySchoolTimezone(ctx,tx,schoolID,timezone);err!=nil{return err}
- if err:=lockSchoolScheduleWrite(ctx,tx,schoolID);err!=nil{return err}
+ if err:=lockSchoolScheduleWriteAndVerifyTimezone(ctx,tx,schoolID,timezone);err!=nil{return err}
  var lockedVersionID int64
  if err:=tx.QueryRow(ctx,"SELECT id FROM public.timetable_versions WHERE id=$1 AND school_id=$2 AND academic_year_id=$3 AND status='draft' FOR UPDATE",versionID,schoolID,yearID).Scan(&lockedVersionID);err!=nil{return timetableWriteError(err)}
  tag,err:=tx.Exec(ctx,"DELETE FROM public.timetable_entries WHERE id=$1 AND school_id=$2 AND academic_year_id=$3 AND timetable_version_id=$4",entryID,schoolID,yearID,versionID)
@@ -916,8 +909,7 @@ func (r *AcademicRepository) DeleteTimetableEntry(ctx context.Context,actorID,sc
 	if err:=timetableAuthorize(ctx,tx,actorID,schoolID,"timetable.manage");err!=nil{return err}
 	timezone, _, calendarErr := attendanceCalendarSnapshot(ctx, time.Now().UTC())
 	if calendarErr != nil { return calendarErr }
-	if err := lockAndVerifySchoolTimezone(ctx, tx, schoolID, timezone); err != nil { return err }
-	if err := lockSchoolScheduleWrite(ctx, tx, schoolID); err != nil { return err }
+	if err := lockSchoolScheduleWriteAndVerifyTimezone(ctx, tx, schoolID, timezone); err != nil { return err }
 	tag,err:=tx.Exec(ctx,`DELETE FROM timetable_entries WHERE id=$1 AND school_id=$2 AND academic_year_id=$3 AND timetable_version_id IS NULL`,id,schoolID,yearID)
 	if err!=nil{return fmt.Errorf("delete timetable entry: %w",timetableWriteError(err))}
 	if tag.RowsAffected()==0{return ErrTimetableNotFound}
