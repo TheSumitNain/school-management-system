@@ -165,8 +165,13 @@ func ResolveTimetablePublicationForDate(
 			publication.DayScopeType != "all_week" || publication.WeekdayMask != 127 {
 			return nil, fmt.Errorf("publication %d violates school-wide All Week scope", publication.ID)
 		}
-		if _, parseErr := parseTimetablePublicationDate(publication.EffectiveFrom); parseErr != nil {
+		effectiveDate, parseErr := parseTimetablePublicationDate(publication.EffectiveFrom)
+		if parseErr != nil {
 			return nil, fmt.Errorf("publication %d has invalid effective date: %w", publication.ID, parseErr)
+		}
+		endDate, endErr := parseTimetablePublicationDate(publication.EndDate)
+		if endErr != nil || endDate.Before(effectiveDate) {
+			return nil, fmt.Errorf("publication %d has invalid configured End Date", publication.ID)
 		}
 		chain = append(chain, publication)
 	}
@@ -293,8 +298,9 @@ func TimetablePublicationEffectiveUntilExclusive(
 		if predecessor == nil || *predecessor != selected.ID {
 			continue
 		}
-		if candidate.SchoolID != selected.SchoolID {
-			return "", fmt.Errorf("publication %d has a successor outside the school lineage", selected.ID)
+		if candidate.SchoolID != selected.SchoolID || candidate.ScopeType != "school_default" ||
+			candidate.SectionID != nil || candidate.DayScopeType != "all_week" || candidate.WeekdayMask != 127 {
+			return "", fmt.Errorf("publication %d has a successor outside the school-wide lineage", selected.ID)
 		}
 		if successor != nil {
 			return "", fmt.Errorf("publication %d has multiple global successors", selected.ID)
@@ -412,6 +418,7 @@ func PrepareTimetablePublicationAppend(
 
 	chain := make([]TimetablePublication, 0)
 	var localPredecessorID *int64
+	var localTipDate string
 	for _, publication := range publications {
 		if publication.SchoolID != candidate.SchoolID {
 			continue
@@ -426,20 +433,12 @@ func PrepareTimetablePublicationAppend(
 		chain = append(chain, publication)
 		if publication.AcademicYearID == candidate.AcademicYearID {
 			id := publication.ID
-			if localPredecessorID == nil {
+			if localPredecessorID == nil || publication.EffectiveFrom > localTipDate ||
+				(publication.EffectiveFrom == localTipDate && publication.ID > *localPredecessorID) {
 				localPredecessorID = &id
-			} else {
-				// Keep the latest same-academic-year row for the legacy FK only.
-				for _, other := range publications {
-					if other.SchoolID == candidate.SchoolID && other.AcademicYearID == candidate.AcademicYearID &&
-						other.EffectiveFrom > publication.EffectiveFrom {
-						goto notLocalTip
-					}
-				}
-				localPredecessorID = &id
+				localTipDate = publication.EffectiveFrom
 			}
 		}
-	notLocalTip:
 	}
 	sort.Slice(chain, func(i, j int) bool {
 		if chain[i].EffectiveFrom != chain[j].EffectiveFrom {
