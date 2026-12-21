@@ -1,3 +1,11 @@
+## CURRENT STATUS — Simplify publication readiness and preview (2026-12-21)
+
+- **USER-APPROVED UI CHANGE:** Removed the duplicate Auto-publish checkbox and Effective from date picker from Publication readiness and preview. Basic Details remains the single source for Auto-publish ON/OFF; the version's configured Start Date is now the effective date used by preview, auto-publish scheduling, and manual publication.
+- **PREVIEW WORKFLOW:** The section now contains readiness status, Preview publication impact, impact/conflict details, publication reason, and the action selected by the saved Basic Details setting. The duplicate checkbox/date state was removed; no backend contract or migration changed.
+- **REGRESSION COVERAGE:** Updated the timetable-version Playwright scenario to configure Auto-publish through the Edit Timetable Basic Details modal, verify the duplicate controls are absent from preview, schedule using Start Date, then turn Auto-publish off in Basic Details before exercising manual replacement.
+- **COMMITS:** UI `11c31692da27b94347aca020ffa2b4e33468b70b`; E2E `4ab3698b4e64410db032f86d0b3e6234cb1e12e2`; manual-publication Start Date correction `7d4e3609174e69231e31f421216702f092c38c1d`.
+- **VALIDATION:** Source and E2E fixture updated; frontend typecheck/build and focused Playwright have not been run. No database, migration, publication, or deployment action was performed.
+- **NEXT:** Pull the branch, run frontend typecheck/build and the focused timetable-version-manager Playwright test, then verify the preview section has no duplicate controls and the action follows Basic Details.
 ## CURRENT STATUS — Isolate expanded timetable-version workspaces (2026-12-21)
 
 - **USER-REPORTED BUG:** With two draft versions, expanding one version rendered the same weekly timetable/configuration under both cards; both cards appeared to expand/collapse together. The newly created January draft visually inherited the older December draft's periods, break and class/teacher allocation.
