@@ -60,6 +60,28 @@ func TestResolveTimetablePublicationForDateUsesGlobalChronologicalOrder(t *testi
 	}
 }
 
+func TestResolveTimetablePublicationForDateTransitionsAcrossAcademicYears(t *testing.T) {
+	first:=publication(101,1101,"school_default",nil,"all_week",127,0,"2026-04-01")
+	first.AcademicYearID=7
+	first.EndDate="2027-03-31"
+	next:=publication(102,1102,"school_default",nil,"all_week",127,0,"2027-04-01")
+	next.AcademicYearID=8
+	next.EndDate="2028-03-31"
+	supersede(&next,first.ID)
+
+	selected,err:=ResolveTimetablePublicationForDate([]TimetablePublication{first,next},1,8,900,"2027-04-01","2027-04-01","2028-04-01")
+	if err!=nil { t.Fatal(err) }
+	if selected==nil || selected.ID!=next.ID { t.Fatalf("next academic year resolved %+v, want global successor %d",selected,next.ID) }
+
+	oldYear,err:=ResolveTimetablePublicationForDate([]TimetablePublication{first,next},1,7,800,"2027-03-31","2026-04-01","2027-04-01")
+	if err!=nil { t.Fatal(err) }
+	if oldYear==nil || oldYear.ID!=first.ID { t.Fatalf("previous academic year resolved %+v, want publication %d",oldYear,first.ID) }
+
+	until,err:=TimetablePublicationEffectiveUntilExclusive([]TimetablePublication{first,next},first,"2027-04-01")
+	if err!=nil { t.Fatal(err) }
+	if until!="2027-04-01" { t.Fatalf("previous publication exclusive end=%s, want cross-year successor date 2027-04-01",until) }
+}
+
 func TestResolveTimetablePublicationForDateRejectsOutsideYearAndInvalidLineage(t *testing.T) {
 	base := publication(1, 11, "school_default", nil, "all_week", 127, 0, "2026-04-01")
 	next := publication(2, 12, "school_default", nil, "all_week", 127, 0, "2026-08-01")
