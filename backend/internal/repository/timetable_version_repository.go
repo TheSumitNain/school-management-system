@@ -27,6 +27,9 @@ type TimetableVersion struct {
 	UpdatedByPrincipalID *int64 `json:"updated_by_principal_id,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
+	StartDate *string `json:"start_date,omitempty"`
+	EndDate *string `json:"end_date,omitempty"`
+	AutoPublish bool `json:"auto_publish"`
 }
 
 type CreateTimetableVersionInput struct {
@@ -37,6 +40,9 @@ type CreateTimetableVersionInput struct {
 	WeekdayMask int `json:"weekday_mask"`
 	Priority int `json:"priority"`
 	Name string `json:"name"`
+	StartDate *string `json:"start_date"`
+	EndDate *string `json:"end_date"`
+	AutoPublish bool `json:"auto_publish"`
 }
 
 func scanTimetableVersion(row interface{ Scan(...any) error }) (*TimetableVersion, error) {
@@ -46,6 +52,7 @@ func scanTimetableVersion(row interface{ Scan(...any) error }) (*TimetableVersio
 		&item.DayScopeType, &item.WeekdayMask, &item.Priority, &item.Name, &item.RevisionNumber,
 		&item.Status, &item.LegacyCompatibility, &item.SourceVersionID, &item.CreatedByPrincipalID,
 		&item.UpdatedByPrincipalID, &item.CreatedAt, &item.UpdatedAt,
+		&item.StartDate, &item.EndDate, &item.AutoPublish,
 	)
 	if err != nil { return nil, timetableWriteError(err) }
 	return &item, nil
@@ -54,7 +61,8 @@ func scanTimetableVersion(row interface{ Scan(...any) error }) (*TimetableVersio
 const timetableVersionColumns = `
 	id, school_id, academic_year_id, scope_type, section_id, day_scope_type,
 	weekday_mask, priority, name, revision_number, status, legacy_compatibility,
-	source_version_id, created_by_principal_id, updated_by_principal_id, created_at, updated_at
+	source_version_id, created_by_principal_id, updated_by_principal_id, created_at, updated_at,
+	to_char(start_date, 'YYYY-MM-DD'), to_char(end_date, 'YYYY-MM-DD'), auto_publish
 `
 
 func (r *AcademicRepository) ListTimetableVersions(ctx context.Context, actorID, schoolID, yearID int64) ([]TimetableVersion, error) {
@@ -85,6 +93,12 @@ func (r *AcademicRepository) CreateTimetableVersion(ctx context.Context, actorID
 		return nil, ErrInvalidTimetableInput
 	}
 	input.Name = strings.TrimSpace(input.Name)
+	if input.StartDate == nil || input.EndDate == nil || strings.TrimSpace(*input.StartDate) == "" || strings.TrimSpace(*input.EndDate) == "" { return nil, ErrInvalidTimetableInput }
+	startDate, startErr := time.Parse("2006-01-02", strings.TrimSpace(*input.StartDate))
+	endDate, endErr := time.Parse("2006-01-02", strings.TrimSpace(*input.EndDate))
+	if startErr != nil || endErr != nil || endDate.Before(startDate) { return nil, ErrInvalidTimetableInput }
+	*input.StartDate = startDate.Format("2006-01-02")
+	*input.EndDate = endDate.Format("2006-01-02")
 	if len(input.Name) == 0 || len(input.Name) > 120 { return nil, ErrInvalidTimetableInput }
 	switch input.ScopeType {
 	case "school_default":
@@ -131,9 +145,9 @@ func (r *AcademicRepository) CreateTimetableVersion(ctx context.Context, actorID
 	}
 
 	item, err := scanTimetableVersion(tx.QueryRow(ctx, `
-		SELECT `+timetableVersionColumns+` FROM public.create_timetable_version_draft($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+		SELECT `+timetableVersionColumns+` FROM public.create_timetable_version_draft($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::date,$11::date,$12)`,
 		actorID, schoolID, input.AcademicYearID, input.ScopeType, input.SectionID,
-		input.DayScopeType, input.WeekdayMask, input.Priority, input.Name))
+		input.DayScopeType, input.WeekdayMask, input.Priority, input.Name, *input.StartDate, *input.EndDate, input.AutoPublish))
 	if err != nil { return nil, fmt.Errorf("create timetable version: %w", err) }
 
 	if err := tx.Commit(ctx); err != nil { return nil, fmt.Errorf("commit timetable version create: %w", err) }
@@ -174,9 +188,9 @@ func (r *AcademicRepository) UpdateTimetableVersion(ctx context.Context, actorID
 	if err := lockAcademicScheduleWrite(ctx, tx, schoolID); err != nil { return nil, err }
 
 	item, err := scanTimetableVersion(tx.QueryRow(ctx, `
-		SELECT `+timetableVersionColumns+` FROM public.update_timetable_version_draft($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+		SELECT `+timetableVersionColumns+` FROM public.update_timetable_version_draft($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::date,$12::date,$13)`,
 		actorID, schoolID, input.AcademicYearID, versionID, input.ScopeType, input.SectionID,
-		input.DayScopeType, input.WeekdayMask, input.Priority, input.Name))
+		input.DayScopeType, input.WeekdayMask, input.Priority, input.Name, *input.StartDate, *input.EndDate, input.AutoPublish))
 	if err != nil { return nil, fmt.Errorf("update timetable version: %w", err) }
 	if err := tx.Commit(ctx); err != nil { return nil, fmt.Errorf("commit timetable version update: %w", err) }
 	return item, nil
