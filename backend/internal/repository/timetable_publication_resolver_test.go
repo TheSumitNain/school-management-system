@@ -515,3 +515,42 @@ func TestResolveTimetablePublicationForDateTreatsUnconfiguredEndDateAsInactive(t
 	if err != nil { t.Fatal(err) }
 	if !exists { t.Fatal("expected resolver to distinguish an expired/unconfigured publication from no publication") }
 }
+
+
+func TestPrepareTimetablePublicationAppendRejectsNonSchoolWideScopes(t *testing.T) {
+	base := TimetablePublicationCandidate{
+		VersionID: 901, SchoolID: 1, AcademicYearID: 7,
+		ScopeType: "school_default", DayScopeType: "all_week", WeekdayMask: 127,
+		VersionStatus: "draft", IsReady: true,
+		EffectiveFrom: "2026-08-01", EndDate: "2027-03-31", Reason: "School-wide timetable",
+	}
+	sectionID := int64(22)
+	tests := []struct {
+		name string
+		mutate func(*TimetablePublicationCandidate)
+	}{
+		{
+			name: "section override",
+			mutate: func(candidate *TimetablePublicationCandidate) {
+				candidate.ScopeType = "section_override"
+				candidate.SectionID = &sectionID
+			},
+		},
+		{
+			name: "selected weekdays",
+			mutate: func(candidate *TimetablePublicationCandidate) {
+				candidate.DayScopeType = "selected_weekdays"
+				candidate.WeekdayMask = 1
+			},
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			candidate := base
+			test.mutate(&candidate)
+			if _, err := PrepareTimetablePublicationAppend(nil, candidate, "2026-04-01", "2027-04-01"); err == nil {
+				t.Fatal("non-school-wide publication scope must be rejected")
+			}
+		})
+	}
+}
