@@ -273,6 +273,9 @@ func ResolveTimetablePublicationForDate(
 		return candidates[i].ID > candidates[j].ID
 	})
 	selected := candidates[0]
+	if selected.EndDate == "" {
+		return nil, nil
+	}
 	if selected.EndDate != "" {
 		endDate, endErr := parseTimetablePublicationDate(selected.EndDate)
 		if endErr != nil {
@@ -286,6 +289,36 @@ func ResolveTimetablePublicationForDate(
 }
 
  
+// timetablePublicationExistsForDate reports whether a publication has already
+// taken effect for this section/day, even if its configured End Date has passed.
+// Callers use this to distinguish "no publication yet" (legacy baseline may
+// remain) from "publication expired" (no timetable is active).
+func timetablePublicationExistsForDate(
+	publications []TimetablePublication,
+	schoolID, academicYearID, sectionID int64,
+	date string,
+) (bool, error) {
+	targetDate, err := parseTimetablePublicationDate(date)
+	if err != nil { return false, err }
+	weekday := int(targetDate.Weekday())
+	if weekday == 0 { weekday = 7 }
+	for _, publication := range publications {
+		if publication.SchoolID != schoolID || publication.AcademicYearID != academicYearID ||
+			publication.EffectiveFrom > date {
+			continue
+		}
+		if publication.ScopeType == "section_override" &&
+			(publication.SectionID == nil || *publication.SectionID != sectionID) {
+			continue
+		}
+		if publication.ScopeType != "school_default" && publication.ScopeType != "section_override" {
+			return false, fmt.Errorf("publication %d has invalid scope type %q", publication.ID, publication.ScopeType)
+		}
+		if publication.WeekdayMask&(1<<(weekday-1)) != 0 { return true, nil }
+	}
+	return false, nil
+}
+
 // TimetablePublicationEffectiveUntilExclusive derives the end of a
 // publication's half-open effective interval from its immediate successor in
 // the same scope/day chain. The append-only ledger is never updated.
@@ -355,6 +388,9 @@ func TimetablePublicationEffectiveUntilExclusive(
 	}
 	if !foundSelected {
 		return "", fmt.Errorf("selected publication %d is absent from the ledger", selected.ID)
+	}
+	if selected.EndDate == "" {
+		return "", fmt.Errorf("publication %d has no configured End Date", selected.ID)
 	}
 	until := academicYearEndExclusive
 	if selected.EndDate != "" {
