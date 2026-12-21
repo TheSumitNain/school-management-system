@@ -16,6 +16,7 @@ import "./TimetableManagementPage.css";
 type Props = { permissions: string[] };
 type Dialog = "period" | "entry" | null;
 const weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+const formatVersionDate = (value: string) => { const match = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(value); if (!match) return value; const date = new Date(`${value}T00:00:00Z`); return `${match[3]}-${date.toLocaleDateString("en-IN", { month: "short", timeZone: "UTC" })}-${match[1]}`; };
 const formatTimeWithMeridiem = (value: string) => {
   const match = /^(\d{2}):(\d{2})$/.exec(value);
   if (!match) return value;
@@ -1316,35 +1317,37 @@ export function TimetableManagementPage({ permissions }: Props) {
               : versions.length ? <div className="timetable-version-list-items">{versions.map(version => {
                 const expanded = selectedVersionID === version.id;
                 return <article key={version.id} className={"timetable-version-list-item" + (expanded ? " is-expanded" : "")}>
-                  <button type="button" className="timetable-version-list-trigger" aria-expanded={expanded} aria-controls={expanded ? `timetable-version-configuration-${version.id}` : undefined} onClick={() => expanded ? setSelectedVersionID(0) : void loadVersionConfiguration(version)} disabled={configurationLoading && !expanded}>
-                    <span className="timetable-version-list-main"><b>{version.name} · {version.status === "draft" ? "Draft" : "Rev " + version.revision_number}</b><span>{version.start_date && version.end_date ? version.start_date + " – " + version.end_date : "Dates not configured"}</span></span>
-                    {expanded ? <ChevronUp size={18} aria-hidden="true"/> : <ChevronDown size={18} aria-hidden="true"/>}
-                  </button>
-                  <div className="timetable-version-card-actions">
-                    <button type="button" className="timetable-secondary" disabled={versionSaving || configurationSaving}
-                      onClick={async () => {
-                        try {
-                          const calendar = await getTimetableVersionWeekdays(yearID, version.id);
-                          setVersionWorkingDays((calendar.weekdays ?? []).filter(day => day.day_state === "working").map(day => day.iso_weekday));
-                          setEditingVersionID(version.id);
-                          setVersionDraft({
-                            name: version.name,
-                            start_date: version.start_date ?? "",
-                            end_date: version.end_date ?? "",
-                            auto_publish: version.auto_publish,
-                          });
-                          setVersionError(""); setVersionNameError(""); setVersionFieldErrors({});
-                          setCreateVersionDialogOpen(true);
-                        } catch (reason) {
-                          notifyToast("error", errorText(reason));
-                        }
-                      }}>Edit settings</button>
+                  <div className="timetable-version-list-header">
+                    <span className="timetable-version-list-main"><b>{version.name} <span className="timetable-version-draft-badge">{version.status === "draft" ? "Draft" : "Rev " + version.revision_number}</span></b><span>{version.start_date && version.end_date ? formatVersionDate(version.start_date) + " – " + formatVersionDate(version.end_date) : "Dates not configured"}</span></span>
+                    <div className="timetable-version-card-actions">
+                      <button type="button" className="timetable-secondary" disabled={versionSaving || configurationSaving}
+                        onClick={async () => {
+                          try {
+                            const calendar = await getTimetableVersionWeekdays(yearID, version.id);
+                            setVersionWorkingDays((calendar.weekdays ?? []).filter(day => day.day_state === "working").map(day => day.iso_weekday));
+                            setEditingVersionID(version.id);
+                            setVersionDraft({
+                              name: version.name,
+                              start_date: version.start_date ?? "",
+                              end_date: version.end_date ?? "",
+                              auto_publish: version.auto_publish,
+                            });
+                            setVersionError(""); setVersionNameError(""); setVersionFieldErrors({});
+                            setCreateVersionDialogOpen(true);
+                          } catch (reason) {
+                            notifyToast("error", errorText(reason));
+                          }
+                        }}>Edit settings</button>
+                      <button type="button" className="timetable-version-expand-toggle" aria-label={expanded ? "Collapse timetable" : "Expand timetable"} aria-expanded={expanded} aria-controls={expanded ? `timetable-version-configuration-${version.id}` : undefined} onClick={() => expanded ? setSelectedVersionID(0) : void loadVersionConfiguration(version)} disabled={configurationLoading && !expanded}>
+                        {expanded ? <ChevronUp size={18} aria-hidden="true"/> : <ChevronDown size={18} aria-hidden="true"/>}
+                      </button>
+                    </div>
                   </div>
                   {selectedVersionID === version.id && <div id={`timetable-version-configuration-${version.id}`} className="timetable-version-configuration">
             {configurationLoading ? <p role="status">Loading timing sets and weekday calendar…</p> : <>
               {configurationSaving && <p className="timetable-config-progress" role="status" aria-live="polite">Saving timetable configuration…</p>}
               <section className="timetable-version-basic-details" aria-label="Basic details and publication">
-                <div className="timetable-basic-details-heading"><h3>Basic Details</h3><div className="timetable-basic-publish-actions"><span className={versionReadiness?.is_ready ? "ready" : "blocked"}>{versionReadiness?.is_ready ? "READY TO PUBLISH" : "PUBLICATION BLOCKED"}</span><button type="button" className="timetable-primary" onClick={() => version.auto_publish ? void schedulePublication() : setPublicationConfirmOpen(true)} disabled={!versionReadiness?.is_ready || publicationSaving || configurationSaving || version.status !== "draft"}>{publicationSaving ? (version.auto_publish ? "Scheduling…" : "Publishing…") : version.auto_publish ? "Schedule auto-publish" : "Publish Timetable"}</button></div></div>
+                <div className="timetable-basic-details-heading"><div className="timetable-basic-publish-actions"><span className={versionReadiness?.is_ready ? "ready" : "blocked"}>{versionReadiness?.is_ready ? "READY TO PUBLISH" : "PUBLICATION BLOCKED"}</span><button type="button" className="timetable-primary" onClick={() => version.auto_publish ? void schedulePublication() : setPublicationConfirmOpen(true)} disabled={!versionReadiness?.is_ready || publicationSaving || configurationSaving || version.status !== "draft"}>{publicationSaving ? (version.auto_publish ? "Scheduling…" : "Publishing…") : version.auto_publish ? "Schedule auto-publish" : "Publish Timetable"}</button></div></div>
                 <div className="timetable-basic-days"><b>School Days</b><div>{weekdays.slice(0,6).map((day,index) => { const configured = versionWeekdays.find(item => item.iso_weekday === index + 1); const working = configured?.day_state === "working"; return <span key={day} className={working ? "is-working" : "is-off"}>{day.slice(0,3)}</span>; })}{versionWeekdays.find(item => item.iso_weekday === 7)?.day_state === "working" ? <span className="is-working">Sun</span> : <small>Sun off</small>}</div></div>
                 <div className="timetable-basic-auto-publish"><span className={"timetable-toggle-indicator" + (version.auto_publish ? " is-on" : "")} aria-hidden="true"><i/></span><span>{version.auto_publish ? "Auto-publish on" : "Auto-publish off"}{version.auto_publish && version.start_date ? " · Scheduled for " + version.start_date : ""}</span></div>
                 {versionReadiness && <div className={"timetable-basic-readiness " + (versionReadiness.is_ready ? "ready" : "blocked")} role="status"><span>{versionReadiness.weekday_count}/7 weekdays · {versionReadiness.working_weekday_count} working · {versionReadiness.missing_period_count} working days without a teaching period</span>{!versionReadiness.is_ready && versionReadiness.blockers.length > 0 && <ul>{versionReadiness.blockers.map((blocker,index) => <li key={index}>{blocker}</li>)}</ul>}</div>}
@@ -1353,7 +1356,7 @@ export function TimetableManagementPage({ permissions }: Props) {
                 {publicationSuccess && <p className="timetable-modal-success" role="status">{publicationSuccess}</p>}
               </section>
               <section className="timetable-workspace-card timetable-weekly-class-schedule">
-                <div className="timetable-weekly-class-heading"><div><h3>Weekly Class Schedule</h3><p>Select an empty slot to schedule a class.</p></div><div className="timetable-weekly-class-actions"><span>MON – SAT</span><button type="button" className="timetable-secondary" onClick={() => { const day = versionGridDays[0]; if (!day?.timing_set_id) return; setVersionPeriodDialogTimingSetID(day.timing_set_id); setVersionPeriodFieldErrors({}); setConfigurationError(""); }} disabled={configurationSaving || version.status !== "draft" || !versionGridDays.length}><Plus size={14}/> Add period</button><button type="button" className="timetable-secondary" onClick={() => { const day = versionGridDays[0]; const period = day ? versionPeriods.filter(item => item.timing_set_id === day.timing_set_id && !item.is_break).sort((a,b) => a.period_number-b.period_number)[0] : undefined; if (!day || !period) { setConfigurationError("Add a teaching period before adding a class."); return; } setEditingVersionEntryID(null); setVersionEntryFieldErrors({}); setVersionEntryDraft(current => ({...current, section_id: String(versionSectionFilterID || sections[0]?.id || current.section_id || ""), assignment_id: "", period_id: String(period.id), day_of_week: String(day.iso_weekday), room: ""})); setConfigurationError(""); setVersionEntryDialogOpen(true); }} disabled={configurationSaving || version.status !== "draft" || !versionGridDays.length || !versionPeriods.some(period => !period.is_break)}><Plus size={14}/> Add class</button></div></div>
+                <div className="timetable-weekly-class-heading"><div><h3>Weekly Class Schedule</h3></div><div className="timetable-weekly-class-actions"><span>MON – SAT</span><button type="button" className="timetable-secondary" onClick={() => { const day = versionGridDays[0]; if (!day?.timing_set_id) return; setVersionPeriodDialogTimingSetID(day.timing_set_id); setVersionPeriodFieldErrors({}); setConfigurationError(""); }} disabled={configurationSaving || version.status !== "draft" || !versionGridDays.length}><Plus size={14}/> Add period</button><button type="button" className="timetable-secondary" onClick={() => { const day = versionGridDays[0]; const period = day ? versionPeriods.filter(item => item.timing_set_id === day.timing_set_id && !item.is_break).sort((a,b) => a.period_number-b.period_number)[0] : undefined; if (!day || !period) { setConfigurationError("Add a teaching period before adding a class."); return; } setEditingVersionEntryID(null); setVersionEntryFieldErrors({}); setVersionEntryDraft(current => ({...current, section_id: String(versionSectionFilterID || sections[0]?.id || current.section_id || ""), assignment_id: "", period_id: String(period.id), day_of_week: String(day.iso_weekday), room: ""})); setConfigurationError(""); setVersionEntryDialogOpen(true); }} disabled={configurationSaving || version.status !== "draft" || !versionGridDays.length || !versionPeriods.some(period => !period.is_break)}><Plus size={14}/> Add class</button></div></div>
                 <div className="timetable-version-grid-toolbar">
                   <label>Class / section
                     <Select ariaLabel="Class / section" value={String(versionSectionFilterID || "")} placeholder="All sections" disabled={selectedVersion?.scope_type === "section_override"} onChange={value => setSectionID(Number(value))} options={[{ value: "0", label: "All sections" }, ...sections.map(section => ({ value: String(section.id), label: `${section.class_name} · Section ${section.name}` }))]} />
