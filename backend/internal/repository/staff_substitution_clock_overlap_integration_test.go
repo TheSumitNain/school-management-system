@@ -139,12 +139,11 @@ func TestStaffSubstitutionDatabaseGuardUsesOperationalClockOverlapPostgresIntegr
 		t.Fatalf("create school-wide timing set: %v",err)
 	}
 	if _,err:=tx.Exec(ctx,`
-		INSERT INTO public.timetable_version_weekdays(
-			school_id,academic_year_id,timetable_version_id,iso_weekday,day_state,timing_set_id,updated_by_principal_id
-		)
-		SELECT $1,$2,$3,d,CASE WHEN d=1 THEN 'working' ELSE 'non_working' END,
-		       CASE WHEN d=1 THEN $4::bigint ELSE NULL END,$5
-		  FROM generate_series(1,7) AS weekdays(d)
+		UPDATE public.timetable_version_weekdays
+		   SET day_state=CASE WHEN iso_weekday=1 THEN 'working' ELSE 'non_working' END,
+		       timing_set_id=CASE WHEN iso_weekday=1 THEN $4::bigint ELSE NULL END,
+		       updated_by_principal_id=$5
+		 WHERE school_id=$1 AND academic_year_id=$2 AND timetable_version_id=$3
 	`,fixture.schoolID,fixture.academicYearID,targetVersionID,targetTimingSetID,fixture.adminPrincipalID);err!=nil {
 		t.Fatalf("configure school-wide weekday calendar: %v",err)
 	}
