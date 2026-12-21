@@ -1,3 +1,10 @@
+## CURRENT STATUS — Separate room line and remove allocation card border (2026-12-21)
+
+- **USER FEEDBACK:** In Weekly Class Schedule allocation cards, show class and section on the third line and room number on a separate fourth line. Remove the card border.
+- **FIX:** Split room into its own conditional detail line while keeping class/section together. Removed the allocation card's border, left accent border, rounded card treatment, and filled card background; the two-column details/actions alignment remains.
+- **VALIDATION:** Source/CSS-only adjustment; no build, typecheck, browser test, database, migration, timetable data, publication, or deployment action.
+- **NEXT:** Pull and visually verify allocation cards in Weekly Class Schedule.
+
 ## CURRENT STATUS — Refine Weekly Class Schedule grid and allocation cards (2026-12-21)
 
 - **USER-APPROVED UI CHANGE:** Reduce the Period column width and give Monday–Saturday columns more horizontal room. Rework each allocation card into two areas: left side shows subject, teacher, then class/section/room on three lines; right side places Edit and Remove icon actions at the top beside the subject.
