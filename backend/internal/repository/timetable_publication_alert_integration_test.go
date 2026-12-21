@@ -187,3 +187,72 @@ func TestV156FailedAutoPublishCreatesDeduplicatedAdminAlertPostgresIntegration(t
 	_ = firstRefresh
 	_ = secondRefresh
 }
+
+
+func TestV156ExpiryAlertWithoutUpcomingScheduleExplainsNextAdminActionPostgresIntegration(t *testing.T) {
+	fixture:=newStaffLeaveIntegrationFixture(t)
+	ctx,cancel:=context.WithTimeout(context.WithoutCancel(fixture.ctx),30*time.Second)
+	defer cancel()
+	repo:=NewAcademicRepository(fixture.pool)
+	var yearStart,yearEnd,today string
+	if err:=fixture.pool.QueryRow(ctx,`
+		SELECT to_char(ay.starts_on,'YYYY-MM-DD'),to_char(ay.ends_on,'YYYY-MM-DD'),
+		       (statement_timestamp() AT TIME ZONE s.timezone)::date::text
+		FROM public.academic_years ay JOIN public.schools s ON s.id=ay.school_id
+		WHERE ay.id=$1 AND ay.school_id=$2
+	`,fixture.academicYearID,fixture.schoolID).Scan(&yearStart,&yearEnd,&today);err!=nil {
+		t.Fatalf("load no-upcoming expiry dates: %v",err)
+	}
+	todayDate,err:=time.Parse("2006-01-02",today)
+	if err!=nil { t.Fatal(err) }
+	expiry:=todayDate.AddDate(0,0,3).Format("2006-01-02")
+	yearEndDate,err:=time.Parse("2006-01-02",yearEnd)
+	if err!=nil { t.Fatal(err) }
+	if expiryDate,_:=time.Parse("2006-01-02",expiry);expiryDate.After(yearEndDate) { t.Skip("fixture academic year ends within three days") }
+
+	name:=fmt.Sprintf("V156 no upcoming %d",time.Now().UnixNano())
+	version,err:=repo.CreateTimetableVersion(ctx,fixture.adminPrincipalID,fixture.schoolID,CreateTimetableVersionInput{
+		AcademicYearID:fixture.academicYearID,ScopeType:"school_default",DayScopeType:"all_week",
+		WeekdayMask:127,Priority:0,Name:name,StartDate:&yearStart,EndDate:&expiry,
+	})
+	if err!=nil { t.Fatalf("create expiring timetable without successor: %v",err) }
+	tx,err:=fixture.pool.Begin(ctx)
+	if err!=nil { t.Fatalf("begin no-upcoming publication fixture: %v",err) }
+	defer func(){ _=tx.Rollback(ctx) }()
+	if err:=lockAcademicScheduleWrite(ctx,tx,fixture.schoolID);err!=nil { t.Fatalf("lock school publication chain: %v",err) }
+	var publicationID int64
+	if err:=tx.QueryRow(ctx,`
+		INSERT INTO public.timetable_publications(
+			school_id,academic_year_id,scope_type,section_id,day_scope_type,weekday_mask,
+			priority,timetable_version_id,effective_from,supersedes_publication_id,
+			published_by_principal_id,reason
+		) VALUES($1,$2,'school_default',NULL,'all_week',127,0,$3,$4::date,NULL,$5,'no upcoming expiry alert')
+		RETURNING id
+	`,fixture.schoolID,fixture.academicYearID,version.ID,yearStart,fixture.adminPrincipalID).Scan(&publicationID);err!=nil {
+		t.Fatalf("insert current publication without successor: %v",err)
+	}
+	if _,err:=tx.Exec(ctx,`
+		INSERT INTO public.timetable_publication_school_lineage(publication_id,school_id,predecessor_publication_id,effective_from)
+		VALUES($1,$2,NULL,$3::date)
+	`,publicationID,fixture.schoolID,yearStart);err!=nil { t.Fatalf("insert global root without successor: %v",err) }
+	if _,err:=tx.Exec(ctx,`
+		UPDATE public.timetable_versions SET status='published',updated_by_principal_id=$2,updated_at=statement_timestamp()
+		WHERE id=$1 AND school_id=$3 AND status='draft'
+	`,version.ID,fixture.adminPrincipalID,fixture.schoolID);err!=nil {
+		t.Fatalf("mark expiring version published: %v",err)
+	}
+	if err:=tx.Commit(ctx);err!=nil { t.Fatalf("commit no-upcoming expiry fixture: %v",err) }
+	if _,err:=fixture.pool.Exec(ctx,`SELECT public.refresh_timetable_publication_alerts()`);err!=nil {
+		t.Fatalf("refresh no-upcoming expiry alert: %v",err)
+	}
+	var message string
+	if err:=fixture.pool.QueryRow(ctx,`
+		SELECT message FROM public.list_timetable_publication_alerts($1)
+		WHERE alert_type='timetable_expiring' AND publication_id=$2
+	`,fixture.schoolID,publicationID).Scan(&message);err!=nil {
+		t.Fatalf("load no-upcoming expiry alert: %v",err)
+	}
+	if !strings.Contains(message,"Extend its End Date or create a new timetable and enable Auto-publish") {
+		t.Fatalf("expiry alert omitted required admin next action: %s",message)
+	}
+}
