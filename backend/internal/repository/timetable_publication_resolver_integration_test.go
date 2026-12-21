@@ -25,7 +25,7 @@ func TestResolvePublishedTimetableForDatePostgresIntegration(t *testing.T) {
 		Priority: 0,
 		Name: "Resolver integration",
 		StartDate: &yearStart,
-		EndDate: &yearEndInclusive,
+		EndDate: &yearStart,
 	})
 	if err != nil {
 		t.Fatalf("create timetable version: %v", err)
@@ -85,6 +85,16 @@ func TestResolvePublishedTimetableForDatePostgresIntegration(t *testing.T) {
 	if selected == nil || selected.ID != publicationID || selected.TimetableVersionID != version.ID {
 		t.Fatalf("resolved publication = %+v, want publication %d for version %d", selected, publicationID, version.ID)
 	}
+	var dayAfterConfiguredEnd string
+	if err := fixture.pool.QueryRow(fixture.ctx, "SELECT to_char($1::date + 1, 'YYYY-MM-DD')", yearStart).Scan(&dayAfterConfiguredEnd); err != nil {
+		t.Fatalf("calculate date after configured end: %v", err)
+	}
+	expired, err := repo.ResolvePublishedTimetableForDate(
+		fixture.ctx, fixture.adminPrincipalID, fixture.schoolID,
+		fixture.academicYearID, sectionID, dayAfterConfiguredEnd,
+	)
+	if err != nil { t.Fatalf("resolve date after configured end: %v", err) }
+	if expired != nil { t.Fatalf("expired timetable must not resolve or fall back: %+v", expired) }
 	if _, err := repo.ResolvePublishedTimetableForDate(
 		fixture.ctx, fixture.adminPrincipalID, fixture.schoolID,
 		fixture.academicYearID, sectionID+1000000, yearStart,
