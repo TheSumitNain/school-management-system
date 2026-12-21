@@ -20,7 +20,13 @@ func TestScheduleMutexRepositoryWriterPrefixesPostgresIntegration(t *testing.T) 
 
 	futureCoverDate := time.Now().AddDate(0, 0, 14).Format("2006-01-02")
 
-	startDate,endDate:=fixture.fixtureDate(3,1),fixture.fixtureDate(3,31)
+	var startDate,endDate string
+	if err:=fixture.pool.QueryRow(fixture.ctx,`
+		SELECT to_char(starts_on,'YYYY-MM-DD'),to_char(ends_on,'YYYY-MM-DD')
+		FROM public.academic_years WHERE id=$1 AND school_id=$2
+	`,fixture.academicYearID,fixture.schoolID).Scan(&startDate,&endDate);err!=nil {
+		t.Fatalf("load schedule writer timetable validity dates: %v",err)
+	}
 	version, err := repo.CreateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
 		AcademicYearID: fixture.academicYearID, ScopeType: "school_default", DayScopeType: "all_week",
 		WeekdayMask: 127, Priority: 0, Name: fmt.Sprintf("Mutex matrix version %d", time.Now().UnixNano()),
