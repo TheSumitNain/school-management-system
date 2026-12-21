@@ -164,7 +164,7 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 		&readiness.ScopeMismatchCount, &readiness.WorkingWeekdayCount,
 		&readiness.InvalidTimingSetCount, &readiness.MissingPeriodCount, &readiness.Blockers,
 	); err != nil {
-		return nil, fmt.Errorf("load candidate timetable readiness: %w", err)
+		return nil, fmt.Errorf("load candidate timetable readiness: %w", timetableWriteError(err))
 	}
 	candidate.IsReady = readiness.IsReady
 	candidate.EffectiveFrom = input.EffectiveFrom
