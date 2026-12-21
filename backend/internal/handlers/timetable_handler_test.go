@@ -75,6 +75,14 @@ func (s *timetableListEntriesTestService) CancelVersionPublicationSchedule(_ con
 	s.gotActor, s.gotSchool, s.gotPublicationVersionID = actor, school, scheduleID
 	return nil
 }
+func (s *timetableListEntriesTestService) ListTimetablePublicationAlerts(_ context.Context, actor, school int64) ([]repository.TimetablePublicationAlert,error) {
+	s.gotActor,s.gotSchool=actor,school
+	return []repository.TimetablePublicationAlert{},nil
+}
+func (s *timetableListEntriesTestService) AcknowledgeTimetablePublicationAlert(_ context.Context,actor,school,alertID int64) error {
+	s.gotActor,s.gotSchool,s.gotPublicationVersionID=actor,school,alertID
+	return nil
+}
 
 func (s *timetableListEntriesTestService) CurrentYear(context.Context, int64, int64) (*repository.AcademicYear, error) {
 	return nil, nil
