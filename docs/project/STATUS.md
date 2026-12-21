@@ -1,3 +1,12 @@
+## CURRENT STATUS — Compact Working Days and Auto-publish switch (2026-12-21)
+
+- **USER FEEDBACK:** Working-day chips were visually too prominent and the Auto-publish switch did not look right.
+- **UI REFINEMENT:** Reduced day selector height from 42px to 32px, tightened gaps and typography, softened selected-state weight, and removed the large tinted container so the days no longer dominate the modal.
+- **SWITCH REFINEMENT:** Removed the bulky switch styling; now uses a compact 38×22px track with a smaller 14px thumb, restrained border/background, and clear focus state. ON/OFF behaviour and accessible switch input are unchanged.
+- **COMMIT:** CSS `d51c508c7f92c8a4429e9226f8c05b922c055336`.
+- **VALIDATION:** CSS-only refinement committed; no typecheck/build/Playwright rerun yet. No database, migration, timetable data, publication, or deployment action.
+- **NEXT:** Pull and visually verify Create and Edit modal at desktop and narrow viewport widths.
+
 ## CURRENT STATUS — Polish Create/Edit timetable modal controls (2026-12-21)
 
 - **USER-APPROVED UI CHANGE:** Reworked the Create/Edit timetable modal layout. Working days now use a compact seven-column day selector with clear selected/unselected states; Monday–Saturday remain selected by default and Sunday remains off. The selector stays accessible through its checkbox labels.
