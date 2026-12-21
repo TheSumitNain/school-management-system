@@ -133,6 +133,10 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 	if input.EffectiveFrom < yearStart || input.EffectiveFrom >= yearEnd {
 		return nil, ErrInvalidTimetableInput
 	}
+	if version.StartDate == nil || version.EndDate == nil ||
+		input.EffectiveFrom < *version.StartDate || input.EffectiveFrom > *version.EndDate {
+		return nil, ErrTimetablePublicationDateOutsideConfiguredRange
+	}
 
 	var candidate TimetablePublicationCandidate
 	if err := r.db.QueryRow(ctx, `
