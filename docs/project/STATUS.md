@@ -1,3 +1,11 @@
+## CURRENT STATUS — Create Timetable 500 error diagnostics (2026-12-21)
+
+- **OBSERVED FAILURE:** User's local Create Timetable request returned HTTP 500 for POST /school/timetable/versions. Frontend typecheck and production build had passed; local schema_migrations was V158 with dirty=false.
+- **CODE INSPECTION:** CreateVersion performs the date/scope validation and database draft creation, then the Auto-publish schedule trigger may run, followed by the publication-impact/readiness check. The handler maps known domain errors to 4xx, while unknown database/service errors return a generic 500. The exact runtime PostgreSQL error is not available from the Gin access log alone.
+- **DIAGNOSTIC CHANGE:** Added server-side logging for failed CreateVersion calls, including school/actor/year IDs, Auto-publish flag and wrapped error. Commit: c8e1d0e4f4b464eef6ea7f8fd3089d42a97391db.
+- **VALIDATION / SAFETY:** Source change only; no local DB query, migration, timetable creation, publication, or production action was performed. No schema changes.
+- **NEXT:** User pulls the diagnostic commit, restarts the local API, submits Create Timetable once, and shares the single `[timetable] CreateVersion failed:` log line. Use that concrete error to fix the underlying repository/SQL/privilege issue; do not rerun migrations unless the evidence requires it.
+
 ## CURRENT STATUS — Remove duplicate Weekday Calendar section (2026-12-21)
 
 - **USER-APPROVED UI CHANGE:** Removed the separate editable Weekday Calendar section from the expanded timetable-version card. The Add/Edit Timetable modal remains the single place to select working days; its Monday–Saturday defaults, Sunday-off selection, date picker, atomic seven-day save, and validation are unchanged.
