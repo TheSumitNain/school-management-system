@@ -163,8 +163,7 @@ func (r *AcademicRepository) RevokeTeacherSubjectAssignment(ctx context.Context,
   if err = authorizeAcademic(ctx, tx, actorID, schoolID, "teacher_assignments.manage"); err != nil { return err }
   timezone, _, calendarErr := attendanceCalendarSnapshot(ctx, time.Now().UTC())
   if calendarErr != nil { return calendarErr }
-  if err = lockAndVerifySchoolTimezone(ctx, tx, schoolID, timezone); err != nil { return err }
-  if err = lockSchoolScheduleWrite(ctx, tx, schoolID); err != nil { return err }
+  if err = lockSchoolScheduleWriteAndVerifyTimezone(ctx, tx, schoolID, timezone); err != nil { return err }
   var yearID, sectionID, subjectID, teacherID int64
   err = tx.QueryRow(ctx, `UPDATE teacher_subject_assignments
     SET effective_to=$3
@@ -338,10 +337,7 @@ func (r *AcademicRepository) EndTeacherSubjectAssignmentWithResolutions(
 	if calendarErr != nil {
 		return nil, calendarErr
 	}
-	if err = lockAndVerifySchoolTimezone(ctx, tx, schoolID, timezone); err != nil {
-		return nil, err
-	}
-	if err = lockSchoolScheduleWrite(ctx, tx, schoolID); err != nil {
+	if err = lockSchoolScheduleWriteAndVerifyTimezone(ctx, tx, schoolID, timezone); err != nil {
 		return nil, err
 	}
 
@@ -884,13 +880,10 @@ func (r *AcademicRepository) PreviewTeacherSubjectAssignmentDependencies(
 	}
 	// The blocking-substitution count is date-sensitive. Keep the school
 	// timezone stable until both preview queries and publication resolution end.
-	if err := lockAndVerifySchoolTimezone(ctx, tx, schoolID, timezone); err != nil {
-		return nil, err
-	}
 	// Publication and timetable writers share this mutex. Holding it through
 	// the complete preview prevents a mixed ledger snapshot while a revision
-	// is being published.
-	if err := lockSchoolScheduleWrite(ctx, tx, schoolID); err != nil {
+// is being published.
+	if err := lockSchoolScheduleWriteAndVerifyTimezone(ctx, tx, schoolID, timezone); err != nil {
 		return nil, err
 	}
 	var preview TeacherSubjectAssignmentDependencyPreview
