@@ -230,8 +230,7 @@ func(r *StaffLeaveRepository) CreateRequest(ctx context.Context,actor,school int
  if x.StaffPrincipalID<=0||x.LeaveTypeID<=0{return nil,ErrInvalidStaffLeave}
  start,e:=parseStaffLeaveDate(x.StartDate);if e!=nil{return nil,ErrInvalidStaffLeave};end,e:=parseStaffLeaveDate(x.EndDate);if e!=nil||end.Before(start){return nil,ErrInvalidStaffLeave}
  today,timezone,e:=staffLeaveCalendarSnapshot(ctx,time.Now().UTC());if e!=nil{return nil,e}
- if e=lockAndVerifySchoolTimezone(ctx,tx,school,timezone);e!=nil{return nil,e}
- if e=lockSchoolScheduleWrite(ctx,tx,school);e!=nil{return nil,e}
+ if e=lockSchoolScheduleWriteAndVerifyTimezone(ctx,tx,school,timezone);e!=nil{return nil,e}
  todayDate,e:=parseStaffLeaveDate(today);if e!=nil{return nil,ErrInvalidStaffLeave};if e=validateStaffLeaveNotBackdated(start,todayDate);e!=nil{return nil,e}
  x.DurationType=strings.TrimSpace(x.DurationType);x.Reason=strings.TrimSpace(x.Reason)
  if len([]rune(x.Reason))==0||len([]rune(x.Reason))>1000{return nil,ErrInvalidStaffLeave}
@@ -266,8 +265,7 @@ func(r *StaffLeaveRepository) Decide(ctx context.Context,actor,school,id int64,a
  tx,e:=r.db.Begin(ctx);if e!=nil{return e};defer func(){_=tx.Rollback(ctx)}()
  if authorizeGuardian(ctx,tx,actor,school,"staff.leave.decide")!=nil{return ErrStaffLeaveAccessDenied}
  _,timezone,calendarErr:=staffLeaveCalendarSnapshot(ctx,time.Now().UTC());if calendarErr!=nil{return calendarErr}
- if e=lockAndVerifySchoolTimezone(ctx,tx,school,timezone);e!=nil{return e}
- if e=lockSchoolScheduleWrite(ctx,tx,school);e!=nil{return e}
+ if e=lockSchoolScheduleWriteAndVerifyTimezone(ctx,tx,school,timezone);e!=nil{return e}
  if id<=0{return ErrInvalidStaffLeave}
  comment,e=cleanOptional(comment,1000);if e!=nil{return e};if !approve&&comment==nil{return ErrInvalidStaffLeave}
 
@@ -358,8 +356,7 @@ func(r *StaffLeaveRepository) Cancel(ctx context.Context,actor,school,id int64,r
  tx,e:=r.db.Begin(ctx);if e!=nil{return e};defer func(){_=tx.Rollback(ctx)}()
  if authorizeGuardian(ctx,tx,actor,school,"staff.leave.manage_requests")!=nil{return ErrStaffLeaveAccessDenied}
  today,timezone,calendarErr:=staffLeaveCalendarSnapshot(ctx,time.Now().UTC());if calendarErr!=nil{return calendarErr}
- if e=lockAndVerifySchoolTimezone(ctx,tx,school,timezone);e!=nil{return e}
- if e=lockSchoolScheduleWrite(ctx,tx,school);e!=nil{return e}
+ if e=lockSchoolScheduleWriteAndVerifyTimezone(ctx,tx,school,timezone);e!=nil{return e}
  if id<=0||len(reasons)>1{return ErrInvalidStaffLeave}
  reason:="";if len(reasons)==1{reason=strings.TrimSpace(reasons[0])}
  if len([]rune(reason))>1000{return ErrInvalidStaffLeave}
