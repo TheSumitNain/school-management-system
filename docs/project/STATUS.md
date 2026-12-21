@@ -1,3 +1,15 @@
+## CURRENT STATUS — V153 signed school-wide append integration (2026-12-21)
+
+- **GLOBAL ROOT INVARIANT:** Added a unique one-root-per-school index to the new V152 lineage table.
+- **SIGNED APPEND PATH:** Replaced the internal V129 unverified append function. It now compares the V130-supplied expected predecessor against the global lineage tip across academic years, checks the candidate configured validity window against all earlier school publications, and appends the new lineage row atomically with the immutable publication row.
+- **LEGACY FK COMPATIBILITY:** The original publication table's academic-year-scoped supersedes FK remains intact. The old supersedes column links only the latest publication in the same academic year; the new lineage table records the authoritative global predecessor. V130 signed wrapper, canonical payload arguments and nonce consumption were not modified.
+- **SCOPE:** The append function independently enforces School Default + All Week and required configured dates, in addition to the V151 database scope guard.
+- **IMPORTANT LIMITATION:** Go impact/operational ledger readers and resolvers still need to load/use global lineage and compute a global expected predecessor. Until that next batch is complete, this migration set is not ready to apply and the school-wide publication feature is not complete.
+- **ROLLBACK LIMITATION:** V153 down currently removes the new root index but deliberately does not replace the internal function body with V129. Do not use V153 rollback until a complete exact V129 function restoration is supplied.
+- **VALIDATION:** No SQL migration execution, Go tests, PostgreSQL integration tests, frontend build or CI run. No local or production DB touched.
+- **NEXT BATCH:** Update Go ledger loading, expected predecessor calculation, impact planner and resolver to use the global lineage table; then make V153 down fully restore V129.
+- **COMMITS:** V153 up/down and status update committed separately.
+
 ## CURRENT STATUS — V152 global lineage ledger foundation (2026-12-21)
 
 - **V152 MIGRATION SOURCE ADDED:** Adds an independent append-only timetable publication lineage table for one chronological predecessor chain across academic-year boundaries. Historical timetable_publications rows and their academic-year-scoped foreign key are not changed.
