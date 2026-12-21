@@ -8,6 +8,104 @@ import (
 	"time"
 )
 
+func TestV156UpcomingAndExpiryAlertsNameConfiguredTimetablesPostgresIntegration(t *testing.T) {
+	fixture:=newStaffLeaveIntegrationFixture(t)
+	ctx,cancel:=context.WithTimeout(context.WithoutCancel(fixture.ctx),45*time.Second)
+	defer cancel()
+	repo:=NewAcademicRepository(fixture.pool)
+
+	var yearStart,yearEnd,today,timezone string
+	if err:=fixture.pool.QueryRow(ctx,`
+		SELECT to_char(ay.starts_on,'YYYY-MM-DD'),to_char(ay.ends_on,'YYYY-MM-DD'),
+		       (statement_timestamp() AT TIME ZONE s.timezone)::date::text,s.timezone
+		FROM public.academic_years ay JOIN public.schools s ON s.id=ay.school_id
+		WHERE ay.id=$1 AND ay.school_id=$2
+	`,fixture.academicYearID,fixture.schoolID).Scan(&yearStart,&yearEnd,&today,&timezone);err!=nil {
+		t.Fatalf("load school-local alert dates: %v",err)
+	}
+	todayDate,err:=time.Parse("2006-01-02",today)
+	if err!=nil { t.Fatal(err) }
+	expiryDate:=todayDate.AddDate(0,0,3).Format("2006-01-02")
+	nextDate:=todayDate.AddDate(0,0,4).Format("2006-01-02")
+	yearEndDate,err:=time.Parse("2006-01-02",yearEnd)
+	if err!=nil { t.Fatal(err) }
+	nextDateParsed,_:=time.Parse("2006-01-02",nextDate)
+	if nextDateParsed.After(yearEndDate) { t.Skip("fixture academic year ends within four days") }
+
+	suffix:=fmt.Sprint(time.Now().UnixNano())
+	currentName:="V156 expiring current "+suffix
+	nextName:="V156 scheduled next "+suffix
+	currentVersion,err:=repo.CreateTimetableVersion(ctx,fixture.adminPrincipalID,fixture.schoolID,CreateTimetableVersionInput{
+		AcademicYearID:fixture.academicYearID,ScopeType:"school_default",DayScopeType:"all_week",
+		WeekdayMask:127,Priority:0,Name:currentName,StartDate:&yearStart,EndDate:&expiryDate,
+	})
+	if err!=nil { t.Fatalf("create expiring timetable: %v",err) }
+	nextVersion,err:=repo.CreateTimetableVersion(ctx,fixture.adminPrincipalID,fixture.schoolID,CreateTimetableVersionInput{
+		AcademicYearID:fixture.academicYearID,ScopeType:"school_default",DayScopeType:"all_week",
+		WeekdayMask:127,Priority:0,Name:nextName,StartDate:&nextDate,EndDate:&yearEnd,
+	})
+	if err!=nil { t.Fatalf("create upcoming timetable: %v",err) }
+
+	tx,err:=fixture.pool.Begin(ctx)
+	if err!=nil { t.Fatalf("begin upcoming/expiry alert fixture: %v",err) }
+	defer func(){ _=tx.Rollback(ctx) }()
+	if err:=lockAcademicScheduleWrite(ctx,tx,fixture.schoolID);err!=nil { t.Fatalf("lock school schedule: %v",err) }
+	var publicationID int64
+	if err:=tx.QueryRow(ctx,`
+		INSERT INTO public.timetable_publications(
+			school_id,academic_year_id,scope_type,section_id,day_scope_type,weekday_mask,
+			priority,timetable_version_id,effective_from,supersedes_publication_id,
+			published_by_principal_id,reason
+		) VALUES($1,$2,'school_default',NULL,'all_week',127,0,$3,$4::date,NULL,$5,'expiry alert fixture')
+		RETURNING id
+	`,fixture.schoolID,fixture.academicYearID,currentVersion.ID,yearStart,fixture.adminPrincipalID).Scan(&publicationID);err!=nil {
+		t.Fatalf("insert current timetable publication: %v",err)
+	}
+	if _,err:=tx.Exec(ctx,`
+		INSERT INTO public.timetable_publication_school_lineage(publication_id,school_id,predecessor_publication_id,effective_from)
+		VALUES($1,$2,NULL,$3::date)
+	`,publicationID,fixture.schoolID,yearStart);err!=nil { t.Fatalf("insert global lineage root: %v",err) }
+	if _,err:=tx.Exec(ctx,`
+		UPDATE public.timetable_versions SET status='published',updated_by_principal_id=$2,updated_at=statement_timestamp()
+		WHERE id=$1 AND school_id=$3 AND status='draft'
+	`,currentVersion.ID,fixture.adminPrincipalID,fixture.schoolID);err!=nil {
+		t.Fatalf("mark current timetable published: %v",err)
+	}
+	if _,err:=tx.Exec(ctx,`
+		UPDATE public.timetable_versions SET auto_publish=TRUE,updated_by_principal_id=$2,updated_at=statement_timestamp()
+		WHERE id=$1 AND school_id=$3 AND status='draft'
+	`,nextVersion.ID,fixture.adminPrincipalID,fixture.schoolID);err!=nil {
+		t.Fatalf("enable Auto-publish for upcoming timetable: %v",err)
+	}
+	if err:=tx.Commit(ctx);err!=nil { t.Fatalf("commit upcoming/expiry fixture: %v",err) }
+
+	var refreshed int
+	if err:=fixture.pool.QueryRow(ctx,`SELECT public.refresh_timetable_publication_alerts()`).Scan(&refreshed);err!=nil {
+		t.Fatalf("refresh upcoming/expiry alerts: %v",err)
+	}
+	var upcomingMessage,expiryMessage string
+	if err:=fixture.pool.QueryRow(ctx,`
+		SELECT message FROM public.list_timetable_publication_alerts($1)
+		WHERE alert_type='auto_publish_upcoming' AND timetable_version_id=$2
+	`,fixture.schoolID,nextVersion.ID).Scan(&upcomingMessage);err!=nil {
+		t.Fatalf("load upcoming timetable reminder: %v",err)
+	}
+	if !strings.Contains(upcomingMessage,nextName) || !strings.Contains(upcomingMessage,nextDate) {
+		t.Fatalf("upcoming reminder omitted timetable/date: %s",upcomingMessage)
+	}
+	if err:=fixture.pool.QueryRow(ctx,`
+		SELECT message FROM public.list_timetable_publication_alerts($1)
+		WHERE alert_type='timetable_expiring' AND publication_id=$2
+	`,fixture.schoolID,publicationID).Scan(&expiryMessage);err!=nil {
+		t.Fatalf("load current timetable expiry reminder: %v",err)
+	}
+	if !strings.Contains(expiryMessage,currentName) || !strings.Contains(expiryMessage,nextName) ||
+		!strings.Contains(expiryMessage,expiryDate) || !strings.Contains(expiryMessage,nextDate) {
+		t.Fatalf("expiry reminder omitted current/upcoming timetable or dates: %s",expiryMessage)
+	}
+	_ = refreshed
+	_ = timezone
+}
 func TestV156FailedAutoPublishCreatesDeduplicatedAdminAlertPostgresIntegration(t *testing.T) {
 	fixture:=newStaffLeaveIntegrationFixture(t)
 	ctx,cancel:=context.WithTimeout(context.WithoutCancel(fixture.ctx),30*time.Second)
