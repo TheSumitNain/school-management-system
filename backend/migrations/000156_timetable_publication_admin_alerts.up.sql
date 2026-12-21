@@ -115,7 +115,10 @@ BEGIN
             v_upcoming.version_id,v_upcoming.publication_id,v_today
           ) ON CONFLICT(school_id,dedupe_key) DO UPDATE
               SET title=EXCLUDED.title,message=EXCLUDED.message,alert_date=EXCLUDED.alert_date
-            WHERE public.timetable_publication_alerts.acknowledged_at IS NULL;
+            WHERE public.timetable_publication_alerts.acknowledged_at IS NULL
+              AND (public.timetable_publication_alerts.title IS DISTINCT FROM EXCLUDED.title
+                OR public.timetable_publication_alerts.message IS DISTINCT FROM EXCLUDED.message
+                OR public.timetable_publication_alerts.alert_date IS DISTINCT FROM EXCLUDED.alert_date);
           GET DIAGNOSTICS v_rows=ROW_COUNT;
           v_count:=v_count+v_rows;
         END;
