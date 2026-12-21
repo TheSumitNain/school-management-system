@@ -1,5 +1,17 @@
 import { expect, test } from "@playwright/test";
 
+async function chooseDate(dialog: import("@playwright/test").Locator, label: string, isoDate: string) {
+  const [year, month, day] = isoDate.split("-").map(Number);
+  const monthLabel = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][month - 1];
+  await dialog.getByRole("button", { name: label, exact: true }).click();
+  const calendar = dialog.getByRole("dialog", { name: `Choose ${label.toLowerCase()}` });
+  await calendar.getByRole("button", { name: "Choose year" }).click();
+  await calendar.getByRole("button", { name: String(year), exact: true }).click();
+  await calendar.getByRole("button", { name: "Choose month" }).click();
+  await calendar.getByRole("group", { name: "Months" }).getByRole("button", { name: monthLabel, exact: true }).click();
+  await calendar.locator(".app-date-day").filter({ hasText: new RegExp(`^${day}) }).click();
+}
+
 test("School Admin creates and reviews a draft timetable version", async ({ page }) => {
   let createdPayload: Record<string, unknown> | null = null;
   let createVersionRequests = 0;
@@ -300,8 +312,10 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await expect(createDialog.getByRole("alert")).toHaveText("Enter a version name between 1 and 120 characters.");
   await versionName.fill("Regular");
   await expect(versionName).not.toHaveAttribute("aria-invalid", "true");
-  await createDialog.getByLabel("Start Date *").fill("2026-04-01");
-  await createDialog.getByLabel("End Date *").fill("2027-03-31");
+  await expect(createDialog.getByRole("button", { name: "Start Date", exact: true })).toBeVisible();
+  await expect(createDialog.getByRole("button", { name: "End Date", exact: true })).toBeVisible();
+  await chooseDate(createDialog, "Start Date", "2026-04-01");
+  await chooseDate(createDialog, "End Date", "2027-03-31");
 
   const workingDays = createDialog.locator(".timetable-working-days");
   for (const day of ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]) {
@@ -339,7 +353,7 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   for (const day of ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]) await expect(editWorkingDays.getByLabel(day)).toBeChecked();
   await expect(editWorkingDays.getByLabel("Saturday")).not.toBeChecked();
   await expect(editWorkingDays.getByLabel("Sunday")).not.toBeChecked();
-  await editDialog.getByLabel("End Date *").fill("2027-03-30");
+  await chooseDate(editDialog, "End Date", "2027-03-30");
   await editDialog.getByRole("button", { name: "Save changes" }).click();
   await expect(editDialog).toHaveCount(0);
   expect(updatedPayload).toMatchObject({
