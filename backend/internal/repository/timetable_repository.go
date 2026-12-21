@@ -71,6 +71,8 @@ type TimetableEntry struct {
 	TimetableVersionID *int64 `json:"timetable_version_id,omitempty"`
 }
 
+var ErrTimetableAutoPublishOverlap = errors.New("auto-publish timetable date range overlaps another timetable")
+
 func timetableWriteError(err error) error {
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) {
@@ -99,6 +101,9 @@ func timetableWriteError(err error) error {
 				return ErrTimetableConflict
 			}
 		case "23P01":
+			if strings.Contains(strings.ToLower(pgErr.Message), "auto-publish date range conflicts") {
+				return fmt.Errorf("%w: %s", ErrTimetableAutoPublishOverlap, pgErr.Message)
+			}
 			return ErrTimetableConflict
 		case "23503", "23514", "22001", "22007", "P0001":
 			return ErrInvalidTimetableInput
