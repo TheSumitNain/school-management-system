@@ -215,18 +215,6 @@ func TestV140ScheduledPublicationWorkerRecoversCommittedPublicationPostgresInteg
 	defer cancel()
 
 	repo := NewAcademicRepository(fixture.pool)
-	version, err := repo.CreateTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
-		AcademicYearID: fixture.academicYearID,
-		ScopeType:      "school_default",
-		DayScopeType:   "all_week",
-		WeekdayMask:    127,
-		Priority:       0,
-		Name:           fmt.Sprintf("V140 crash recovery %d", time.Now().UnixNano()),
-	})
-	if err != nil {
-		t.Fatalf("create disposable timetable version: %v", err)
-	}
-
 	var timezone, effectiveFrom string
 	if err := fixture.pool.QueryRow(ctx, `
 		SELECT timezone,(statement_timestamp() AT TIME ZONE timezone)::date::text
@@ -247,6 +235,33 @@ func TestV140ScheduledPublicationWorkerRecoversCommittedPublicationPostgresInteg
 		t.Fatalf("align disposable academic year with due recovery date: %v", err)
 	}
 
+	effectiveDate, err := time.Parse("2006-01-02", effectiveFrom)
+	if err != nil {
+		t.Fatalf("parse worker recovery effective date: %v", err)
+	}
+	startDate := effectiveFrom
+	endDate := effectiveDate.AddDate(1, 0, -1).Format("2006-01-02")
+	version, err := repo.CreateTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
+		AcademicYearID: fixture.academicYearID,
+		ScopeType:      "school_default",
+		DayScopeType:   "all_week",
+		WeekdayMask:    127,
+		Priority:       0,
+		Name:           fmt.Sprintf("V140 crash recovery %d", time.Now().UnixNano()),
+		StartDate:      &startDate,
+		EndDate:        &endDate,
+	})
+	if err != nil {
+		t.Fatalf("create disposable timetable version: %v", err)
+	}
+	if _, err := fixture.pool.Exec(ctx, `
+		UPDATE public.timetable_versions
+		   SET auto_publish=TRUE,updated_by_principal_id=$2,updated_at=statement_timestamp()
+		 WHERE id=$1 AND school_id=$3 AND status='draft'
+	`, version.ID, fixture.adminPrincipalID, fixture.schoolID); err != nil {
+		t.Fatalf("enable Auto-publish for crash recovery fixture: %v", err)
+	}
+
 	// The ledger row represents a publication transaction that committed just
 	// before a worker crash. The schedule is deliberately left in scheduled
 	// state to reproduce the completion gap.
@@ -263,15 +278,28 @@ func TestV140ScheduledPublicationWorkerRecoversCommittedPublicationPostgresInteg
 		t.Fatalf("insert committed publication ledger fixture: %v", err)
 	}
 
+	if _, err := fixture.pool.Exec(ctx, `
+		INSERT INTO public.timetable_publication_school_lineage
+			(publication_id,school_id,predecessor_publication_id,effective_from)
+		VALUES($1,$2,NULL,$3::date)
+	`, publicationID, fixture.schoolID, effectiveFrom); err != nil {
+		t.Fatalf("insert committed publication global lineage fixture: %v", err)
+	}
+	if _, err := fixture.pool.Exec(ctx, `
+		UPDATE public.timetable_versions
+		   SET status='published',updated_by_principal_id=$2,updated_at=statement_timestamp()
+		 WHERE id=$1 AND school_id=$3 AND status='draft'
+	`, version.ID, fixture.adminPrincipalID, fixture.schoolID); err != nil {
+		t.Fatalf("mark committed publication version as published: %v", err)
+	}
+
 	var scheduleID int64
 	if err := fixture.pool.QueryRow(ctx, `
-		INSERT INTO public.timetable_publication_schedules
-			(school_id,academic_year_id,timetable_version_id,actor_principal_id,
-			 effective_from,school_timezone,reason,status)
-		VALUES($1,$2,$3,$4,$5::date,$6,'Crash recovery integration','scheduled')
-		RETURNING id
-	`, fixture.schoolID, fixture.academicYearID, version.ID, fixture.adminPrincipalID, effectiveFrom, timezone).Scan(&scheduleID); err != nil {
-		t.Fatalf("insert schedule awaiting crash recovery: %v", err)
+		SELECT id FROM public.timetable_publication_schedules
+		 WHERE school_id=$1 AND academic_year_id=$2 AND timetable_version_id=$3
+		   AND status='scheduled'
+	`, fixture.schoolID, fixture.academicYearID, version.ID).Scan(&scheduleID); err != nil {
+		t.Fatalf("load Auto-publish schedule awaiting crash recovery: %v", err)
 	}
 
 
