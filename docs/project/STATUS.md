@@ -1,3 +1,11 @@
+## CURRENT STATUS — School-wide timetable model approved (2026-12-21)
+
+- **PRODUCT DECISION CONFIRMED:** User approved one timetable for all classes and sections across the school. Independent `section_override` and `selected_weekdays` publications are not part of the product model. All section/class allocations live in one `school_default` + `all_week` version. Do not ask for this decision again.
+- **DESIGN DOC UPDATED:** `docs/architecture/timetable-school-wide-publication.md` commit `25244c71480a69fe4052ce29c333af7d51e5d29a` records the approval.
+- **IMPLEMENTATION SAFETY:** V151 must preflight and fail closed if existing append-only publication history contains non-default scopes or multiple disconnected roots that cannot safely become one chain. Never rewrite old publication rows or change V130 signed canonicalization.
+- **NEXT IMPLEMENTATION BATCH:** Build one school-wide publication chain across academic-year boundaries; enforce default/all-week scope at the database publication boundary; update V135 SQL and Go resolution so every section resolves the same version; update impact planning and V144 worker ordering; add tests for scope rejection, global predecessor, cross-academic-year transition, expiry/no-fallback, pending schedule order and unchanged V130 signature flow.
+- **ALERTS AFTER CORE:** Add durable deduplicated seven-day upcoming-publication and expiry alerts, plus admin-visible failed schedule alerts.
+- **VALIDATION:** No migration applied, no local DB touched, and no Go/frontend tests or CI run in this batch.
 ## CURRENT STATUS — School-wide single-active publication design (2026-12-21)
 
 - **ARCHITECTURE AUDIT:** Confirmed the current schema permits independent school-default and section-override publication chains, and all-week/selected-weekday chains. V129 appends within the candidate's exact scope/day chain; V135 and the Go resolver prefer section overrides; V143/V144 also order scheduled work per scope/day chain. Therefore, changing only the resolver would leave append and worker behavior inconsistent.
