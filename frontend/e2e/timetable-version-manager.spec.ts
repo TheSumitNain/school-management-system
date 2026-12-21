@@ -17,6 +17,9 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   const periodTwo = { id: 902, school_id: 10, academic_year_id: 2026, period_number: 2, name: "Period 2", starts_at: "09:40", ends_at: "10:20", is_break: false, timing_set_id: 801 };
   let versionPeriods = [periodOne, periodTwo];
   const versionEntry = { id: 501, school_id: 10, academic_year_id: 2026, section_id: 12, section_name: "A", class_name: "Class 8", subject_id: 501, subject_name: "Mathematics", teacher_principal_id: 51, teacher_username: "teacher.one", teacher_subject_assignment_id: 601, period_id: 901, period_number: 1, period_name: "Period 1", starts_at: "09:00", ends_at: "09:40", day_of_week: 1, room: "Room 12", has_substitution_history: false, timetable_version_id: 701 };
+  let versionEntries = [versionEntry];
+  let updatedVersionEntry = null;
+  let deletedVersionEntryID = null;
   let published = false;
   const permissions = ["academic_years.read", "classes.read", "teacher_assignments.read", "timetable.read", "timetable.manage"];
 
@@ -142,7 +145,22 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
       return;
     }
     if (path === "/school/timetable/version-entries" && method === "GET") {
-      await route.fulfill({ json: { entries: [versionEntry] } });
+      await route.fulfill({ json: { entries: versionEntries } });
+      return;
+    }
+    if (path === "/school/timetable/versions/701/entries/501" && method === "PATCH") {
+      const payload = request.postDataJSON();
+      const current = versionEntries.find(entry => entry.id === 501) ?? versionEntry;
+      const updated = { ...current, section_id: Number(payload.section_id), teacher_subject_assignment_id: Number(payload.teacher_subject_assignment_id), period_id: Number(payload.period_id), day_of_week: Number(payload.day_of_week), room: payload.room };
+      versionEntries = versionEntries.map(entry => entry.id === 501 ? updated : entry);
+      updatedVersionEntry = updated;
+      await route.fulfill({ json: { entry: updated } });
+      return;
+    }
+    if (path === "/school/timetable/versions/701/entries/501" && method === "DELETE") {
+      deletedVersionEntryID = 501;
+      versionEntries = versionEntries.filter(entry => entry.id !== 501);
+      await route.fulfill({ json: { message: "Timetable version entry deleted" } });
       return;
     }
     if (path === "/school/timetable/versions/701/publication-preview" && method === "POST") {
@@ -343,7 +361,21 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await weekGrid.getByRole("button", { name: /Edit allocation Mathematics Monday Period 2/ }).click();
   const saveAllocation = page.getByRole("button", { name: "Save allocation", exact: true });
   await expect(saveAllocation).toBeDisabled();
-  await page.getByRole("button", { name: "Cancel", exact: true }).last().click();
+  await page.getByLabel("Room (optional)").fill("Room 14");
+  await expect(saveAllocation).toBeEnabled();
+  await saveAllocation.click();
+  await expect(page.getByRole("dialog", { name: "Edit timetable allocation" })).toHaveCount(0);
+  await expect(weekGrid).toContainText("Room 14");
+  expect(updatedVersionEntry).toMatchObject({ id: 501, room: "Room 14", period_id: 901, day_of_week: 1 });
+
+  await weekGrid.getByRole("button", { name: /Remove allocation Mathematics Monday Period 2/ }).click();
+  await expect(page.getByRole("dialog", { name: "Remove timetable allocation?" })).toBeVisible();
+  await page.getByRole("button", { name: "Remove allocation", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Remove timetable allocation?" })).toHaveCount(0);
+  await expect(weekGrid).not.toContainText("Mathematics");
+  await expect(weekGrid.getByRole("button", { name: "Add class" }).first()).toBeVisible();
+  expect(deletedVersionEntryID).toBe(501);
+  expect(versionEntries).toHaveLength(0);
 
   await workspace.getByRole("button", { name: "Effective from" }).click();
   await page.getByRole("dialog", { name: "Choose effective from" })
