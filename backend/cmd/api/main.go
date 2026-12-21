@@ -451,7 +451,7 @@ func setupRouterWithHandlers(
 		router.POST("/school/timetable/versions/:versionID/publication-schedules", timetableAuth, middleware.RequirePermission("timetable.manage"), timetableHandler.ScheduleVersionPublication)
 		router.POST("/school/timetable/publication-schedules/:scheduleID/cancel", timetableAuth, middleware.RequirePermission("timetable.manage"), timetableHandler.CancelVersionPublicationSchedule)
 		router.GET("/school/timetable/versions/:versionID/publication-schedules", timetableAuth, middleware.RequirePermission("timetable.read"), timetableHandler.ListVersionPublicationSchedules)
-		router.GET("/school/timetable/publication-alerts", timetableAuth, middleware.RequirePermission("timetable.read"), timetableHandler.ListPublicationAlerts)
+		router.GET("/school/timetable/publication-alerts", timetableAuth, middleware.RequirePermission("timetable.manage"), timetableHandler.ListPublicationAlerts)
 		router.POST("/school/timetable/publication-alerts/:alertID/acknowledge", timetableAuth, middleware.RequirePermission("timetable.manage"), timetableHandler.AcknowledgePublicationAlert)
 		router.GET("/school/timetable/timing-sets", timetableAuth, middleware.RequirePermission("timetable.read"), timetableHandler.ListTimingSets)
 		router.POST("/school/timetable/versions/:versionID/timing-sets", timetableAuth, middleware.RequirePermission("timetable.manage"), timetableHandler.CreateTimingSet)
