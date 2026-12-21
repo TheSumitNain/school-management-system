@@ -104,8 +104,8 @@ func (r *AcademicRepository) PublishTimetableVersion(
 	}
 
 	var predecessor any
-	if impact.Plan.Publication.SupersedesPublicationID != nil {
-		predecessor = *impact.Plan.Publication.SupersedesPublicationID
+	if impact.Plan.Publication.GlobalPredecessorPublicationID != nil {
+		predecessor = *impact.Plan.Publication.GlobalPredecessorPublicationID
 	}
 	var publication TimetablePublication
 	nonce, err := NewTimetablePublicationAssertionNonce()
@@ -121,7 +121,7 @@ func (r *AcademicRepository) PublishTimetableVersion(
 		TimetableVersionID: versionID,
 		EffectiveFrom: impact.Plan.Publication.EffectiveFrom,
 		Reason: impact.Plan.Reason,
-		ExpectedPredecessorID: impact.Plan.Publication.SupersedesPublicationID,
+		ExpectedPredecessorID: impact.Plan.Publication.GlobalPredecessorPublicationID,
 		IssuedAt: issuedAt,
 		Nonce: nonce,
 	}
