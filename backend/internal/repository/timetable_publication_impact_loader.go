@@ -260,7 +260,11 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 		); err != nil {
 			return nil, fmt.Errorf("load current timetable for replacement confirmation: %w", err)
 		}
-		currentPublication = current
+		// A predecessor whose inclusive End Date has already passed is
+		// history, not a timetable that this publication will deactivate.
+		if current.EndDate == "" || current.EndDate >= plan.Publication.EffectiveFrom {
+			currentPublication = current
+		}
 	}
 	affectedDates, err := TimetablePublicationAffectedDates(
 		plan.Publication.EffectiveFrom, plan.EffectiveUntilExclusive,
