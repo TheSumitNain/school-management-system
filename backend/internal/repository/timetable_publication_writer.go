@@ -10,6 +10,7 @@ import (
 )
 
 var ErrTimetablePublisherUnavailable = errors.New("timetable publisher database connection is not configured")
+var ErrTimetablePublicationDateOutsideConfiguredRange = errors.New("publication effective date is outside the timetable configured Start Date–End Date range")
 
 type PublishTimetableVersionInput struct {
 	EffectiveFrom string
