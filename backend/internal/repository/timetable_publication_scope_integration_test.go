@@ -19,8 +19,14 @@ func TestV157DatabaseRejectsSelectedWeekdayTimetableDraftPostgresIntegration(t *
 	`,fixture.academicYearID,fixture.schoolID).Scan(&yearStart,&yearEnd);err!=nil {
 		t.Fatalf("load school year dates: %v",err)
 	}
+	tx,err:=fixture.pool.Begin(ctx)
+	if err!=nil { t.Fatalf("begin V157 scope rejection fixture: %v",err) }
+	defer func(){ _=tx.Rollback(ctx) }()
+	if err:=lockAcademicScheduleWrite(ctx,tx,fixture.schoolID);err!=nil {
+		t.Fatalf("lock school schedule for V157 scope rejection fixture: %v",err)
+	}
 	var createdID int64
-	err:=fixture.pool.QueryRow(ctx,`
+	err=tx.QueryRow(ctx,`
 		SELECT id FROM public.create_timetable_version_draft(
 			$1::BIGINT,$2::BIGINT,$3::BIGINT,'school_default'::TEXT,NULL::BIGINT,
 			'selected_weekdays'::TEXT,1::SMALLINT,0::INTEGER,$4::TEXT,$5::DATE,$6::DATE,FALSE
