@@ -1,3 +1,11 @@
+## CURRENT STATUS — Timetable version grid CRUD acceptance coverage (2026-12-21)
+
+- **PERIOD EDIT:** Extended the version-manager Playwright fixture with the version timing-set period PATCH route. The browser scenario now edits a draft period name, checks the updated grid row, and asserts the saved period number/name/time contract after a reorder.
+- **ALLOCATION EDIT / REMOVE:** The version-entry fixture now keeps mutable allocation state and mocks the authenticated version-entry PATCH and DELETE routes. The scenario edits the allocation room, verifies the updated grid content and period metadata, removes the allocation through its confirmation dialog, and verifies the empty cell returns to Add class.
+- **CONTRACT REVIEW:** Cross-checked the fixture paths and JSON fields against the actual API routes and the TimetableHandler SaveVersionEntry, DeleteVersionEntry, and SaveTimingSetPeriod request/response contracts.
+- **VALIDATION:** Source/fixture review only. Playwright, frontend typecheck/build, Go tests, CI, and database migrations were not run. No local or production database was accessed.
+- **NEXT:** Run the focused timetable version-manager Playwright test and frontend typecheck/build when the local environment is available; then address any real browser or type failures before adding more CRUD acceptance cases.
+
 ## CURRENT STATUS — Atomic timetable working-day selector (2026-12-21)
 
 - **PRODUCT BEHAVIOUR:** Create/Edit timetable now has a Working days selector. Monday–Saturday are selected by default and Sunday is off. Edit loads the saved working weekdays. Publication metadata remains School Default + All Week with weekday mask 127; working days are operational weekday-calendar settings, not publication scope.
