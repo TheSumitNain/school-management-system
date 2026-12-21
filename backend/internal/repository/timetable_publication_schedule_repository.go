@@ -36,6 +36,19 @@ type TimetablePublicationScheduleResult struct {
 	Impact *TimetablePublicationImpactSnapshot
 }
 
+type TimetablePublicationAlert struct {
+	ID int64 `json:"id"`
+	SchoolID int64 `json:"school_id"`
+	AlertType string `json:"alert_type"`
+	Title string `json:"title"`
+	Message string `json:"message"`
+	TimetableVersionID *int64 `json:"timetable_version_id,omitempty"`
+	ScheduleID *int64 `json:"schedule_id,omitempty"`
+	PublicationID *int64 `json:"publication_id,omitempty"`
+	AlertDate string `json:"alert_date"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
 func scanTimetablePublicationSchedule(row interface{ Scan(...any) error }) (*TimetablePublicationSchedule, error) {
 	var item TimetablePublicationSchedule
 	var leaseToken *string
@@ -213,5 +226,48 @@ func (r *AcademicRepository) CancelTimetableVersionPublicationSchedule(
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("commit timetable publication schedule cancellation: %w", err)
 	}
+	return nil
+}
+
+func (r *AcademicRepository) RefreshTimetablePublicationAlerts(ctx context.Context) error {
+	if r==nil || r.db==nil { return ErrAcademicAccessDenied }
+	var inserted int
+	if err:=r.db.QueryRow(ctx,`SELECT public.refresh_timetable_publication_alerts()`).Scan(&inserted);err!=nil {
+		return fmt.Errorf("refresh timetable publication alerts: %w",err)
+	}
+	return nil
+}
+
+func (r *AcademicRepository) ListTimetablePublicationAlerts(ctx context.Context,actorID,schoolID int64) ([]TimetablePublicationAlert,error) {
+	items:=make([]TimetablePublicationAlert,0)
+	if r==nil || r.db==nil || actorID<=0 || schoolID<=0 { return items,ErrInvalidTimetableInput }
+	if err:=timetableAuthorize(ctx,r.db,actorID,schoolID,"timetable.read");err!=nil { return items,err }
+	rows,err:=r.db.Query(ctx,`
+		SELECT id,school_id,alert_type,title,message,timetable_version_id,schedule_id,
+		       publication_id,to_char(alert_date,'YYYY-MM-DD'),created_at
+		FROM public.list_timetable_publication_alerts($1)
+	`,schoolID)
+	if err!=nil { return items,fmt.Errorf("list timetable publication alerts: %w",err) }
+	defer rows.Close()
+	for rows.Next() {
+		var item TimetablePublicationAlert
+		if err:=rows.Scan(&item.ID,&item.SchoolID,&item.AlertType,&item.Title,&item.Message,
+			&item.TimetableVersionID,&item.ScheduleID,&item.PublicationID,&item.AlertDate,&item.CreatedAt);err!=nil {
+			return items,fmt.Errorf("scan timetable publication alert: %w",err)
+		}
+		items=append(items,item)
+	}
+	if err:=rows.Err();err!=nil { return items,fmt.Errorf("iterate timetable publication alerts: %w",err) }
+	return items,nil
+}
+
+func (r *AcademicRepository) AcknowledgeTimetablePublicationAlert(ctx context.Context,actorID,schoolID,alertID int64) error {
+	if r==nil || r.db==nil || actorID<=0 || schoolID<=0 || alertID<=0 { return ErrInvalidTimetableInput }
+	if err:=timetableAuthorize(ctx,r.db,actorID,schoolID,"timetable.manage");err!=nil { return err }
+	var acknowledged bool
+	if err:=r.db.QueryRow(ctx,`
+		SELECT public.acknowledge_timetable_publication_alert($1,$2,$3)
+	`,actorID,schoolID,alertID).Scan(&acknowledged);err!=nil { return timetableWriteError(err) }
+	if !acknowledged { return ErrTimetableNotFound }
 	return nil
 }
