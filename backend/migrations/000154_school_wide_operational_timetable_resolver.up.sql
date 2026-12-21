@@ -82,6 +82,12 @@ BEGIN
   IF (SELECT count(*) FROM public.timetable_publication_school_lineage l WHERE l.school_id=p_school_id)
        <> (SELECT count(*) FROM public.timetable_publications p WHERE p.school_id=p_school_id)
      OR EXISTS (
+       SELECT 1 FROM public.timetable_publications p
+        LEFT JOIN public.timetable_publication_school_lineage l
+          ON l.publication_id=p.id AND l.school_id=p.school_id
+       WHERE p.school_id=p_school_id AND l.publication_id IS NULL
+     )
+     OR EXISTS (
        WITH ordered AS (
          SELECT l.publication_id,l.predecessor_publication_id,
                 lag(l.publication_id) OVER (ORDER BY l.effective_from,l.publication_id) AS previous_id,
@@ -97,6 +103,7 @@ BEGIN
            ON p.id=l.publication_id AND p.school_id=l.school_id
         WHERE (o.position=1 AND o.predecessor_publication_id IS NOT NULL)
            OR (o.position>1 AND o.predecessor_publication_id IS DISTINCT FROM o.previous_id)
+           OR l.school_id IS DISTINCT FROM p.school_id
            OR l.effective_from IS DISTINCT FROM p.effective_from
      ) THEN
     RAISE EXCEPTION 'school-wide timetable publication lineage is incomplete or disconnected'
