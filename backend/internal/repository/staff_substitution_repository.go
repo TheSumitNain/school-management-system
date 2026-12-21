@@ -145,8 +145,7 @@ func (r *AcademicRepository) CreateStaffSubstitution(ctx context.Context,actorID
 	if leaveRequestID!=nil { if *leaveRequestID<=0{return nil,ErrInvalidStaffSubstitution};leave=*leaveRequestID }
 	timezone, _, calendarErr := staffSubstitutionCalendarSnapshot(ctx, time.Now().UTC())
 	if calendarErr != nil { return nil, calendarErr }
-	if err := lockAndVerifySchoolTimezone(ctx, tx, schoolID, timezone); err != nil { return nil, err }
-	if err := lockSchoolScheduleWrite(ctx, tx, schoolID); err != nil { return nil, err }
+	if err := lockSchoolScheduleWriteAndVerifyTimezone(ctx, tx, schoolID, timezone); err != nil { return nil, err }
 	operationalEntry, resolveErr := resolveOperationalTimetableEntryReference(ctx, tx, schoolID, timetableEntryID, coverDate)
 	if resolveErr != nil {
 		if resolveErr == ErrTimetableNotFound { return nil, ErrStaffSubstitutionNotFound }
@@ -187,8 +186,7 @@ func (r *AcademicRepository) CancelStaffSubstitution(ctx context.Context,actorID
 	if id<=0{return ErrInvalidStaffSubstitution}
 	timezone, today, calendarErr := staffSubstitutionCalendarSnapshot(ctx, time.Now().UTC())
 	if calendarErr != nil { return calendarErr }
-	if err := lockAndVerifySchoolTimezone(ctx, tx, schoolID, timezone); err != nil { return err }
-	if err := lockSchoolScheduleWrite(ctx, tx, schoolID); err != nil { return err }
+	if err := lockSchoolScheduleWriteAndVerifyTimezone(ctx, tx, schoolID, timezone); err != nil { return err }
 	var status string
 	var isCancellableDate bool
 	err=tx.QueryRow(ctx,`SELECT status,cover_date >= $3::date
