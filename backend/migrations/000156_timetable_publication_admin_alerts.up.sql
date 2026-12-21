@@ -52,6 +52,23 @@ BEGIN
     END IF;
     v_today:=(statement_timestamp() AT TIME ZONE v_school.timezone)::DATE;
 
+    -- Remove stale, unacknowledged reminders when a schedule is switched OFF,
+    -- cancelled through the explicit OFF lifecycle, rescheduled, or becomes due.
+    DELETE FROM public.timetable_publication_alerts a
+     WHERE a.school_id=v_school.id
+       AND a.alert_type='auto_publish_upcoming'
+       AND a.acknowledged_at IS NULL
+       AND NOT EXISTS (
+         SELECT 1
+           FROM public.timetable_publication_schedules s
+           JOIN public.timetable_versions v
+             ON v.id=s.timetable_version_id AND v.school_id=s.school_id
+            AND v.academic_year_id=s.academic_year_id
+          WHERE s.id=a.schedule_id AND s.school_id=v_school.id
+            AND s.status='scheduled' AND v.auto_publish
+            AND s.effective_from>v_today AND s.effective_from<=v_today+7
+       );
+
     INSERT INTO public.timetable_publication_alerts(
       school_id,alert_type,dedupe_key,title,message,timetable_version_id,schedule_id,alert_date
     )
@@ -84,6 +101,19 @@ BEGIN
      WHERE l.school_id=v_school.id AND l.effective_from<=v_today
      ORDER BY l.effective_from DESC,l.publication_id DESC
      LIMIT 1;
+
+    -- A manual publication or End Date extension can make a pending expiry
+    -- reminder obsolete. Keep acknowledged rows as audit history.
+    DELETE FROM public.timetable_publication_alerts a
+     WHERE a.school_id=v_school.id
+       AND a.alert_type='timetable_expiring'
+       AND a.acknowledged_at IS NULL
+       AND (
+         a.publication_id IS DISTINCT FROM v_upcoming.publication_id
+         OR v_upcoming.end_date IS NULL
+         OR v_upcoming.end_date<=v_today
+         OR v_upcoming.end_date>v_today+7
+       );
 
     IF FOUND THEN
       IF v_upcoming.end_date>v_today AND v_upcoming.end_date<=v_today+7 THEN
