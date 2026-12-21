@@ -1,3 +1,12 @@
+## CURRENT STATUS — Polish Create/Edit timetable modal controls (2026-12-21)
+
+- **USER-APPROVED UI CHANGE:** Reworked the Create/Edit timetable modal layout. Working days now use a compact seven-column day selector with clear selected/unselected states; Monday–Saturday remain selected by default and Sunday remains off. The selector stays accessible through its checkbox labels.
+- **AUTO-PUBLISH:** Replaced the visible checkbox with a proper ON/OFF switch, retaining the same accessible label and underlying boolean/API behaviour. Added concise helper text.
+- **MODAL STYLING:** Separated timetable name, working-day selection and date range into clear sections; applied the project's semantic form tokens, compact spacing, subtle surface backgrounds, focus states and responsive layout. Create and Edit share the same form.
+- **COMMITS:** UI markup `955a4bfdbedb99b4a322e73878dd2b3460d294ef`; modal styles `047c80174c884599c9b686fe6b375ad3315e9ce3`; E2E selector `b8d46d0291b29256337a089072f4c189660af914`.
+- **VALIDATION:** Changes committed directly to `feature/academic-assignment-lifecycle`. Typecheck, production build and focused Playwright have not yet been run. No database, migration, publication, or deployment action was performed.
+- **NEXT:** Pull the branch, run frontend typecheck/build and the focused timetable version-manager Playwright test, then visually verify the day selector and switch in both Create and Edit.
+
 ## CURRENT STATUS — Simplify publication readiness and preview (2026-12-21)
 
 - **USER-APPROVED UI CHANGE:** Removed the duplicate Auto-publish checkbox and Effective from date picker from Publication readiness and preview. Basic Details remains the single source for Auto-publish ON/OFF; the version's configured Start Date is now the effective date used by preview, auto-publish scheduling, and manual publication.
