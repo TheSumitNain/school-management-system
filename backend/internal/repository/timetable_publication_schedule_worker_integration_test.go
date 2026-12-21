@@ -50,50 +50,55 @@ func TestV141ScheduledPublicationWorkerLeaseLifecyclePostgresIntegration(t *test
 		t.Fatalf("load school timezone and local date: %v", err)
 	}
 
-	var versionID int64
-	versionNonce := time.Now().UnixNano()
-	// The shared fixture's academic year starts in the next calendar year.
-	// A due schedule must be inside the school's current local academic date
-	// range, so align this disposable fixture before creating the schedule.
-	if _, err := fixture.pool.Exec(ctx, `
+	// Align the disposable academic year with the due school-local date.
+	if _,err:=fixture.pool.Exec(ctx,`
 		UPDATE public.academic_years
 		   SET starts_on=$2::date,
 		       ends_on=($2::date+INTERVAL '1 year'-INTERVAL '1 day')::date
 		 WHERE id=$1
-	`, fixture.academicYearID, today); err != nil {
-		t.Fatalf("align disposable academic year with due worker date: %v", err)
+	`,fixture.academicYearID,today);err!=nil {
+		t.Fatalf("align disposable academic year with due worker date: %v",err)
 	}
-	versionName := fmt.Sprintf("V141 worker lease %d", versionNonce)
-	revisionNumber := int(versionNonce%2_000_000_000) + 1
-	if err := fixture.pool.QueryRow(ctx, `
-		INSERT INTO public.timetable_versions
-			(school_id,academic_year_id,scope_type,day_scope_type,weekday_mask,
-			 priority,name,revision_number,status,created_by_principal_id)
-		VALUES($1,$2,'school_default','all_week',127,0,$3,$4,'draft',$5)
-		RETURNING id
-	`, fixture.schoolID, fixture.academicYearID, versionName, revisionNumber, fixture.adminPrincipalID).Scan(&versionID); err != nil {
-		t.Fatalf("create disposable draft timetable version: %v", err)
-	}
+	repo:=NewAcademicRepository(fixture.pool)
+	startDate:=today
+	endDate:=today
+	version,err:=repo.CreateTimetableVersion(ctx,fixture.adminPrincipalID,fixture.schoolID,CreateTimetableVersionInput{
+		AcademicYearID:fixture.academicYearID,ScopeType:"school_default",DayScopeType:"all_week",
+		WeekdayMask:127,Priority:0,Name:fmt.Sprintf("V141 worker lease %d",time.Now().UnixNano()),
+		StartDate:&startDate,EndDate:&endDate,
+	})
+	if err!=nil { t.Fatalf("create disposable draft timetable version: %v",err) }
+	versionID:=version.ID
 	defer func() {
-		_, _ = fixture.pool.Exec(context.Background(), `
+		_,_=fixture.pool.Exec(context.Background(),`
 			DELETE FROM public.timetable_publication_schedules WHERE timetable_version_id=$1
-		`, versionID)
-		_, _ = fixture.pool.Exec(context.Background(), `
+		`,versionID)
+		_,_=fixture.pool.Exec(context.Background(),`
 			DELETE FROM public.timetable_versions WHERE id=$1 AND school_id=$2
-		`, versionID, fixture.schoolID)
+		`,versionID,fixture.schoolID)
 	}()
-
-	var scheduleID int64
-	if err := fixture.pool.QueryRow(ctx, `
-		INSERT INTO public.timetable_publication_schedules
-			(school_id,academic_year_id,timetable_version_id,actor_principal_id,
-			 effective_from,school_timezone,reason,status)
-		VALUES($1,$2,$3,$4,$5::date,$6,'V141 lease lifecycle integration','scheduled')
-		RETURNING id
-	`, fixture.schoolID, fixture.academicYearID, versionID, fixture.adminPrincipalID, today, timezone).Scan(&scheduleID); err != nil {
-		t.Fatalf("create due publication schedule: %v", err)
+	tx,err:=fixture.pool.Begin(ctx)
+	if err!=nil { t.Fatalf("begin Auto-publish fixture update: %v",err) }
+	defer func(){ _=tx.Rollback(ctx) }()
+	if err:=lockAcademicScheduleWrite(ctx,tx,fixture.schoolID);err!=nil {
+		t.Fatalf("lock school schedule before enabling Auto-publish: %v",err)
 	}
-
+	if _,err:=tx.Exec(ctx,`
+		UPDATE public.timetable_versions
+		   SET auto_publish=TRUE,updated_by_principal_id=$2,updated_at=statement_timestamp()
+		 WHERE id=$1 AND school_id=$3 AND status='draft'
+	`,versionID,fixture.adminPrincipalID,fixture.schoolID);err!=nil {
+		t.Fatalf("enable Auto-publish for worker lease fixture: %v",err)
+	}
+	if err:=tx.Commit(ctx);err!=nil { t.Fatalf("commit Auto-publish fixture update: %v",err) }
+	var scheduleID int64
+	if err:=fixture.pool.QueryRow(ctx,`
+		SELECT id FROM public.timetable_publication_schedules
+		 WHERE school_id=$1 AND timetable_version_id=$2 AND status='scheduled'
+		 ORDER BY id DESC LIMIT 1
+	`,fixture.schoolID,versionID).Scan(&scheduleID);err!=nil {
+		t.Fatalf("load due Auto-publish schedule: %v",err)
+	}
 	claim := func() (string, error) {
 		var token string
 		err := fixture.pool.QueryRow(ctx, `
