@@ -490,7 +490,7 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await expect(workspace).toContainText("Science Lab");
   expect(previewPayload).toEqual({ effective_from: "2026-12-21" });
   await workspace.getByLabel("Publication reason *").fill("Approved term timetable");
-  await workspace.getByRole("button", { name: "Confirm publish" }).click();
+  await workspace.getByRole("button", { name: "Review replacement" }).click();
   const replacementDialog = page.getByRole("dialog", { name: "Replace published timetable?" });
   await expect(replacementDialog).toBeVisible();
   await expect(replacementDialog).toContainText("Current timetable");
