@@ -1324,7 +1324,7 @@ export function TimetableManagementPage({ permissions }: Props) {
             {versionError && <div className="timetable-feedback error" role="alert">{versionError}</div>}
             <div className="timetable-form-actions"><button type="submit" className="timetable-primary" disabled={versionSaving || versionsLoading}>{versionSaving ? (editingVersionID === null ? "Creating…" : "Saving…") : (editingVersionID === null ? "Create timetable" : "Save changes")}</button></div>
           </form>
-          <p className="timetable-version-note">After creating a timetable, select it below to configure weekdays, periods and class allocations, then review publication readiness.</p>
+          <p className="timetable-version-note">After creating a timetable, select it below to configure working days, periods and class allocations for every class, then review publication readiness.</p>
           </Modal>
 
           <section className="timetable-version-list" aria-label="Timetable versions">
@@ -1364,7 +1364,7 @@ export function TimetableManagementPage({ permissions }: Props) {
                   <thead><tr><th scope="col">Weekday</th><th scope="col">Day type</th><th scope="col">Timing set</th></tr></thead>
                   <tbody>{versionWeekdays.map(day => <tr key={day.iso_weekday}>
                     <th scope="row">{weekdays[day.iso_weekday - 1]}</th>
-                    {day.day_state === "out_of_scope" ? <td colSpan={2}><span className="timetable-version-out-of-scope">Outside this version's selected weekday scope</span></td> : <>
+                    {day.day_state === "out_of_scope" ? <td colSpan={2}><span className="timetable-version-out-of-scope">Not included in this timetable's working-day calendar</span></td> : <>
                       <td><Select required ariaLabel={weekdays[day.iso_weekday - 1] + " state"} value={day.day_state} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"} onChange={value => void changeVersionWeekday(day, value as TimetableVersionWeekday["day_state"], value === "working" ? timingSets[0]?.id : undefined)} options={[
                         {value:"needs_review",label:"Needs review"},{value:"working",label:"Working day"},{value:"non_working",label:"Non-working day"},
                       ]}/></td>
