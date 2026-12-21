@@ -938,9 +938,17 @@ export function TimetableManagementPage({ permissions }: Props) {
         end_date: versionDraft.end_date,
         auto_publish: versionDraft.auto_publish,
       };
-      const result = editingVersionID === null
+      const creatingVersion = editingVersionID === null;
+      const result = creatingVersion
         ? await createTimetableVersion(input)
         : await updateTimetableVersion(editingVersionID, input);
+      // Keep the saved draft and its ID immediately. If timing-set or weekday
+      // configuration fails below, retrying must update this draft, not create
+      // a duplicate timetable version.
+      if (creatingVersion) setEditingVersionID(result.version.id);
+      setVersions(current => creatingVersion
+        ? [result.version, ...current]
+        : current.map(version => version.id === result.version.id ? result.version : version));
       // Ensure a timing set exists so every selected working day references a
       // timing set owned by this draft. The weekday calendar is then committed atomically.
       let timingSetResult = await getTimetableTimingSets(yearID, result.version.id);
@@ -958,15 +966,12 @@ export function TimetableManagementPage({ permissions }: Props) {
           return { iso_weekday: isoWeekday, day_state: working ? "working" as const : "non_working" as const, timing_set_id: working ? defaultTimingSet.id : null };
         }),
       });
-      setVersions(current => editingVersionID === null
-        ? [result.version, ...current]
-        : current.map(version => version.id === result.version.id ? result.version : version));
       await loadVersionConfiguration(result.version);
       setVersionDraft({ name: "", start_date: "", end_date: "", auto_publish: false });
       setVersionFieldErrors({});
       setEditingVersionID(null);
       setCreateVersionDialogOpen(false);
-      notifyToast("success", editingVersionID === null ? "Timetable created as a draft." : "Draft timetable updated.");
+      notifyToast("success", creatingVersion ? "Timetable created as a draft." : "Draft timetable updated.");
     } catch (reason) {
       const message = errorText(reason);
       setVersionError(message);
