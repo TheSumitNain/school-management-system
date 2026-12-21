@@ -20,6 +20,8 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   const versionEntry = { id: 501, school_id: 10, academic_year_id: 2026, section_id: 12, section_name: "A", class_name: "Class 8", subject_id: 501, subject_name: "Mathematics", teacher_principal_id: 51, teacher_username: "teacher.one", teacher_subject_assignment_id: 601, period_id: 901, period_number: 1, period_name: "Period 1", starts_at: "09:00", ends_at: "09:40", day_of_week: 1, room: "Room 12", has_substitution_history: false, timetable_version_id: 701 };
   let versionEntries: Array<typeof versionEntry> = [versionEntry];
   let updatedVersionEntry: typeof versionEntry | null = null;
+  let createdVersionEntry: typeof versionEntry | null = null;
+  let createdVersionEntryPayload: Record<string, unknown> | null = null;
   let deletedVersionEntryID: number | null = null;
   let published = false;
   const permissions = ["academic_years.read", "classes.read", "teacher_assignments.read", "timetable.read", "timetable.manage"];
@@ -156,6 +158,16 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
     }
     if (path === "/school/timetable/version-entries" && method === "GET") {
       await route.fulfill({ json: { entries: versionEntries } });
+      return;
+    }
+    if (path === "/school/timetable/versions/701/entries" && method === "POST") {
+      const payload = request.postDataJSON() as Record<string, unknown>;
+      const period = versionPeriods.find(item => item.id === Number(payload.period_id)) ?? periodOne;
+      const created = { ...versionEntry, id: 502, section_id: Number(payload.section_id), teacher_subject_assignment_id: Number(payload.teacher_subject_assignment_id), period_id: Number(payload.period_id), period_number: period.period_number, period_name: period.name, starts_at: period.starts_at, ends_at: period.ends_at, day_of_week: Number(payload.day_of_week), room: String(payload.room ?? ""), has_substitution_history: false };
+      versionEntries = [...versionEntries, created];
+      createdVersionEntry = created;
+      createdVersionEntryPayload = payload;
+      await route.fulfill({ status: 201, json: { entry: created } });
       return;
     }
     if (path === "/school/timetable/versions/701/entries/501" && method === "PATCH") {
@@ -367,10 +379,31 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await expect(weekGrid.locator("tbody tr").nth(1).locator("th")).toContainText("Period 1 revised");
   expect(updatedPeriod).toMatchObject({ id: 901, period_number: 2, name: "Period 1 revised", starts_at: "09:00", ends_at: "09:40" });
 
-  await weekGrid.getByRole("button", { name: "Add class" }).first().click();
-  await expect(page.getByRole("dialog", { name: "Add timetable allocation" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Version entry weekday" })).toContainText("Tuesday");
-  await page.getByRole("button", { name: "Cancel", exact: true }).last().click();
+  const tuesdayEmptyCell = weekGrid.locator("tbody tr").first().locator("td").nth(1);
+  await tuesdayEmptyCell.getByRole("button", { name: "Add class" }).click();
+  const addAllocationDialog = page.getByRole("dialog", { name: "Add timetable allocation" });
+  await expect(addAllocationDialog).toBeVisible();
+  await expect(addAllocationDialog.getByRole("button", { name: "Version entry weekday" })).toContainText("Tuesday");
+  await addAllocationDialog.getByRole("button", { name: "Version entry section" }).click();
+  await page.getByRole("option", { name: "Class 8 · A" }).click();
+  await addAllocationDialog.getByRole("button", { name: "Version entry teacher and subject" }).click();
+  await page.getByRole("option", { name: "Mathematics · teacher.one" }).click();
+  await addAllocationDialog.getByRole("button", { name: "Version entry period" }).click();
+  await page.getByRole("option", { name: /Period 1 revised/ }).click();
+  await addAllocationDialog.getByLabel("Room (optional)").fill("Room 16");
+  await addAllocationDialog.getByRole("button", { name: "Save allocation", exact: true }).click();
+  await expect(addAllocationDialog).toHaveCount(0);
+  await expect(tuesdayEmptyCell).toContainText("Mathematics");
+  await expect(tuesdayEmptyCell).toContainText("Room 16");
+  expect(createdVersionEntryPayload).toMatchObject({
+    academic_year_id: 2026, section_id: 12, teacher_subject_assignment_id: 601,
+    period_id: 901, day_of_week: 2, room: "Room 16",
+  });
+  expect(createdVersionEntry).toMatchObject({
+    id: 502, section_id: 12, teacher_subject_assignment_id: 601,
+    period_id: 901, day_of_week: 2, room: "Room 16",
+    period_number: 2, period_name: "Period 1 revised",
+  });
 
   await weekGrid.getByRole("button", { name: /Edit allocation Mathematics Monday Period 2/ }).click();
   const saveAllocation = page.getByRole("button", { name: "Save allocation", exact: true });
