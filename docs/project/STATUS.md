@@ -1,3 +1,16 @@
+## CURRENT STATUS — Global lineage readers, school-wide resolver and rollback (2026-12-21)
+
+- **GO LEDGER READS:** Operational and impact loaders now read every publication for the school, joined to the V152 lineage table. The lineage's global predecessor is loaded separately from the legacy academic-year-local `supersedes_publication_id`.
+- **GLOBAL APPEND PREVIEW / SIGNING:** Go append planning validates one chronological school chain across academic years, rejects overlapping configured End Date windows, computes the global predecessor for the signed V130 assertion, and retains the same-AY predecessor only for the legacy FK. The V130 canonical payload and nonce contract remain unchanged.
+- **GO RESOLUTION:** Every section now resolves the same latest school-wide School Default + All Week publication. A publication from another academic year or an expired publication does not restore an older timetable or legacy entries. Effective-until uses the global successor and configured inclusive End Date.
+- **RUNTIME PRIVILEGE:** V152 now grants `school_runtime` SELECT-only access to the non-sensitive global lineage table; runtime INSERT/UPDATE/DELETE remain denied. This is required by operational and impact ledger readers.
+- **SQL OPERATIONAL RESOLVER:** Added V154 to replace V135's per-section/weekday resolver with the global lineage resolver. It checks complete lineage coverage, predecessor continuity, school/publication/date mapping, configured End Date and no-fallback behavior. V154 down restores the V150 date-aware resolver.
+- **ROLLBACK:** V153 down now restores the exact V129 unverified append function body under the V130 wrapper name, restores its owner/security/search_path, keeps runtime/publisher EXECUTE revoked, and removes the V153 root index.
+- **TEST SOURCE UPDATED:** Added Go unit coverage for cross-academic-year global predecessor resolution, all-section consistency, expiry/no-fallback, and global append planning. Updated impact/resolver integration fixtures for one school-wide timetable and no legacy weekday fallback. Updated schedule conflict fixture to treat another same-date timetable as a school-wide conflict.
+- **IMPORTANT REMAINING WORK:** Audit and update remaining old integration fixtures (notably publication/leave concurrency tests) for required Start/End dates and All Week scope; inspect schedule-table constraints so invalid scope schedules cannot be inserted outside the Auto-publish lifecycle; add/finish cross-AY PostgreSQL integration coverage; review worker ordering and alert-feed implementation.
+- **VALIDATION:** No gofmt, Go tests, PostgreSQL migration/integration tests, frontend build, CI, or database migration execution performed. V146–V154 remain source-only and unapplied to local `school_management`; no local or production DB touched.
+- **NEXT BATCH:** Finish the remaining schedule/fixture audit, add cross-year SQL/Go assertions, then run focused tests before considering any local migration approval.
+
 ## CURRENT STATUS — V153 signed school-wide append integration (2026-12-21)
 
 - **GLOBAL ROOT INVARIANT:** Added a unique one-root-per-school index to the new V152 lineage table.
