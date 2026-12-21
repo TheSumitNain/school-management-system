@@ -11568,3 +11568,12 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **EDIT PREFILL COVERED:** The edit dialog is checked against the saved weekday calendar (Monday–Friday working, Saturday/Sunday off).
 - **VALIDATION:** Test source committed; Playwright has not yet been executed for this revision. No build or CI result is claimed.
 - **SAFETY:** No database access, migration, publication, deployment, or RBAC change.
+
+
+## CURRENT STATUS — Timetable version E2E alignment (2026-12-21)
+
+- **FIXED:** Removed obsolete Create/Edit dialog assertions for per-section scope and editable priority. The current form intentionally submits a school-wide, all-week timetable with fixed publication metadata, matching the approved school-wide timetable behavior.
+- **UPDATED:** Edit-flow coverage now changes and verifies the End Date instead of a removed priority field.
+- **REVIEW:** Backend batch weekday handler validates seven rows and delegates to the repository's atomic transaction; repository validates unique ISO weekdays and valid working/non-working timing-set combinations before beginning the transaction.
+- **VALIDATION:** E2E source alignment committed; Playwright, Go tests, frontend build and CI have not been run for this revision.
+- **SAFETY:** No database or migration activity; no publication or deployment.
