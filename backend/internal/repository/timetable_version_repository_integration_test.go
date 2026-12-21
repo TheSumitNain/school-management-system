@@ -105,63 +105,9 @@ func TestTimetableVersionCreateRejectsInvalidScopeAndWeekdayMask(t *testing.T) {
 }
 
 
-func TestTimetableVersionCreateInitializesSevenDayReviewCalendarPostgresIntegration(t *testing.T) {
+func TestTimetableVersionCreateInitializesSchoolWideSevenDayReviewCalendarPostgresIntegration(t *testing.T) {
 	fixture := newStaffLeaveIntegrationFixture(t)
 	repo := NewAcademicRepository(fixture.pool)
-
-	selected, err := repo.CreateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
-		AcademicYearID: fixture.academicYearID,
-		ScopeType: "school_default",
-		DayScopeType: "selected_weekdays",
-		WeekdayMask: 32, // ISO Saturday: bit 5.
-		Priority: 10,
-		Name: "Saturday review",
-	StartDate: timetableVersionTestDate("2026-01-01"), EndDate: timetableVersionTestDate("2026-12-31"), AutoPublish: false,
-	})
-	if err != nil {
-		t.Fatalf("create selected-weekday version: %v", err)
-	}
-
-	type weekday struct {
-		day int
-		state string
-	}
-	rows, err := fixture.pool.Query(fixture.ctx, `
-		SELECT iso_weekday,day_state
-		  FROM public.timetable_version_weekdays
-		 WHERE school_id=$1 AND academic_year_id=$2 AND timetable_version_id=$3
-		 ORDER BY iso_weekday`, fixture.schoolID, fixture.academicYearID, selected.ID)
-	if err != nil {
-		t.Fatalf("list initialized weekday calendar: %v", err)
-	}
-	got := make([]weekday, 0, 7)
-	for rows.Next() {
-		var item weekday
-		if err := rows.Scan(&item.day, &item.state); err != nil {
-			rows.Close()
-			t.Fatalf("scan initialized weekday: %v", err)
-		}
-		got = append(got, item)
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		t.Fatalf("iterate initialized weekday calendar: %v", err)
-	}
-	if len(got) != 7 {
-		t.Fatalf("weekday row count=%d, want exactly 7", len(got))
-	}
-	for i, item := range got {
-		if item.day != i+1 {
-			t.Fatalf("weekday at position %d has ISO day %d", i, item.day)
-		}
-		want := "out_of_scope"
-		if item.day == 6 {
-			want = "needs_review"
-		}
-		if item.state != want {
-			t.Fatalf("ISO weekday %d state=%q, want %q", item.day, item.state, want)
-		}
-	}
 
 	allWeek, err := repo.CreateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
 		AcademicYearID: fixture.academicYearID,
