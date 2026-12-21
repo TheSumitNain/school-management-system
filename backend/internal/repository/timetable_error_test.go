@@ -78,6 +78,11 @@ func TestTimetableWriteErrorPreservesAutoPublishOverlapDetails(t *testing.T) {
 }
 
 
+func TestTimetableWriteErrorMapsUnsupportedTimetableScope(t *testing.T) {
+	got:=timetableWriteError(&pgconn.PgError{Code:"23514",Message:"only School Default + All Week timetable versions are supported; include every class and section"})
+	if got!=ErrTimetableScopeUnsupported { t.Fatalf("scope guard mapped to %v, want ErrTimetableScopeUnsupported",got) }
+}
+
 func TestTimetableWriteErrorMapsSchoolWideScheduleGuard(t *testing.T) {
 	for _, message := range []string{
 		"Auto-publish is OFF; a pending automatic schedule is not allowed",
