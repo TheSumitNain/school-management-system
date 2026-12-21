@@ -106,6 +106,38 @@ func TestV156UpcomingAndExpiryAlertsNameConfiguredTimetablesPostgresIntegration(
 		t.Fatalf("expiry reminder omitted current/upcoming timetable or dates: %s",expiryMessage)
 	}
 	if refreshed < 2 { t.Fatalf("refresh inserted %d alerts, want upcoming and expiry reminders",refreshed) }
+
+	// Turning Auto-publish OFF must cancel its pending schedule and clear the
+	// stale upcoming reminder; the current expiry message must then show the
+	// no-successor action instead of the cancelled timetable.
+	if _,err:=fixture.pool.Exec(ctx,`
+		UPDATE public.timetable_versions
+		   SET auto_publish=FALSE,updated_by_principal_id=$2,updated_at=statement_timestamp()
+		 WHERE id=$1 AND school_id=$3 AND status='draft'
+	`,nextVersion.ID,fixture.adminPrincipalID,fixture.schoolID);err!=nil {
+		t.Fatalf("turn off upcoming timetable Auto-publish: %v",err)
+	}
+	if _,err:=fixture.pool.Exec(ctx,`SELECT public.refresh_timetable_publication_alerts()`);err!=nil {
+		t.Fatalf("refresh alerts after Auto-publish OFF: %v",err)
+	}
+	var staleUpcomingCount int
+	if err:=fixture.pool.QueryRow(ctx,`
+		SELECT count(*) FROM public.list_timetable_publication_alerts($1)
+		WHERE alert_type='auto_publish_upcoming' AND timetable_version_id=$2
+	`,fixture.schoolID,nextVersion.ID).Scan(&staleUpcomingCount);err!=nil {
+		t.Fatalf("count stale upcoming reminders: %v",err)
+	}
+	if staleUpcomingCount!=0 { t.Fatalf("stale upcoming reminder remains after Auto-publish OFF: %d",staleUpcomingCount) }
+	if err:=fixture.pool.QueryRow(ctx,`
+		SELECT message FROM public.list_timetable_publication_alerts($1)
+		WHERE alert_type='timetable_expiring' AND publication_id=$2
+	`,fixture.schoolID,publicationID).Scan(&expiryMessage);err!=nil {
+		t.Fatalf("reload expiry alert after Auto-publish OFF: %v",err)
+	}
+	if !strings.Contains(expiryMessage,"Extend its End Date or create a new timetable and enable Auto-publish") ||
+		strings.Contains(expiryMessage,nextName) {
+		t.Fatalf("expiry reminder still references cancelled upcoming timetable: %s",expiryMessage)
+	}
 	_ = timezone
 }
 func TestV156FailedAutoPublishCreatesDeduplicatedAdminAlertPostgresIntegration(t *testing.T) {
