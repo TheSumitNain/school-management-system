@@ -84,7 +84,10 @@ func timetableWriteError(err error) error {
 		if pgErr.Code == "55000" && strings.Contains(strings.ToLower(pgErr.Message), "published timetable content is immutable") {
 			return ErrTimetablePublishedVersionImmutable
 		}
-		if pgErr.Code == "55000" && strings.Contains(strings.ToLower(pgErr.Message), "auto-publish schedule") {
+		if pgErr.Code == "55000" && (
+			strings.Contains(strings.ToLower(pgErr.Message), "auto-publish schedule") ||
+			strings.Contains(strings.ToLower(pgErr.Message), "timetable publication schedule is not cancellable")
+		) {
 			return ErrTimetablePublicationScheduleNotCancellable
 		}
 		if pgErr.Code == "23514" {
