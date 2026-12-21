@@ -23,3 +23,15 @@ func lockSchoolScheduleWrite(ctx context.Context, tx pgx.Tx, schoolID int64) err
 	}
 	return nil
 }
+
+
+// lockSchoolScheduleWriteAndVerifyTimezone applies the global lock order for
+// schedule-affecting writes: school advisory mutex first, timezone row lock
+// second. Non-schedule writes may continue to use lockAndVerifySchoolTimezone
+// alone when they do not need the school schedule mutex.
+func lockSchoolScheduleWriteAndVerifyTimezone(ctx context.Context, tx pgx.Tx, schoolID int64, expectedTimezone string) error {
+	if err:=lockSchoolScheduleWrite(ctx,tx,schoolID);err!=nil {
+		return err
+	}
+	return lockAndVerifySchoolTimezone(ctx,tx,schoolID,expectedTimezone)
+}
