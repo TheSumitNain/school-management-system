@@ -89,9 +89,15 @@ BEGIN
            FROM public.timetable_publication_school_lineage l
           WHERE l.school_id=p_school_id
        )
-       SELECT 1 FROM ordered
-        WHERE (position=1 AND predecessor_publication_id IS NOT NULL)
-           OR (position>1 AND predecessor_publication_id IS DISTINCT FROM previous_id)
+       SELECT 1
+         FROM ordered o
+         JOIN public.timetable_publication_school_lineage l
+           ON l.publication_id=o.publication_id
+         JOIN public.timetable_publications p
+           ON p.id=l.publication_id AND p.school_id=l.school_id
+        WHERE (o.position=1 AND o.predecessor_publication_id IS NOT NULL)
+           OR (o.position>1 AND o.predecessor_publication_id IS DISTINCT FROM o.previous_id)
+           OR l.effective_from IS DISTINCT FROM p.effective_from
      ) THEN
     RAISE EXCEPTION 'school-wide timetable publication lineage is incomplete or disconnected'
       USING ERRCODE='23514';
