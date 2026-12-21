@@ -150,6 +150,15 @@ func (r *AcademicRepository) CreateTimetableVersion(ctx context.Context, actorID
 		input.DayScopeType, input.WeekdayMask, input.Priority, input.Name, *input.StartDate, *input.EndDate, input.AutoPublish))
 	if err != nil { return nil, fmt.Errorf("create timetable version: %w", err) }
 
+	if input.AutoPublish {
+		impact, impactErr := NewAcademicRepository(tx).LoadTimetablePublicationImpact(
+			ctx, actorID, schoolID, input.AcademicYearID, item.ID,
+			TimetablePublicationImpactInput{EffectiveFrom: *input.StartDate, Reason: "Auto-publish configured for timetable: " + item.Name},
+		)
+		if impactErr != nil { return nil, impactErr }
+		if !impact.CanPublish { return nil, ErrTimetablePublicationBlocked }
+	}
+
 	if err := tx.Commit(ctx); err != nil { return nil, fmt.Errorf("commit timetable version create: %w", err) }
 	return item, nil
 }
@@ -198,6 +207,14 @@ func (r *AcademicRepository) UpdateTimetableVersion(ctx context.Context, actorID
 		actorID, schoolID, input.AcademicYearID, versionID, input.ScopeType, input.SectionID,
 		input.DayScopeType, input.WeekdayMask, input.Priority, input.Name, *input.StartDate, *input.EndDate, input.AutoPublish))
 	if err != nil { return nil, fmt.Errorf("update timetable version: %w", err) }
+	if input.AutoPublish {
+		impact, impactErr := NewAcademicRepository(tx).LoadTimetablePublicationImpact(
+			ctx, actorID, schoolID, input.AcademicYearID, item.ID,
+			TimetablePublicationImpactInput{EffectiveFrom: *input.StartDate, Reason: "Auto-publish configured for timetable: " + item.Name},
+		)
+		if impactErr != nil { return nil, impactErr }
+		if !impact.CanPublish { return nil, ErrTimetablePublicationBlocked }
+	}
 	if err := tx.Commit(ctx); err != nil { return nil, fmt.Errorf("commit timetable version update: %w", err) }
 	return item, nil
 }
