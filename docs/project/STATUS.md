@@ -1,3 +1,17 @@
+## CURRENT STATUS — Cross-year lineage, durable alerts and school-wide UI (2026-12-21)
+
+- **CROSS-ACADEMIC-YEAR TESTS:** Added Go resolver coverage where the next academic year's publication follows the previous year's global predecessor, while the prior year's entry stops resolving on the transition date. Added PostgreSQL integration coverage that creates two academic years, appends a single global lineage root/successor across the boundary, and asserts the global tip selects the next year's timetable.
+- **SCHEDULE ERROR MAPPING:** Fixed the V155 unique-index name mapping so same-school/same-date conflicts return `ErrTimetablePublicationScheduleConflict` instead of a generic slot conflict. V155 Auto-publish OFF, wrong scope, and Start Date mismatch guards now map to a dedicated lifecycle error and actionable HTTP 409 response. The Go schedule repository uses the same explicit error for its preflight check.
+- **V156 DURABLE ALERTS:** Added `timetable_publication_alerts` with school-scoped deduplication, acknowledgement, and least-privilege SECURITY DEFINER APIs. The refresh function creates:
+  - upcoming Auto-publish reminders when the configured date is within seven days, including timetable name/date;
+  - current timetable expiry reminders within seven days, naming the next scheduled timetable/date when one exists, otherwise instructing the admin to extend End Date or create a new timetable and enable Auto-publish;
+  - admin-visible failed Auto-publish alerts including the timetable, date and failure detail.
+- **ALERT DELIVERY:** The timetable worker refreshes alerts every worker cycle. Added authenticated GET/acknowledge endpoints and a pending-alert panel in the Timetable admin page. Admins can dismiss acknowledged alerts; failures remain visible in the alert feed until acknowledged.
+- **FAILURE ALERT TEST:** Added PostgreSQL integration coverage for failed-job alert creation, deduplication and acknowledgement.
+- **SCHOOL-WIDE VERSION UI:** Create/Edit no longer offers section overrides, selected-weekday publication scopes or priority. Every new/saved draft is submitted as School Default + All Week, and cards show the school-wide model; legacy non-default drafts are labelled for conversion when edited. Working-day calendar remains configurable (e.g. Sunday off / second Saturday off).
+- **VALIDATION:** No gofmt, Go tests, PostgreSQL integration tests, frontend build, CI, or migrations executed. V146–V156 remain source-only and unapplied to local `school_management`; no local or production DB touched. Alert APIs require V156, so they are not usable against a database that has not applied that migration.
+- **NEXT BATCH:** Review the SQL migration/functions and cross-year test fixtures, finish schedule/alert tests for upcoming and expiry reminders, then run focused Go tests and frontend build before any migration approval.
+
 ## CURRENT STATUS — Schedule lifecycle hardening and fixture alignment (2026-12-21)
 
 - **V155 schedule guard complete in source:** Active schedule rows are restricted to Auto-publish ON, School Default + All Week, and configured Start Date. A school-wide partial unique index blocks two active schedules on the same date, including across academic years. Runtime and publisher roles retain no direct schedule-table privileges.
