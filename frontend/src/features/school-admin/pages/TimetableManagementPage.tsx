@@ -1408,10 +1408,12 @@ export function TimetableManagementPage({ permissions }: Props) {
                               ? <div className="timetable-version-grid-break" aria-label={`Break ${formatTimeWithMeridiem(period.starts_at)} to ${formatTimeWithMeridiem(period.ends_at)}`}><b>Break</b><span>{formatTimeWithMeridiem(period.starts_at)} – {formatTimeWithMeridiem(period.ends_at)}</span></div>
                               : <div className="timetable-version-grid-allocations">
                               {periodEntries.map(entry => <div className="timetable-version-grid-entry" key={entry.id}>
-                                <b>{entry.subject_name}</b>
-                                <span>{entry.class_name} · {entry.section_name}</span>
-                                <span>{entry.teacher_username}{entry.room ? " · " + entry.room : ""}</span>
-                                {entry.has_substitution_history && <small className="timetable-entry-lock-note">Removal locked: dated substitution history exists</small>}
+                                <div className="timetable-version-grid-entry-details">
+                                  <b>{entry.subject_name}</b>
+                                  <span>{entry.teacher_username}</span>
+                                  <span>{entry.class_name} · {entry.section_name}{entry.room ? " · Room " + entry.room : ""}</span>
+                                  {entry.has_substitution_history && <small className="timetable-entry-lock-note">Removal locked: dated substitution history exists</small>}
+                                </div>
                                 <div className="timetable-version-grid-entry-actions">
                                   <button type="button" className="timetable-secondary timetable-icon-action" aria-label={`Edit allocation ${entry.subject_name} ${weekdays[day.iso_weekday - 1]} Period ${period.period_number}`} title="Edit allocation" onClick={() => editVersionEntry(entry)} disabled={configurationSaving || draftStatus !== "draft"}><Pencil size={14}/></button>
                                   <button type="button" className="timetable-secondary timetable-icon-action is-danger" aria-label={entry.has_substitution_history ? "Remove allocation unavailable: dated substitution history exists" : `Remove allocation ${entry.subject_name} ${weekdays[day.iso_weekday - 1]} Period ${period.period_number}`} title={entry.has_substitution_history ? "Cannot remove an allocation with dated substitution history" : "Remove allocation"} onClick={() => requestRemoveVersionEntry(entry)} disabled={configurationSaving || entry.has_substitution_history || draftStatus !== "draft"}><Trash2 size={14}/></button>
