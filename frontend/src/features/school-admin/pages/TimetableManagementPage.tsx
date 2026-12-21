@@ -142,7 +142,6 @@ export function TimetableManagementPage({ permissions }: Props) {
   const [timingSets, setTimingSets] = useState<TimetableTimingSet[]>([]);
   const [versionWeekdays, setVersionWeekdays] = useState<TimetableVersionWeekday[]>([]);
   const [versionReadiness, setVersionReadiness] = useState<TimetableVersionReadiness | null>(null);
-  const [publicationEffectiveFrom, setPublicationEffectiveFrom] = useState("");
   const [publicationReason, setPublicationReason] = useState("");
   const [publicationPreview, setPublicationPreview] = useState<TimetablePublicationPreview | null>(null);
   const [publicationPreviewLoading, setPublicationPreviewLoading] = useState(false);
@@ -150,7 +149,6 @@ export function TimetableManagementPage({ permissions }: Props) {
   const [publicationError, setPublicationError] = useState("");
   const [publicationSuccess, setPublicationSuccess] = useState("");
   const [publicationConfirmOpen, setPublicationConfirmOpen] = useState(false);
-  const [autoPublishEnabled, setAutoPublishEnabled] = useState(false);
   const [publicationSchedules, setPublicationSchedules] = useState<TimetablePublicationSchedule[]>([]);
   const [publicationAlerts, setPublicationAlerts] = useState<TimetablePublicationAlert[]>([]);
   const [publicationAlertsError, setPublicationAlertsError] = useState("");
@@ -460,7 +458,6 @@ export function TimetableManagementPage({ permissions }: Props) {
     setSelectedVersionID(version.id);
     setPublicationPreview(null);
     setPublicationReason("");
-    setAutoPublishEnabled(false);
     setPublicationSchedules([]);
     setPublicationError("");
     setPublicationSuccess("");
@@ -540,12 +537,13 @@ export function TimetableManagementPage({ permissions }: Props) {
   }
 
   async function loadPublicationPreview() {
-    if (!selectedVersionID || !publicationEffectiveFrom || publicationPreviewLoading || publicationSaving) return;
+    const version = versions.find(item => item.id === selectedVersionID);
+    if (!version?.start_date || publicationPreviewLoading || publicationSaving) return;
     setPublicationPreviewLoading(true);
     setPublicationError("");
     setPublicationSuccess("");
     try {
-      const result = await previewTimetableVersionPublication(selectedVersionID, publicationEffectiveFrom);
+      const result = await previewTimetableVersionPublication(selectedVersionID, version.start_date);
       setPublicationPreview(result.preview);
     } catch (reason) {
       setPublicationPreview(null);
@@ -558,7 +556,8 @@ export function TimetableManagementPage({ permissions }: Props) {
   }
 
   async function schedulePublication() {
-    if (!selectedVersionID || !publicationPreview?.can_publish || !publicationEffectiveFrom ||
+    const version = versions.find(item => item.id === selectedVersionID);
+    if (!version?.start_date || !version.auto_publish || !publicationPreview?.can_publish ||
         !publicationReason.trim() || publicationReason.trim().length > 500 || publicationSaving) return;
     setPublicationSaving(true);
     setConfigurationSaving(true);
@@ -566,7 +565,7 @@ export function TimetableManagementPage({ permissions }: Props) {
     setPublicationSuccess("");
     try {
       const result = await scheduleTimetableVersionPublication(selectedVersionID, {
-        effective_from: publicationEffectiveFrom,
+        effective_from: version.start_date,
         reason: publicationReason.trim(),
       });
       setPublicationSuccess(result.message || "Timetable auto-publication scheduled successfully.");
@@ -616,7 +615,8 @@ export function TimetableManagementPage({ permissions }: Props) {
   }
 
   async function confirmPublication() {
-    if (!selectedVersionID || !publicationPreview?.can_publish || !publicationEffectiveFrom ||
+    const version = versions.find(item => item.id === selectedVersionID);
+    if (!version?.start_date || version.auto_publish || !publicationPreview?.can_publish ||
         !publicationReason.trim() || publicationReason.trim().length > 500 || publicationSaving) return;
     setPublicationSaving(true);
     setConfigurationSaving(true);
@@ -1464,17 +1464,8 @@ export function TimetableManagementPage({ permissions }: Props) {
               </section>
               {versions.find(version => version.id === selectedVersionID)?.status === "draft" && <section className="timetable-period-impact timetable-publication-preview" aria-label="Timetable publication preview">
                 <div><b>Publication preview</b><strong className={publicationPreview?.can_publish ? "ready" : publicationPreview ? "blocked" : "pending"} aria-live="polite" aria-atomic="true">{publicationPreview?.can_publish ? "Ready to publish" : publicationPreview ? "Blocked" : "Preview required"}</strong></div>
-                <label className="timetable-auto-publish-toggle">
-                  <input type="checkbox" checked={autoPublishEnabled} disabled={publicationSaving || publicationPreviewLoading}
-                    onChange={event => { setAutoPublishEnabled(event.target.checked); setPublicationPreview(null); setPublicationError(""); setPublicationSuccess(""); }}/>
-                  <span><b>Automatically publish this timetable on the selected date</b><small>When enabled, the timetable is saved as a schedule and published automatically on that date after a fresh conflict check.</small></span>
-                </label>
-                <label>Effective from *
-                  <DatePicker ariaLabel="Effective from" value={publicationEffectiveFrom} placeholder="Choose effective date" disabled={publicationPreviewLoading || publicationSaving} describedBy="timetable-publication-date-hint" onChange={value => { setPublicationEffectiveFrom(value); setPublicationPreview(null); setPublicationError(""); setPublicationSuccess(""); }}/>
-                  <small id="timetable-publication-date-hint">Choose the first date this version should take effect.</small>
-                </label>
                 <button type="button" className="timetable-secondary" onClick={() => void loadPublicationPreview()}
-                  disabled={!publicationEffectiveFrom || !versionReadiness?.is_ready || publicationPreviewLoading || publicationSaving}>
+                  disabled={!versions.find(version => version.id === selectedVersionID)?.start_date || !versionReadiness?.is_ready || publicationPreviewLoading || publicationSaving}>
                   {publicationPreviewLoading ? "Checking impact…" : "Preview publication impact"}
                 </button>
                 {publicationPreviewLoading && <p className="timetable-config-progress" role="status" aria-live="polite">Checking publication impact and schedule conflicts…</p>}
@@ -1490,9 +1481,9 @@ export function TimetableManagementPage({ permissions }: Props) {
                     <small id="timetable-publication-reason-hint">A reason is required before publishing; maximum 500 characters.</small>
                     <small id="timetable-publication-reason-count" className="timetable-publication-character-count" aria-live="polite">{publicationReason.length}/500 characters</small>
                   </label>
-                  <button type="button" className="timetable-primary" onClick={() => autoPublishEnabled ? void schedulePublication() : setPublicationConfirmOpen(true)}
+                  <button type="button" className="timetable-primary" onClick={() => versions.find(version => version.id === selectedVersionID)?.auto_publish ? void schedulePublication() : setPublicationConfirmOpen(true)}
                     disabled={!publicationPreview.can_publish || !publicationReason.trim() || publicationReason.trim().length > 500 || publicationSaving}>
-                    {publicationSaving ? (autoPublishEnabled ? "Scheduling…" : "Publishing…") : (autoPublishEnabled ? "Schedule auto-publish" : publicationPreview.current_publication ? "Review replacement" : "Review publish")}
+                    {publicationSaving ? (versions.find(version => version.id === selectedVersionID)?.auto_publish ? "Scheduling…" : "Publishing…") : (versions.find(version => version.id === selectedVersionID)?.auto_publish ? "Schedule auto-publish" : publicationPreview.current_publication ? "Review replacement" : "Review publish")}
                   </button>
                 </>}
                 {publicationSchedules.length > 0 && <div className="timetable-publication-schedule-history" aria-label="Automatic publication schedule history">
