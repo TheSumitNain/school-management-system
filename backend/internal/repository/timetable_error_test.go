@@ -2,6 +2,8 @@ package repository
 
 import (
 	"testing"
+	"errors"
+	"strings"
 
 	"github.com/jackc/pgx/v5/pgconn"
 )
@@ -61,4 +63,16 @@ func TestTimetableWriteErrorMapsPublishedVersionImmutability(t *testing.T) {
 func TestTimetableWriteErrorDoesNotMislabelOtherObjectStateErrors(t *testing.T) {
 	got := timetableWriteError(&pgconn.PgError{Code: "55000", Message: "school schedule write mutex must be acquired before writing timetable_entries"})
 	if got == ErrTimetablePublishedVersionImmutable { t.Fatal("unrelated SQLSTATE 55000 was mislabelled as published-version immutability") }
+}
+
+
+func TestTimetableWriteErrorPreservesAutoPublishOverlapDetails(t *testing.T) {
+	message := `Auto-publish date range conflicts with timetable "Winter" (ID 42); overlapping dates: 2027-01-10 to 2027-01-20`
+	got := timetableWriteError(&pgconn.PgError{Code: "23P01", Message: message})
+	if !errors.Is(got, ErrTimetableAutoPublishOverlap) {
+		t.Fatalf("timetableWriteError() = %v, want ErrTimetableAutoPublishOverlap", got)
+	}
+	if !strings.Contains(got.Error(), "Winter") || !strings.Contains(got.Error(), "2027-01-10 to 2027-01-20") {
+		t.Fatalf("overlap details were not preserved: %v", got)
+	}
 }
