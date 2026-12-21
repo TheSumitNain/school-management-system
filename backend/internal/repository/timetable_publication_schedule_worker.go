@@ -220,6 +220,9 @@ func (r *AcademicRepository) RunTimetablePublicationWorker(ctx context.Context, 
 	ticker := time.NewTicker(TimetablePublicationWorkerInterval)
 	defer ticker.Stop()
 	for {
+		if err:=r.RefreshTimetablePublicationAlerts(ctx); err!=nil && !errors.Is(err,context.Canceled) && onError!=nil {
+			onError(err)
+		}
 		if _, err := r.RunDueTimetablePublicationSchedules(ctx, 1); err != nil && !errors.Is(err, context.Canceled) && onError != nil {
 			onError(err)
 		}
