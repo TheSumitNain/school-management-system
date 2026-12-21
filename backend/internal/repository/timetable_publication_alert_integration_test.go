@@ -31,6 +31,8 @@ func TestV156UpcomingAndExpiryAlertsNameConfiguredTimetablesPostgresIntegration(
 	if err!=nil { t.Fatal(err) }
 	nextDateParsed,_:=time.Parse("2006-01-02",nextDate)
 	if nextDateParsed.After(yearEndDate) { t.Skip("fixture academic year ends within four days") }
+	expiryDisplay:=todayDate.AddDate(0,0,3).Format("02 Jan 2006")
+	nextDisplay:=todayDate.AddDate(0,0,4).Format("02 Jan 2006")
 
 	suffix:=fmt.Sprint(time.Now().UnixNano())
 	currentName:="V156 expiring current "+suffix
@@ -90,7 +92,7 @@ func TestV156UpcomingAndExpiryAlertsNameConfiguredTimetablesPostgresIntegration(
 	`,fixture.schoolID,nextVersion.ID).Scan(&upcomingMessage);err!=nil {
 		t.Fatalf("load upcoming timetable reminder: %v",err)
 	}
-	if !strings.Contains(upcomingMessage,nextName) || !strings.Contains(upcomingMessage,nextDate) {
+	if !strings.Contains(upcomingMessage,nextName) || !strings.Contains(upcomingMessage,nextDisplay) {
 		t.Fatalf("upcoming reminder omitted timetable/date: %s",upcomingMessage)
 	}
 	if err:=fixture.pool.QueryRow(ctx,`
@@ -100,10 +102,10 @@ func TestV156UpcomingAndExpiryAlertsNameConfiguredTimetablesPostgresIntegration(
 		t.Fatalf("load current timetable expiry reminder: %v",err)
 	}
 	if !strings.Contains(expiryMessage,currentName) || !strings.Contains(expiryMessage,nextName) ||
-		!strings.Contains(expiryMessage,expiryDate) || !strings.Contains(expiryMessage,nextDate) {
+		!strings.Contains(expiryMessage,expiryDisplay) || !strings.Contains(expiryMessage,nextDisplay) {
 		t.Fatalf("expiry reminder omitted current/upcoming timetable or dates: %s",expiryMessage)
 	}
-	_ = refreshed
+	if refreshed < 2 { t.Fatalf("refresh inserted %d alerts, want upcoming and expiry reminders",refreshed) }
 	_ = timezone
 }
 func TestV156FailedAutoPublishCreatesDeduplicatedAdminAlertPostgresIntegration(t *testing.T) {
