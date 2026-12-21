@@ -83,6 +83,7 @@ func TestTimetableWriteErrorMapsAutoPublishInFlightScheduleState(t *testing.T) {
 		"Auto-publish schedule is already processing and cannot be turned off yet",
 		"Auto-publish schedule is already processing; its configured Start Date cannot be changed now",
 		"Existing Auto-publish schedule could not be rescheduled",
+		"Auto-publish schedule can only be cancelled by turning Auto-publish OFF in the timetable editor",
 	}
 	for _, message := range messages {
 		if got := timetableWriteError(&pgconn.PgError{Code:"55000", Message:message}); got != ErrTimetablePublicationScheduleNotCancellable {
