@@ -813,3 +813,33 @@ func TestTimetableErrorMapsSchoolWideAutoPublishScheduleRules(t *testing.T) {
 		}
 	}
 }
+
+
+func TestTimetableListPublicationAlertsUsesAuthenticatedSchool(t *testing.T) {
+	service:=&timetableListEntriesTestService{}
+	handler:=NewTimetableHandler(service)
+	ctx,recorder:=newTimetableListEntriesTestContext("")
+	ctx.Request=httptest.NewRequest(http.MethodGet,"/school/timetable/publication-alerts",nil)
+	handler.ListPublicationAlerts(ctx)
+	if recorder.Code!=http.StatusOK || !strings.Contains(recorder.Body.String(),`"alerts":[]`) {
+		t.Fatalf("unexpected alert list response (%d): %s",recorder.Code,recorder.Body.String())
+	}
+	if service.gotActor!=41 || service.gotSchool!=7 {
+		t.Fatalf("alert list did not use authenticated scope: actor=%d school=%d",service.gotActor,service.gotSchool)
+	}
+}
+
+func TestTimetableAcknowledgePublicationAlertUsesAuthenticatedSchool(t *testing.T) {
+	service:=&timetableListEntriesTestService{}
+	handler:=NewTimetableHandler(service)
+	ctx,recorder:=newTimetableListEntriesTestContext("")
+	ctx.Request=httptest.NewRequest(http.MethodPost,"/school/timetable/publication-alerts/73/acknowledge",nil)
+	ctx.Params=gin.Params{{Key:"alertID",Value:"73"}}
+	handler.AcknowledgePublicationAlert(ctx)
+	if recorder.Code!=http.StatusOK {
+		t.Fatalf("status=%d want=%d body=%s",recorder.Code,http.StatusOK,recorder.Body.String())
+	}
+	if service.gotActor!=41 || service.gotSchool!=7 || service.gotPublicationVersionID!=73 {
+		t.Fatalf("alert acknowledgement did not use authenticated scope: %+v",service)
+	}
+}
