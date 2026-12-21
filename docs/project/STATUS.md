@@ -1,3 +1,12 @@
+## CURRENT STATUS — V146 timetable validity metadata schema foundation (2026-12-21)
+
+- **SOURCE ADDED:** V146 adds nullable inclusive `start_date` / `end_date` columns and `auto_publish BOOLEAN NOT NULL DEFAULT FALSE` to `timetable_versions`, plus paired-date/order checks, an Auto-publish-requires-dates check, a filtered lookup index, and column comments.
+- **LEGACY DATA SAFETY:** Existing versions are deliberately not backfilled from academic-year dates or publication history. Legacy rows remain date-unconfigured until an admin explicitly edits them. Existing Auto-publish state defaults OFF.
+- **ROLLBACK:** Added a matching down migration that removes only the V146 columns, constraints and index.
+- **COMMIT:** `48f114bb9a0c8ca2ee8ec668dc94736176b19199` (includes both migration files).
+- **NOT YET DONE:** Repository JSON/scan contracts, secure V145 create/update function replacements, API payload validation, frontend Create/Edit fields and collapsed-card summary, Auto-publish schedule overlap guard, manual Apply Now range guard, school-wide single-active resolver, alerts and regression tests remain pending. V146 has not been run against any database.
+- **NEXT BATCH:** Extend the secured draft Create/Edit database functions and repository/API contracts to require and persist dates and Auto-publish, while keeping legacy null-date rows readable but not publishable until explicitly configured. Then add concurrency-safe schedule overlap enforcement before wiring the UI.
+
 ## CURRENT STATUS — School-wide single-active timetable publication redesign (2026-12-21)
 - **APPROVED CARD SUMMARY UI:** Every collapsed timetable card must show its configured Start Date–End Date in the always-visible top summary. When Auto-publish is ON, show an `Auto-publish: ON` status at the card's top-left. These summary details remain visible while the card's configuration sections are collapsed; the separate schedule history remains available for detailed status, failure and cancellation management.
 - **APPROVED DATE/SCHEDULE DECISIONS:** Manual Apply Now is allowed only inside the configured inclusive Start–End range. Reject any Auto-publish date range that overlaps another pending/enabled Auto-publish range for the school, with the conflicting timetable and exact overlap dates. Both are authoritative server/database validations.
