@@ -22,6 +22,7 @@ type TimetablePublication struct {
 	EndDate                 string    `json:"end_date,omitempty"`
 	EffectiveUntilExclusive string    `json:"effective_until_exclusive,omitempty"`
 	SupersedesPublicationID *int64   `json:"supersedes_publication_id,omitempty"`
+	GlobalPredecessorPublicationID *int64 `json:"global_predecessor_publication_id,omitempty"`
 	PublishedAt              *time.Time `json:"published_at,omitempty"`
 }
 
@@ -116,6 +117,18 @@ type timetablePublicationChainKey struct {
 // one section's complete timetable on a school-local ISO date. An applicable
 // section override always replaces the school default; it is never merged.
 // Pass the complete append-only ledger for this school and academic year.
+func publicationGlobalPredecessor(publication TimetablePublication) *int64 {
+	if publication.GlobalPredecessorPublicationID != nil {
+		return publication.GlobalPredecessorPublicationID
+	}
+	// Compatibility for in-memory legacy fixtures and pre-lineage callers.
+	return publication.SupersedesPublicationID
+}
+
+// ResolveTimetablePublicationForDate selects the single school-wide timetable
+// effective on a school-local date. The global lineage is authoritative across
+// academic-year boundaries; a publication owned by another AY never falls back
+// to an older publication for the requested AY.
 func ResolveTimetablePublicationForDate(
 	publications []TimetablePublication,
 	schoolID, academicYearID, sectionID int64,
@@ -140,155 +153,68 @@ func ResolveTimetablePublicationForDate(
 		return nil, fmt.Errorf("date %s is outside academic year [%s,%s)", date, academicYearStart, academicYearEndExclusive)
 	}
 
-	isoWeekday := int(targetDate.Weekday())
-	if isoWeekday == 0 {
-		isoWeekday = 7
-	}
-
-	chains := make(map[timetablePublicationChainKey][]TimetablePublication)
+	chain := make([]TimetablePublication, 0, len(publications))
 	for _, publication := range publications {
-		if publication.SchoolID != schoolID || publication.AcademicYearID != academicYearID {
+		if publication.SchoolID != schoolID {
 			continue
 		}
 		if publication.ID <= 0 || publication.TimetableVersionID <= 0 {
 			return nil, fmt.Errorf("publication has invalid identity or timetable version")
 		}
-
-		sectionKey := int64(0)
-		switch publication.ScopeType {
-		case "school_default":
-			if publication.SectionID != nil {
-				return nil, fmt.Errorf("school-default publication %d has a section", publication.ID)
-			}
-		case "section_override":
-			if publication.SectionID == nil || *publication.SectionID <= 0 {
-				return nil, fmt.Errorf("section-override publication %d has no section", publication.ID)
-			}
-			sectionKey = *publication.SectionID
-			if sectionKey != sectionID {
-				continue
-			}
-		default:
-			return nil, fmt.Errorf("publication %d has invalid scope type %q", publication.ID, publication.ScopeType)
+		if publication.ScopeType != "school_default" || publication.SectionID != nil ||
+			publication.DayScopeType != "all_week" || publication.WeekdayMask != 127 {
+			return nil, fmt.Errorf("publication %d violates school-wide All Week scope", publication.ID)
 		}
-
-		switch publication.DayScopeType {
-		case "all_week":
-			if publication.WeekdayMask != 127 {
-				return nil, fmt.Errorf("publication %d has invalid all-week mask", publication.ID)
-			}
-		case "selected_weekdays":
-			if publication.WeekdayMask < 1 || publication.WeekdayMask > 126 {
-				return nil, fmt.Errorf("publication %d has invalid selected-weekday mask", publication.ID)
-			}
-		default:
-			return nil, fmt.Errorf("publication %d has invalid day scope %q", publication.ID, publication.DayScopeType)
+		if _, parseErr := parseTimetablePublicationDate(publication.EffectiveFrom); parseErr != nil {
+			return nil, fmt.Errorf("publication %d has invalid effective date: %w", publication.ID, parseErr)
 		}
-		effectiveFrom, parseErr := parseTimetablePublicationDate(publication.EffectiveFrom)
-		if parseErr != nil {
-			return nil, fmt.Errorf("publication %d has invalid effective date %q: %w", publication.ID, publication.EffectiveFrom, parseErr)
-		}
-		if effectiveFrom.Before(yearStart) || !effectiveFrom.Before(yearEnd) {
-			return nil, fmt.Errorf("publication %d effective date is outside academic year", publication.ID)
-		}
-
-		key := timetablePublicationChainKey{
-			scopeType: publication.ScopeType, sectionID: sectionKey,
-			dayScopeType: publication.DayScopeType, weekdayMask: publication.WeekdayMask,
-		}
-		chains[key] = append(chains[key], publication)
+		chain = append(chain, publication)
 	}
+	sort.Slice(chain, func(i, j int) bool {
+		if chain[i].EffectiveFrom != chain[j].EffectiveFrom {
+			return chain[i].EffectiveFrom < chain[j].EffectiveFrom
+		}
+		return chain[i].ID < chain[j].ID
+	})
 
-	candidates := make([]TimetablePublication, 0, len(chains))
-	for _, chain := range chains {
-		sort.Slice(chain, func(i, j int) bool {
-			// Canonical YYYY-MM-DD strings sort in chronological order.
-			if chain[i].EffectiveFrom != chain[j].EffectiveFrom {
-				return chain[i].EffectiveFrom < chain[j].EffectiveFrom
+	var selected *TimetablePublication
+	for i := range chain {
+		current := chain[i]
+		predecessor := publicationGlobalPredecessor(current)
+		if i == 0 {
+			if predecessor != nil {
+				return nil, fmt.Errorf("school-wide publication root %d unexpectedly has a predecessor", current.ID)
 			}
-			return chain[i].ID < chain[j].ID
-		})
-
-		var latestEligible *TimetablePublication
-		for i := range chain {
-			current := chain[i]
-			currentDate := current.EffectiveFrom
-			if i == 0 {
-				if current.SupersedesPublicationID != nil {
-					return nil, fmt.Errorf("publication chain root %d unexpectedly has a predecessor", current.ID)
-				}
-			} else {
-				previous := chain[i-1]
-				previousDate := previous.EffectiveFrom
-				if currentDate == previousDate {
-					return nil, fmt.Errorf("publication chain has duplicate effective date %s", current.EffectiveFrom)
-				}
-				if current.SupersedesPublicationID == nil || *current.SupersedesPublicationID != previous.ID {
-					return nil, fmt.Errorf("publication %d does not supersede the previous chain tip %d", current.ID, previous.ID)
-				}
+		} else {
+			previous := chain[i-1]
+			if current.EffectiveFrom == previous.EffectiveFrom {
+				return nil, fmt.Errorf("school-wide publication chain has duplicate effective date %s", current.EffectiveFrom)
 			}
-			if currentDate > date {
-				continue
-			}
-			if current.WeekdayMask&(1<<(isoWeekday-1)) != 0 {
-				selected := current
-				latestEligible = &selected
+			if predecessor == nil || *predecessor != previous.ID {
+				return nil, fmt.Errorf("publication %d does not follow global predecessor %d", current.ID, previous.ID)
 			}
 		}
-		if latestEligible != nil {
-			candidates = append(candidates, *latestEligible)
+		if current.EffectiveFrom <= date {
+			item := current
+			selected = &item
 		}
 	}
-
-	// Scope precedence is absolute: an override replaces the default before
-	// priority/date ordering is considered.
-	hasOverride := false
-	for _, candidate := range candidates {
-		if candidate.ScopeType == "section_override" {
-			hasOverride = true
-			break
-		}
-	}
-	if hasOverride {
-		filtered := candidates[:0]
-		for _, candidate := range candidates {
-			if candidate.ScopeType == "section_override" {
-				filtered = append(filtered, candidate)
-			}
-		}
-		candidates = filtered
-	}
-	if len(candidates) == 0 {
+	if selected == nil || selected.AcademicYearID != academicYearID {
 		return nil, nil
 	}
-
-	sort.Slice(candidates, func(i, j int) bool {
-		if candidates[i].Priority != candidates[j].Priority {
-			return candidates[i].Priority > candidates[j].Priority
-		}
-		left, right := candidates[i].EffectiveFrom, candidates[j].EffectiveFrom
-		if left != right {
-			return left > right
-		}
-		return candidates[i].ID > candidates[j].ID
-	})
-	selected := candidates[0]
 	if selected.EndDate == "" {
 		return nil, nil
 	}
-	if selected.EndDate != "" {
-		endDate, endErr := parseTimetablePublicationDate(selected.EndDate)
-		if endErr != nil {
-			return nil, fmt.Errorf("publication %d has invalid configured End Date: %w", selected.ID, endErr)
-		}
-		if endDate.Before(targetDate) {
-			return nil, nil
-		}
+	endDate, endErr := parseTimetablePublicationDate(selected.EndDate)
+	if endErr != nil {
+		return nil, fmt.Errorf("publication %d has invalid configured End Date: %w", selected.ID, endErr)
 	}
-	return &selected, nil
+	if endDate.Before(targetDate) {
+		return nil, nil
+	}
+	return selected, nil
 }
 
- 
 // timetablePublicationExistsForDate reports whether a publication has already
 // taken effect for this section/day, even if its configured End Date has passed.
 // Callers use this to distinguish "no publication yet" (legacy baseline may
@@ -298,25 +224,36 @@ func timetablePublicationExistsForDate(
 	schoolID, academicYearID, sectionID int64,
 	date string,
 ) (bool, error) {
-	targetDate, err := parseTimetablePublicationDate(date)
-	if err != nil { return false, err }
-	weekday := int(targetDate.Weekday())
-	if weekday == 0 { weekday = 7 }
-	for _, publication := range publications {
-		if publication.SchoolID != schoolID || publication.AcademicYearID != academicYearID ||
-			publication.EffectiveFrom > date {
-			continue
-		}
-		if publication.ScopeType == "section_override" &&
-			(publication.SectionID == nil || *publication.SectionID != sectionID) {
-			continue
-		}
-		if publication.ScopeType != "school_default" && publication.ScopeType != "section_override" {
-			return false, fmt.Errorf("publication %d has invalid scope type %q", publication.ID, publication.ScopeType)
-		}
-		if publication.WeekdayMask&(1<<(weekday-1)) != 0 { return true, nil }
+	if _, err := parseTimetablePublicationDate(date); err != nil {
+		return false, err
 	}
-	return false, nil
+	chain := make([]TimetablePublication, 0, len(publications))
+	for _, publication := range publications {
+		if publication.SchoolID != schoolID {
+			continue
+		}
+		if publication.ScopeType != "school_default" || publication.SectionID != nil ||
+			publication.DayScopeType != "all_week" || publication.WeekdayMask != 127 {
+			return false, fmt.Errorf("publication %d violates school-wide All Week scope", publication.ID)
+		}
+		chain = append(chain, publication)
+	}
+	sort.Slice(chain, func(i, j int) bool {
+		if chain[i].EffectiveFrom != chain[j].EffectiveFrom {
+			return chain[i].EffectiveFrom < chain[j].EffectiveFrom
+		}
+		return chain[i].ID < chain[j].ID
+	})
+	for i := range chain {
+		predecessor := publicationGlobalPredecessor(chain[i])
+		if i == 0 && predecessor != nil {
+			return false, fmt.Errorf("school-wide publication root has a predecessor")
+		}
+		if i > 0 && (predecessor == nil || *predecessor != chain[i-1].ID) {
+			return false, fmt.Errorf("school-wide publication lineage is disconnected")
+		}
+	}
+	return len(chain) > 0 && chain[len(chain)-1].EffectiveFrom <= date, nil
 }
 
 // TimetablePublicationEffectiveUntilExclusive derives the end of a
@@ -338,27 +275,13 @@ func TimetablePublicationEffectiveUntilExclusive(
 	if selected.ID <= 0 || selected.SchoolID <= 0 || selected.AcademicYearID <= 0 || !selectedDate.Before(yearEnd) {
 		return "", fmt.Errorf("invalid selected publication interval")
 	}
-
-	sectionKey := int64(0)
-	if selected.SectionID != nil {
-		sectionKey = *selected.SectionID
-	}
 	foundSelected := false
 	var successor *TimetablePublication
 	for i := range publications {
 		candidate := publications[i]
 		if candidate.ID == selected.ID {
-			candidateSection := int64(0)
-			if candidate.SectionID != nil {
-				candidateSection = *candidate.SectionID
-			}
 			if candidate.SchoolID != selected.SchoolID ||
 				candidate.AcademicYearID != selected.AcademicYearID ||
-				candidate.ScopeType != selected.ScopeType ||
-				candidateSection != sectionKey ||
-				candidate.DayScopeType != selected.DayScopeType ||
-				candidate.WeekdayMask != selected.WeekdayMask ||
-				candidate.Priority != selected.Priority ||
 				candidate.TimetableVersionID != selected.TimetableVersionID ||
 				candidate.EffectiveFrom != selected.EffectiveFrom ||
 				candidate.EndDate != selected.EndDate {
@@ -366,23 +289,15 @@ func TimetablePublicationEffectiveUntilExclusive(
 			}
 			foundSelected = true
 		}
-		if candidate.SupersedesPublicationID == nil || *candidate.SupersedesPublicationID != selected.ID {
+		predecessor := publicationGlobalPredecessor(candidate)
+		if predecessor == nil || *predecessor != selected.ID {
 			continue
 		}
-		candidateSection := int64(0)
-		if candidate.SectionID != nil {
-			candidateSection = *candidate.SectionID
-		}
-		if candidate.SchoolID != selected.SchoolID ||
-			candidate.AcademicYearID != selected.AcademicYearID ||
-			candidate.ScopeType != selected.ScopeType ||
-			candidateSection != sectionKey ||
-			candidate.DayScopeType != selected.DayScopeType ||
-			candidate.WeekdayMask != selected.WeekdayMask {
-			return "", fmt.Errorf("publication %d has a successor outside its chain", selected.ID)
+		if candidate.SchoolID != selected.SchoolID {
+			return "", fmt.Errorf("publication %d has a successor outside the school lineage", selected.ID)
 		}
 		if successor != nil {
-			return "", fmt.Errorf("publication %d has multiple successors", selected.ID)
+			return "", fmt.Errorf("publication %d has multiple global successors", selected.ID)
 		}
 		successor = &candidate
 	}
@@ -392,33 +307,23 @@ func TimetablePublicationEffectiveUntilExclusive(
 	if selected.EndDate == "" {
 		return "", fmt.Errorf("publication %d has no configured End Date", selected.ID)
 	}
+	endDate, endErr := parseTimetablePublicationDate(selected.EndDate)
+	if endErr != nil || endDate.Before(selectedDate) {
+		return "", fmt.Errorf("publication %d has an invalid configured end date", selected.ID)
+	}
 	until := academicYearEndExclusive
-	if selected.EndDate != "" {
-		endDate, endErr := parseTimetablePublicationDate(selected.EndDate)
-		if endErr != nil || endDate.Before(selectedDate) {
-			return "", fmt.Errorf("publication %d has an invalid configured end date", selected.ID)
+	configuredUntil := endDate.AddDate(0, 0, 1).Format("2006-01-02")
+	if configuredUntil < until {
+		until = configuredUntil
+	}
+	if successor != nil && successor.EffectiveFrom < until {
+		if _, parseErr := parseTimetablePublicationDate(successor.EffectiveFrom); parseErr != nil {
+			return "", fmt.Errorf("successor publication %d has invalid effective date", successor.ID)
 		}
-		configuredUntil := endDate.AddDate(0, 0, 1).Format("2006-01-02")
-		if configuredUntil < until {
-			until = configuredUntil
-		}
-	}
-	if successor == nil {
-		return until, nil
-	}
-	successorDate, err := parseTimetablePublicationDate(successor.EffectiveFrom)
-	if err != nil {
-		return "", fmt.Errorf("successor publication %d has invalid effective date: %w", successor.ID, err)
-	}
-	if !successorDate.After(selectedDate) || !successorDate.Before(yearEnd) {
-		return "", fmt.Errorf("successor publication %d has an invalid effective date", successor.ID)
-	}
-	if successor.EffectiveFrom < until {
 		until = successor.EffectiveFrom
 	}
 	return until, nil
 }
-
 
 // TimetablePublicationCandidate contains the locked draft snapshot and the
 // readiness result used to prepare an append. Actor authorization and the
@@ -505,68 +410,78 @@ func PrepareTimetablePublicationAppend(
 		return nil, fmt.Errorf("publication effective date is outside academic year")
 	}
 
-	sectionKey := int64(0)
-	if candidate.SectionID != nil {
-		sectionKey = *candidate.SectionID
-	}
 	chain := make([]TimetablePublication, 0)
+	var localPredecessorID *int64
 	for _, publication := range publications {
-		if publication.SchoolID != candidate.SchoolID || publication.AcademicYearID != candidate.AcademicYearID {
+		if publication.SchoolID != candidate.SchoolID {
 			continue
 		}
 		if publication.TimetableVersionID == candidate.VersionID {
 			return nil, ErrTimetablePublicationConflict
 		}
-		publicationSection := int64(0)
-		if publication.SectionID != nil {
-			publicationSection = *publication.SectionID
+		if publication.ScopeType != "school_default" || publication.SectionID != nil ||
+			publication.DayScopeType != "all_week" || publication.WeekdayMask != 127 {
+			return nil, fmt.Errorf("publication %d violates school-wide All Week scope", publication.ID)
 		}
-		if publication.ScopeType == candidate.ScopeType &&
-			publicationSection == sectionKey &&
-			publication.DayScopeType == candidate.DayScopeType &&
-			publication.WeekdayMask == candidate.WeekdayMask {
-			chain = append(chain, publication)
+		chain = append(chain, publication)
+		if publication.AcademicYearID == candidate.AcademicYearID {
+			id := publication.ID
+			if localPredecessorID == nil {
+				localPredecessorID = &id
+			} else {
+				// Keep the latest same-academic-year row for the legacy FK only.
+				for _, other := range publications {
+					if other.SchoolID == candidate.SchoolID && other.AcademicYearID == candidate.AcademicYearID &&
+						other.EffectiveFrom > publication.EffectiveFrom {
+						goto notLocalTip
+					}
+				}
+				localPredecessorID = &id
+			}
 		}
+	notLocalTip:
 	}
-
 	sort.Slice(chain, func(i, j int) bool {
-		// Canonical YYYY-MM-DD strings sort in chronological order.
 		if chain[i].EffectiveFrom != chain[j].EffectiveFrom {
 			return chain[i].EffectiveFrom < chain[j].EffectiveFrom
 		}
 		return chain[i].ID < chain[j].ID
 	})
-
-	var predecessorID *int64
+	var globalPredecessorID *int64
 	var previousDate time.Time
 	for i, publication := range chain {
 		publicationDate, parseErr := parseTimetablePublicationDate(publication.EffectiveFrom)
 		if parseErr != nil || publication.ID <= 0 {
-			return nil, fmt.Errorf("publication chain contains an invalid row")
+			return nil, fmt.Errorf("school-wide publication chain contains an invalid row")
 		}
-		if publicationDate.Before(yearStart) || !publicationDate.Before(yearEnd) {
-			return nil, fmt.Errorf("publication chain contains an out-of-year date")
-		}
+		predecessor := publicationGlobalPredecessor(publication)
 		if i == 0 {
-			if publication.SupersedesPublicationID != nil {
-				return nil, fmt.Errorf("publication chain root %d has a predecessor", publication.ID)
+			if predecessor != nil {
+				return nil, fmt.Errorf("school-wide publication root %d has a predecessor", publication.ID)
 			}
 		} else {
 			previous := chain[i-1]
-			if !publicationDate.After(previousDate) ||
-				publication.SupersedesPublicationID == nil ||
-				*publication.SupersedesPublicationID != previous.ID {
-				return nil, fmt.Errorf("publication chain is not a single increasing lineage")
+			if !publicationDate.After(previousDate) || predecessor == nil || *predecessor != previous.ID {
+				return nil, fmt.Errorf("school-wide publication chain is not a single increasing lineage")
 			}
 		}
 		previousDate = publicationDate
 		id := publication.ID
-		predecessorID = &id
+		globalPredecessorID = &id
 	}
 	if len(chain) > 0 {
 		tipDate, _ := parseTimetablePublicationDate(chain[len(chain)-1].EffectiveFrom)
 		if !effectiveFrom.After(tipDate) {
 			return nil, ErrTimetablePublicationConflict
+		}
+	}
+	for _, publication := range chain {
+		endDate, parseErr := parseTimetablePublicationDate(publication.EndDate)
+		if parseErr != nil {
+			return nil, fmt.Errorf("publication %d has no valid configured End Date", publication.ID)
+		}
+		if !endDate.Before(effectiveFrom) {
+			return nil, fmt.Errorf("new timetable overlaps published timetable %d through %s", publication.ID, publication.EndDate)
 		}
 	}
 
@@ -584,7 +499,8 @@ func PrepareTimetablePublicationAppend(
 		ScopeType: candidate.ScopeType, SectionID: sectionSnapshot,
 		DayScopeType: candidate.DayScopeType, WeekdayMask: candidate.WeekdayMask,
 		Priority: candidate.Priority, TimetableVersionID: candidate.VersionID,
-		EffectiveFrom: candidate.EffectiveFrom, EndDate: candidate.EndDate, SupersedesPublicationID: predecessorID,
+		EffectiveFrom: candidate.EffectiveFrom, EndDate: candidate.EndDate,
+		SupersedesPublicationID: localPredecessorID, GlobalPredecessorPublicationID: globalPredecessorID,
 	}
 	configuredUntil := configuredEnd.AddDate(0, 0, 1).Format("2006-01-02")
 	if configuredUntil > academicYearEndExclusive { configuredUntil = academicYearEndExclusive }
