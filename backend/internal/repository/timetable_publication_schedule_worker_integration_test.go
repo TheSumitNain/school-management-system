@@ -510,13 +510,20 @@ func TestV149ExplicitAutoPublishOffCancelsPendingSchedulePostgresIntegration(t *
 
 	// Re-enable Auto-publish, move the new pending row to processing, and prove
 	// that a processing job cannot be cancelled by the generic endpoint.
-	if _,err:=fixture.pool.Exec(ctx,`
+	reenableTx,err:=fixture.pool.Begin(ctx)
+	if err!=nil { t.Fatalf("begin Auto-publish processing-guard setup: %v",err) }
+	defer func(){ _=reenableTx.Rollback(ctx) }()
+	if err:=lockAcademicScheduleWrite(ctx,reenableTx,fixture.schoolID);err!=nil {
+		t.Fatalf("lock school schedule before re-enabling Auto-publish: %v",err)
+	}
+	if _,err:=reenableTx.Exec(ctx,`
 		UPDATE public.timetable_versions
 		   SET auto_publish=TRUE,updated_by_principal_id=$2,updated_at=statement_timestamp()
 		 WHERE id=$1 AND school_id=$3 AND status='draft'
 	`,version.ID,fixture.adminPrincipalID,fixture.schoolID);err!=nil {
 		t.Fatalf("re-enable Auto-publish for processing guard: %v",err)
 	}
+	if err:=reenableTx.Commit(ctx);err!=nil { t.Fatalf("commit Auto-publish processing-guard setup: %v",err) }
 	processingID:=loadScheduledID()
 	if _,err:=fixture.pool.Exec(ctx,`
 		UPDATE public.timetable_publication_schedules
@@ -524,7 +531,7 @@ func TestV149ExplicitAutoPublishOffCancelsPendingSchedulePostgresIntegration(t *
 		       lease_expires_at=statement_timestamp()+interval '2 minutes'
 		 WHERE id=$1
 	`,processingID);err!=nil { t.Fatalf("mark schedule processing: %v",err) }
-	if err:=repo.CancelTimetableVersionPublicationSchedule(ctx,fixture.adminPrincipalID,fixture.schoolID,processingID);err!=ErrTimetablePublicationScheduleNotCancellable {
+	if err:=repo.CancelTimetableVersionPublicationSchedule(ctx,fixture.adminPrincipalID,fixture.schoolID,processingID);!errors.Is(err,ErrTimetablePublicationScheduleNotCancellable) {
 		t.Fatalf("processing schedule cancellation error=%v; want ErrTimetablePublicationScheduleNotCancellable",err)
 	}
 }
