@@ -1,3 +1,13 @@
+## CURRENT STATUS — V147 date-aware draft write contracts (2026-12-21)
+
+- **DATABASE FUNCTION SOURCE ADDED:** V147 adds date-aware overloads for the owner-owned SECURITY DEFINER timetable draft create/update functions. Both require ISO date inputs, enforce End Date >= Start Date, persist the inclusive range and Auto-publish flag, and append a dedicated audit event.
+- **OVERLAP GUARD:** When Auto-publish is ON, the database function rejects any inclusive date-range overlap with another Auto-publish-enabled timetable for the same school. The error identifies the conflicting timetable name/ID and exact overlap dates. The repository acquires the existing school schedule mutex before calling the function, serializing writes.
+- **RUNTIME BOUNDARY:** Runtime receives EXECUTE on the new date-aware signatures; EXECUTE on the legacy create/update signatures is revoked in V147. No direct table DML is granted. Rollback restores the previous runtime EXECUTE grants and removes only the new overloads.
+- **REPOSITORY SOURCE:** `TimetableVersion` and create/update input contracts now include Start Date, End Date and Auto-publish. Reads scan the configured values; create/update validate the required date range and call the new function signatures.
+- **COMMITS:** V147 migration pair `ee71dbe4012f017f470500f2fa3dd8f84685797b`; repository contract `4c4bf0026385d2747863817581145a420e198040`.
+- **NOT VALIDATED YET:** No Go tests/build or PostgreSQL migration execution was run in this batch. Existing API/frontend create/edit clients still need the new required fields before V147 can be safely applied. The current date-aware database function persists the Auto-publish setting and guards overlap; it does not yet create/cancel scheduler jobs. Manual Apply Now range enforcement, scheduler integration, school-wide single-active resolver, alerts, UI and regression coverage remain pending.
+- **NEXT BATCH:** Update handler/API and frontend Create/Edit payloads and fields, map database overlap errors to a clear HTTP 409 conflict, then add tests for required dates, inclusive boundaries and school-wide overlap rejection. Keep V147 unapplied until code and exact-head CI are validated.
+
 ## CURRENT STATUS — V146 timetable validity metadata schema foundation (2026-12-21)
 
 - **SOURCE ADDED:** V146 adds nullable inclusive `start_date` / `end_date` columns and `auto_publish BOOLEAN NOT NULL DEFAULT FALSE` to `timetable_versions`, plus paired-date/order checks, an Auto-publish-requires-dates check, a filtered lookup index, and column comments.
