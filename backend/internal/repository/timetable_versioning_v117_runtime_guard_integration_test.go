@@ -43,8 +43,8 @@ func TestTimetableVersionRuntimeWriteRequiresScheduleMutexPostgresIntegration(t 
 	var seedVersionID int64
 	if err := setupPool.QueryRow(ctx, `
 		INSERT INTO public.timetable_versions
-			(school_id,academic_year_id,scope_type,day_scope_type,weekday_mask,priority,name,revision_number,status,created_by_principal_id)
-		VALUES($1,$2,'school_default','all_week',127,0,'V117 guard seed',2,'draft',$3)
+			(school_id,academic_year_id,scope_type,day_scope_type,weekday_mask,priority,name,revision_number,status,created_by_principal_id,updated_by_principal_id,start_date,end_date)
+		VALUES($1,$2,'school_default','all_week',127,0,'V117 guard seed',2,'draft',$3,$3,DATE '2095-04-01',DATE '2096-03-31')
 		RETURNING id`, schoolID, yearID, actorID).Scan(&seedVersionID); err != nil {
 		t.Fatalf("seed draft version for direct-write probes: %v", err)
 	}
@@ -102,9 +102,9 @@ func TestTimetableVersionRuntimeWriteRequiresScheduleMutexPostgresIntegration(t 
 		{"timetable_versions", func() error {
 			_, err := runtimePool.Exec(ctx, `
 				INSERT INTO public.timetable_versions
-					(school_id,academic_year_id,scope_type,day_scope_type,weekday_mask,priority,name,revision_number,status)
-				VALUES($1,$2,'school_default','all_week',127,0,'Direct runtime version',3,'draft')`,
-				schoolID, yearID)
+					(school_id,academic_year_id,scope_type,day_scope_type,weekday_mask,priority,name,revision_number,status,created_by_principal_id,updated_by_principal_id,start_date,end_date)
+				VALUES($1,$2,'school_default','all_week',127,0,'Direct runtime version',3,'draft',$3,$3,DATE '2095-04-01',DATE '2096-03-31')`,
+				schoolID, yearID, actorID)
 			return err
 		}},
 		{"timetable_timing_sets", func() error {
@@ -160,7 +160,10 @@ func TestTimetableVersionRuntimeWriteRequiresScheduleMutexPostgresIntegration(t 
 	}
 	var versionID int64
 	if err := tx.QueryRow(ctx, `
-		SELECT id FROM public.create_timetable_version_draft($1,$2,$3,'school_default',NULL,'all_week',127::SMALLINT,0,'Runtime mutex probe')`,
+		SELECT id FROM public.create_timetable_version_draft(
+			$1,$2,$3,'school_default',NULL::BIGINT,'all_week',127::SMALLINT,0,
+			'Runtime mutex probe',DATE '2095-04-01',DATE '2096-03-31',FALSE
+		)`,
 		actorID, schoolID, yearID).Scan(&versionID); err != nil {
 		t.Fatalf("runtime draft create through guarded function with mutex: %v", err)
 	}
