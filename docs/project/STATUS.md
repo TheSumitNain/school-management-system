@@ -1,3 +1,10 @@
+## CURRENT STATUS — Worker fixture cancellation lifecycle fix (2026-12-21)
+
+- **WORKER TEST FIX:** The worker queue isolation helper previously changed due Auto-publish schedules directly from `scheduled` to `cancelled`, which conflicts with V149's explicit-Auto-publish-OFF-only guard. It now acquires each affected school's schedule mutex and turns the owning draft's Auto-publish OFF, allowing the V149 audited cancellation path to run.
+- **ROLLBACK REVIEW:** Compared the V153 down migration's restored `$v129_publish$` function body against V129's original function body; the source bodies match exactly. Owner, SECURITY DEFINER, fixed search_path and runtime/publisher EXECUTE revocations are also asserted by the down migration.
+- **VALIDATION STILL PENDING:** No Go formatting/tests, PostgreSQL integration tests, frontend build, CI, or migrations were run. This is a source-level correction only. V146–V157 remain unapplied to local `school_management`; no local or production DB touched.
+- **NEXT BATCH:** Continue auditing V154 operational resolver coverage and worker queue integration fixtures; then run focused validation when an executable repository/test environment is available.
+
 ## CURRENT STATUS — Final scope/error and alert-feed hardening (2026-12-21)
 
 - **ALERT FEED ACCESS:** Alert list and acknowledgement are school-scoped and require `timetable.manage`. The alert list refreshes reminders before returning them, so admins do not depend only on a background worker cycle.
