@@ -31,41 +31,31 @@ func TestResolveTimetablePublicationForDateUsesLatestWithinEachChain(t *testing.
 	}
 }
 
-func TestResolveTimetablePublicationForDatePrefersOverrideRegardlessOfDefaultPriority(t *testing.T) {
+func TestResolveTimetablePublicationForDateRejectsSectionOverrides(t *testing.T) {
 	section := int64(22)
-	defaultPub := publication(1, 11, "school_default", nil, "all_week", 127, 1000, "2026-04-01")
-	override := publication(2, 12, "section_override", &section, "selected_weekdays", 1<<0, -1000, "2026-04-01")
-	got, err := ResolveTimetablePublicationForDate([]TimetablePublication{defaultPub, override}, 1, 7, section, "2026-04-06", "2026-04-01", "2027-04-01")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got == nil || got.ID != 2 {
-		t.Fatalf("selected publication = %+v, want section override id 2", got)
+	override := publication(2, 12, "section_override", &section, "all_week", 127, 0, "2026-04-01")
+	if _, err := ResolveTimetablePublicationForDate([]TimetablePublication{override}, 1, 7, section, "2026-04-06", "2026-04-01", "2027-04-01"); err == nil {
+		t.Fatal("expected section override to be rejected by the school-wide resolver")
 	}
 }
 
-func TestResolveTimetablePublicationForDateFallsBackToDefaultOutsideOverrideWeekday(t *testing.T) {
-	section := int64(22)
-	defaultPub := publication(1, 11, "school_default", nil, "all_week", 127, 0, "2026-04-01")
-	override := publication(2, 12, "section_override", &section, "selected_weekdays", 1<<0, 100, "2026-04-01")
-	got, err := ResolveTimetablePublicationForDate([]TimetablePublication{defaultPub, override}, 1, 7, section, "2026-04-07", "2026-04-01", "2027-04-01")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got == nil || got.ID != 1 {
-		t.Fatalf("selected publication = %+v, want default id 1", got)
+func TestResolveTimetablePublicationForDateRejectsSelectedWeekdayPublications(t *testing.T) {
+	selectedWeekdays := publication(2, 12, "school_default", nil, "selected_weekdays", 1<<0, 0, "2026-04-01")
+	if _, err := ResolveTimetablePublicationForDate([]TimetablePublication{selectedWeekdays}, 1, 7, 22, "2026-04-06", "2026-04-01", "2027-04-01"); err == nil {
+		t.Fatal("expected selected-weekday publication to be rejected by the school-wide resolver")
 	}
 }
 
-func TestResolveTimetablePublicationForDateUsesPriorityThenEffectiveDate(t *testing.T) {
-	monday := publication(1, 11, "school_default", nil, "selected_weekdays", 1<<0, 5, "2026-04-01")
-	higherPriority := publication(2, 12, "school_default", nil, "all_week", 127, 10, "2026-04-01")
-	got, err := ResolveTimetablePublicationForDate([]TimetablePublication{monday, higherPriority}, 1, 7, 22, "2026-04-06", "2026-04-01", "2027-04-01")
+func TestResolveTimetablePublicationForDateUsesGlobalChronologicalOrder(t *testing.T) {
+	first := publication(1, 11, "school_default", nil, "all_week", 127, 1000, "2026-04-01")
+	next := publication(2, 12, "school_default", nil, "all_week", 127, -1000, "2026-08-01")
+	supersede(&next, first.ID)
+	got, err := ResolveTimetablePublicationForDate([]TimetablePublication{first, next}, 1, 7, 22, "2026-08-03", "2026-04-01", "2027-04-01")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got == nil || got.ID != 2 {
-		t.Fatalf("selected publication = %+v, want priority winner id 2", got)
+	if got == nil || got.ID != next.ID {
+		t.Fatalf("selected publication = %+v, want latest global publication %d", got, next.ID)
 	}
 }
 
@@ -151,6 +141,7 @@ func TestPrepareTimetablePublicationAppendCreatesRootAndSuccessorPlans(t *testin
 	}
 
 	previous := publication(4, 10, "school_default", nil, "all_week", 127, 0, "2026-04-01")
+	previous.EndDate = "2026-08-31"
 	candidate.VersionID = 11
 	candidate.EffectiveFrom = "2026-09-01"
 	next, err := PrepareTimetablePublicationAppend([]TimetablePublication{previous}, candidate, "2026-04-01", "2027-04-01")
@@ -266,50 +257,28 @@ func TestPrepareTimetablePublicationAppendUsesCanonicalReasonByteContract(t *tes
 	}
 }
 
-func TestPrepareTimetablePublicationAppendCopiesSectionSnapshot(t *testing.T) {
+func TestPrepareTimetablePublicationAppendRejectsSectionOverride(t *testing.T) {
 	sectionID := int64(22)
 	candidate := TimetablePublicationCandidate{
 		VersionID: 11, SchoolID: 1, AcademicYearID: 7,
 		ScopeType: "section_override", SectionID: &sectionID,
 		DayScopeType: "all_week", WeekdayMask: 127,
-		VersionStatus: "draft", IsReady: true, EffectiveFrom: "2026-04-01", EndDate: "2027-03-31", Reason: "Override",
+		VersionStatus: "draft", IsReady: true, EffectiveFrom: "2026-04-01",
+		EndDate: "2027-03-31", Reason: "Override",
 	}
-	plan, err := PrepareTimetablePublicationAppend(nil, candidate, "2026-04-01", "2027-04-01")
-	if err != nil {
-		t.Fatal(err)
-	}
-	sectionID = 99
-	if plan.Publication.SectionID == nil || *plan.Publication.SectionID != 22 {
-		t.Fatalf("plan section snapshot changed with caller input: %+v", plan.Publication.SectionID)
+	if _, err := PrepareTimetablePublicationAppend(nil, candidate, "2026-04-01", "2027-04-01"); err == nil {
+		t.Fatal("expected section override publication to be rejected")
 	}
 }
 
-func TestResolveTimetablePublicationForDateUsesDateThenPublicationIDTieBreakers(t *testing.T) {
-	mondayMask := 1
-	older := publication(10, 20, "school_default", nil, "all_week", 127, 5, "2026-04-01")
-	newer := publication(11, 21, "school_default", nil, "selected_weekdays", mondayMask, 5, "2026-04-02")
-	got, err := ResolveTimetablePublicationForDate(
-		[]TimetablePublication{older, newer}, 1, 7, 22,
+func TestResolveTimetablePublicationForDateRejectsDuplicateGlobalEffectiveDates(t *testing.T) {
+	first := publication(10, 20, "school_default", nil, "all_week", 127, 5, "2026-04-01")
+	second := publication(11, 21, "school_default", nil, "all_week", 127, 5, "2026-04-01")
+	if _, err := ResolveTimetablePublicationForDate(
+		[]TimetablePublication{first, second}, 1, 7, 22,
 		"2026-04-06", "2026-04-01", "2027-04-01",
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got == nil || got.ID != newer.ID {
-		t.Fatalf("date tie-break selected %+v, want publication %d", got, newer.ID)
-	}
-
-	lowerID := publication(30, 40, "school_default", nil, "all_week", 127, 5, "2026-04-01")
-	higherID := publication(31, 41, "school_default", nil, "selected_weekdays", mondayMask, 5, "2026-04-01")
-	got, err = ResolveTimetablePublicationForDate(
-		[]TimetablePublication{lowerID, higherID}, 1, 7, 22,
-		"2026-04-06", "2026-04-01", "2027-04-01",
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got == nil || got.ID != higherID.ID {
-		t.Fatalf("publication-ID tie-break selected %+v, want publication %d", got, higherID.ID)
+	); err == nil {
+		t.Fatal("expected duplicate school-wide effective dates to fail closed")
 	}
 }
 
@@ -552,5 +521,66 @@ func TestPrepareTimetablePublicationAppendRejectsNonSchoolWideScopes(t *testing.
 				t.Fatal("non-school-wide publication scope must be rejected")
 			}
 		})
+	}
+}
+
+func TestResolveTimetablePublicationForDateUsesGlobalLineageAcrossAcademicYears(t *testing.T) {
+	first := publication(1, 11, "school_default", nil, "all_week", 127, 0, "2026-04-01")
+	first.EndDate = "2027-03-31"
+	second := publication(2, 22, "school_default", nil, "all_week", 127, 0, "2027-04-01")
+	second.AcademicYearID = 8
+	second.EndDate = "2028-03-31"
+	second.GlobalPredecessorPublicationID = &first.ID
+
+	for _, sectionID := range []int64{10, 20, 30} {
+		got, err := ResolveTimetablePublicationForDate(
+			[]TimetablePublication{first, second}, 1, 8, sectionID,
+			"2027-04-02", "2027-04-01", "2028-04-01",
+		)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got == nil || got.ID != second.ID {
+			t.Fatalf("section %d resolved %+v, want global publication %d", sectionID, got, second.ID)
+		}
+	}
+}
+
+func TestResolveTimetablePublicationForDateDoesNotRestoreExpiredPriorAcademicYear(t *testing.T) {
+	first := publication(1, 11, "school_default", nil, "all_week", 127, 0, "2026-04-01")
+	first.EndDate = "2027-03-31"
+	got, err := ResolveTimetablePublicationForDate(
+		[]TimetablePublication{first}, 1, 8, 10,
+		"2027-04-02", "2027-04-01", "2028-04-01",
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != nil {
+		t.Fatalf("expired prior-year publication restored: %+v", got)
+	}
+}
+
+func TestPrepareTimetablePublicationAppendUsesGlobalPredecessorAcrossAcademicYears(t *testing.T) {
+	previous := publication(41, 51, "school_default", nil, "all_week", 127, 0, "2026-04-01")
+	previous.EndDate = "2027-03-31"
+	candidate := TimetablePublicationCandidate{
+		VersionID: 52, SchoolID: 1, AcademicYearID: 8,
+		ScopeType: "school_default", DayScopeType: "all_week", WeekdayMask: 127,
+		VersionStatus: "draft", IsReady: true,
+		EffectiveFrom: "2027-04-01", EndDate: "2028-03-31", Reason: "New academic year",
+	}
+	plan, err := PrepareTimetablePublicationAppend(
+		[]TimetablePublication{previous}, candidate, "2027-04-01", "2028-04-01",
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if plan.Publication.GlobalPredecessorPublicationID == nil ||
+		*plan.Publication.GlobalPredecessorPublicationID != previous.ID {
+		t.Fatalf("global predecessor=%v, want %d", plan.Publication.GlobalPredecessorPublicationID, previous.ID)
+	}
+	if plan.Publication.SupersedesPublicationID != nil {
+		t.Fatalf("new academic-year publication must not point its legacy FK across years: %+v", plan.Publication.SupersedesPublicationID)
 	}
 }
