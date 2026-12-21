@@ -99,8 +99,51 @@ AFTER INSERT OR UPDATE ON public.timetable_versions
 FOR EACH ROW
 EXECUTE FUNCTION public.sync_timetable_version_auto_publish_schedule();
 
+
+-- API cancellation must not bypass the explicit Auto-publish OFF control.
+-- The metadata-sync trigger first changes auto_publish to FALSE, then invokes
+-- the same audited cancellation function, so that explicit path remains valid.
+CREATE OR REPLACE FUNCTION public.guard_auto_publish_schedule_manual_cancellation()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path=pg_catalog,public
+AS $v149_cancel_guard$
+BEGIN
+  IF OLD.status='scheduled' AND NEW.status='cancelled'
+     AND EXISTS (
+       SELECT 1 FROM public.timetable_versions v
+        WHERE v.id=OLD.timetable_version_id
+          AND v.school_id=OLD.school_id
+          AND v.auto_publish=TRUE
+     ) THEN
+    RAISE EXCEPTION 'Auto-publish must be turned OFF in the timetable editor to cancel its pending schedule'
+      USING ERRCODE='55000';
+  END IF;
+  RETURN NEW;
+END;
+$v149_cancel_guard$;
+
+ALTER FUNCTION public.guard_auto_publish_schedule_manual_cancellation() OWNER TO school_owner;
+REVOKE ALL ON FUNCTION public.guard_auto_publish_schedule_manual_cancellation() FROM PUBLIC,school_runtime,school_timetable_publisher;
+
+CREATE TRIGGER trg_timetable_auto_publish_explicit_off_only
+BEFORE UPDATE OF status ON public.timetable_publication_schedules
+FOR EACH ROW
+EXECUTE FUNCTION public.guard_auto_publish_schedule_manual_cancellation();
+
 DO $v149_assert$
 BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_trigger t
+    JOIN pg_catalog.pg_class c ON c.oid=t.tgrelid
+    JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+    WHERE n.nspname='public' AND c.relname='timetable_publication_schedules'
+      AND t.tgname='trg_timetable_auto_publish_explicit_off_only'
+      AND NOT t.tgisinternal
+  ) THEN
+    RAISE EXCEPTION 'V149 explicit Auto-publish OFF cancellation guard was not installed';
+  END IF;
   IF NOT EXISTS (
     SELECT 1 FROM pg_catalog.pg_trigger t
     JOIN pg_catalog.pg_class c ON c.oid=t.tgrelid
