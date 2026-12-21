@@ -1,3 +1,13 @@
+## CURRENT STATUS — Isolate expanded timetable-version workspaces (2026-12-21)
+
+- **USER-REPORTED BUG:** With two draft versions, expanding one version rendered the same weekly timetable/configuration under both cards; both cards appeared to expand/collapse together. The newly created January draft visually inherited the older December draft's periods, break and class/teacher allocation.
+- **ROOT CAUSE:** The page stored the selected version ID correctly, and loaded version-specific timing sets, weekdays, periods and entries using that ID. However, the render condition was `selectedVersionID > 0` inside the versions map, so the selected version's single configuration state was rendered inside every card. The shared configuration container ID also duplicated.
+- **FIX:** Render the workspace only when `selectedVersionID === version.id`; make the workspace DOM ID and each trigger's `aria-controls` unique per version. This keeps one selected workspace attached to its owning version and prevents another draft card from displaying its data.
+- **REGRESSION TEST:** Extended the version-manager Playwright fixture to include a second independent blank draft. It asserts only the selected card contains a configuration workspace, the other card remains collapsed/empty, and collapsing the selected card hides the workspace without affecting the other card.
+- **COMMITS:** UI fix 8bb58a2a90fc775de898cfa8db6abcc171692d1b; E2E coverage 2c46db03c2b0d7724715e230dddeb50f4452a804.
+- **VALIDATION:** Source and fixture changes committed; focused Playwright test, frontend typecheck and production build have not yet been run. No database changes, migrations, timetable edits, publication, or production actions were performed.
+- **NEXT:** Pull latest branch, run frontend typecheck/build and the focused `timetable-version-manager.spec.ts` test, then verify in the browser that each version expands independently and a newly created draft has no periods/allocations until configured.
+
 ## CURRENT STATUS — Create Timetable 500 error diagnostics (2026-12-21)
 
 - **OBSERVED FAILURE:** User's local Create Timetable request returned HTTP 500 for POST /school/timetable/versions. Frontend typecheck and production build had passed; local schema_migrations was V158 with dirty=false.
