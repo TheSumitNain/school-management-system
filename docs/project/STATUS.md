@@ -11655,3 +11655,15 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **CONSISTENCY:** The list fixture reflects the created version name and date metadata; the update fixture reflects the PATCH request rather than returning unrelated hard-coded dates.
 - **VALIDATION:** Source review and fixture correction only. Playwright, frontend build, Go tests and CI have not been run for this commit.
 - **SAFETY:** No database access, migration, publication, deployment, or RBAC change.
+
+
+## CURRENT STATUS — Timetable version card and publication workspace redesign (2026-12-21)
+
+- **UI APPLIED (source):** Timetable version cards now show the timetable name with Draft in place of the revision label, the configured date range beneath it, and an up/down chevron for expand/collapse. The Edit settings action is aligned into the card header.
+- **BASIC DETAILS:** Removed the duplicate Timetable Settings heading and duplicate name/start/end fields from the expanded workspace. School Days chips and the Auto-publish status/scheduled date are displayed from the saved version weekday calendar and version settings.
+- **PUBLICATION FLOW:** Removed the separate Publication readiness and preview panel, effective-date/preview controls, and publication-reason input. Publish Timetable / Schedule auto-publish is now in Basic Details. The existing server-side publish/schedule endpoints still perform authoritative conflict and operational checks; a fixed system audit reason is supplied internally because the API contract currently requires a reason.
+- **WEEKLY EDITOR HEADER:** Added Weekly Class Schedule heading, helper text, MON–SAT label, and top-level Add period / Add class actions. Add period opens the first working day's timing-set dialog; Add class opens an allocation dialog prefilled with the first working day and first teaching period. The existing weekly grid/table styling was not changed.
+- **SCHEDULE HISTORY:** Automatic publication schedule history and cancel action remain visible in Basic Details.
+- **E2E SOURCE:** Updated the timetable-version Playwright scenario to cover the new header, Basic Details, weekly schedule actions and simplified publish flow. The previous preview/reason assertions were removed.
+- **VALIDATION PENDING:** No typecheck, production build, Playwright run, or CI result is claimed for this revision. The earlier E2E run failure (expected two version cards but received one) remains a separate fixture/listing issue and still needs investigation; this redesign does not claim to fix it.
+- **SAFETY:** Source-only UI change. No database, migrations, role/ACL changes, timetable publication, or deployment.
