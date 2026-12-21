@@ -60,7 +60,7 @@ func TestV156UpcomingAndExpiryAlertsNameConfiguredTimetablesPostgresIntegration(
 			published_by_principal_id,reason
 		) VALUES($1,$2,'school_default',NULL,'all_week',127,0,$3,$4::date,NULL,$5,'expiry alert fixture')
 		RETURNING id
-	`,fixture.adminPrincipalID,fixture.schoolID,fixture.academicYearID,currentVersion.ID,yearStart,fixture.adminPrincipalID).Scan(&publicationID);err!=nil {
+	`,fixture.schoolID,fixture.academicYearID,currentVersion.ID,yearStart,fixture.adminPrincipalID).Scan(&publicationID);err!=nil {
 		t.Fatalf("insert current timetable publication: %v",err)
 	}
 	if _,err:=tx.Exec(ctx,`
@@ -175,7 +175,7 @@ func TestV156FailedAutoPublishCreatesDeduplicatedAdminAlertPostgresIntegration(t
 		) VALUES($1,$2,$3,$4,$5::date,$6,'Alert integration failure','failed',
 		        'Readiness changed before scheduled publication.')
 		RETURNING id
-	`,fixture.adminPrincipalID,fixture.schoolID,fixture.academicYearID,version.ID,fixture.adminPrincipalID,yearStart,timezone).Scan(&scheduleID);err!=nil {
+	`,fixture.schoolID,fixture.academicYearID,version.ID,fixture.adminPrincipalID,yearStart,timezone).Scan(&scheduleID);err!=nil {
 		t.Fatalf("insert failed Auto-publish schedule: %v",err)
 	}
 
@@ -203,7 +203,7 @@ func TestV156FailedAutoPublishCreatesDeduplicatedAdminAlertPostgresIntegration(t
 	if err:=fixture.pool.QueryRow(ctx,`
 		SELECT count(*)::integer FROM public.timetable_publication_alerts
 		WHERE school_id=$1 AND dedupe_key=$2
-	`,fixture.adminPrincipalID,fixture.schoolID,fmt.Sprintf("auto-publish-failed:%d",scheduleID)).Scan(&duplicateCount);err!=nil {
+	`,fixture.schoolID,fmt.Sprintf("auto-publish-failed:%d",scheduleID)).Scan(&duplicateCount);err!=nil {
 		t.Fatalf("count deduplicated failure alerts: %v",err)
 	}
 	if duplicateCount!=1 { t.Fatalf("failure alert count=%d, want one",duplicateCount) }
@@ -266,7 +266,7 @@ func TestV156ExpiryAlertWithoutUpcomingScheduleExplainsNextAdminActionPostgresIn
 			published_by_principal_id,reason
 		) VALUES($1,$2,'school_default',NULL,'all_week',127,0,$3,$4::date,NULL,$5,'no upcoming expiry alert')
 		RETURNING id
-	`,fixture.adminPrincipalID,fixture.schoolID,fixture.academicYearID,version.ID,yearStart,fixture.adminPrincipalID).Scan(&publicationID);err!=nil {
+	`,fixture.schoolID,fixture.academicYearID,version.ID,yearStart,fixture.adminPrincipalID).Scan(&publicationID);err!=nil {
 		t.Fatalf("insert current publication without successor: %v",err)
 	}
 	if _,err:=tx.Exec(ctx,`
