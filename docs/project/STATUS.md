@@ -11585,3 +11585,10 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **REVIEW:** Confirmed frontend weekday/timing-set helper paths and response envelopes against the backend handlers and registered routes. The weekday batch PUT and weekday GET paths match.
 - **VALIDATION:** Source-only correction; Playwright, frontend build, Go tests and CI have not been run for this revision.
 - **SAFETY:** No database access, migration, publication, deployment, or RBAC change.
+
+## CURRENT STATUS — Timetable version date-field E2E fixture alignment (2026-12-21)
+
+- **FIXED:** The timetable version list/create/update mock responses now include `start_date`, `end_date`, and `auto_publish`, matching the version fields used by the Create/Edit workspace and the backend version representation.
+- **CONSISTENCY:** The list fixture reflects the created version name and date metadata; the update fixture reflects the PATCH request rather than returning unrelated hard-coded dates.
+- **VALIDATION:** Source review and fixture correction only. Playwright, frontend build, Go tests and CI have not been run for this commit.
+- **SAFETY:** No database access, migration, publication, deployment, or RBAC change.
