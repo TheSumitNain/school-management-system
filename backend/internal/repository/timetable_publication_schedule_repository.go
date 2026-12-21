@@ -104,10 +104,7 @@ func (r *AcademicRepository) ScheduleTimetableVersionPublication(
 	if err := timetableAuthorize(ctx, tx, actorID, schoolID, "timetable.manage"); err != nil {
 		return nil, err
 	}
-	if err := lockAndVerifySchoolTimezone(ctx, tx, schoolID, timezone); err != nil {
-		return nil, err
-	}
-	if err := lockSchoolScheduleWrite(ctx, tx, schoolID); err != nil {
+	if err := lockSchoolScheduleWriteAndVerifyTimezone(ctx, tx, schoolID, timezone); err != nil {
 		return nil, err
 	}
 	var yearID int64
