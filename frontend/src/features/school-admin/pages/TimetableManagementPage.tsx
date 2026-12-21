@@ -1411,7 +1411,8 @@ export function TimetableManagementPage({ permissions }: Props) {
                                 <div className="timetable-version-grid-entry-details">
                                   <b>{entry.subject_name}</b>
                                   <span>{entry.teacher_username}</span>
-                                  <span>{entry.class_name} · {entry.section_name}{entry.room ? " · Room " + entry.room : ""}</span>
+                                  <span>{entry.class_name} · {entry.section_name}</span>
+                                  {entry.room && <span>Room {entry.room}</span>}
                                   {entry.has_substitution_history && <small className="timetable-entry-lock-note">Removal locked: dated substitution history exists</small>}
                                 </div>
                                 <div className="timetable-version-grid-entry-actions">
