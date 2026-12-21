@@ -194,11 +194,9 @@ func TestV152GlobalPublicationLineageCrossesAcademicYearBoundaryPostgresIntegrat
 	assertOperational(secondEntryID,secondMonday,true,"next-year entry after transition")
 	assertOperational(firstEntryID,secondMonday,false,"previous-year entry after transition")
 	assertOperational(legacyEntryID,secondMonday,false,"legacy entry while successor publication is active")
-	expiredDate:=time.Date(0,1,1,0,0,0,0,time.UTC)
 	parsedSecondEnd,err:=time.Parse("2006-01-02",secondEnd)
 	if err!=nil { t.Fatalf("parse successor configured end date: %v",err) }
-	expiredDate=parsedSecondEnd.AddDate(0,0,1)
-	expired:=expiredDate.Format("2006-01-02")
+	expired:=parsedSecondEnd.AddDate(0,0,1).Format("2006-01-02")
 	assertOperational(secondEntryID,expired,false,"successor entry after configured expiry")
 	assertOperational(legacyEntryID,expired,false,"legacy entry must not return after successor expiry")
 
