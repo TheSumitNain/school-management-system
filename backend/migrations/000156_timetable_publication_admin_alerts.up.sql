@@ -43,6 +43,7 @@ DECLARE
   v_next_name TEXT;
   v_next_date DATE;
   v_message TEXT;
+  v_has_current BOOLEAN;
 BEGIN
   FOR v_school IN SELECT id,timezone FROM public.schools ORDER BY id LOOP
     IF v_school.timezone IS NULL OR NOT EXISTS (
@@ -101,6 +102,7 @@ BEGIN
      WHERE l.school_id=v_school.id AND l.effective_from<=v_today
      ORDER BY l.effective_from DESC,l.publication_id DESC
      LIMIT 1;
+    v_has_current:=FOUND;
 
     -- A manual publication or End Date extension can make a pending expiry
     -- reminder obsolete. Keep acknowledged rows as audit history.
@@ -115,7 +117,7 @@ BEGIN
          OR v_upcoming.end_date>v_today+7
        );
 
-    IF FOUND THEN
+    IF v_has_current THEN
       IF v_upcoming.end_date>v_today AND v_upcoming.end_date<=v_today+7 THEN
         SELECT v.name,s.effective_from INTO v_next_name,v_next_date
           FROM public.timetable_publication_schedules s
