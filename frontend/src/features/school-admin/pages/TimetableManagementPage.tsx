@@ -1334,7 +1334,7 @@ export function TimetableManagementPage({ permissions }: Props) {
                 const expanded = selectedVersionID === version.id;
                 return <article key={version.id} className={"timetable-version-list-item" + (expanded ? " is-expanded" : "")}>
                   <button type="button" className="timetable-version-list-trigger" aria-expanded={expanded} aria-controls={expanded ? "timetable-version-configuration" : undefined} onClick={() => expanded ? setSelectedVersionID(0) : void loadVersionConfiguration(version)} disabled={configurationLoading && !expanded}>
-                    <span className="timetable-version-list-main">{version.auto_publish && <span className="timetable-auto-publish-flag">Auto-publish: ON</span>}<b>{version.name} · Rev {version.revision_number}</b><span>{version.start_date && version.end_date ? version.start_date + " – " + version.end_date : "Dates not configured"}</span><span>School-wide · All classes and sections</span></span>
+                    <span className="timetable-version-list-main">{version.auto_publish && <span className="timetable-auto-publish-flag">Auto-publish: ON</span>}<b>{version.name} · Rev {version.revision_number}</b><span>{version.start_date && version.end_date ? version.start_date + " – " + version.end_date : "Dates not configured"}</span><span>{version.scope_type === "school_default" && version.day_scope_type === "all_week" ? "School-wide · All classes and sections" : "Legacy scope · Edit to convert to school-wide"}</span></span>
                     <span className={"timetable-version-status " + version.status}>{version.status}</span>
                     {expanded ? <ChevronUp size={18} aria-hidden="true"/> : <ChevronDown size={18} aria-hidden="true"/>}
                   </button>
