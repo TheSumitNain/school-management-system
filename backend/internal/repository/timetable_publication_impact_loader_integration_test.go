@@ -474,6 +474,11 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 	if _, err := repo.SetTimetableVersionWeekday(ctx, fixture.adminPrincipalID, fixture.schoolID, academicYearID, secondVersion.ID, 1, "working", &secondSet.ID); err != nil {
 		t.Fatalf("set second revision Monday working: %v", err)
 	}
+	for day:=2;day<=7;day++ {
+		if _,err:=repo.SetTimetableVersionWeekday(ctx,fixture.adminPrincipalID,fixture.schoolID,academicYearID,secondVersion.ID,day,"non_working",nil);err!=nil {
+			t.Fatalf("set second revision weekday %d non-working: %v",day,err)
+		}
+	}
 	secondPeriod, err := repo.SaveTimetableTimingSetPeriod(ctx, fixture.adminPrincipalID, fixture.schoolID, 0, academicYearID, secondVersion.ID, secondSet.ID, 1, "Second revision P1", "09:00", "09:40", false)
 	if err != nil { t.Fatalf("create second revision period: %v", err) }
 	if _, err := repo.SaveTimetableVersionEntry(ctx, fixture.adminPrincipalID, fixture.schoolID, 0, academicYearID, secondVersion.ID, sectionID, assignmentID, secondPeriod.ID, 1, nil); err != nil {
@@ -497,7 +502,7 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 		publisherResult <- publishErr
 	}()
 	// The publisher is blocked by the draft-row barrier only after it has
-	// acquired the school timezone SHARE lock and schedule mutex.
+	// acquired the school schedule mutex and then the timezone SHARE lock.
 	waitForPublicationLockWaitBlockedBy(t, ctx, versionBarrier, "", "transactionid", versionBarrierPID, publisherResult)
 
 	timezoneBarrier, err := fixture.pool.Begin(ctx)
