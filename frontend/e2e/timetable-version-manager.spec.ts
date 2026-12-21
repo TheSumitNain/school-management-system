@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 test("School Admin creates and reviews a draft timetable version", async ({ page }) => {
   let createdPayload: Record<string, unknown> | null = null;
   let updatedPayload: Record<string, unknown> | null = null;
+  let weekdayBatchPayload: { academic_year_id: number; weekdays: Array<{ iso_weekday: number; day_state: string; timing_set_id?: number | null }> } | null = null;
   let previewPayload: Record<string, unknown> | null = null;
   let publishPayload: Record<string, unknown> | null = null;
   let schedulePayload: Record<string, unknown> | null = null;
@@ -74,6 +75,7 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
     }
     if (path === "/school/timetable/versions/701/weekdays" && method === "PUT") {
       const payload = request.postDataJSON() as { academic_year_id: number; weekdays: Array<{ iso_weekday: number; day_state: string; timing_set_id?: number | null }> };
+      weekdayBatchPayload = payload;
       expect(payload.weekdays).toHaveLength(7);
       await route.fulfill({ json: { weekdays: payload.weekdays.map(day => ({ ...day, school_id: 10, academic_year_id: 2026, timetable_version_id: 701, updated_at: "2026-12-21T06:00:00Z" })) } });
       return;
@@ -221,21 +223,21 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await createDialog.getByRole("button", { name: "Timetable applies to" }).click();
   await page.getByRole("option", { name: "School-wide timetable" }).click();
 
-  await createDialog.getByRole("button", { name: "Days covered" }).click();
-  await page.getByRole("option", { name: "Selected weekdays only" }).click();
-  await createDialog.getByRole("button", { name: "Create timetable" }).click();
-  const weekdayFieldset = createDialog.locator(".timetable-version-weekdays");
-  await expect(weekdayFieldset).toHaveAttribute("aria-invalid", "true");
-  await expect(createDialog.locator("#timetable-version-weekdays-error")).toHaveText("Choose at least one, but not all seven, weekdays for a selected-weekday version.");
-  const sundayCheckbox = weekdayFieldset.getByLabel("Sunday");
-  await expect(sundayCheckbox).toHaveCSS("width", "18px");
-  await expect(sundayCheckbox).toHaveCSS("height", "18px");
-  await sundayCheckbox.uncheck();
-  await expect(weekdayFieldset).not.toHaveAttribute("aria-invalid", "true");
-  await createDialog.getByRole("button", { name: "Days covered" }).click();
-  await page.getByRole("option", { name: "All seven days" }).click();
+  const workingDays = createDialog.locator(".timetable-working-days");
+  await expect(workingDays.getByRole("heading", { name: "Working days" })).toHaveCount(0);
+  for (const day of ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]) {
+    await expect(workingDays.getByLabel(day)).toBeChecked();
+  }
+  await expect(workingDays.getByLabel("Sunday")).not.toBeChecked();
+  await expect(workingDays).toContainText("Sunday is off by default.");
+  await workingDays.getByLabel("Saturday").uncheck();
 
   await createDialog.getByRole("button", { name: "Create timetable" }).click();
+
+  expect(weekdayBatchPayload?.weekdays).toHaveLength(7);
+  expect(weekdayBatchPayload?.weekdays.filter(day => day.day_state === "working").map(day => day.iso_weekday)).toEqual([1, 2, 3, 4, 5]);
+  expect(weekdayBatchPayload?.weekdays.find(day => day.iso_weekday === 6)).toMatchObject({ day_state: "non_working", timing_set_id: null });
+  expect(weekdayBatchPayload?.weekdays.find(day => day.iso_weekday === 7)).toMatchObject({ day_state: "non_working", timing_set_id: null });
 
   await expect(workspace).toContainText("Regular · Rev 1");
   await expect(workspace.locator(".timetable-version-list-item")).toHaveCount(1);
