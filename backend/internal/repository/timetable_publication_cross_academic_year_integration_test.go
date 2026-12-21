@@ -43,12 +43,89 @@ func TestV152GlobalPublicationLineageCrossesAcademicYearBoundaryPostgresIntegrat
 		StartDate:&firstStart,EndDate:&firstEnd,
 	})
 	if err!=nil { t.Fatalf("create first-year timetable version: %v",err) }
+	secondEnd := nextStart
+	if parsed, parseErr := time.Parse("2006-01-02", nextStart); parseErr != nil {
+		t.Fatalf("parse next academic-year start: %v", parseErr)
+	} else {
+		secondEnd = parsed.AddDate(0, 0, 30).Format("2006-01-02")
+	}
 	secondVersion,err:=repo.CreateTimetableVersion(ctx,fixture.adminPrincipalID,fixture.schoolID,CreateTimetableVersionInput{
 		AcademicYearID:nextYearID,ScopeType:"school_default",DayScopeType:"all_week",
 		WeekdayMask:127,Priority:0,Name:yearName+" second",
-		StartDate:&nextStart,EndDate:&nextEnd,
+		StartDate:&nextStart,EndDate:&secondEnd,
 	})
 	if err!=nil { t.Fatalf("create next-year timetable version: %v",err) }
+
+	// Build real versioned recurring entries in both academic years. The
+	// operational resolver must select the matching version before the
+	// boundary, reject the old year's entry after the boundary, and never
+	// revive a legacy entry after the successor's configured End Date.
+	var classID, subjectID, teacherRoleID int64
+	if err:=fixture.pool.QueryRow(ctx,`INSERT INTO public.classes(school_id,name) VALUES($1,$2) RETURNING id`,
+		fixture.schoolID,yearName+" class").Scan(&classID);err!=nil { t.Fatalf("create cross-year class: %v",err) }
+	if err:=fixture.pool.QueryRow(ctx,`INSERT INTO public.subjects(school_id,name) VALUES($1,$2) RETURNING id`,
+		fixture.schoolID,yearName+" subject").Scan(&subjectID);err!=nil { t.Fatalf("create cross-year subject: %v",err) }
+	if err:=fixture.pool.QueryRow(ctx,`SELECT id FROM public.roles WHERE school_id=$1 AND principal_type='staff'
+		AND scope_type='school' AND role_key='teacher' AND is_system=TRUE`,fixture.schoolID).Scan(&teacherRoleID);err!=nil {
+		t.Fatalf("load Teacher role: %v",err)
+	}
+	if _,err:=fixture.pool.Exec(ctx,`INSERT INTO public.principal_roles(principal_id,role_id,assigned_by)
+		VALUES($1,$2,$3) ON CONFLICT DO NOTHING`,fixture.staffPrincipalID,teacherRoleID,fixture.adminPrincipalID);err!=nil {
+		t.Fatalf("ensure integration teacher role: %v",err)
+	}
+	createOperationalEntry := func(yearID,versionID int64, label string, legacy bool) (int64,string) {
+		t.Helper()
+		var yearStartDate string
+		if err:=fixture.pool.QueryRow(ctx,`SELECT to_char(starts_on,'YYYY-MM-DD') FROM public.academic_years WHERE id=$1 AND school_id=$2`,
+			yearID,fixture.schoolID).Scan(&yearStartDate);err!=nil { t.Fatalf("load %s academic-year start: %v",label,err) }
+		startDate,err:=time.Parse("2006-01-02",yearStartDate)
+		if err!=nil { t.Fatalf("parse %s academic-year start: %v",label,err) }
+		monday:=startDate.AddDate(0,0,(int(time.Monday)-int(startDate.Weekday())+7)%7).Format("2006-01-02")
+		var sectionID,timingSetID,periodID,assignmentID,entryID int64
+		if err:=fixture.pool.QueryRow(ctx,`INSERT INTO public.sections(school_id,academic_year_id,class_id,name)
+			VALUES($1,$2,$3,$4) RETURNING id`,fixture.schoolID,yearID,classID,label).Scan(&sectionID);err!=nil {
+			t.Fatalf("create %s section: %v",label,err)
+		}
+		if err:=fixture.pool.QueryRow(ctx,`INSERT INTO public.timetable_timing_sets
+			(school_id,academic_year_id,timetable_version_id,name,sort_order,created_by_principal_id)
+			VALUES($1,$2,$3,$4,1,$5) RETURNING id`,fixture.schoolID,yearID,versionID,label+" timing",fixture.adminPrincipalID).Scan(&timingSetID);err!=nil {
+			t.Fatalf("create %s timing set: %v",label,err)
+		}
+		if _,err:=fixture.pool.Exec(ctx,`INSERT INTO public.timetable_version_weekdays
+			(school_id,academic_year_id,timetable_version_id,iso_weekday,day_state,timing_set_id,updated_by_principal_id)
+			SELECT $1,$2,$3,d,CASE WHEN d=1 THEN 'working' ELSE 'non_working' END,
+			CASE WHEN d=1 THEN $4::bigint ELSE NULL END,$5 FROM generate_series(1,7) AS d`,
+			fixture.schoolID,yearID,versionID,timingSetID,fixture.adminPrincipalID);err!=nil {
+			t.Fatalf("configure %s weekdays: %v",label,err)
+		}
+		periodNumber:=1
+		if legacy { periodNumber=2 }
+		if err:=fixture.pool.QueryRow(ctx,`INSERT INTO public.timetable_periods
+			(school_id,academic_year_id,period_number,name,starts_at,ends_at,timing_set_id)
+			VALUES($1,$2,$3,$4,TIME '09:00',TIME '09:40',$5) RETURNING id`,
+			fixture.schoolID,yearID,periodNumber,label+" period",timingSetID).Scan(&periodID);err!=nil {
+			t.Fatalf("create %s period: %v",label,err)
+		}
+		if err:=fixture.pool.QueryRow(ctx,`INSERT INTO public.teacher_subject_assignments
+			(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,assigned_by_principal_id)
+			VALUES($1,$2,$3,$4,$5,$6) RETURNING id`,
+			fixture.schoolID,yearID,sectionID,subjectID,fixture.staffPrincipalID,fixture.adminPrincipalID).Scan(&assignmentID);err!=nil {
+			t.Fatalf("create %s teacher assignment: %v",label,err)
+		}
+		var entryVersion any=versionID
+		if legacy { entryVersion=nil }
+		if err:=fixture.pool.QueryRow(ctx,`INSERT INTO public.timetable_entries
+			(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,teacher_subject_assignment_id,
+			 period_id,day_of_week,timetable_version_id,created_by_principal_id,updated_by_principal_id)
+			VALUES($1,$2,$3,$4,$5,$6,$7,1,$8,$9,$9) RETURNING id`,
+			fixture.schoolID,yearID,sectionID,subjectID,fixture.staffPrincipalID,assignmentID,periodID,entryVersion,fixture.adminPrincipalID).Scan(&entryID);err!=nil {
+			t.Fatalf("create %s timetable entry: %v",label,err)
+		}
+		return entryID,monday
+	}
+	firstEntryID,firstMonday:=createOperationalEntry(fixture.academicYearID,firstVersion.ID,"first-year",false)
+	secondEntryID,secondMonday:=createOperationalEntry(nextYearID,secondVersion.ID,"next-year",false)
+	legacyEntryID,_:=createOperationalEntry(nextYearID,secondVersion.ID,"next-year-legacy",true)
 
 	tx,err:=fixture.pool.Begin(ctx)
 	if err!=nil { t.Fatalf("begin cross-year publication transaction: %v",err) }
@@ -103,6 +180,27 @@ func TestV152GlobalPublicationLineageCrossesAcademicYearBoundaryPostgresIntegrat
 		t.Fatalf("mark next-year version published: %v",err)
 	}
 	if err:=tx.Commit(ctx);err!=nil { t.Fatalf("commit cross-year lineage: %v",err) }
+
+	assertOperational := func(entryID int64, date string, want bool, label string) {
+		t.Helper()
+		var got bool
+		if err:=fixture.pool.QueryRow(ctx,`SELECT public.v135_timetable_entry_is_operational_on_date($1,$2,$3::date)`,
+			fixture.schoolID,entryID,date).Scan(&got);err!=nil {
+			t.Fatalf("%s operational resolver: %v",label,err)
+		}
+		if got!=want { t.Fatalf("%s operational=%t; want %t (entry=%d date=%s)",label,got,want,entryID,date) }
+	}
+	assertOperational(firstEntryID,firstMonday,true,"first-year entry before transition")
+	assertOperational(secondEntryID,secondMonday,true,"next-year entry after transition")
+	assertOperational(firstEntryID,secondMonday,false,"previous-year entry after transition")
+	assertOperational(legacyEntryID,secondMonday,false,"legacy entry while successor publication is active")
+	expiredDate:=time.Date(0,1,1,0,0,0,0,time.UTC)
+	parsedSecondEnd,err:=time.Parse("2006-01-02",secondEnd)
+	if err!=nil { t.Fatalf("parse successor configured end date: %v",err) }
+	expiredDate=parsedSecondEnd.AddDate(0,0,1)
+	expired:=expiredDate.Format("2006-01-02")
+	assertOperational(secondEntryID,expired,false,"successor entry after configured expiry")
+	assertOperational(legacyEntryID,expired,false,"legacy entry must not return after successor expiry")
 
 	var rootCount,lineageCount int
 	if err:=fixture.pool.QueryRow(ctx,`
