@@ -1638,7 +1638,7 @@
 .app-modal.timetable-modal.timetable-version-create-dialog .timetable-version-create-form{gap:var(--space-4)}
 .app-modal.timetable-modal.timetable-version-create-dialog .timetable-version-name-row{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-1)}
 .app-modal.timetable-modal.timetable-version-create-dialog .timetable-version-schoolwide-note{margin:0;color:var(--color-text-muted);font-size:var(--form-helper-font-size);line-height:var(--line-height-normal)}
-.app-modal.timetable-modal.timetable-version-create-dialog .timetable-working-days{gap:var(--space-2);padding:var(--space-2) 0;border:0;border-radius:0;background:transparent}
+.app-modal.timetable-modal.timetable-version-create-dialog .timetable-working-days{gap:var(--space-1);padding:var(--space-2) 0;border:0;border-radius:0;background:transparent}
 .app-modal.timetable-modal.timetable-version-create-dialog .timetable-working-days legend{padding:0 0 var(--space-1);color:var(--color-text);font-size:var(--form-label-font-size);font-weight:var(--form-label-font-weight)}
 .app-modal.timetable-modal.timetable-version-create-dialog .timetable-working-days-options{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:var(--space-2)}
 .app-modal.timetable-modal.timetable-version-create-dialog .timetable-working-days-options label{position:relative;display:flex;align-items:center;justify-content:center;min-width:0;min-height:32px;margin:0;padding:0 2px;border:1px solid var(--color-border);border-radius:var(--radius-sm);background:var(--color-surface);color:var(--color-text-muted);cursor:pointer;transition:background-color .15s ease,border-color .15s ease,color .15s ease}
@@ -1740,7 +1740,7 @@
   margin-bottom: 0;
 }
 .app-modal.timetable-modal.timetable-version-create-dialog .timetable-working-days > small {
-  margin: 0 0 var(--space-1);
+  margin: 0;
   color: var(--color-text-muted);
   font-size: var(--form-helper-font-size);
   line-height: var(--line-height-normal);
