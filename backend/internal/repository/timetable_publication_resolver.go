@@ -19,6 +19,7 @@ type TimetablePublication struct {
 	Priority                int    `json:"priority"`
 	TimetableVersionID      int64  `json:"timetable_version_id"`
 	EffectiveFrom           string    `json:"effective_from"`
+	EndDate                 string    `json:"end_date,omitempty"`
 	EffectiveUntilExclusive string    `json:"effective_until_exclusive,omitempty"`
 	SupersedesPublicationID *int64   `json:"supersedes_publication_id,omitempty"`
 	PublishedAt              *time.Time `json:"published_at,omitempty"`
@@ -272,6 +273,12 @@ func ResolveTimetablePublicationForDate(
 		return candidates[i].ID > candidates[j].ID
 	})
 	selected := candidates[0]
+	if selected.EndDate != "" {
+		endDate, endErr := parseTimetablePublicationDate(selected.EndDate)
+		if endErr != nil || endDate.Before(targetDate) {
+			return nil, nil
+		}
+	}
 	return &selected, nil
 }
 
@@ -345,9 +352,16 @@ func TimetablePublicationEffectiveUntilExclusive(
 	if !foundSelected {
 		return "", fmt.Errorf("selected publication %d is absent from the ledger", selected.ID)
 	}
-	if successor == nil {
-		return academicYearEndExclusive, nil
+	until := academicYearEndExclusive
+	if selected.EndDate != "" {
+		endDate, endErr := parseTimetablePublicationDate(selected.EndDate)
+		if endErr != nil || endDate.Before(selectedDate) {
+			return "", fmt.Errorf("publication %d has an invalid configured end date", selected.ID)
+		}
+		configuredUntil := endDate.AddDate(0, 0, 1).Format("2006-01-02")
+		if configuredUntil < until { until = configuredUntil }
 	}
+	if successor == nil { return until, nil }
 	successorDate, err := parseTimetablePublicationDate(successor.EffectiveFrom)
 	if err != nil {
 		return "", fmt.Errorf("successor publication %d has invalid effective date: %w", successor.ID, err)
@@ -355,7 +369,8 @@ func TimetablePublicationEffectiveUntilExclusive(
 	if !successorDate.After(selectedDate) || !successorDate.Before(yearEnd) {
 		return "", fmt.Errorf("successor publication %d has an invalid effective date", successor.ID)
 	}
-	return successor.EffectiveFrom, nil
+	if successor.EffectiveFrom < until { until = successor.EffectiveFrom }
+	return until, nil
 }
 
 
@@ -375,6 +390,7 @@ type TimetablePublicationCandidate struct {
 	LegacyCompatibility bool
 	IsReady         bool
 	EffectiveFrom   string
+	EndDate         string
 	Reason          string
 }
 
@@ -528,15 +544,21 @@ func PrepareTimetablePublicationAppend(
 		sectionID := *candidate.SectionID
 		sectionSnapshot = &sectionID
 	}
+	configuredEnd, endErr := parseTimetablePublicationDate(candidate.EndDate)
+	if endErr != nil || configuredEnd.Before(effectiveFrom) || !configuredEnd.Before(yearEnd) {
+		return nil, fmt.Errorf("publication requires a configured End Date on or after its Start Date within the academic year")
+	}
 	publication := TimetablePublication{
 		SchoolID: candidate.SchoolID, AcademicYearID: candidate.AcademicYearID,
 		ScopeType: candidate.ScopeType, SectionID: sectionSnapshot,
 		DayScopeType: candidate.DayScopeType, WeekdayMask: candidate.WeekdayMask,
 		Priority: candidate.Priority, TimetableVersionID: candidate.VersionID,
-		EffectiveFrom: candidate.EffectiveFrom, SupersedesPublicationID: predecessorID,
+		EffectiveFrom: candidate.EffectiveFrom, EndDate: candidate.EndDate, SupersedesPublicationID: predecessorID,
 	}
+	configuredUntil := configuredEnd.AddDate(0, 0, 1).Format("2006-01-02")
+	if configuredUntil > academicYearEndExclusive { configuredUntil = academicYearEndExclusive }
 	return &TimetablePublicationAppendPlan{
-		Publication: publication, EffectiveUntilExclusive: academicYearEndExclusive, Reason: reason,
+		Publication: publication, EffectiveUntilExclusive: configuredUntil, Reason: reason,
 	}, nil
 }
 
