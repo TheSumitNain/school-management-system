@@ -1459,5 +1459,5 @@
 .timetable-working-days small {
   display: block;
   margin-top: 8px;
-  color: var(--text-secondary, #667085);
+  color: var(--text-secondary);
 }
