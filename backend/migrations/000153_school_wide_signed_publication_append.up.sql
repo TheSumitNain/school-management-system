@@ -104,6 +104,7 @@ BEGIN
       USING ERRCODE='23514';
   END IF;
   IF v_version.start_date IS NULL OR v_version.end_date IS NULL
+     OR v_version.start_date<v_year_start OR v_version.end_date>v_year_end
      OR p_effective_from<v_version.start_date OR p_effective_from>v_version.end_date THEN
     RAISE EXCEPTION 'publication effective date must be within the timetable configured Start Date and End Date'
       USING ERRCODE='23514';
