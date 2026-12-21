@@ -1287,7 +1287,7 @@ export function TimetableManagementPage({ permissions }: Props) {
                 {weekdays.map((label, index) => {
                   const day = index + 1;
                   return <label className={versionWorkingDays.includes(day) ? "is-selected" : ""} key={day}>
-                    <input type="checkbox" checked={versionWorkingDays.includes(day)} onChange={event => setVersionWorkingDays(current => event.target.checked ? [...current, day].sort((a,b) => a-b) : current.filter(value => value !== day))}/>
+                    <input type="checkbox" aria-label={label} checked={versionWorkingDays.includes(day)} onChange={event => setVersionWorkingDays(current => event.target.checked ? [...current, day].sort((a,b) => a-b) : current.filter(value => value !== day))}/>
                     <span>{label.slice(0, 3)}</span>
                   </label>;
                 })}
