@@ -78,10 +78,12 @@ func TestTimetablePublicationAndStaffLeaveApprovalShareSchoolScheduleMutexPostgr
 	version, err := repo.CreateTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
 		AcademicYearID: fixture.academicYearID,
 		ScopeType:      "school_default",
-		DayScopeType:   "selected_weekdays",
-		WeekdayMask:    1,
+		DayScopeType:   "all_week",
+		WeekdayMask:    127,
 		Priority:       0,
 		Name:           "Publication concurrent with approved leave " + fmt.Sprint(time.Now().UnixNano()),
+		StartDate:      &effectiveFrom,
+		EndDate:        &effectiveFrom,
 	})
 	if err != nil {
 		t.Fatalf("create empty publication candidate: %v", err)
@@ -218,8 +220,10 @@ func TestTimetablePublicationAndTeacherAssignmentRevocationShareSchoolScheduleMu
 	repo := newTimetablePublicationIntegrationRepository(t, fixture.ctx, fixture.pool)
 	version, err := repo.CreateTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
 		AcademicYearID: fixture.academicYearID, ScopeType: "school_default",
-		DayScopeType: "selected_weekdays", WeekdayMask: 1, Priority: 0,
+		DayScopeType: "all_week", WeekdayMask: 127, Priority: 0,
 		Name: "Publication concurrent with assignment revocation " + suffix,
+		StartDate: &effectiveFrom,
+		EndDate: &effectiveFrom,
 	})
 	if err != nil {
 		t.Fatalf("create empty publication candidate: %v", err)
@@ -355,8 +359,10 @@ func TestTimetablePublicationAndTeacherAssignmentEndShareSchoolScheduleMutexPost
 	repo := newTimetablePublicationIntegrationRepository(t, fixture.ctx, fixture.pool)
 	version, err := repo.CreateTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
 		AcademicYearID: fixture.academicYearID, ScopeType: "school_default",
-		DayScopeType: "selected_weekdays", WeekdayMask: 1, Priority: 0,
+		DayScopeType: "all_week", WeekdayMask: 127, Priority: 0,
 		Name: "Publication concurrent with assignment end " + suffix,
+		StartDate: &effectiveFrom,
+		EndDate: &effectiveFrom,
 	})
 	if err != nil {
 		t.Fatalf("create empty publication candidate: %v", err)
@@ -568,8 +574,10 @@ func runTimetablePublicationAssignmentResolutionRace(t *testing.T, publisherFirs
 	repo := newTimetablePublicationIntegrationRepository(t, fixture.ctx, fixture.pool)
 	version, err := repo.CreateTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
 		AcademicYearID: academicYearID, ScopeType: "school_default",
-		DayScopeType: "selected_weekdays", WeekdayMask: 1, Priority: 0,
+		DayScopeType: "all_week", WeekdayMask: 127, Priority: 0,
 		Name: "Publication concurrent with assignment resolution " + suffix,
+		StartDate: &effectiveFromText,
+		EndDate: &effectiveFromText,
 	})
 	if err != nil {
 		t.Fatalf("create empty publication candidate: %v", err)
@@ -719,10 +727,12 @@ func runTimetablePublicationLeaveCancellationRace(t *testing.T, publisherFirst b
 	version, err := repo.CreateTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
 		AcademicYearID: fixture.academicYearID,
 		ScopeType:      "school_default",
-		DayScopeType:   "selected_weekdays",
-		WeekdayMask:    1,
+		DayScopeType:   "all_week",
+		WeekdayMask:    127,
 		Priority:       0,
 		Name:           "Publication concurrent with approved leave cancellation " + fmt.Sprint(time.Now().UnixNano()),
+		StartDate:      &effectiveFrom,
+		EndDate:        &effectiveFrom,
 	})
 	if err != nil {
 		t.Fatalf("create empty publication candidate: %v", err)
