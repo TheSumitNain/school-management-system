@@ -78,20 +78,17 @@ func (r *AcademicRepository) processClaimedTimetablePublicationSchedule(
 		return r.failClaimedTimetablePublicationSchedule(ctx, schedule, "The saved school calendar could not be initialized.")
 	}
 
-	// Recover the commit-before-completion crash window. A version may be
-	// published exactly once; only the exact scheduled effective date qualifies.
+	// Recover both the commit-before-completion crash window and a manual
+	// publication of this same version while its Auto-publish job was pending.
+	// A timetable version is immutable after publication; never append it twice
+	// merely because the admin used Apply Now before the worker claimed the job.
 	var existingID int64
-	var existingDate string
 	lookupErr := r.db.QueryRow(ctx, `
-		SELECT id,to_char(effective_from,'YYYY-MM-DD')
+		SELECT id
 		FROM public.timetable_publications
 		WHERE school_id=$1 AND academic_year_id=$2 AND timetable_version_id=$3
-	`, schedule.SchoolID, schedule.AcademicYearID, schedule.TimetableVersionID).Scan(&existingID, &existingDate)
+	`, schedule.SchoolID, schedule.AcademicYearID, schedule.TimetableVersionID).Scan(&existingID)
 	if lookupErr == nil {
-		if existingDate != schedule.EffectiveFrom {
-			return r.failClaimedTimetablePublicationSchedule(ctx, schedule,
-				"The timetable version was already published with a different effective date; this schedule was not applied.")
-		}
 		return r.completeClaimedTimetablePublicationSchedule(ctx, schedule, existingID)
 	}
 	if !errors.Is(lookupErr, pgx.ErrNoRows) {
