@@ -21,6 +21,7 @@ type v134AssignmentEndFixture struct {
 	today time.Time
 	todayDate string
 	yearStart string
+	yearEnd string
 }
 
 func newV134AssignmentEndFixture(t *testing.T) *v134AssignmentEndFixture {
@@ -135,7 +136,7 @@ func newV134AssignmentEndFixture(t *testing.T) *v134AssignmentEndFixture {
 	return &v134AssignmentEndFixture{
 		pool: pool, ctx: ctx, schoolID: schoolID, yearID: yearID,
 		sectionID: sectionID, assignmentID: assignmentID, actorID: actorID,
-		today: today, todayDate: todayDate, yearStart: yearStart,
+		today: today, todayDate: todayDate, yearStart: yearStart, yearEnd: yearEnd,
 	}
 }
 
@@ -167,65 +168,101 @@ func (f *v134AssignmentEndFixture) addVersionedEntry(t *testing.T, successor boo
 	var subjectID, teacherID int64
 	if err := tx.QueryRow(f.ctx, `SELECT subject_id,teacher_principal_id FROM teacher_subject_assignments WHERE id=$1`, f.assignmentID).Scan(&subjectID,&teacherID); err != nil { t.Fatalf("load versioned entry assignment: %v",err) }
 
-	createVersion := func(name, dayScope string, mask int) (int64,int64,int64) {
+	createVersion := func(name,startDate,endDate string) (int64,int64) {
 		var versionID,timingSetID,periodID int64
-		if err:=tx.QueryRow(f.ctx,`INSERT INTO timetable_versions
-			(school_id,academic_year_id,scope_type,day_scope_type,weekday_mask,priority,name,revision_number,status)
-			VALUES($1,$2,'school_default',$3,$4,0,$5,$6,'draft') RETURNING id`,
-			f.schoolID,f.yearID,dayScope,mask,name,map[bool]int{true: 1, false: 2}[name=="V134 linked"]).Scan(&versionID);err!=nil{t.Fatalf("create %s version: %v",name,err)}
+		if err:=tx.QueryRow(f.ctx,`
+			SELECT id FROM public.create_timetable_version_draft(
+				$1,$2,$3,'school_default',NULL::bigint,'all_week',127::smallint,0,
+				$4,$5::date,$6::date,FALSE
+			)
+		`,f.actorID,f.schoolID,f.yearID,name,startDate,endDate).Scan(&versionID);err!=nil {
+			t.Fatalf("create %s school-wide version: %v",name,err)
+		}
 		if err:=tx.QueryRow(f.ctx,`INSERT INTO timetable_timing_sets
 			(school_id,academic_year_id,timetable_version_id,name,sort_order)
-			VALUES($1,$2,$3,$4,1) RETURNING id`,f.schoolID,f.yearID,versionID,name+" timing").Scan(&timingSetID);err!=nil{t.Fatalf("create %s timing set: %v",name,err)}
-		workingWeekday := 1
-		for weekday := 1; weekday <= 7; weekday++ {
-			if mask&(1<<(weekday-1)) != 0 { workingWeekday = weekday; break }
+			VALUES($1,$2,$3,$4,1) RETURNING id`,f.schoolID,f.yearID,versionID,name+" timing").Scan(&timingSetID);err!=nil {
+			t.Fatalf("create %s timing set: %v",name,err)
 		}
 		if _,err:=tx.Exec(f.ctx,`INSERT INTO timetable_version_weekdays
 			(school_id,academic_year_id,timetable_version_id,iso_weekday,day_state,timing_set_id)
 			SELECT $1,$2,$3,d,
-			       CASE WHEN d=$4 THEN 'working'
-			            WHEN ($5::integer & (1 << (d-1))) <> 0 THEN 'non_working'
-			            ELSE 'out_of_scope' END,
-			       CASE WHEN d=$4 THEN $6::bigint ELSE NULL END
+			       CASE WHEN d=1 THEN 'working' ELSE 'non_working' END,
+			       CASE WHEN d=1 THEN $4::bigint ELSE NULL END
 			  FROM generate_series(1,7) AS weekdays(d)`,
-			f.schoolID,f.yearID,versionID,workingWeekday,mask,timingSetID);err!=nil{t.Fatalf("configure %s weekday calendar: %v",name,err)}
+			f.schoolID,f.yearID,versionID,timingSetID);err!=nil {
+			t.Fatalf("configure %s all-week calendar: %v",name,err)
+		}
 		if err:=tx.QueryRow(f.ctx,`INSERT INTO timetable_periods
 			(school_id,academic_year_id,period_number,name,starts_at,ends_at,timing_set_id)
-			VALUES($1,$2,$3,$4,TIME '09:00' + (($3 % 10) * INTERVAL '1 minute'),TIME '09:40' + (($3 % 10) * INTERVAL '1 minute'),$5) RETURNING id`,
-			f.schoolID,f.yearID,2+int(versionID%1000),name+" period",timingSetID).Scan(&periodID);err!=nil{t.Fatalf("create %s period: %v",name,err)}
-		return versionID,timingSetID,periodID
+			VALUES($1,$2,$3,$4,TIME '09:00',TIME '09:40',$5) RETURNING id`,
+			f.schoolID,f.yearID,2+int(versionID%1000),name+" period",timingSetID).Scan(&periodID);err!=nil {
+			t.Fatalf("create %s period: %v",name,err)
+		}
+		return versionID,periodID
 	}
 
-	linkedVersionID,_,periodID:=createVersion("V134 linked","all_week",127)
+	linkedEndDate:=f.yearEnd
+	if successor { linkedEndDate=f.todayDate }
+	linkedVersionID,periodID:=createVersion("V134 linked",f.yearStart,linkedEndDate)
 	if _,err:=tx.Exec(f.ctx,`INSERT INTO timetable_entries
 		(school_id,academic_year_id,timetable_version_id,section_id,subject_id,teacher_principal_id,teacher_subject_assignment_id,period_id,day_of_week,created_by_principal_id,updated_by_principal_id)
 		VALUES($1,$2,$3,$4,$5,$6,$7,$8,1,$9,$9)`,
-		f.schoolID,f.yearID,linkedVersionID,f.sectionID,subjectID,teacherID,f.assignmentID,periodID,f.actorID);err!=nil{t.Fatalf("create linked versioned entry: %v",err)}
+		f.schoolID,f.yearID,linkedVersionID,f.sectionID,subjectID,teacherID,f.assignmentID,periodID,f.actorID);err!=nil {
+		t.Fatalf("create linked versioned entry: %v",err)
+	}
 
 	var firstPublicationID int64
 	if !draftOnly {
 		if err:=tx.QueryRow(f.ctx,`INSERT INTO timetable_publications
 			(school_id,academic_year_id,scope_type,section_id,day_scope_type,weekday_mask,priority,timetable_version_id,effective_from,supersedes_publication_id,published_by_principal_id,reason)
 			VALUES($1,$2,'school_default',NULL,'all_week',127,0,$3,$4::date,NULL,$5,'V134 integration root')
-			RETURNING id`,f.schoolID,f.yearID,linkedVersionID,f.yearStart,f.actorID).Scan(&firstPublicationID);err!=nil{t.Fatalf("insert linked publication: %v",err)}
-		if _,err:=tx.Exec(f.ctx,`UPDATE timetable_versions SET status='published',updated_by_principal_id=$2,updated_at=statement_timestamp() WHERE id=$1`,linkedVersionID,f.actorID);err!=nil{t.Fatalf("publish linked version fixture: %v",err)}
+			RETURNING id`,f.schoolID,f.yearID,linkedVersionID,f.yearStart,f.actorID).Scan(&firstPublicationID);err!=nil {
+			t.Fatalf("insert linked publication: %v",err)
+		}
+		if _,err:=tx.Exec(f.ctx,`INSERT INTO timetable_publication_school_lineage
+			(publication_id,school_id,predecessor_publication_id,effective_from)
+			VALUES($1,$2,NULL,$3::date)`,firstPublicationID,f.schoolID,f.yearStart);err!=nil {
+			t.Fatalf("insert linked publication global root: %v",err)
+		}
+		if _,err:=tx.Exec(f.ctx,`UPDATE timetable_versions SET status='published',updated_by_principal_id=$2,updated_at=statement_timestamp() WHERE id=$1`,linkedVersionID,f.actorID);err!=nil {
+			t.Fatalf("publish linked version fixture: %v",err)
+		}
 	}
 
 	if successor {
-		successorVersionID,_,_:=createVersion("V134 successor","all_week",127)
 		successorDate:=f.today.AddDate(0,0,1).Format("2006-01-02")
-		if _,err:=tx.Exec(f.ctx,`INSERT INTO timetable_publications
+		successorVersionID,_:=createVersion("V134 successor",successorDate,f.yearEnd)
+		var successorPublicationID int64
+		if err:=tx.QueryRow(f.ctx,`INSERT INTO timetable_publications
 			(school_id,academic_year_id,scope_type,section_id,day_scope_type,weekday_mask,priority,timetable_version_id,effective_from,supersedes_publication_id,published_by_principal_id,reason)
-			VALUES($1,$2,'school_default',NULL,'all_week',127,0,$3,$4::date,$5,$6,'V134 integration successor')`,
-			f.schoolID,f.yearID,successorVersionID,successorDate,firstPublicationID,f.actorID);err!=nil{t.Fatalf("insert successor publication: %v",err)}
-		if _,err:=tx.Exec(f.ctx,`UPDATE timetable_versions SET status='published',updated_by_principal_id=$2,updated_at=statement_timestamp() WHERE id=$1`,successorVersionID,f.actorID);err!=nil{t.Fatalf("publish successor version fixture: %v",err)}
+			VALUES($1,$2,'school_default',NULL,'all_week',127,0,$3,$4::date,$5,$6,'V134 integration successor')
+			RETURNING id`,f.schoolID,f.yearID,successorVersionID,successorDate,firstPublicationID,f.actorID).Scan(&successorPublicationID);err!=nil {
+			t.Fatalf("insert successor publication: %v",err)
+		}
+		if _,err:=tx.Exec(f.ctx,`INSERT INTO timetable_publication_school_lineage
+			(publication_id,school_id,predecessor_publication_id,effective_from)
+			VALUES($1,$2,$3,$4::date)`,successorPublicationID,f.schoolID,firstPublicationID,successorDate);err!=nil {
+			t.Fatalf("insert successor global lineage: %v",err)
+		}
+		if _,err:=tx.Exec(f.ctx,`UPDATE timetable_versions SET status='published',updated_by_principal_id=$2,updated_at=statement_timestamp() WHERE id=$1`,successorVersionID,f.actorID);err!=nil {
+			t.Fatalf("publish successor version fixture: %v",err)
+		}
 	}
 	if malformedDraftLedger && !draftOnly {
-		draftVersionID,_,_:=createVersion("V134 malformed draft ledger","selected_weekdays",2)
-		if _,err:=tx.Exec(f.ctx,`INSERT INTO timetable_publications
+		malformedDate:=f.today.AddDate(0,0,2).Format("2006-01-02")
+		draftVersionID,_:=createVersion("V134 malformed draft ledger",malformedDate,f.yearEnd)
+		var malformedPublicationID int64
+		if err:=tx.QueryRow(f.ctx,`INSERT INTO timetable_publications
 			(school_id,academic_year_id,scope_type,section_id,day_scope_type,weekday_mask,priority,timetable_version_id,effective_from,supersedes_publication_id,published_by_principal_id,reason)
-			VALUES($1,$2,'school_default',NULL,'selected_weekdays',2,0,$3,$4::date,NULL,$5,'V134 malformed draft ledger')`,
-			f.schoolID,f.yearID,draftVersionID,f.yearStart,f.actorID);err!=nil{t.Fatalf("insert malformed draft publication: %v",err)}
+			VALUES($1,$2,'school_default',NULL,'all_week',127,0,$3,$4::date,$5,$6,'V134 malformed draft ledger')
+			RETURNING id`,f.schoolID,f.yearID,draftVersionID,malformedDate,firstPublicationID,f.actorID).Scan(&malformedPublicationID);err!=nil {
+			t.Fatalf("insert malformed draft publication: %v",err)
+		}
+		if _,err:=tx.Exec(f.ctx,`INSERT INTO timetable_publication_school_lineage
+			(publication_id,school_id,predecessor_publication_id,effective_from)
+			VALUES($1,$2,$3,$4::date)`,malformedPublicationID,f.schoolID,firstPublicationID,malformedDate);err!=nil {
+			t.Fatalf("insert malformed draft global lineage: %v",err)
+		}
 	}
 	if err:=tx.Commit(f.ctx);err!=nil{t.Fatalf("commit versioned entry fixture: %v",err)}
 	return linkedVersionID
