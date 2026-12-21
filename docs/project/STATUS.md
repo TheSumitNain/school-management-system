@@ -1,3 +1,11 @@
+## CURRENT STATUS — Final scope/error and alert-feed hardening (2026-12-21)
+
+- **ALERT FEED ACCESS:** Alert list and acknowledgement are school-scoped and require `timetable.manage`. The alert list refreshes reminders before returning them, so admins do not depend only on a background worker cycle.
+- **V156 ALERT SQL:** Simplified the expiry alert PL/pgSQL block and made pending expiry alerts update only when the upcoming timetable/date message changes. Acknowledged alerts remain unchanged.
+- **V157 SCOPE ERROR:** Go and SQL reject non-School-Default/non-All-Week version writes with a dedicated unsupported-scope error and clear HTTP 400 response. V157 leaves pre-existing legacy drafts untouched; editing one in the UI submits the approved school-wide scope.
+- **TEST SOURCES:** Added cross-year lineage integration test, alert integration tests for upcoming/expiry/failure/no-successor paths, V157 direct database scope rejection test, SQL error mapping tests and handler response tests.
+- **UNVALIDATED:** Source review only. No gofmt, Go tests, PostgreSQL integration tests, frontend build, CI or migrations executed. V146–V157 remain unapplied to local `school_management`; no local or production DB touched.
+
 ## CURRENT STATUS — Alert feed tests and hard school-wide version scope (2026-12-21)
 
 - **V156 ALERT TESTS:** Added PostgreSQL integration coverage for (a) failed Auto-publish alert creation, deduplication and acknowledgement; (b) upcoming Auto-publish reminder including timetable name/date; (c) current timetable expiry reminder naming the scheduled successor; and (d) expiry guidance when no successor is scheduled.
