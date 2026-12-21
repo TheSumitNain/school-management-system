@@ -176,17 +176,32 @@ BEGIN
 END;
 $v156_refresh$;
 
-CREATE OR REPLACE FUNCTION public.list_timetable_publication_alerts(p_school_id BIGINT)
+CREATE OR REPLACE FUNCTION public.list_timetable_publication_alerts(
+  p_actor_principal_id BIGINT,p_school_id BIGINT
+)
 RETURNS SETOF public.timetable_publication_alerts
-LANGUAGE SQL
+LANGUAGE plpgsql
 STABLE
 SECURITY DEFINER
 SET search_path=pg_catalog,public
 AS $v156_list$
-  SELECT a.* FROM public.timetable_publication_alerts a
-   WHERE a.school_id=p_school_id AND a.acknowledged_at IS NULL
-   ORDER BY a.created_at DESC,a.id DESC
-   LIMIT 100
+BEGIN
+  IF p_actor_principal_id IS NULL OR p_actor_principal_id<=0
+     OR p_school_id IS NULL OR p_school_id<=0 THEN
+    RAISE EXCEPTION 'invalid timetable publication alert list input' USING ERRCODE='23514';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.users u
+     WHERE u.principal_id=p_actor_principal_id AND u.school_id=p_school_id AND u.status='active'
+  ) THEN
+    RAISE EXCEPTION 'timetable publication alert actor is not active in this school' USING ERRCODE='42501';
+  END IF;
+  RETURN QUERY
+    SELECT a.* FROM public.timetable_publication_alerts a
+     WHERE a.school_id=p_school_id AND a.acknowledged_at IS NULL
+     ORDER BY a.created_at DESC,a.id DESC
+     LIMIT 100;
+END;
 $v156_list$;
 
 CREATE OR REPLACE FUNCTION public.acknowledge_timetable_publication_alert(
@@ -218,7 +233,7 @@ DECLARE fn RECORD;
 BEGIN
   FOR fn IN SELECT * FROM (VALUES
     ('refresh_timetable_publication_alerts()'),
-    ('list_timetable_publication_alerts(BIGINT)'),
+    ('list_timetable_publication_alerts(BIGINT,BIGINT)'),
     ('acknowledge_timetable_publication_alert(BIGINT,BIGINT,BIGINT)')
   ) AS f(signature)
   LOOP
@@ -227,7 +242,7 @@ BEGIN
   END LOOP;
   REVOKE ALL ON public.timetable_publication_alerts FROM PUBLIC,school_runtime,school_timetable_publisher;
   GRANT EXECUTE ON FUNCTION public.refresh_timetable_publication_alerts() TO school_runtime;
-  GRANT EXECUTE ON FUNCTION public.list_timetable_publication_alerts(BIGINT) TO school_runtime;
+  GRANT EXECUTE ON FUNCTION public.list_timetable_publication_alerts(BIGINT,BIGINT) TO school_runtime;
   GRANT EXECUTE ON FUNCTION public.acknowledge_timetable_publication_alert(BIGINT,BIGINT,BIGINT) TO school_runtime;
 END;
 $v156_security$;
@@ -239,7 +254,7 @@ BEGIN
      OR has_table_privilege('school_runtime','public.timetable_publication_alerts','UPDATE')
      OR has_table_privilege('school_runtime','public.timetable_publication_alerts','DELETE')
      OR NOT has_function_privilege('school_runtime','public.refresh_timetable_publication_alerts()','EXECUTE')
-     OR NOT has_function_privilege('school_runtime','public.list_timetable_publication_alerts(bigint)','EXECUTE')
+     OR NOT has_function_privilege('school_runtime','public.list_timetable_publication_alerts(bigint,bigint)','EXECUTE')
      OR NOT has_function_privilege('school_runtime','public.acknowledge_timetable_publication_alert(bigint,bigint,bigint)','EXECUTE') THEN
     RAISE EXCEPTION 'V156 alert least-privilege boundary is invalid';
   END IF;
