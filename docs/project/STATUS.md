@@ -1,3 +1,13 @@
+## CURRENT STATUS — Alert feed tests and hard school-wide version scope (2026-12-21)
+
+- **V156 ALERT TESTS:** Added PostgreSQL integration coverage for (a) failed Auto-publish alert creation, deduplication and acknowledgement; (b) upcoming Auto-publish reminder including timetable name/date; (c) current timetable expiry reminder naming the scheduled successor; and (d) expiry guidance when no successor is scheduled.
+- **ALERT FRESHNESS:** The alert feed refreshes when the worker runs and when an admin opens the Timetable alert feed. Pending expiry alerts update their message if a successor schedule is added later; acknowledged alerts remain dismissed.
+- **V157 SCOPE GUARD:** Added a database trigger rejecting new or edited timetable versions unless they are School Default + All Week, with no section override. Existing legacy drafts are not rewritten; the UI labels them as legacy and converts them to the approved scope when edited.
+- **GO SCOPE VALIDATION:** Create/Update repository methods reject unsupported scope inputs with a dedicated error. SQL guard errors map to an explicit HTTP 400 explaining that all classes/sections must live in one school-wide timetable.
+- **UI:** Removed Applies To, Days Covered, selected-weekday selection and Priority from Create/Edit. Dates and Auto-publish remain required/configurable. Working-day calendar is still available after creation.
+- **VALIDATION:** No gofmt, Go tests, PostgreSQL integration tests, frontend build, CI, or migrations executed. V146–V157 remain source-only and unapplied to local `school_management`; no local or production DB touched.
+- **NEXT BATCH:** Inspect V156/V157 SQL and all new Go/TS changes for syntax/contract issues, then run focused Go tests and frontend build. Only after those pass should we ask separately about applying migrations to the local DB.
+
 ## CURRENT STATUS — Cross-year lineage, durable alerts and school-wide UI (2026-12-21)
 
 - **CROSS-ACADEMIC-YEAR TESTS:** Added Go resolver coverage where the next academic year's publication follows the previous year's global predecessor, while the prior year's entry stops resolving on the transition date. Added PostgreSQL integration coverage that creates two academic years, appends a single global lineage root/successor across the boundary, and asserts the global tip selects the next year's timetable.
