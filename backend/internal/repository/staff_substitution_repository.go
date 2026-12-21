@@ -217,8 +217,7 @@ func (r *AcademicRepository) ReplaceStaffSubstitution(ctx context.Context,actorI
 	if err:=staffSubstitutionAuthorize(ctx,tx,actorID,schoolID,"staff.substitutions.manage");err!=nil{return nil,err}
 	timezone,today,calendarErr:=staffSubstitutionCalendarSnapshot(ctx,time.Now().UTC())
 	if calendarErr!=nil{return nil,calendarErr}
-	if err:=lockAndVerifySchoolTimezone(ctx,tx,schoolID,timezone);err!=nil{return nil,err}
-	if err:=lockSchoolScheduleWrite(ctx,tx,schoolID);err!=nil{return nil,err}
+	if err:=lockSchoolScheduleWriteAndVerifyTimezone(ctx,tx,schoolID,timezone);err!=nil{return nil,err}
 	var old StaffSubstitution
 	err=tx.QueryRow(ctx,`SELECT `+staffSubstitutionSelect+`
 		FROM staff_substitutions ss
