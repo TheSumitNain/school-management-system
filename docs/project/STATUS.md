@@ -1,3 +1,13 @@
+## CURRENT STATUS — V152 global lineage ledger foundation (2026-12-21)
+
+- **V152 MIGRATION SOURCE ADDED:** Adds an independent append-only timetable publication lineage table for one chronological predecessor chain across academic-year boundaries. Historical timetable_publications rows and their academic-year-scoped foreign key are not changed.
+- **FAIL-CLOSED PREFLIGHT:** Rejects non-school-wide publication history, missing/invalid configured date windows, overlapping published windows and duplicate school effective dates. Backfills one global chain per school only after preflight succeeds.
+- **SECURITY:** Runtime and publisher receive no direct INSERT/UPDATE/DELETE; publisher receives SELECT for later signed publish/read integration. A database trigger prevents UPDATE/DELETE on lineage rows.
+- **IMPORTANT LIMITATION:** This batch adds/backfills the lineage ledger only. V129's unverified append function, Go publication/impact ledger loaders, resolver and scheduled worker have not yet been switched to use it. School-wide global-chain behavior is NOT complete yet. V130 signed assertion canonical payload and nonce flow were not edited.
+- **VALIDATION:** Migration source has not been executed or tested; no gofmt, Go tests, PostgreSQL migration/integration tests, frontend build or CI run. No local or production DB touched.
+- **NEXT BATCH:** Replace the V129 unverified append function to atomically compare and append the global predecessor while preserving V130's signed wrapper; then update Go impact/operational ledger reads and resolver semantics.
+- **COMMITS:** V152 up/down and this status update are committed separately.
+
 ## CURRENT STATUS — Global predecessor lineage design refinement (2026-12-21)
 
 - **CROSS-ACADEMIC-YEAR LIMITATION IDENTIFIED:** The legacy `supersedes_publication_id` FK includes `academic_year_id`; it cannot point from a new academic-year publication to the prior year's publication. Do not weaken the historical FK or mutate append-only publication rows.
