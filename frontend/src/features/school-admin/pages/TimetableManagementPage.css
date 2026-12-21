@@ -1454,7 +1454,7 @@
   font-weight: 500;
 }
 .timetable-working-days-options input {
-  accent-color: var(--color-primary, #82ece4);
+  accent-color: var(--color-brand);
 }
 .timetable-working-days small {
   display: block;
