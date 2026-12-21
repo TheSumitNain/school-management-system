@@ -242,6 +242,11 @@ func (r *AcademicRepository) ListTimetablePublicationAlerts(ctx context.Context,
 	items:=make([]TimetablePublicationAlert,0)
 	if r==nil || r.db==nil || actorID<=0 || schoolID<=0 { return items,ErrInvalidTimetableInput }
 	if err:=timetableAuthorize(ctx,r.db,actorID,schoolID,"timetable.read");err!=nil { return items,err }
+	// Refresh on read as well as in the background worker so an admin opening
+	// the timetable page receives reminders even after a worker restart.
+	if _,err:=r.db.Exec(ctx,`SELECT public.refresh_timetable_publication_alerts()`);err!=nil {
+		return items,fmt.Errorf("refresh timetable publication alerts before listing: %w",err)
+	}
 	rows,err:=r.db.Query(ctx,`
 		SELECT id,school_id,alert_type,title,message,timetable_version_id,schedule_id,
 		       publication_id,to_char(alert_date,'YYYY-MM-DD'),created_at
