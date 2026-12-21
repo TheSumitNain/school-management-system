@@ -14,6 +14,7 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   let reorderPayload: Record<string, unknown> | null = null;
   let deletedPeriodID: number | null = null;
   let updatedPeriod: Record<string, unknown> | null = null;
+  let createdVersionPeriod: Record<string, unknown> | null = null;
   const periodOne = { id: 901, school_id: 10, academic_year_id: 2026, period_number: 1, name: "Period 1", starts_at: "09:00", ends_at: "09:40", is_break: false, timing_set_id: 801 };
   const periodTwo = { id: 902, school_id: 10, academic_year_id: 2026, period_number: 2, name: "Period 2", starts_at: "09:40", ends_at: "10:20", is_break: false, timing_set_id: 801 };
   let versionPeriods = [periodOne, periodTwo];
@@ -105,6 +106,19 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
     }
     if (path === "/school/timetable/version-periods" && method === "GET") {
       await route.fulfill({ json: { periods: versionPeriods } });
+      return;
+    }
+    if (path === "/school/timetable/versions/701/timing-sets/801/periods" && method === "POST") {
+      const payload = request.postDataJSON() as Record<string, unknown>;
+      const created = {
+        id: 903, school_id: 10, academic_year_id: 2026, timing_set_id: 801,
+        period_number: Number(payload.period_number), name: String(payload.name),
+        starts_at: String(payload.starts_at), ends_at: String(payload.ends_at),
+        is_break: Boolean(payload.is_break),
+      };
+      versionPeriods = [...versionPeriods, created];
+      createdVersionPeriod = created;
+      await route.fulfill({ status: 201, json: { period: created } });
       return;
     }
     if (path === "/school/timetable/versions/701/timing-sets/801/periods/901" && method === "PATCH") {
@@ -378,6 +392,29 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await expect(page.getByRole("dialog", { name: /Edit period/ })).toHaveCount(0);
   await expect(weekGrid.locator("tbody tr").nth(1).locator("th")).toContainText("Period 1 revised");
   expect(updatedPeriod).toMatchObject({ id: 901, period_number: 2, name: "Period 1 revised", starts_at: "09:00", ends_at: "09:40" });
+
+  await workspace.getByRole("button", { name: "Add period · Regular timings" }).click();
+  const addPeriodDialog = page.getByRole("dialog", { name: "Add period · Regular timings" });
+  await addPeriodDialog.getByLabel("Number *").fill("3");
+  await addPeriodDialog.getByLabel("Period name *").fill("Period 3");
+  await addPeriodDialog.getByRole("button", { name: "Starts" }).click();
+  const startsPicker = page.getByRole("dialog", { name: "Choose starts" });
+  await startsPicker.getByRole("listbox", { name: "Hours" }).getByRole("option", { name: "10", exact: true }).click();
+  await startsPicker.getByRole("listbox", { name: "Minutes" }).getByRole("option", { name: "20", exact: true }).click();
+  await startsPicker.getByRole("button", { name: "Done" }).click();
+  await addPeriodDialog.getByRole("button", { name: "Ends" }).click();
+  const endsPicker = page.getByRole("dialog", { name: "Choose ends" });
+  await endsPicker.getByRole("listbox", { name: "Hours" }).getByRole("option", { name: "11", exact: true }).click();
+  await endsPicker.getByRole("listbox", { name: "Minutes" }).getByRole("option", { name: "00", exact: true }).click();
+  await endsPicker.getByRole("button", { name: "Done" }).click();
+  await addPeriodDialog.getByRole("button", { name: "Add period", exact: true }).click();
+  await expect(addPeriodDialog).toHaveCount(0);
+  await expect(weekGrid.locator("tbody tr")).toHaveCount(2);
+  await expect(weekGrid.locator("tbody tr").nth(1).locator("th")).toContainText("Period 3");
+  expect(createdVersionPeriod).toMatchObject({
+    id: 903, academic_year_id: 2026, timing_set_id: 801,
+    period_number: 3, name: "Period 3", starts_at: "10:20", ends_at: "11:00", is_break: false,
+  });
 
   const tuesdayEmptyCell = weekGrid.locator("tbody tr").first().locator("td").nth(1);
   await tuesdayEmptyCell.getByRole("button", { name: "Add class" }).click();
