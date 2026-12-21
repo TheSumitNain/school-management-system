@@ -18,9 +18,9 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   const periodTwo = { id: 902, school_id: 10, academic_year_id: 2026, period_number: 2, name: "Period 2", starts_at: "09:40", ends_at: "10:20", is_break: false, timing_set_id: 801 };
   let versionPeriods = [periodOne, periodTwo];
   const versionEntry = { id: 501, school_id: 10, academic_year_id: 2026, section_id: 12, section_name: "A", class_name: "Class 8", subject_id: 501, subject_name: "Mathematics", teacher_principal_id: 51, teacher_username: "teacher.one", teacher_subject_assignment_id: 601, period_id: 901, period_number: 1, period_name: "Period 1", starts_at: "09:00", ends_at: "09:40", day_of_week: 1, room: "Room 12", has_substitution_history: false, timetable_version_id: 701 };
-  let versionEntries = [versionEntry];
-  let updatedVersionEntry = null;
-  let deletedVersionEntryID = null;
+  let versionEntries: Array<typeof versionEntry> = [versionEntry];
+  let updatedVersionEntry: typeof versionEntry | null = null;
+  let deletedVersionEntryID: number | null = null;
   let published = false;
   const permissions = ["academic_years.read", "classes.read", "teacher_assignments.read", "timetable.read", "timetable.manage"];
 
@@ -161,7 +161,8 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
     if (path === "/school/timetable/versions/701/entries/501" && method === "PATCH") {
       const payload = request.postDataJSON();
       const current = versionEntries.find(entry => entry.id === 501) ?? versionEntry;
-      const updated = { ...current, section_id: Number(payload.section_id), teacher_subject_assignment_id: Number(payload.teacher_subject_assignment_id), period_id: Number(payload.period_id), day_of_week: Number(payload.day_of_week), room: payload.room };
+      const period = versionPeriods.find(item => item.id === Number(payload.period_id)) ?? periodOne;
+      const updated = { ...current, section_id: Number(payload.section_id), teacher_subject_assignment_id: Number(payload.teacher_subject_assignment_id), period_id: Number(payload.period_id), period_number: period.period_number, period_name: period.name, starts_at: period.starts_at, ends_at: period.ends_at, day_of_week: Number(payload.day_of_week), room: payload.room as string | null };
       versionEntries = versionEntries.map(entry => entry.id === 501 ? updated : entry);
       updatedVersionEntry = updated;
       await route.fulfill({ json: { entry: updated } });
@@ -379,7 +380,7 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await saveAllocation.click();
   await expect(page.getByRole("dialog", { name: "Edit timetable allocation" })).toHaveCount(0);
   await expect(weekGrid).toContainText("Room 14");
-  expect(updatedVersionEntry).toMatchObject({ id: 501, room: "Room 14", period_id: 901, day_of_week: 1 });
+  expect(updatedVersionEntry).toMatchObject({ id: 501, room: "Room 14", period_id: 901, period_number: 2, period_name: "Period 1 revised", day_of_week: 1 });
 
   await weekGrid.getByRole("button", { name: /Remove allocation Mathematics Monday Period 2/ }).click();
   await expect(page.getByRole("dialog", { name: "Remove timetable allocation?" })).toBeVisible();
