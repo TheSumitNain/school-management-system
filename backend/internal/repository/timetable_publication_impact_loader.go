@@ -260,9 +260,13 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 		); err != nil {
 			return nil, fmt.Errorf("load current timetable for replacement confirmation: %w", err)
 		}
-		// A predecessor whose inclusive End Date has already passed is
-		// history, not a timetable that this publication will deactivate.
-		if current.EndDate == "" || current.EndDate >= plan.Publication.EffectiveFrom {
+		// The previous timetable remains the current schedule through its
+		// inclusive End Date. A successor that starts the following day is a
+		// direct replacement even though the configured date windows do not overlap.
+		previousActiveThrough, dateErr := parseTimetablePublicationDate(plan.Publication.EffectiveFrom)
+		if dateErr != nil { return nil, dateErr }
+		previousActiveThrough = previousActiveThrough.AddDate(0, 0, -1)
+		if current.EndDate == "" || current.EndDate >= previousActiveThrough.Format("2006-01-02") {
 			currentPublication = current
 		}
 	}
