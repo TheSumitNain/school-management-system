@@ -13,11 +13,11 @@ func TestV152GlobalPublicationLineageCrossesAcademicYearBoundaryPostgresIntegrat
 	defer cancel()
 	repo:=NewAcademicRepository(fixture.pool)
 
-	var currentStart,currentEnd string
+	var currentStart string
 	if err:=fixture.pool.QueryRow(ctx,`
-		SELECT to_char(starts_on,'YYYY-MM-DD'),to_char(ends_on,'YYYY-MM-DD')
+		SELECT to_char(starts_on,'YYYY-MM-DD')
 		FROM public.academic_years WHERE id=$1 AND school_id=$2
-	`,fixture.academicYearID,fixture.schoolID).Scan(&currentStart,&currentEnd);err!=nil {
+	`,fixture.academicYearID,fixture.schoolID).Scan(&currentStart);err!=nil {
 		t.Fatalf("load current academic year bounds: %v",err)
 	}
 	// Use a historical first year and the fixture's current year as its
