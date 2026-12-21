@@ -160,3 +160,21 @@ func TestNewAcademicRepositoryWithPublicationSecurityCopiesSigningKey(t *testing
 		t.Fatalf("publication key ID = %q", repo.publicationKeyID)
 	}
 }
+
+
+func TestTimetablePublicationConfiguredDateRangeIsInclusive(t *testing.T) {
+	start, end := "2026-12-01", "2026-12-31"
+	for _, date := range []string{"2026-12-01", "2026-12-15", "2026-12-31"} {
+		if err := validateTimetablePublicationConfiguredDateRange(&start, &end, date); err != nil {
+			t.Errorf("effective date %s should be accepted inside inclusive range: %v", date, err)
+		}
+	}
+	for _, date := range []string{"2026-11-30", "2027-01-01"} {
+		if err := validateTimetablePublicationConfiguredDateRange(&start, &end, date); !errors.Is(err, ErrTimetablePublicationDateOutsideConfiguredRange) {
+			t.Errorf("effective date %s error=%v, want outside-configured-range", date, err)
+		}
+	}
+	if err := validateTimetablePublicationConfiguredDateRange(nil, &end, "2026-12-15"); !errors.Is(err, ErrTimetablePublicationDateOutsideConfiguredRange) {
+		t.Errorf("legacy timetable without configured start date error=%v, want outside-configured-range", err)
+	}
+}
