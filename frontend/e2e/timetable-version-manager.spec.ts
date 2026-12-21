@@ -419,7 +419,7 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await expect(editPeriodSave).toBeEnabled();
   await editPeriodSave.click();
   await expect(page.getByRole("dialog", { name: /Edit period/ })).toHaveCount(0);
-  await expect(weekGrid.locator("tbody tr").nth(1).locator("th")).toContainText("Period 1 revised");
+  await expect(weekGrid.locator("tbody tr").first().locator("th")).toContainText("Period 1 revised");
   expect(updatedPeriod).toMatchObject({ id: 901, period_number: 2, name: "Period 1 revised", starts_at: "09:00", ends_at: "09:40" });
 
   await workspace.getByRole("button", { name: "Add period · Regular timings" }).click();
