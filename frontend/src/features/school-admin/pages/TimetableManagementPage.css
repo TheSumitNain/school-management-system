@@ -1410,3 +1410,16 @@
 
 .timetable-version-page .timetable-publication-cancel{min-height:var(--control-height-sm);padding:0 var(--space-2);font-size:var(--font-size-xs)}
 @media(max-width:560px){.timetable-version-page .timetable-publication-schedule-row{grid-template-columns:minmax(0,1fr) auto}.timetable-version-page .timetable-publication-cancel{grid-column:1/-1;justify-self:start}}
+
+
+.timetable-publication-alerts { display:grid; gap:10px; margin:0 0 16px; padding:14px 16px; border:1px solid var(--border,#d9e0e7); border-radius:12px; background:var(--surface,#fff); }
+.timetable-publication-alerts-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; color:var(--text,#263238); font-size:13px; }
+.timetable-publication-alerts-heading span,.timetable-publication-alert small { color:var(--muted,#687780); font-size:11px; }
+.timetable-publication-alert { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; padding:12px; border-radius:9px; background:var(--surface-muted,#f5f7f8); }
+.timetable-publication-alert strong { display:block; color:var(--text,#263238); font-size:13px; }
+.timetable-publication-alert p { margin:4px 0; color:var(--text-muted,#52616b); font-size:12px; line-height:1.5; }
+.timetable-publication-alert.auto_publish_failed { background:#fff2f0; }
+.timetable-publication-alert.timetable_expiring { background:#fff8e8; }
+.timetable-publication-alerts .timetable-secondary { flex:0 0 auto; min-height:32px; padding:6px 10px; font-size:12px; }
+.timetable-alerts-load-error { margin:0 0 12px; color:var(--muted,#687780); font-size:12px; }
+@media (max-width:640px) { .timetable-publication-alert { flex-direction:column; } }
