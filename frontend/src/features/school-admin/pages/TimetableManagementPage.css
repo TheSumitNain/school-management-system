@@ -1461,3 +1461,12 @@
   margin-top: 8px;
   color: var(--text-secondary);
 }
+
+
+.app-modal.timetable-modal .timetable-publication-replacement{display:grid;gap:var(--space-3)}
+.app-modal.timetable-modal .timetable-publication-replacement>section{display:grid;gap:var(--space-1);padding:var(--space-3);border-radius:var(--radius-md);background:var(--color-surface)}
+.app-modal.timetable-modal .timetable-publication-replacement>section>b{color:var(--color-text);font-size:var(--font-size-sm)}
+.app-modal.timetable-modal .timetable-publication-replacement>section>p{margin:0;color:var(--color-text-muted);font-size:var(--font-size-sm)}
+.app-modal.timetable-modal .timetable-publication-replacement>section>strong{font-size:var(--font-size-sm);font-weight:var(--font-weight-semibold)}
+.app-modal.timetable-modal .timetable-publication-replacement>section:first-child>strong{color:var(--color-warning)}
+.app-modal.timetable-modal .timetable-publication-replacement>section:nth-child(2)>strong{color:var(--color-success)}
