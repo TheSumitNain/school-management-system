@@ -11577,3 +11577,11 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **REVIEW:** Backend batch weekday handler validates seven rows and delegates to the repository's atomic transaction; repository validates unique ISO weekdays and valid working/non-working timing-set combinations before beginning the transaction.
 - **VALIDATION:** E2E source alignment committed; Playwright, Go tests, frontend build and CI have not been run for this revision.
 - **SAFETY:** No database or migration activity; no publication or deployment.
+
+## CURRENT STATUS — Timetable version update E2E fixture contract (2026-12-21)
+
+- **FIXED:** The mocked timetable-version PATCH response now preserves the approved school-wide publication priority of 0 instead of returning a contradictory priority of 10.
+- **DATE RESPONSE:** The fixture now includes the updated end date (2027-03-30), matching the edit request asserted by the scenario and the version response consumed by the page.
+- **REVIEW:** Confirmed frontend weekday/timing-set helper paths and response envelopes against the backend handlers and registered routes. The weekday batch PUT and weekday GET paths match.
+- **VALIDATION:** Source-only correction; Playwright, frontend build, Go tests and CI have not been run for this revision.
+- **SAFETY:** No database access, migration, publication, deployment, or RBAC change.
