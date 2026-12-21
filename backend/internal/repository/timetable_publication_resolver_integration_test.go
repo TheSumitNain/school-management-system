@@ -6,6 +6,17 @@ func TestResolvePublishedTimetableForDatePostgresIntegration(t *testing.T) {
 	fixture := newStaffLeaveIntegrationFixture(t)
 	repo := NewAcademicRepository(fixture.pool)
 
+	var yearStart, yearEndInclusive, yearEndExclusive string
+	if err := fixture.pool.QueryRow(fixture.ctx, `
+		SELECT to_char(starts_on, 'YYYY-MM-DD'),
+		       to_char(ends_on, 'YYYY-MM-DD'),
+		       to_char(ends_on + 1, 'YYYY-MM-DD')
+		FROM public.academic_years
+		WHERE id = $1 AND school_id = $2
+	`, fixture.academicYearID, fixture.schoolID).Scan(&yearStart, &yearEndInclusive, &yearEndExclusive); err != nil {
+		t.Fatalf("load academic-year bounds: %v", err)
+	}
+
 	version, err := repo.CreateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
 		AcademicYearID: fixture.academicYearID,
 		ScopeType: "school_default",
@@ -13,19 +24,11 @@ func TestResolvePublishedTimetableForDatePostgresIntegration(t *testing.T) {
 		WeekdayMask: 127,
 		Priority: 0,
 		Name: "Resolver integration",
+		StartDate: &yearStart,
+		EndDate: &yearEndInclusive,
 	})
 	if err != nil {
 		t.Fatalf("create timetable version: %v", err)
-	}
-
-	var yearStart, yearEndExclusive string
-	if err := fixture.pool.QueryRow(fixture.ctx, `
-		SELECT to_char(starts_on, 'YYYY-MM-DD'),
-		       to_char(ends_on + 1, 'YYYY-MM-DD')
-		FROM public.academic_years
-		WHERE id = $1 AND school_id = $2
-	`, fixture.academicYearID, fixture.schoolID).Scan(&yearStart, &yearEndExclusive); err != nil {
-		t.Fatalf("load academic-year bounds: %v", err)
 	}
 	var classID, sectionID int64
 	tx, err := fixture.pool.Begin(fixture.ctx)
@@ -96,6 +99,8 @@ func TestResolvePublishedTimetableForDatePostgresIntegration(t *testing.T) {
 		WeekdayMask: 1,
 		Priority: 1,
 		Name: "Unpublished ledger guard",
+		StartDate: &yearStart,
+		EndDate: &yearEndInclusive,
 	})
 	if err != nil {
 		t.Fatalf("create draft for unpublished-ledger guard: %v", err)
