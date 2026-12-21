@@ -275,6 +275,8 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await expect(createDialog.getByRole("alert")).toHaveText("Enter a version name between 1 and 120 characters.");
   await versionName.fill("Regular");
   await expect(versionName).not.toHaveAttribute("aria-invalid", "true");
+  await createDialog.getByLabel("Start Date *").fill("2026-04-01");
+  await createDialog.getByLabel("End Date *").fill("2027-03-31");
 
   const workingDays = createDialog.locator(".timetable-working-days");
   for (const day of ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]) {
