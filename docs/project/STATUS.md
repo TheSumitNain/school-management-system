@@ -1,3 +1,12 @@
+## CURRENT STATUS — Persistent seven-day Auto-publish reminder (2026-12-21)
+
+- **REQUIREMENT:** Upcoming Auto-publish reminders must remain visible for the entire seven-day window, not appear once and disappear. The reminder is one durable pending alert, not a daily duplicate.
+- **DATABASE:** V158 makes upcoming Auto-publish reminders non-dismissible until the refresh lifecycle removes them when due, explicitly switched OFF/cancelled, or otherwise outside the eligible window. Other alert types retain acknowledgement/dismissal.
+- **UI:** The Timetable alert panel no longer offers Dismiss for upcoming Auto-publish reminders. The reminder remains in the feed across page reloads because the database row remains pending and is returned on each alert-list request.
+- **TEST:** Extended PostgreSQL integration coverage to repeat refresh/list, assert the same alert ID remains visible, and prove acknowledgement cannot remove it before the scheduled date.
+- **VALIDATION:** Source changes only; V158 has not been applied to local or production databases. Automated tests/CI remain pending.
+- **NEXT:** Validate V158 migration up/down and alert integration coverage, then complete remaining exact-head CI and pre-manual-test engineering checks. Do not run manual acceptance until the user starts the agreed manual-testing phase.
+
 ## CURRENT STATUS — Audit (44) timetable rules and replacement confirmation (2026-12-21)
 
 - **SCHOOL-WIDE RULE:** All classes/sections use one School Default + All Week timetable. V151–V157 enforce global publication lineage and reject new/edited versions outside the approved school-wide scope; working days remain a separate operational calendar.
