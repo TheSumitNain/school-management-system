@@ -843,3 +843,13 @@ func TestTimetableAcknowledgePublicationAlertUsesAuthenticatedSchool(t *testing.
 		t.Fatalf("alert acknowledgement did not use authenticated scope: %+v",service)
 	}
 }
+
+
+func TestTimetableErrorMapsUnsupportedTimetableScope(t *testing.T) {
+	recorder:=httptest.NewRecorder()
+	ctx,_:=gin.CreateTestContext(recorder)
+	timetableError(ctx,repository.ErrTimetableScopeUnsupported,"Timetable version")
+	if recorder.Code!=http.StatusBadRequest || !strings.Contains(recorder.Body.String(),"timetable_scope_unsupported") {
+		t.Fatalf("unsupported scope response status=%d body=%s",recorder.Code,recorder.Body.String())
+	}
+}
