@@ -125,29 +125,48 @@ jobs:
           DB_MIGRATION_ROLE: school_owner
         run: go run ./cmd/migrate
 
-      - name: Assert latest scheduled publication migration is installed
+      - name: Assert school-wide timetable publication migrations are installed
         run: |
           PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 <<'SQL'
-          DO $verify_v144$
+          DO $verify_v157$
           DECLARE
             installed_version BIGINT;
             installed_dirty BOOLEAN;
             claim_definition TEXT;
+            operational_definition TEXT;
           BEGIN
             SELECT version,dirty INTO installed_version,installed_dirty
               FROM public.schema_migrations LIMIT 1;
-            IF installed_version < 144 OR installed_dirty THEN
-              RAISE EXCEPTION 'expected clean migration version >=144, found version=% dirty=%',
+            IF installed_version < 157 OR installed_dirty THEN
+              RAISE EXCEPTION 'expected clean migration version >=157, found version=% dirty=%',
                 installed_version,installed_dirty;
             END IF;
+
             SELECT pg_catalog.pg_get_functiondef(
               'public.claim_due_timetable_publication_schedules(integer)'::regprocedure
             ) INTO claim_definition;
-            IF position('later publication in the same immutable resolver chain' IN claim_definition)=0 THEN
-              RAISE EXCEPTION 'V144 chain-order claim function is not installed at migration version %',installed_version;
+            IF position('prior.effective_from,prior.id' IN claim_definition)=0
+               OR position('prior.status IN' IN claim_definition)=0 THEN
+              RAISE EXCEPTION 'V151 school-wide worker ordering is not installed at migration version %',installed_version;
+            END IF;
+
+            SELECT pg_catalog.pg_get_functiondef(
+              'public.v135_timetable_entry_is_operational_on_date(bigint,bigint,date)'::regprocedure
+            ) INTO operational_definition;
+            IF position('timetable_publication_school_lineage' IN operational_definition)=0 THEN
+              RAISE EXCEPTION 'V154 global operational timetable resolver is not installed at migration version %',installed_version;
+            END IF;
+
+            IF NOT EXISTS (
+              SELECT 1 FROM pg_catalog.pg_trigger
+               WHERE tgrelid='public.timetable_versions'::regclass
+                 AND tgname='trg_timetable_version_school_wide_scope_guard'
+                 AND NOT tgisinternal AND tgenabled='O'
+            ) THEN
+              RAISE EXCEPTION 'V157 school-wide timetable version scope guard is missing';
             END IF;
           END
-          $verify_v144$;
+          $verify_v157$;
           SQL
 
       - name: Validate read-only timetable publisher privilege boundary as dedicated login
