@@ -137,7 +137,7 @@ func TestPrepareTimetablePublicationAppendCreatesRootAndSuccessorPlans(t *testin
 		VersionID: 11, SchoolID: 1, AcademicYearID: 7,
 		ScopeType: "school_default", DayScopeType: "all_week", WeekdayMask: 127,
 		Priority: 0, VersionStatus: "draft", IsReady: true,
-		EffectiveFrom: "2026-04-01", Reason: "  Initial schedule  ",
+		EffectiveFrom: "2026-04-01", EndDate: "2027-03-31", Reason: "  Initial schedule  ",
 	}
 	root, err := PrepareTimetablePublicationAppend(nil, candidate, "2026-04-01", "2027-04-01")
 	if err != nil {
@@ -166,7 +166,7 @@ func TestPrepareTimetablePublicationAppendRejectsInvalidCandidateAndChain(t *tes
 	base := TimetablePublicationCandidate{
 		VersionID: 11, SchoolID: 1, AcademicYearID: 7,
 		ScopeType: "school_default", DayScopeType: "all_week", WeekdayMask: 127,
-		VersionStatus: "draft", IsReady: true, EffectiveFrom: "2026-08-01", Reason: "Valid reason",
+		VersionStatus: "draft", IsReady: true, EffectiveFrom: "2026-08-01", EndDate: "2027-03-31", Reason: "Valid reason",
 	}
 	existing := publication(4, 10, "school_default", nil, "all_week", 127, 0, "2026-08-01")
 	next := publication(5, 9, "school_default", nil, "all_week", 127, 0, "2026-09-01")
@@ -241,7 +241,7 @@ func TestPrepareTimetablePublicationAppendUsesCanonicalReasonByteContract(t *tes
 	candidate := TimetablePublicationCandidate{
 		VersionID: 11, SchoolID: 1, AcademicYearID: 7,
 		ScopeType: "school_default", DayScopeType: "all_week", WeekdayMask: 127,
-		VersionStatus: "draft", IsReady: true, EffectiveFrom: "2026-04-01",
+		VersionStatus: "draft", IsReady: true, EffectiveFrom: "2026-04-01", EndDate: "2027-03-31",
 		Reason: strings.Repeat("é", 250),
 	}
 	plan, err := PrepareTimetablePublicationAppend(nil, candidate, "2026-04-01", "2027-04-01")
@@ -272,7 +272,7 @@ func TestPrepareTimetablePublicationAppendCopiesSectionSnapshot(t *testing.T) {
 		VersionID: 11, SchoolID: 1, AcademicYearID: 7,
 		ScopeType: "section_override", SectionID: &sectionID,
 		DayScopeType: "all_week", WeekdayMask: 127,
-		VersionStatus: "draft", IsReady: true, EffectiveFrom: "2026-04-01", Reason: "Override",
+		VersionStatus: "draft", IsReady: true, EffectiveFrom: "2026-04-01", EndDate: "2027-03-31", Reason: "Override",
 	}
 	plan, err := PrepareTimetablePublicationAppend(nil, candidate, "2026-04-01", "2027-04-01")
 	if err != nil {
@@ -351,7 +351,7 @@ func TestPublicationDateHelpersRejectYearZeroAndNonCanonicalDates(t *testing.T) 
 	candidate := TimetablePublicationCandidate{
 		VersionID: 13, SchoolID: 1, AcademicYearID: 7,
 		ScopeType: "school_default", DayScopeType: "all_week", WeekdayMask: 127,
-		VersionStatus: "draft", IsReady: true, EffectiveFrom: "2026-08-01", Reason: "Valid",
+		VersionStatus: "draft", IsReady: true, EffectiveFrom: "2026-08-01", EndDate: "2027-03-31", Reason: "Valid",
 	}
 	if _, err := PrepareTimetablePublicationAppend([]TimetablePublication{invalidLedger}, candidate, "2026-04-01", "2027-04-01"); err == nil {
 		t.Fatal("expected invalid existing ledger date to be rejected")
@@ -362,7 +362,7 @@ func TestPrepareTimetablePublicationAppendRejectsYearZeroAcademicBoundaries(t *t
 	candidate := TimetablePublicationCandidate{
 		VersionID: 11, SchoolID: 1, AcademicYearID: 7,
 		ScopeType: "school_default", DayScopeType: "all_week", WeekdayMask: 127,
-		VersionStatus: "draft", IsReady: true, EffectiveFrom: "0001-01-01", Reason: "Valid reason",
+		VersionStatus: "draft", IsReady: true, EffectiveFrom: "0001-01-01", EndDate: "2026-12-31", Reason: "Valid reason",
 	}
 	tests := []struct {
 		name, start, end string
