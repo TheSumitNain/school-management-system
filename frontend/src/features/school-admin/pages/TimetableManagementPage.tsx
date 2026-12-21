@@ -1283,6 +1283,7 @@ export function TimetableManagementPage({ permissions }: Props) {
             </div>
             <fieldset className="timetable-working-days" disabled={versionSaving}>
               <legend>Working days</legend>
+              <small>Choose the days the school operates. Sunday is off by default.</small>
               <div className="timetable-working-days-options">
                 {weekdays.map((label, index) => {
                   const day = index + 1;
@@ -1292,7 +1293,6 @@ export function TimetableManagementPage({ permissions }: Props) {
                   </label>;
                 })}
               </div>
-              <small>Choose the days the school operates. Sunday is off by default.</small>
             </fieldset>
             <div className="timetable-version-form-row">
               <label>Start Date *
@@ -1304,9 +1304,9 @@ export function TimetableManagementPage({ permissions }: Props) {
             </div>
             {versionFieldErrors.date_range && <small className="app-field-error" id="timetable-version-date-range-error" role="alert">{versionFieldErrors.date_range}</small>}
             <label className="timetable-auto-publish-switch">
-              <span className="timetable-auto-publish-copy"><strong>Auto-publish</strong><small>Automatically publish this timetable on its Start Date.</small></span>
               <input type="checkbox" role="switch" aria-label="Auto-publish on Start Date" checked={versionDraft.auto_publish} disabled={versionSaving} onChange={event => setVersionDraft(current => ({ ...current, auto_publish: event.target.checked }))}/>
               <span className="timetable-switch-track" aria-hidden="true"><i/></span>
+              <span className="timetable-auto-publish-copy"><strong>Auto-publish</strong><small>Automatically publish this timetable on its Start Date.</small></span>
             </label>
 
             {versionError && <div className="timetable-feedback error" role="alert">{versionError}</div>}
