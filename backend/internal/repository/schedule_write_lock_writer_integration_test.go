@@ -20,9 +20,11 @@ func TestScheduleMutexRepositoryWriterPrefixesPostgresIntegration(t *testing.T) 
 
 	futureCoverDate := time.Now().AddDate(0, 0, 14).Format("2006-01-02")
 
+	startDate,endDate:=fixture.fixtureDate(3,1),fixture.fixtureDate(3,31)
 	version, err := repo.CreateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
 		AcademicYearID: fixture.academicYearID, ScopeType: "school_default", DayScopeType: "all_week",
 		WeekdayMask: 127, Priority: 0, Name: fmt.Sprintf("Mutex matrix version %d", time.Now().UnixNano()),
+		StartDate:&startDate,EndDate:&endDate,
 	})
 	if err != nil { t.Fatalf("create version seed for writer matrix: %v", err) }
 	timingSet, err := repo.CreateTimetableTimingSet(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID,
