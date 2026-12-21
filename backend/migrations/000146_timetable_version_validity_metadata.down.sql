@@ -14,3 +14,6 @@ ALTER TABLE public.timetable_versions
   DROP COLUMN IF EXISTS auto_publish,
   DROP COLUMN IF EXISTS end_date,
   DROP COLUMN IF EXISTS start_date;
+
+REVOKE SELECT (start_date,end_date,auto_publish)
+  ON TABLE public.timetable_versions FROM school_timetable_publisher;
