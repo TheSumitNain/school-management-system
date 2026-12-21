@@ -22,7 +22,8 @@ func TestV157DatabaseRejectsSelectedWeekdayTimetableDraftPostgresIntegration(t *
 	var createdID int64
 	err:=fixture.pool.QueryRow(ctx,`
 		SELECT id FROM public.create_timetable_version_draft(
-			$1,$2,$3,'school_default',NULL,'selected_weekdays',1,0,$4,$5::date,$6::date,FALSE
+			$1::BIGINT,$2::BIGINT,$3::BIGINT,'school_default'::TEXT,NULL::BIGINT,
+			'selected_weekdays'::TEXT,1::SMALLINT,0::INTEGER,$4::TEXT,$5::DATE,$6::DATE,FALSE
 		)
 	`,fixture.adminPrincipalID,fixture.schoolID,fixture.academicYearID,
 		fmt.Sprintf("V157 invalid scope %d",time.Now().UnixNano()),yearStart,yearEnd).Scan(&createdID)
