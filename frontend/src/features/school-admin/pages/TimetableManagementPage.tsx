@@ -333,10 +333,16 @@ export function TimetableManagementPage({ permissions }: Props) {
   useEffect(() => {
     if (!canManage) { setPublicationAlerts([]); return; }
     let alive = true;
-    getTimetablePublicationAlerts()
-      .then(result => { if (alive) { setPublicationAlerts(result.alerts ?? []); setPublicationAlertsError(""); } })
-      .catch(reason => { if (alive) setPublicationAlertsError(errorText(reason)); });
-    return () => { alive = false; };
+    const refreshAlerts = () => {
+      getTimetablePublicationAlerts()
+        .then(result => { if (alive) { setPublicationAlerts(result.alerts ?? []); setPublicationAlertsError(""); } })
+        .catch(reason => { if (alive) setPublicationAlertsError(errorText(reason)); });
+    };
+    refreshAlerts();
+    // Keep the live admin feed in sync with the background worker even when
+    // the Timetable page stays open as a reminder enters its seven-day window.
+    const refreshInterval = window.setInterval(refreshAlerts, 60_000);
+    return () => { alive = false; window.clearInterval(refreshInterval); };
   }, [canManage, activeTab]);
 
   useEffect(() => {
