@@ -13,32 +13,40 @@ func TestV152GlobalPublicationLineageCrossesAcademicYearBoundaryPostgresIntegrat
 	defer cancel()
 	repo:=NewAcademicRepository(fixture.pool)
 
-	var currentStart string
+	var schoolToday string
 	if err:=fixture.pool.QueryRow(ctx,`
-		SELECT to_char(starts_on,'YYYY-MM-DD')
-		FROM public.academic_years WHERE id=$1 AND school_id=$2
-	`,fixture.academicYearID,fixture.schoolID).Scan(&currentStart);err!=nil {
-		t.Fatalf("load current academic year bounds: %v",err)
+		SELECT to_char((CURRENT_TIMESTAMP AT TIME ZONE timezone)::date,'YYYY-MM-DD')
+		FROM public.schools WHERE id=$1
+	`,fixture.schoolID).Scan(&schoolToday);err!=nil {
+		t.Fatalf("load school-local today for cross-year fixture: %v",err)
 	}
-	// Use a historical first year and the fixture's current year as its
-	// successor. V88 correctly rejects recurring timetable entries whose
-	// teacher assignment starts in the future, so both year-owned assignments
-	// must already be effective on the integration test's school-local today.
-	var firstStart,firstEnd string
+	// Use two adjacent historical academic years. V88 correctly rejects
+	// recurring timetable entries whose teacher assignment starts in the
+	// future, so both year-owned assignments must already be effective today.
+	var firstStart,firstEnd,secondStart,secondAcademicYearEnd string
 	if err:=fixture.pool.QueryRow(ctx,`
-		SELECT to_char(($1::date-INTERVAL '1 year')::date,'YYYY-MM-DD'),
-		       to_char(($1::date-INTERVAL '1 day')::date,'YYYY-MM-DD')
-	`,currentStart).Scan(&firstStart,&firstEnd);err!=nil {
-		t.Fatalf("calculate previous academic year bounds: %v",err)
+		SELECT to_char(($1::date-INTERVAL '2 years')::date,'YYYY-MM-DD'),
+		       to_char(($1::date-INTERVAL '1 year'-INTERVAL '1 day')::date,'YYYY-MM-DD'),
+		       to_char(($1::date-INTERVAL '1 year')::date,'YYYY-MM-DD'),
+		       to_char($1::date,'YYYY-MM-DD')
+	`,schoolToday).Scan(&firstStart,&firstEnd,&secondStart,&secondAcademicYearEnd);err!=nil {
+		t.Fatalf("calculate adjacent historical academic-year bounds: %v",err)
 	}
 	yearName:=fmt.Sprintf("V152 cross-year %d",time.Now().UnixNano())
-	var firstYearID int64
+	var firstYearID,secondYearID int64
 	if err:=fixture.pool.QueryRow(ctx,`
 		INSERT INTO public.academic_years(school_id,name,starts_on,ends_on,status,is_current)
 		VALUES($1,$2,$3::date,$4::date,'planned',FALSE)
 		RETURNING id
 	`,fixture.schoolID,yearName+" previous",firstStart,firstEnd).Scan(&firstYearID);err!=nil {
 		t.Fatalf("create previous academic year: %v",err)
+	}
+	if err:=fixture.pool.QueryRow(ctx,`
+		INSERT INTO public.academic_years(school_id,name,starts_on,ends_on,status,is_current)
+		VALUES($1,$2,$3::date,$4::date,'planned',FALSE)
+		RETURNING id
+	`,fixture.schoolID,yearName+" successor",secondStart,secondAcademicYearEnd).Scan(&secondYearID);err!=nil {
+		t.Fatalf("create successor academic year: %v",err)
 	}
 
 	firstVersion,err:=repo.CreateTimetableVersion(ctx,fixture.adminPrincipalID,fixture.schoolID,CreateTimetableVersionInput{
@@ -47,18 +55,18 @@ func TestV152GlobalPublicationLineageCrossesAcademicYearBoundaryPostgresIntegrat
 		StartDate:&firstStart,EndDate:&firstEnd,
 	})
 	if err!=nil { t.Fatalf("create first-year timetable version: %v",err) }
-	secondEnd := currentStart
-	if parsed, parseErr := time.Parse("2006-01-02", currentStart); parseErr != nil {
-		t.Fatalf("parse current academic-year start: %v", parseErr)
+	secondConfiguredEnd := secondStart
+	if parsed, parseErr := time.Parse("2006-01-02", secondStart); parseErr != nil {
+		t.Fatalf("parse successor academic-year start: %v", parseErr)
 	} else {
-		secondEnd = parsed.AddDate(0, 0, 30).Format("2006-01-02")
+		secondConfiguredEnd = parsed.AddDate(0, 0, 30).Format("2006-01-02")
 	}
 	secondVersion,err:=repo.CreateTimetableVersion(ctx,fixture.adminPrincipalID,fixture.schoolID,CreateTimetableVersionInput{
-		AcademicYearID:fixture.academicYearID,ScopeType:"school_default",DayScopeType:"all_week",
+		AcademicYearID:secondYearID,ScopeType:"school_default",DayScopeType:"all_week",
 		WeekdayMask:127,Priority:0,Name:yearName+" second",
-		StartDate:&currentStart,EndDate:&secondEnd,
+		StartDate:&secondStart,EndDate:&secondConfiguredEnd,
 	})
-	if err!=nil { t.Fatalf("create current-year successor timetable version: %v",err) }
+	if err!=nil { t.Fatalf("create successor-year timetable version: %v",err) }
 
 	// Build real versioned recurring entries in both academic years. The
 	// operational resolver must select the matching version before the
@@ -136,8 +144,8 @@ func TestV152GlobalPublicationLineageCrossesAcademicYearBoundaryPostgresIntegrat
 		return entryID,monday
 	}
 	firstEntryID,firstMonday:=createOperationalEntry(firstYearID,firstVersion.ID,"first-year",false)
-	secondEntryID,secondMonday:=createOperationalEntry(fixture.academicYearID,secondVersion.ID,"next-year",false)
-	legacyEntryID,_:=createOperationalEntry(fixture.academicYearID,secondVersion.ID,"next-year-legacy",true)
+	secondEntryID,secondMonday:=createOperationalEntry(secondYearID,secondVersion.ID,"next-year",false)
+	legacyEntryID,_:=createOperationalEntry(secondYearID,secondVersion.ID,"next-year-legacy",true)
 
 	tx,err:=fixture.pool.Begin(ctx)
 	if err!=nil { t.Fatalf("begin cross-year publication transaction: %v",err) }
@@ -176,13 +184,13 @@ func TestV152GlobalPublicationLineageCrossesAcademicYearBoundaryPostgresIntegrat
 			published_by_principal_id,reason
 		) VALUES($1,$2,'school_default',NULL,'all_week',127,0,$3,$4::date,NULL,$5,'cross-year lineage successor')
 		RETURNING id
-	`,fixture.schoolID,fixture.academicYearID,secondVersion.ID,currentStart,fixture.adminPrincipalID).Scan(&secondPublicationID);err!=nil {
+	`,fixture.schoolID,secondYearID,secondVersion.ID,secondStart,fixture.adminPrincipalID).Scan(&secondPublicationID);err!=nil {
 		t.Fatalf("insert next academic-year publication: %v",err)
 	}
 	if _,err:=tx.Exec(ctx,`
 		INSERT INTO public.timetable_publication_school_lineage(publication_id,school_id,predecessor_publication_id,effective_from)
 		VALUES($1,$2,$3,$4::date)
-	`,secondPublicationID,fixture.schoolID,firstPublicationID,currentStart);err!=nil {
+	`,secondPublicationID,fixture.schoolID,firstPublicationID,secondStart);err!=nil {
 		t.Fatalf("append next academic-year global predecessor: %v",err)
 	}
 	if _,err:=tx.Exec(ctx,`
@@ -206,7 +214,7 @@ func TestV152GlobalPublicationLineageCrossesAcademicYearBoundaryPostgresIntegrat
 	assertOperational(secondEntryID,secondMonday,true,"next-year entry after transition")
 	assertOperational(firstEntryID,secondMonday,false,"previous-year entry after transition")
 	assertOperational(legacyEntryID,secondMonday,false,"legacy entry while successor publication is active")
-	parsedSecondEnd,err:=time.Parse("2006-01-02",secondEnd)
+	parsedSecondEnd,err:=time.Parse("2006-01-02",secondConfiguredEnd)
 	if err!=nil { t.Fatalf("parse successor configured end date: %v",err) }
 	expired:=parsedSecondEnd.AddDate(0,0,1).Format("2006-01-02")
 	assertOperational(secondEntryID,expired,false,"successor entry after configured expiry")
@@ -229,12 +237,12 @@ func TestV152GlobalPublicationLineageCrossesAcademicYearBoundaryPostgresIntegrat
 		JOIN public.timetable_publications p ON p.id=l.publication_id AND p.school_id=l.school_id
 		WHERE l.school_id=$1 AND l.effective_from<=$2::date
 		ORDER BY l.effective_from DESC,l.publication_id DESC LIMIT 1
-	`,fixture.schoolID,currentStart).Scan(&selectedPublicationID,&selectedVersionID,&selectedYearID);err!=nil {
+	`,fixture.schoolID,secondStart).Scan(&selectedPublicationID,&selectedVersionID,&selectedYearID);err!=nil {
 		t.Fatalf("resolve global chain tip on next academic-year start: %v",err)
 	}
-	if selectedPublicationID!=secondPublicationID || selectedVersionID!=secondVersion.ID || selectedYearID!=fixture.academicYearID {
+	if selectedPublicationID!=secondPublicationID || selectedVersionID!=secondVersion.ID || selectedYearID!=secondYearID {
 		t.Fatalf("global resolver selected publication=%d version=%d year=%d; want publication=%d version=%d year=%d",
-			selectedPublicationID,selectedVersionID,selectedYearID,secondPublicationID,secondVersion.ID,fixture.academicYearID)
+			selectedPublicationID,selectedVersionID,selectedYearID,secondPublicationID,secondVersion.ID,secondYearID)
 	}
 	var predecessorID int64
 	if err:=fixture.pool.QueryRow(ctx,`
