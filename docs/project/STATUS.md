@@ -1,3 +1,14 @@
+## CURRENT STATUS — Schedule lifecycle hardening and fixture alignment (2026-12-21)
+
+- **V155 schedule guard complete in source:** Active schedule rows are restricted to Auto-publish ON, School Default + All Week, and configured Start Date. A school-wide partial unique index blocks two active schedules on the same date, including across academic years. Runtime and publisher roles retain no direct schedule-table privileges.
+- **Go scheduling guard:** `ScheduleTimetableVersionPublication` now rejects Auto-publish OFF and any effective date other than the configured Start Date before writing.
+- **Worker ordering fixture:** Reworked to create real pending Auto-publish jobs through the timetable metadata trigger and to verify an earlier active lease is not bypassed.
+- **Cancellation fixture:** Reworked around the approved rule: generic cancellation cannot cancel a pending Auto-publish job; only editing Auto-publish OFF cancels it; a processing job remains non-cancellable.
+- **Integration fixture audit:** Updated publication impact, detachment, leave/assignment concurrency, resolver, schedule-conflict, uniqueness, and worker fixtures to supply required date windows and use All Week. Direct publication fixtures now seed global lineage where needed.
+- **Global predecessor is now strict:** Go resolver no longer falls back to the legacy academic-year-local `supersedes_publication_id`; unit fixtures explicitly populate global predecessor IDs.
+- **REMAINING:** Add cross-academic-year PostgreSQL integration assertions for SQL operational resolution and scheduled worker handoff; review HTTP mapping for schedule lifecycle errors; implement/verify seven-day schedule and expiry alerts plus admin-visible worker failure notifications.
+- **VALIDATION:** No gofmt, Go tests, PostgreSQL integration tests, frontend build, CI, or migration execution performed. V146–V155 remain source-only and unapplied to local `school_management`; no local or production DB touched.
+
 ## CURRENT STATUS — School-wide Auto-publish schedule enforcement (2026-12-21)
 
 - **V155 ADDED:** Adds a fail-closed preflight for existing active schedules, then enforces one active schedule per school/effective date across academic years. Scheduled/processing rows must belong to a School Default + All Week version, Auto-publish must be ON, and the schedule date must equal the configured Start Date within the inclusive version range.
