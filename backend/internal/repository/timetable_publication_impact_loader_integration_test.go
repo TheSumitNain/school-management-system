@@ -113,6 +113,11 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 	if _, err := repo.SetTimetableVersionWeekday(ctx, fixture.adminPrincipalID, fixture.schoolID, academicYearID, version.ID, 1, "working", &set.ID); err != nil {
 		t.Fatalf("set impact Monday working: %v", err)
 	}
+	for day:=2;day<=7;day++ {
+		if _,err:=repo.SetTimetableVersionWeekday(ctx,fixture.adminPrincipalID,fixture.schoolID,academicYearID,version.ID,day,"non_working",nil);err!=nil {
+			t.Fatalf("set impact weekday %d non-working: %v",day,err)
+		}
+	}
 	period, err := repo.SaveTimetableTimingSetPeriod(ctx, fixture.adminPrincipalID, fixture.schoolID, 0, academicYearID, version.ID, set.ID, 1, "Impact Period", "09:00", "09:40", false)
 	if err != nil {
 		t.Fatalf("create impact period: %v", err)
@@ -221,8 +226,8 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 	if err := fixture.pool.QueryRow(ctx, "SELECT count(*) FROM public.timetable_publications WHERE school_id=$1 AND academic_year_id=$2", fixture.schoolID, academicYearID).Scan(&rollbackLedgerCount); err != nil {
 		t.Fatalf("verify publication rollback ledger: %v", err)
 	}
-	if rollbackLedgerCount != 1 {
-		t.Fatalf("failed publication changed ledger count to %d; want only the pre-existing override row", rollbackLedgerCount)
+	if rollbackLedgerCount != 0 {
+		t.Fatalf("failed publication changed ledger count to %d; want no publication rows after rollback", rollbackLedgerCount)
 	}
 	var rollbackStatus string
 	if err := fixture.pool.QueryRow(ctx, "SELECT status FROM public.timetable_versions WHERE id=$1 AND school_id=$2", version.ID, fixture.schoolID).Scan(&rollbackStatus); err != nil {
