@@ -14,6 +14,13 @@ func TestV143RejectsDuplicatePendingPublicationScopeDatePostgresIntegration(t *t
 	defer cancel()
 
 	repo := NewAcademicRepository(fixture.pool)
+	var yearStart, yearEnd string
+	if err := fixture.pool.QueryRow(ctx, `
+		SELECT to_char(starts_on,'YYYY-MM-DD'),to_char(ends_on,'YYYY-MM-DD')
+		FROM public.academic_years WHERE id=$1 AND school_id=$2
+	`, fixture.academicYearID, fixture.schoolID).Scan(&yearStart, &yearEnd); err != nil {
+		t.Fatalf("load publication schedule fixture date range: %v", err)
+	}
 	createVersion := func(name, dayScope string, weekdayMask int) int64 {
 		t.Helper()
 		version, err := repo.CreateTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
@@ -23,6 +30,8 @@ func TestV143RejectsDuplicatePendingPublicationScopeDatePostgresIntegration(t *t
 			WeekdayMask:    weekdayMask,
 			Priority:       0,
 			Name:           fmt.Sprintf("%s %d", name, time.Now().UnixNano()),
+			StartDate:      &yearStart,
+			EndDate:        &yearEnd,
 		})
 		if err != nil {
 			t.Fatalf("create %s draft: %v", name, err)
@@ -32,7 +41,7 @@ func TestV143RejectsDuplicatePendingPublicationScopeDatePostgresIntegration(t *t
 
 	firstVersionID := createVersion("V143 first chain", "all_week", 127)
 	conflictingVersionID := createVersion("V143 conflicting chain", "all_week", 127)
-	differentWeekdayVersionID := createVersion("V143 different weekday chain", "selected_weekdays", 1)
+	sameSchoolVersionID := createVersion("V154 same school-wide chain", "all_week", 127)
 
 	var timezone, today string
 	if err := fixture.pool.QueryRow(ctx, `
@@ -60,8 +69,10 @@ func TestV143RejectsDuplicatePendingPublicationScopeDatePostgresIntegration(t *t
 		t.Fatalf("duplicate pending scope/date error=%v, want explicit scope/date conflict", err)
 	}
 
-	// Different weekday masks are separate resolver chains and remain schedulable.
-	if err := insertSchedule(differentWeekdayVersionID, "V143 separate weekday chain"); err != nil {
-		t.Fatalf("different weekday chain was incorrectly rejected: %v", err)
+	// There is no independent weekday chain: another pending schedule for the
+	// same school/date must conflict even when it belongs to a different version.
+	err = insertSchedule(sameSchoolVersionID, "V154 duplicate school-wide date")
+	if err == nil || !strings.Contains(strings.ToLower(err.Error()), "already scheduled for this publication scope and effective date") {
+		t.Fatalf("second school-wide pending schedule error=%v, want explicit school/date conflict", err)
 	}
 }
