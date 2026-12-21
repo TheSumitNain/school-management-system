@@ -213,24 +213,6 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await versionName.fill("Regular");
   await expect(versionName).not.toHaveAttribute("aria-invalid", "true");
 
-  const priority = createDialog.locator("#timetable-version-priority");
-  await priority.fill("1001");
-  await createDialog.getByRole("button", { name: "Create timetable" }).click();
-  await expect(priority).toHaveAttribute("aria-invalid", "true");
-  await expect(priority).toHaveAttribute("aria-describedby", "timetable-version-priority-error timetable-version-priority-help");
-  await expect(createDialog.locator("#timetable-version-priority-error")).toHaveText("Priority must be a whole number between -1000 and 1000.");
-  await priority.fill("0");
-  await expect(priority).not.toHaveAttribute("aria-invalid", "true");
-
-  await createDialog.getByRole("button", { name: "Timetable applies to" }).click();
-  await page.getByRole("option", { name: "Specific class / section" }).click();
-  await createDialog.getByRole("button", { name: "Create timetable" }).click();
-  const sectionSelect = createDialog.getByRole("button", { name: "Class / section" });
-  await expect(sectionSelect).toHaveAttribute("aria-invalid", "true");
-  await expect(createDialog.locator("#timetable-version-section-error")).toHaveText("Choose the section for this complete timetable override.");
-  await createDialog.getByRole("button", { name: "Timetable applies to" }).click();
-  await page.getByRole("option", { name: "School-wide timetable" }).click();
-
   const workingDays = createDialog.locator(".timetable-working-days");
   for (const day of ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]) {
     await expect(workingDays.getByLabel(day)).toBeChecked();
@@ -266,14 +248,14 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   for (const day of ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]) await expect(editWorkingDays.getByLabel(day)).toBeChecked();
   await expect(editWorkingDays.getByLabel("Saturday")).not.toBeChecked();
   await expect(editWorkingDays.getByLabel("Sunday")).not.toBeChecked();
-  await editDialog.locator("#timetable-version-priority").fill("10");
+  await editDialog.getByLabel("End Date *").fill("2027-03-30");
   await editDialog.getByRole("button", { name: "Save changes" }).click();
   await expect(editDialog).toHaveCount(0);
   expect(updatedPayload).toMatchObject({
     academic_year_id: 2026, scope_type: "school_default", section_id: null,
-    day_scope_type: "all_week", weekday_mask: 127, priority: 10, name: "Regular",
+    day_scope_type: "all_week", weekday_mask: 127, name: "Regular", end_date: "2027-03-30",
   });
-  await expect(workspace).toContainText("All week · Priority 10");
+  await expect(workspace).toContainText("All week · Priority 0");
   await expect(workspace.locator(".timetable-version-card-actions").getByRole("button", { name: "Edit" })).toBeVisible();
   await workspace.locator(".timetable-version-list-trigger").click();
   await expect(workspace.locator(".timetable-version-configuration")).toHaveCount(0);
