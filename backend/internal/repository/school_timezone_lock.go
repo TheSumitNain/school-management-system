@@ -19,17 +19,20 @@ var (
 	ErrSchoolTimezoneSchoolNotFound = errors.New("school timezone school not found")
 )
 
-// lockAndVerifySchoolTimezone must be the first row lock acquired by a
-// date-sensitive tenant write transaction. It serializes that write against
-// Platform Admin's UPDATE on schools and rejects stale
-// authenticated timezone snapshots. Keep this lock until the caller commits.
-//
-// Callers must invoke it before staff-profile, attendance, leave, or advisory
-// locks. Tenant-aware SQL triggers independently derive timezone from
-// NEW.school_id and acquire the same school-row lock through the secured helper.
+// lockAndVerifySchoolTimezone acquires the school schedule advisory mutex
+// before locking the school row. This order matches the signed publication
+// writer (advisory mutex, then school row FOR UPDATE) and prevents concurrent
+// publishers from deadlocking while upgrading shared timezone locks.
+// It serializes date-sensitive writes against Platform Admin timezone changes
+// and rejects stale authenticated timezone snapshots. Keep both locks until
+// the caller commits. Tenant-aware SQL triggers independently derive timezone
+// from NEW.school_id and acquire the same school-row lock through the secured helper.
 func lockAndVerifySchoolTimezone(ctx context.Context, tx pgx.Tx, schoolID int64, expectedTimezone string) error {
 	if tx == nil || schoolID <= 0 || expectedTimezone == "" {
 		return ErrSchoolTimezoneNotConfigured
+	}
+	if err:=lockSchoolScheduleWrite(ctx,tx,schoolID);err!=nil {
+		return err
 	}
 
 	var actualTimezone *string
