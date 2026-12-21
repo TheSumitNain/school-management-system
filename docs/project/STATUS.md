@@ -1,3 +1,10 @@
+## CURRENT STATUS — Refine Weekly Class Schedule grid and allocation cards (2026-12-21)
+
+- **USER-APPROVED UI CHANGE:** Reduce the Period column width and give Monday–Saturday columns more horizontal room. Rework each allocation card into two areas: left side shows subject, teacher, then class/section/room on three lines; right side places Edit and Remove icon actions at the top beside the subject.
+- **FIX:** Reduced the first grid column from 190px to 150px. Converted allocation cards to a two-column layout with stacked schedule details on the left and compact top-aligned icon actions on the right. Moved teacher to the second line and class/section/room to the third line. Existing edit/remove handlers, substitution-history protection, and break/empty cells remain unchanged.
+- **VALIDATION:** Source/CSS-only adjustment; no build, typecheck, browser test, database, migration, timetable data, publication, or deployment action.
+- **NEXT:** Pull and visually verify the Weekly Class Schedule at desktop and narrow viewport widths.
+
 ## CURRENT STATUS — Restore working-day helper below day cards (2026-12-21)
 
 - **USER FEEDBACK:** The helper sentence “Choose the days the school operates. Sunday is off by default.” looked better in its earlier position below the weekday cards. Keep it there, but reduce the vertical gap between the “Working days” label and the cards.
