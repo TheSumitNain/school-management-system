@@ -1355,11 +1355,11 @@ export function TimetableManagementPage({ permissions }: Props) {
                 <DatePicker ariaLabel="End Date" value={versionDraft.end_date} min={versionDraft.start_date || selectedYear?.starts_on} max={selectedYear?.ends_on} disabled={versionSaving} invalid={Boolean(versionFieldErrors.date_range)} describedBy={versionFieldErrors.date_range ? "timetable-version-date-range-error" : undefined} placeholder="Choose end date" withinModal onChange={value => { setVersionDraft(current => ({ ...current, end_date: value })); setVersionFieldErrors(current => ({ ...current, date_range: "" })); }}/>
               </label>
             </div>
+            {versionFieldErrors.date_range && <small className="app-field-error" id="timetable-version-date-range-error" role="alert">{versionFieldErrors.date_range}</small>}
             <label className="timetable-checkbox">
               <input type="checkbox" checked={versionDraft.auto_publish} onChange={event => setVersionDraft(current => ({ ...current, auto_publish: event.target.checked }))}/>
               Auto-publish on Start Date
             </label>
-            {versionFieldErrors.date_range && <small className="app-field-error" id="timetable-version-date-range-error" role="alert">{versionFieldErrors.date_range}</small>}
 
             {versionError && <div className="timetable-feedback error" role="alert">{versionError}</div>}
             <div className="timetable-form-actions"><button type="submit" className="timetable-primary" disabled={versionSaving || versionsLoading}>{versionSaving ? (editingVersionID === null ? "Creating…" : "Saving…") : (editingVersionID === null ? "Create timetable" : "Save changes")}</button></div>
