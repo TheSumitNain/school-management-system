@@ -33,8 +33,10 @@ func TestTimetableVersioningV116FoundationPostgresIntegration(t *testing.T) {
 	if err := fixture.pool.QueryRow(ctx, `
 		INSERT INTO public.timetable_versions
 			(school_id,academic_year_id,scope_type,section_id,day_scope_type,weekday_mask,
-			 priority,name,revision_number,status,created_by_principal_id,updated_by_principal_id)
-		VALUES($1,$2,'school_default',NULL,'all_week',127,0,'Regular',1,'draft',$3,$3)
+			 priority,name,revision_number,status,created_by_principal_id,updated_by_principal_id,start_date,end_date)
+		VALUES($1,$2,'school_default',NULL,'all_week',127,0,'Regular',1,'draft',$3,$3,
+		       (SELECT starts_on FROM public.academic_years WHERE id=$2),
+		       (SELECT ends_on FROM public.academic_years WHERE id=$2))
 		RETURNING id`,
 		fixture.schoolID, fixture.academicYearID, fixture.adminPrincipalID,
 	).Scan(&versionID); err != nil {
@@ -64,16 +66,25 @@ func TestTimetableVersioningV116FoundationPostgresIntegration(t *testing.T) {
 		t.Fatalf("create explicit seven-day pattern: %v", err)
 	}
 
-	if _, err := fixture.pool.Exec(ctx, `
+	var publicationID int64
+	if err:=fixture.pool.QueryRow(ctx,`
 		INSERT INTO public.timetable_publications
 			(school_id,academic_year_id,scope_type,section_id,day_scope_type,weekday_mask,
 			 priority,timetable_version_id,effective_from,published_by_principal_id,reason)
-		VALUES($1,$2,'school_default',NULL,'all_week',127,0,$3,'2027-01-01',$4,'Initial versioning schema integration publication')`,
-		fixture.schoolID, fixture.academicYearID, versionID, fixture.adminPrincipalID,
-	); err != nil {
-		t.Fatalf("append root all-week publication: %v", err)
+		VALUES($1,$2,'school_default',NULL,'all_week',127,0,$3,
+		       (SELECT starts_on FROM public.academic_years WHERE id=$2),$4,
+		       'Initial versioning schema integration publication')
+		RETURNING id
+	`,fixture.schoolID,fixture.academicYearID,versionID,fixture.adminPrincipalID).Scan(&publicationID);err!=nil {
+		t.Fatalf("append root all-week publication: %v",err)
 	}
-
+	if _,err:=fixture.pool.Exec(ctx,`
+		INSERT INTO public.timetable_publication_school_lineage
+			(publication_id,school_id,predecessor_publication_id,effective_from)
+		SELECT $1,$2,NULL,ay.starts_on FROM public.academic_years ay WHERE ay.id=$3 AND ay.school_id=$2
+	`,publicationID,fixture.schoolID,fixture.academicYearID);err!=nil {
+		t.Fatalf("insert global publication lineage root: %v",err)
+	}
 
 	// The same timing-set identity can be attached to a legacy period without
 	// changing its period ID or the existing V26 period uniqueness contract.
@@ -150,29 +161,13 @@ func TestTimetableVersioningV116FoundationPostgresIntegration(t *testing.T) {
 	)
 	requirePostgresSQLState(t, err, "23514")
 
-	// A selected-weekday version must use a non-127 mask. This one-day version
-	// is valid metadata and may coexist with the all-week publication chain.
-	var selectedVersionID int64
-	if err := fixture.pool.QueryRow(ctx, `
+	// Independent selected-weekday and section-override versions are no longer
+	// valid product state; the database rejects them at the version boundary.
+	_,err=fixture.pool.Exec(ctx,`
 		INSERT INTO public.timetable_versions
-			(school_id,academic_year_id,scope_type,day_scope_type,weekday_mask,priority,
-			 name,revision_number,status,created_by_principal_id)
-		VALUES($1,$2,'school_default','selected_weekdays',1,10,'Saturday Special',1,'draft',$3)
-		RETURNING id`, fixture.schoolID, fixture.academicYearID, fixture.adminPrincipalID,
-	).Scan(&selectedVersionID); err != nil {
-		t.Fatalf("create selected-weekday version: %v", err)
-	}
-	if selectedVersionID <= 0 {
-		t.Fatal("selected-weekday version did not return a valid ID")
-	}
-	_, err = fixture.pool.Exec(ctx, `
-		UPDATE public.timetable_versions SET status='published',updated_by_principal_id=$2,updated_at=statement_timestamp()
-		 WHERE id=$1`, selectedVersionID, fixture.adminPrincipalID)
-	requirePostgresSQLState(t, err, "55000")
-	_, err = fixture.pool.Exec(ctx, `
-		INSERT INTO public.timetable_versions
-			(school_id,academic_year_id,scope_type,day_scope_type,weekday_mask,priority,name,revision_number,status)
-		VALUES($1,$2,'school_default','selected_weekdays',2,10,'Blocked direct publication',2,'published')`,
-		fixture.schoolID, fixture.academicYearID)
-	requirePostgresSQLState(t, err, "55000")
+			(school_id,academic_year_id,scope_type,section_id,day_scope_type,weekday_mask,
+			 priority,name,revision_number,status,created_by_principal_id)
+		VALUES($1,$2,'section_override',NULL,'all_week',127,0,'Blocked section override',2,'draft',$3)
+	`,fixture.schoolID,fixture.academicYearID,fixture.adminPrincipalID)
+	requirePostgresSQLState(t,err,"23514")
 }
