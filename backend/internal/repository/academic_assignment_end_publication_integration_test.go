@@ -183,13 +183,12 @@ func (f *v134AssignmentEndFixture) addVersionedEntry(t *testing.T, successor boo
 			VALUES($1,$2,$3,$4,1) RETURNING id`,f.schoolID,f.yearID,versionID,name+" timing").Scan(&timingSetID);err!=nil {
 			t.Fatalf("create %s timing set: %v",name,err)
 		}
-		if _,err:=tx.Exec(f.ctx,`INSERT INTO timetable_version_weekdays
-			(school_id,academic_year_id,timetable_version_id,iso_weekday,day_state,timing_set_id)
-			SELECT $1,$2,$3,d,
-			       CASE WHEN d=1 THEN 'working' ELSE 'non_working' END,
-			       CASE WHEN d=1 THEN $4::bigint ELSE NULL END
-			  FROM generate_series(1,7) AS weekdays(d)`,
-			f.schoolID,f.yearID,versionID,timingSetID);err!=nil {
+		if _,err:=tx.Exec(f.ctx,`UPDATE timetable_version_weekdays
+			SET day_state=CASE WHEN iso_weekday=1 THEN 'working' ELSE 'non_working' END,
+			    timing_set_id=CASE WHEN iso_weekday=1 THEN $4::bigint ELSE NULL END,
+			    updated_by_principal_id=$5
+			WHERE school_id=$1 AND academic_year_id=$2 AND timetable_version_id=$3`,
+			f.schoolID,f.yearID,versionID,timingSetID,f.actorID);err!=nil {
 			t.Fatalf("configure %s all-week calendar: %v",name,err)
 		}
 		if err:=tx.QueryRow(f.ctx,`INSERT INTO timetable_periods
