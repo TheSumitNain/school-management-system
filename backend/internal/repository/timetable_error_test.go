@@ -76,3 +76,17 @@ func TestTimetableWriteErrorPreservesAutoPublishOverlapDetails(t *testing.T) {
 		t.Fatalf("overlap details were not preserved: %v", got)
 	}
 }
+
+
+func TestTimetableWriteErrorMapsAutoPublishInFlightScheduleState(t *testing.T) {
+	messages := []string{
+		"Auto-publish schedule is already processing and cannot be turned off yet",
+		"Auto-publish schedule is already processing; its configured Start Date cannot be changed now",
+		"Existing Auto-publish schedule could not be rescheduled",
+	}
+	for _, message := range messages {
+		if got := timetableWriteError(&pgconn.PgError{Code:"55000", Message:message}); got != ErrTimetablePublicationScheduleNotCancellable {
+			t.Errorf("message %q mapped to %v, want ErrTimetablePublicationScheduleNotCancellable", message, got)
+		}
+	}
+}
