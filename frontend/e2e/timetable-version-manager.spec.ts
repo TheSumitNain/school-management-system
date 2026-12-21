@@ -320,7 +320,7 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await expect(versionName).not.toHaveAttribute("aria-invalid", "true");
   await expect(createDialog.getByRole("button", { name: "Start Date", exact: true })).toBeVisible();
   await expect(createDialog.getByRole("button", { name: "End Date", exact: true })).toBeVisible();
-  await chooseDate(createDialog, "Start Date", "2026-04-01");
+  await chooseDate(createDialog, "Start Date", "2026-12-21");
   await chooseDate(createDialog, "End Date", "2027-03-31");
 
   const workingDays = createDialog.locator(".timetable-working-days");
@@ -523,10 +523,18 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   expect(versionEntries).toHaveLength(1);
   expect(versionEntries[0].id).toBe(502);
 
-  await workspace.getByRole("button", { name: "Effective from" }).click();
-  await page.getByRole("dialog", { name: "Choose effective from" })
-    .locator(".app-date-day").filter({ hasText: /^21$/ }).click();
-  await workspace.getByRole("checkbox", { name: "Automatically publish this timetable on the selected date" }).check();
+  const setAutoPublish = async (enabled: boolean) => {
+    await versionCards.nth(0).locator(".timetable-version-card-actions").getByRole("button", { name: "Edit" }).click();
+    const basicDetails = page.getByRole("dialog", { name: "Edit timetable" });
+    const autoPublish = basicDetails.getByRole("checkbox", { name: "Auto-publish on Start Date" });
+    if (enabled) await autoPublish.check();
+    else await autoPublish.uncheck();
+    await basicDetails.getByRole("button", { name: "Save changes" }).click();
+    await expect(basicDetails).toHaveCount(0);
+  };
+  await setAutoPublish(true);
+  await expect(workspace.getByRole("checkbox", { name: "Automatically publish this timetable on the selected date" })).toHaveCount(0);
+  await expect(workspace.getByRole("button", { name: "Effective from" })).toHaveCount(0);
   await workspace.getByRole("button", { name: "Preview publication impact" }).click();
   await expect(workspace).toContainText("Ready to publish");
   await workspace.getByLabel("Publication reason *").fill("Approved term timetable");
@@ -542,7 +550,7 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await expect(workspace).toContainText("cancelled");
   expect(scheduleCancelled).toBe(true);
 
-  await workspace.getByRole("checkbox", { name: "Automatically publish this timetable on the selected date" }).uncheck();
+  await setAutoPublish(false);
   await workspace.getByRole("button", { name: "Preview publication impact" }).click();
   await expect(workspace).toContainText("Ready to publish");
   await expect(workspace).toContainText("Science Lab");
