@@ -457,7 +457,7 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await addAllocationDialog.getByRole("button", { name: "Version entry period" }).click();
   await page.getByRole("option", { name: /Period 1 revised/ }).click();
   await addAllocationDialog.getByLabel("Room (optional)").fill("Room 16");
-  await addAllocationDialog.getByRole("button", { name: "Save allocation", exact: true }).click();
+  await addAllocationDialog.getByRole("button", { name: "Add allocation", exact: true }).click();
   await expect(addAllocationDialog).toHaveCount(0);
   await expect(tuesdayEmptyCell).toContainText("Mathematics");
   await expect(tuesdayEmptyCell).toContainText("Room 16");
