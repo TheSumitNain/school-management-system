@@ -624,7 +624,7 @@ export function TimetableManagementPage({ permissions }: Props) {
     setPublicationSuccess("");
     try {
       const result = await publishTimetableVersion(selectedVersionID, {
-        effective_from: publicationEffectiveFrom,
+        effective_from: version.start_date,
         reason: publicationReason.trim(),
       });
       setPublicationSuccess(result.message || "Timetable version published successfully.");
