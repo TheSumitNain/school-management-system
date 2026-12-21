@@ -121,7 +121,7 @@ func (r *AcademicRepository) ScheduleTimetableVersionPublication(
 		return nil, timetableWriteError(err)
 	}
 	if !autoPublish || versionStartDate=="" || effectiveFrom!=versionStartDate {
-		return nil, ErrInvalidTimetableInput
+		return nil, ErrTimetablePublicationScheduleInvalid
 	}
 
 	txRepo := NewAcademicRepository(tx)
