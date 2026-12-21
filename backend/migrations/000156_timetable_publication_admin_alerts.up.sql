@@ -113,7 +113,9 @@ BEGIN
             'timetable-expiring:'||v_upcoming.publication_id::TEXT,
             'Current timetable expires soon',v_message,
             v_upcoming.version_id,v_upcoming.publication_id,v_today
-          ) ON CONFLICT(school_id,dedupe_key) DO NOTHING;
+          ) ON CONFLICT(school_id,dedupe_key) DO UPDATE
+              SET title=EXCLUDED.title,message=EXCLUDED.message,alert_date=EXCLUDED.alert_date
+            WHERE public.timetable_publication_alerts.acknowledged_at IS NULL;
           GET DIAGNOSTICS v_rows=ROW_COUNT;
           v_count:=v_count+v_rows;
         END;
