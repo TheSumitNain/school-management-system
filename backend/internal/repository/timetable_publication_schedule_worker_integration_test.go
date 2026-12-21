@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"testing"
 	"time"
@@ -475,7 +476,7 @@ func TestV149ExplicitAutoPublishOffCancelsPendingSchedulePostgresIntegration(t *
 	scheduledID:=loadScheduledID()
 
 	// Generic cancellation cannot bypass the explicit Auto-publish OFF switch.
-	if err:=repo.CancelTimetableVersionPublicationSchedule(ctx,fixture.adminPrincipalID,fixture.schoolID,scheduledID);err!=ErrTimetablePublicationScheduleNotCancellable {
+	if err:=repo.CancelTimetableVersionPublicationSchedule(ctx,fixture.adminPrincipalID,fixture.schoolID,scheduledID);!errors.Is(err,ErrTimetablePublicationScheduleNotCancellable) {
 		t.Fatalf("generic cancellation while Auto-publish is ON returned %v; want ErrTimetablePublicationScheduleNotCancellable",err)
 	}
 	var status string
