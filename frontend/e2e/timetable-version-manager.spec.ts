@@ -419,10 +419,13 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await expect(page.getByRole("dialog", { name: "Remove timetable allocation?" })).toBeVisible();
   await page.getByRole("button", { name: "Remove allocation", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Remove timetable allocation?" })).toHaveCount(0);
-  await expect(weekGrid).not.toContainText("Mathematics");
-  await expect(weekGrid.getByRole("button", { name: "Add class" }).first()).toBeVisible();
+  const mondayCellAfterRemoval = weekGrid.locator("tbody tr").first().locator("td").first();
+  await expect(mondayCellAfterRemoval).not.toContainText("Mathematics");
+  await expect(mondayCellAfterRemoval.getByRole("button", { name: "Add class" })).toBeVisible();
+  await expect(tuesdayEmptyCell).toContainText("Mathematics");
   expect(deletedVersionEntryID).toBe(501);
-  expect(versionEntries).toHaveLength(0);
+  expect(versionEntries).toHaveLength(1);
+  expect(versionEntries[0].id).toBe(502);
 
   await workspace.getByRole("button", { name: "Effective from" }).click();
   await page.getByRole("dialog", { name: "Choose effective from" })
