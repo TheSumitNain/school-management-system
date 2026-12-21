@@ -1,3 +1,15 @@
+## CURRENT STATUS — School-wide single-active timetable publication redesign (2026-12-21)
+
+- **USER-APPROVED BEHAVIOUR:** Exactly one published timetable version is active for the school at a time. Publishing another timetable manually must show a confirmation dialog naming the currently active timetable as becoming inactive and the new timetable as becoming active. Preserve the append-only publication/audit history.
+- **REQUIRED DRAFT METADATA:** Every timetable must have a required Start date and End date; End date is inclusive and cannot precede Start date. A date range alone must never activate a timetable.
+- **AUTO-PUBLISH:** Auto-publish is an explicit ON/OFF setting. When ON, the scheduled timetable must publish on its configured Start date even if an admin manually publishes a different timetable in the meantime. A manual publication must not cancel or silently supersede that pending auto-publication. Only explicitly switching Auto-publish OFF may cancel the pending scheduled publication.
+- **ALERT:** Show an admin alert seven days before a timetable's scheduled Start date. The alert names the timetable and date. Keep the scheduled publication due even after an intervening manual publication.
+- **EXPIRY ALERT:** Seven days before the active timetable's End date, alert the admin. If an auto-publish timetable is scheduled to start immediately after expiry, name it and state that it will automatically apply. Otherwise ask the admin to extend the current timetable's End date or create and auto-publish a new timetable. Do not silently select or activate any other timetable.
+- **VALIDATION:** Manual and scheduled publication both run the full existing readiness, teacher/section/room conflict, authorization, timezone, and concurrency checks. A failed scheduled publication must surface a clear admin-visible failure; it must not silently leave the school without an explanation.
+- **SCOPE DECISION:** The user accepted one school-wide active timetable version. The implementation must reconcile this with the existing school-default/section-override publication model; do not leave mixed scope semantics or assume the existing per-scope resolver already satisfies the new rule.
+- **IMPLEMENTATION STATUS:** Requirements recorded only. No source code, migration, local database, publication, or deployment has been changed for this redesign yet.
+- **NEXT:** Design and implement the additive schema/backend/frontend/scheduler/resolver changes with regression tests. Preserve existing signed publication assertions, security-definer boundaries, schedule leases, and append-only history. Validate code and CI before asking the user to run any local migration. Do not execute migrations or publish timetables in this task.
+
 ## CURRENT STATUS — Draft timetable metadata Edit (V145) (2026-12-20)
 
 - **APPROVAL:** User approved adding the additive migration for draft-only timetable Edit.
