@@ -355,6 +355,7 @@ func TestScheduleMutexRepositoryWriterPrefixesPostgresIntegration(t *testing.T) 
 				_, err := repo.CreateTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
 					AcademicYearID: fixture.academicYearID, ScopeType: "school_default", DayScopeType: "all_week",
 					WeekdayMask: 127, Priority: 0, Name: fmt.Sprintf("Mutex writer version %d", time.Now().UnixNano()),
+					StartDate:&startDate,EndDate:&endDate,
 				})
 				return err
 			},
