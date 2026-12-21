@@ -16,9 +16,12 @@ func TestTimetableVersionedEntryMustMatchWeekdayTimingSetPostgresIntegration(t *
 	var versionID, timingSetID, otherTimingSetID int64
 	if err := tx.QueryRow(ctx, `
 		INSERT INTO public.timetable_versions
-			(school_id,academic_year_id,scope_type,day_scope_type,weekday_mask,name,revision_number,status)
-		VALUES($1,$2,'school_default','all_week',127,'V118 weekday timing test',1,'draft')
-		RETURNING id`, fixture.schoolID, fixture.academicYearID).Scan(&versionID); err != nil {
+			(school_id,academic_year_id,scope_type,day_scope_type,weekday_mask,name,revision_number,status,
+			 created_by_principal_id,updated_by_principal_id,start_date,end_date)
+		VALUES($1,$2,'school_default','all_week',127,'V118 weekday timing test',1,'draft',
+		       $3,$3,(SELECT starts_on FROM public.academic_years WHERE id=$2),
+		       (SELECT ends_on FROM public.academic_years WHERE id=$2))
+		RETURNING id`, fixture.schoolID, fixture.academicYearID, fixture.adminPrincipalID).Scan(&versionID); err != nil {
 		t.Fatalf("create version: %v", err)
 	}
 	for _, item := range []struct {
