@@ -168,8 +168,9 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
       updatedPayload = request.postDataJSON() as Record<string, unknown>;
       await route.fulfill({ json: { version: {
         id: 701, school_id: 10, academic_year_id: 2026, scope_type: "school_default",
-        section_id: null, day_scope_type: "all_week", weekday_mask: 127, priority: 10,
+        section_id: null, day_scope_type: "all_week", weekday_mask: 127, priority: 0,
         name: "Regular", revision_number: 1, status: "draft", legacy_compatibility: false,
+        start_date: "2026-04-01", end_date: "2027-03-30",
         created_at: "2026-12-15T06:00:00Z", updated_at: "2026-12-20T06:00:00Z",
       } } });
       return;
