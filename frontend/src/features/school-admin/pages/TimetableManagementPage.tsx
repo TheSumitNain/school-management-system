@@ -896,28 +896,6 @@ export function TimetableManagementPage({ permissions }: Props) {
     } finally { setConfigurationSaving(false); }
   }
 
-  async function changeVersionWeekday(weekday: TimetableVersionWeekday, dayState: TimetableVersionWeekday["day_state"], timingSetID?: number) {
-    if (!selectedVersionID || configurationSaving) return;
-    setConfigurationSaving(true);
-    setConfigurationError("");
-    try {
-      const result = await setTimetableVersionWeekday(selectedVersionID, weekday.iso_weekday, {
-        academic_year_id: yearID,
-        day_state: dayState,
-        timing_set_id: dayState === "working" ? timingSetID ?? weekday.timing_set_id ?? null : null,
-      });
-      setVersionWeekdays(current => current.map(item => item.iso_weekday === result.weekday.iso_weekday ? result.weekday : item));
-      await refreshVersionReadiness(selectedVersionID);
-      notifyToast("success", weekdays[weekday.iso_weekday - 1] + " configuration saved.");
-    } catch (reason) {
-      const message = errorText(reason);
-      setConfigurationError(message);
-      notifyToast("error", message);
-    } finally {
-      setConfigurationSaving(false);
-    }
-  }
-
   async function submitVersion(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const name = versionDraft.name.trim();
@@ -1401,22 +1379,6 @@ export function TimetableManagementPage({ permissions }: Props) {
                   {selectedVersionID > 0 && <div id="timetable-version-configuration" className="timetable-version-configuration">
             {configurationLoading ? <p role="status">Loading timing sets and weekday calendar…</p> : <>
               {configurationSaving && <p className="timetable-config-progress" role="status" aria-live="polite">Saving timetable configuration…</p>}
-              <details className="timetable-workspace-card" open><summary><b>Weekday calendar</b><span className="timetable-card-toggle" aria-hidden="true"><ChevronUp className="is-open" size={16}/><ChevronDown className="is-closed" size={16}/></span></summary><div className="timetable-workspace-card-body">
-              <div className="timetable-version-weekday-table-wrap">
-                <table className="timetable-version-weekday-table">
-                  <thead><tr><th scope="col">Weekday</th><th scope="col">Day type</th><th scope="col">Timing set</th></tr></thead>
-                  <tbody>{versionWeekdays.map(day => <tr key={day.iso_weekday}>
-                    <th scope="row">{weekdays[day.iso_weekday - 1]}</th>
-                    {day.day_state === "out_of_scope" ? <td colSpan={2}><span className="timetable-version-out-of-scope">Not included in this timetable's working-day calendar</span></td> : <>
-                      <td><Select required ariaLabel={weekdays[day.iso_weekday - 1] + " state"} value={day.day_state} disabled={configurationSaving || versions.find(version => version.id === selectedVersionID)?.status !== "draft"} onChange={value => void changeVersionWeekday(day, value as TimetableVersionWeekday["day_state"], value === "working" ? timingSets[0]?.id : undefined)} options={[
-                        {value:"needs_review",label:"Needs review"},{value:"working",label:"Working day"},{value:"non_working",label:"Non-working day"},
-                      ]}/></td>
-                      <td>{day.day_state === "working" ? <Select required ariaLabel={weekdays[day.iso_weekday - 1] + " timing set"} value={day.timing_set_id ? String(day.timing_set_id) : ""} disabled={configurationSaving || !timingSets.length || versions.find(version => version.id === selectedVersionID)?.status !== "draft"} onChange={value => void changeVersionWeekday(day,"working",Number(value))} options={timingSets.map(set => ({value:String(set.id),label:set.name}))} placeholder="Choose timing set (required)"/> : <span className="timetable-version-out-of-scope">Not required</span>}</td>
-                    </>}
-                  </tr>)}</tbody>
-                </table>
-              </div>
-              </div></details>
               <details className="timetable-workspace-card" open><summary><b>Weekly timetable</b><span className="timetable-card-toggle" aria-hidden="true"><ChevronUp className="is-open" size={16}/><ChevronDown className="is-closed" size={16}/></span></summary><div className="timetable-workspace-card-body">
                 <div className="timetable-version-grid-toolbar">
                   <label>Class / section
