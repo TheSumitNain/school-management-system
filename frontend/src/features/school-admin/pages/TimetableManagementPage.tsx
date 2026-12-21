@@ -134,7 +134,7 @@ export function TimetableManagementPage({ permissions }: Props) {
   const [versionError, setVersionError] = useState("");
   const [versionNameError, setVersionNameError] = useState("");
   const [versionFieldErrors, setVersionFieldErrors] = useState<Record<string, string>>({});
-  const [versionDraft, setVersionDraft] = useState({ name: "", scope_type: "school_default" as "school_default" | "section_override", section_id: "", day_scope_type: "all_week" as "all_week" | "selected_weekdays", weekdays: [1, 2, 3, 4, 5, 6, 7] as number[], priority: "0" });
+  const [versionDraft, setVersionDraft] = useState({ name: "", scope_type: "school_default" as "school_default" | "section_override", section_id: "", day_scope_type: "all_week" as "all_week" | "selected_weekdays", weekdays: [1, 2, 3, 4, 5, 6, 7] as number[], priority: "0", start_date: "", end_date: "", auto_publish: false });
   const [createVersionDialogOpen, setCreateVersionDialogOpen] = useState(false);
   const [editingVersionID, setEditingVersionID] = useState<number | null>(null);
   const [selectedVersionID, setSelectedVersionID] = useState(0);
@@ -914,10 +914,12 @@ export function TimetableManagementPage({ permissions }: Props) {
     if (!Number.isInteger(priority) || priority < -1000 || priority > 1000) fieldErrors.priority = "Priority must be a whole number between -1000 and 1000.";
     if (versionDraft.scope_type === "section_override" && !versionDraft.section_id) fieldErrors.section_id = "Choose the section for this complete timetable override.";
     if (versionDraft.day_scope_type === "selected_weekdays" && (weekdayMask < 1 || weekdayMask > 126)) fieldErrors.weekdays = "Choose at least one, but not all seven, weekdays for a selected-weekday version.";
+    if (!versionDraft.start_date || !versionDraft.end_date || versionDraft.end_date < versionDraft.start_date) fieldErrors.date_range = "Enter a valid Start Date and End Date; End Date must be on or after Start Date.";
     setVersionFieldErrors(fieldErrors);
     if (fieldErrors.priority) setFocusTarget("timetable-version-priority");
     else if (fieldErrors.section_id) setFocusTarget("select:Version section");
     else if (fieldErrors.weekdays) setFocusTarget("timetable-version-weekdays");
+    else if (fieldErrors.date_range) setFocusTarget("timetable-version-start-date");
     if (Object.keys(fieldErrors).length) return;
     setVersionSaving(true);
     setVersionError("");
@@ -930,6 +932,9 @@ export function TimetableManagementPage({ permissions }: Props) {
         weekday_mask: weekdayMask,
         priority,
         name,
+        start_date: versionDraft.start_date,
+        end_date: versionDraft.end_date,
+        auto_publish: versionDraft.auto_publish,
       };
       const result = editingVersionID === null
         ? await createTimetableVersion(input)
@@ -938,7 +943,7 @@ export function TimetableManagementPage({ permissions }: Props) {
         ? [result.version, ...current]
         : current.map(version => version.id === result.version.id ? result.version : version));
       await loadVersionConfiguration(result.version);
-      setVersionDraft({ name: "", scope_type: "school_default", section_id: "", day_scope_type: "all_week", weekdays: [1, 2, 3, 4, 5, 6, 7], priority: "0" });
+      setVersionDraft({ name: "", scope_type: "school_default", section_id: "", day_scope_type: "all_week", weekdays: [1, 2, 3, 4, 5, 6, 7], priority: "0", start_date: "", end_date: "", auto_publish: false });
       setVersionFieldErrors({});
       setEditingVersionID(null);
       setCreateVersionDialogOpen(false);
@@ -1320,7 +1325,7 @@ export function TimetableManagementPage({ permissions }: Props) {
                 const expanded = selectedVersionID === version.id;
                 return <article key={version.id} className={"timetable-version-list-item" + (expanded ? " is-expanded" : "")}>
                   <button type="button" className="timetable-version-list-trigger" aria-expanded={expanded} aria-controls={expanded ? "timetable-version-configuration" : undefined} onClick={() => expanded ? setSelectedVersionID(0) : void loadVersionConfiguration(version)} disabled={configurationLoading && !expanded}>
-                    <span className="timetable-version-list-main"><b>{version.name} · Rev {version.revision_number}</b><span>{version.scope_type === "section_override" ? "Section override" : "School default"}{version.section_id ? " · Section " + version.section_id : ""} · {version.day_scope_type === "all_week" ? "All week" : "Selected weekdays"} · Priority {version.priority}</span></span>
+                    <span className="timetable-version-list-main"><b>{version.name} · Rev {version.revision_number}</b><span>{version.start_date && version.end_date ? version.start_date + " – " + version.end_date : "Dates not configured"}{version.auto_publish ? " · Auto-publish: ON" : ""}</span><span>{version.scope_type === "section_override" ? "Section override" : "School default"}{version.section_id ? " · Section " + version.section_id : ""} · {version.day_scope_type === "all_week" ? "All week" : "Selected weekdays"} · Priority {version.priority}</span></span>
                     <span className={"timetable-version-status " + version.status}>{version.status}</span>
                     {expanded ? <ChevronUp size={18} aria-hidden="true"/> : <ChevronDown size={18} aria-hidden="true"/>}
                   </button>
@@ -1335,6 +1340,7 @@ export function TimetableManagementPage({ permissions }: Props) {
                           day_scope_type: version.day_scope_type,
                           weekdays: [1,2,3,4,5,6,7].filter(day => (version.weekday_mask & (1 << (day - 1))) !== 0),
                           priority: String(version.priority),
+                          start_date: version.start_date ?? "", end_date: version.end_date ?? "", auto_publish: version.auto_publish,
                         });
                         setVersionError(""); setVersionNameError(""); setVersionFieldErrors({});
                         setCreateVersionDialogOpen(true);
