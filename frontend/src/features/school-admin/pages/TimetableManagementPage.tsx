@@ -1317,7 +1317,7 @@ export function TimetableManagementPage({ permissions }: Props) {
                 const expanded = selectedVersionID === version.id;
                 return <article key={version.id} className={"timetable-version-list-item" + (expanded ? " is-expanded" : "")}>
                   <button type="button" className="timetable-version-list-trigger" aria-expanded={expanded} aria-controls={expanded ? `timetable-version-configuration-${version.id}` : undefined} onClick={() => expanded ? setSelectedVersionID(0) : void loadVersionConfiguration(version)} disabled={configurationLoading && !expanded}>
-                    <span className="timetable-version-list-main"><b>{version.name} · Rev {version.revision_number}</b><span>{version.start_date && version.end_date ? version.start_date + " – " + version.end_date : "Dates not configured"} <span className={"timetable-version-status " + version.status}>{version.status === "draft" ? "Draft" : version.status}</span></span></span>
+                    <span className="timetable-version-list-main"><b>{version.name} · {version.status === "draft" ? "Draft" : "Rev " + version.revision_number}</b><span>{version.start_date && version.end_date ? version.start_date + " – " + version.end_date : "Dates not configured"}</span></span>
                     {expanded ? <ChevronUp size={18} aria-hidden="true"/> : <ChevronDown size={18} aria-hidden="true"/>}
                   </button>
                   <div className="timetable-version-card-actions">
