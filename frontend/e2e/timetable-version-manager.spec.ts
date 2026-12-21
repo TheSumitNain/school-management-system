@@ -368,15 +368,15 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   const versionConfiguration = workspace.locator(".timetable-version-configuration");
   await expect(versionConfiguration).toBeVisible();
   await expect(versionConfiguration.locator("xpath=..")).toHaveClass(/timetable-version-list-item/);
-  await expect(versionConfiguration.locator("details.timetable-workspace-card")).toHaveCount(3);
-  for (const heading of ["Weekday calendar", "Weekly timetable", "Publication readiness and preview"]) {
+  await expect(versionConfiguration.locator("details.timetable-workspace-card")).toHaveCount(2);
+  for (const heading of ["Weekly timetable", "Publication readiness and preview"]) {
     await expect(versionConfiguration.getByText(heading, { exact: true })).toBeVisible();
   }
   const readinessCard = versionConfiguration.locator("details.timetable-workspace-card").filter({ hasText: "Publication readiness and preview" });
   await readinessCard.locator("summary").click();
   await expect(readinessCard.getByText("Configuration ready")).toBeVisible();
-  await expect(workspace.locator(".timetable-version-weekday-table")).toHaveCount(1);
-  await expect(workspace.getByText("Weekday calendar", { exact: true })).toHaveCount(1);
+  await expect(workspace.locator(".timetable-version-weekday-table")).toHaveCount(0);
+  await expect(workspace.getByText("Weekday calendar", { exact: true })).toHaveCount(0);
   await expect(workspace.getByText("Weekly timetable", { exact: true })).toBeVisible();
   const versionSectionFilter = versionConfiguration.getByRole("button", { name: "Class / section" });
   await expect(versionSectionFilter).toBeVisible();
