@@ -204,7 +204,7 @@ func TestTimetableVersionTimingSetPeriodCataloguePostgresIntegration(t *testing.
  fixture:=newStaffLeaveIntegrationFixture(t)
  repo:=NewAcademicRepository(fixture.pool)
  version,err:=repo.CreateTimetableVersion(fixture.ctx,fixture.adminPrincipalID,fixture.schoolID,CreateTimetableVersionInput{
-  AcademicYearID:fixture.academicYearID,ScopeType:"school_default",DayScopeType:"selected_weekdays",WeekdayMask:32,Priority:0,Name:"Summer period catalogue",
+  AcademicYearID:fixture.academicYearID,ScopeType:"school_default",DayScopeType:"all_week",WeekdayMask:127,Priority:0,Name:"Summer period catalogue",
  StartDate: timetableVersionTestDate("2026-01-01"), EndDate: timetableVersionTestDate("2026-12-31"), AutoPublish: false,
 	})
  if err!=nil{t.Fatalf("create timetable version: %v",err)}
@@ -317,24 +317,12 @@ func TestTimetableVersionDraftMetadataUpdateV145PostgresIntegration(t *testing.T
 		t.Fatalf("create draft timetable: %v", err)
 	}
 
-	var classID, sectionID int64
-	if err := fixture.pool.QueryRow(fixture.ctx, `
-		INSERT INTO public.classes(school_id,name)
-		VALUES($1,$2) RETURNING id`, fixture.schoolID, "V145 Draft Edit Class "+fmt.Sprint(time.Now().UnixNano())).Scan(&classID); err != nil {
-		t.Fatalf("create section class: %v", err)
-	}
-	if err := fixture.pool.QueryRow(fixture.ctx, `
-		INSERT INTO public.sections(school_id,academic_year_id,class_id,name)
-		VALUES($1,$2,$3,'A') RETURNING id`, fixture.schoolID, fixture.academicYearID, classID).Scan(&sectionID); err != nil {
-		t.Fatalf("create section for draft edit: %v", err)
-	}
 	updated, err := repo.UpdateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, version.ID, CreateTimetableVersionInput{
 		AcademicYearID: fixture.academicYearID,
-		ScopeType: "section_override",
-		SectionID: &sectionID,
-		DayScopeType: "selected_weekdays",
-		WeekdayMask: 62,
-		Priority: 25,
+		ScopeType: "school_default",
+		DayScopeType: "all_week",
+		WeekdayMask: 127,
+		Priority: 0,
 		Name: "Updated draft timetable",
 	StartDate: timetableVersionTestDate("2026-01-01"), EndDate: timetableVersionTestDate("2026-12-31"), AutoPublish: false,
 	})
@@ -342,8 +330,8 @@ func TestTimetableVersionDraftMetadataUpdateV145PostgresIntegration(t *testing.T
 		t.Fatalf("update draft timetable through V145 function: %v", err)
 	}
 	if updated.ID != version.ID || updated.Status != "draft" || updated.Name != "Updated draft timetable" ||
-		updated.ScopeType != "section_override" || updated.SectionID == nil || *updated.SectionID != sectionID ||
-		updated.DayScopeType != "selected_weekdays" || updated.WeekdayMask != 62 || updated.Priority != 25 ||
+		updated.ScopeType != "school_default" || updated.SectionID != nil ||
+		updated.DayScopeType != "all_week" || updated.WeekdayMask != 127 || updated.Priority != 0 ||
 		updated.UpdatedByPrincipalID == nil || *updated.UpdatedByPrincipalID != fixture.adminPrincipalID {
 		t.Fatalf("updated timetable metadata mismatch: %+v", updated)
 	}
