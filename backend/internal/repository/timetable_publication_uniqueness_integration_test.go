@@ -9,6 +9,13 @@ import (
 
 func TestTimetablePublicationVersionCanBePublishedOnlyOncePostgresIntegration(t *testing.T) {
 	fixture := newStaffLeaveIntegrationFixture(t)
+	var yearStart, yearEnd string
+	if err := fixture.pool.QueryRow(fixture.ctx,`
+		SELECT to_char(starts_on,'YYYY-MM-DD'),to_char(ends_on,'YYYY-MM-DD')
+		FROM public.academic_years WHERE id=$1 AND school_id=$2
+	`,fixture.academicYearID,fixture.schoolID).Scan(&yearStart,&yearEnd);err!=nil {
+		t.Fatalf("load timetable version date range: %v",err)
+	}
 	version, err := NewAcademicRepository(fixture.pool).CreateTimetableVersion(
 		fixture.ctx, fixture.adminPrincipalID, fixture.schoolID,
 		CreateTimetableVersionInput{
@@ -18,6 +25,8 @@ func TestTimetablePublicationVersionCanBePublishedOnlyOncePostgresIntegration(t 
 			WeekdayMask:    127,
 			Priority:       0,
 			Name:           "Single-publication invariant",
+			StartDate:      &yearStart,
+			EndDate:        &yearEnd,
 		},
 	)
 	if err != nil {
@@ -32,12 +41,20 @@ func TestTimetablePublicationVersionCanBePublishedOnlyOncePostgresIntegration(t 
 			 effective_from, supersedes_publication_id,
 			 published_by_principal_id, reason)
 		VALUES ($1,$2,'school_default',NULL,'all_week',127,0,$3,
-		        CURRENT_DATE,NULL,$4,'Integration test initial publication')
+		        $5::date,NULL,$4,'Integration test initial publication')
 		RETURNING id`,
-		fixture.schoolID, fixture.academicYearID, version.ID, fixture.adminPrincipalID,
+		fixture.schoolID, fixture.academicYearID, version.ID, fixture.adminPrincipalID, yearStart,
 	).Scan(&firstPublicationID)
 	if err != nil {
 		t.Fatalf("insert first publication row: %v", err)
+	}
+
+	if _,err:=fixture.pool.Exec(fixture.ctx,`
+		INSERT INTO public.timetable_publication_school_lineage
+			(publication_id,school_id,predecessor_publication_id,effective_from)
+		VALUES($1,$2,NULL,$3::date)
+	`,firstPublicationID,fixture.schoolID,yearStart);err!=nil {
+		t.Fatalf("insert first publication global lineage: %v",err)
 	}
 
 	// A successor row is otherwise valid (same chain, later effective date).
@@ -50,10 +67,10 @@ func TestTimetablePublicationVersionCanBePublishedOnlyOncePostgresIntegration(t 
 			 effective_from, supersedes_publication_id,
 			 published_by_principal_id, reason)
 		VALUES ($1,$2,'school_default',NULL,'all_week',127,0,$3,
-		        CURRENT_DATE + 1,$4,$5,'Integration test duplicate version publication')
+		        $6::date + 1,$4,$5,'Integration test duplicate version publication')
 		RETURNING id`,
 		fixture.schoolID, fixture.academicYearID, version.ID,
-		firstPublicationID, fixture.adminPrincipalID,
+		firstPublicationID, fixture.adminPrincipalID, yearStart,
 	).Scan(&duplicatePublicationID)
 	if err == nil {
 		t.Fatalf("second publication unexpectedly reused immutable timetable version; inserted id=%d", duplicatePublicationID)
