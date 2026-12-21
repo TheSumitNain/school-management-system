@@ -16,7 +16,7 @@ import "./TimetableManagementPage.css";
 type Props = { permissions: string[] };
 type Dialog = "period" | "entry" | null;
 const weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-const formatVersionDate = (value: string) => { const match = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(value); if (!match) return value; const date = new Date(`${value}T00:00:00Z`); return `${match[3]}-${date.toLocaleDateString("en-IN", { month: "short", timeZone: "UTC" })}-${match[1]}`; };
+const formatVersionDate = (value: string) => { const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value); if (!match) return value; const date = new Date(`${value}T00:00:00Z`); return `${match[3]}-${date.toLocaleDateString("en-IN", { month: "short", timeZone: "UTC" })}-${match[1]}`; };
 const formatTimeWithMeridiem = (value: string) => {
   const match = /^(\d{2}):(\d{2})$/.exec(value);
   if (!match) return value;
