@@ -144,7 +144,7 @@ BEFORE UPDATE OR DELETE ON public.timetable_publication_school_lineage
 FOR EACH ROW EXECUTE FUNCTION public.reject_timetable_publication_school_lineage_mutation();
 
 REVOKE ALL ON TABLE public.timetable_publication_school_lineage FROM PUBLIC,school_runtime,school_timetable_publisher;
-GRANT SELECT ON TABLE public.timetable_publication_school_lineage TO school_timetable_publisher;
+GRANT SELECT ON TABLE public.timetable_publication_school_lineage TO school_timetable_publisher,school_runtime;
 
 DO $v152_assert$
 BEGIN
@@ -162,8 +162,11 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'V152 lineage contains a missing predecessor';
   END IF;
-  IF has_table_privilege('school_runtime','public.timetable_publication_school_lineage','SELECT')
+  IF NOT has_table_privilege('school_runtime','public.timetable_publication_school_lineage','SELECT')
      OR has_table_privilege('school_runtime','public.timetable_publication_school_lineage','INSERT')
+     OR has_table_privilege('school_runtime','public.timetable_publication_school_lineage','UPDATE')
+     OR has_table_privilege('school_runtime','public.timetable_publication_school_lineage','DELETE')
+     OR NOT has_table_privilege('school_timetable_publisher','public.timetable_publication_school_lineage','SELECT')
      OR has_table_privilege('school_timetable_publisher','public.timetable_publication_school_lineage','INSERT') THEN
     RAISE EXCEPTION 'V152 lineage least-privilege boundary is invalid';
   END IF;
