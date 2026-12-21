@@ -426,7 +426,11 @@ func (h *TimetableHandler) UpdateVersion(c *gin.Context) {
 		return
 	}
 	item, err := service.UpdateVersion(timetableOperationContext(c), actor, schoolID, versionID, input)
-	if err != nil { timetableError(c, err, "Timetable version"); return }
+	if err != nil {
+		log.Printf("[timetable] UpdateVersion failed: school_id=%d actor_id=%d version_id=%d academic_year_id=%d auto_publish=%t start_date=%v end_date=%v err=%v", schoolID, actor, versionID, input.AcademicYearID, input.AutoPublish, input.StartDate, input.EndDate, err)
+		timetableError(c, err, "Timetable version")
+		return
+	}
 	c.JSON(http.StatusOK, gin.H{"status":"success","version":item})
 }
 
