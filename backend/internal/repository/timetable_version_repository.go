@@ -385,7 +385,7 @@ func loadTimetablePublicationLedger(
 			WHERE publication.school_id = $1
 			  AND version.status <> 'published'
 		)
-	`, schoolID, academicYearID).Scan(&unpublishedLedgerEntry); err != nil {
+	`, schoolID).Scan(&unpublishedLedgerEntry); err != nil {
 		return nil, fmt.Errorf("verify publication ledger version states: %w", err)
 	}
 	if unpublishedLedgerEntry {
@@ -407,7 +407,7 @@ func loadTimetablePublicationLedger(
 		  ON lineage.publication_id = publication.id AND lineage.school_id = publication.school_id
 		WHERE publication.school_id = $1
 		ORDER BY lineage.effective_from, lineage.publication_id
-	`, schoolID, academicYearID)
+	`, schoolID)
 	if err != nil {
 		return nil, fmt.Errorf("list timetable publication ledger: %w", err)
 	}
