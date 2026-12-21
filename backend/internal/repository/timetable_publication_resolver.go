@@ -275,7 +275,10 @@ func ResolveTimetablePublicationForDate(
 	selected := candidates[0]
 	if selected.EndDate != "" {
 		endDate, endErr := parseTimetablePublicationDate(selected.EndDate)
-		if endErr != nil || endDate.Before(targetDate) {
+		if endErr != nil {
+			return nil, fmt.Errorf("publication %d has invalid configured End Date: %w", selected.ID, endErr)
+		}
+		if endDate.Before(targetDate) {
 			return nil, nil
 		}
 	}
@@ -324,7 +327,8 @@ func TimetablePublicationEffectiveUntilExclusive(
 				candidate.WeekdayMask != selected.WeekdayMask ||
 				candidate.Priority != selected.Priority ||
 				candidate.TimetableVersionID != selected.TimetableVersionID ||
-				candidate.EffectiveFrom != selected.EffectiveFrom {
+				candidate.EffectiveFrom != selected.EffectiveFrom ||
+				candidate.EndDate != selected.EndDate {
 				return "", fmt.Errorf("selected publication %d does not match the ledger snapshot", selected.ID)
 			}
 			foundSelected = true
@@ -359,9 +363,13 @@ func TimetablePublicationEffectiveUntilExclusive(
 			return "", fmt.Errorf("publication %d has an invalid configured end date", selected.ID)
 		}
 		configuredUntil := endDate.AddDate(0, 0, 1).Format("2006-01-02")
-		if configuredUntil < until { until = configuredUntil }
+		if configuredUntil < until {
+			until = configuredUntil
+		}
 	}
-	if successor == nil { return until, nil }
+	if successor == nil {
+		return until, nil
+	}
 	successorDate, err := parseTimetablePublicationDate(successor.EffectiveFrom)
 	if err != nil {
 		return "", fmt.Errorf("successor publication %d has invalid effective date: %w", successor.ID, err)
@@ -369,7 +377,9 @@ func TimetablePublicationEffectiveUntilExclusive(
 	if !successorDate.After(selectedDate) || !successorDate.Before(yearEnd) {
 		return "", fmt.Errorf("successor publication %d has an invalid effective date", successor.ID)
 	}
-	if successor.EffectiveFrom < until { until = successor.EffectiveFrom }
+	if successor.EffectiveFrom < until {
+		until = successor.EffectiveFrom
+	}
 	return until, nil
 }
 
