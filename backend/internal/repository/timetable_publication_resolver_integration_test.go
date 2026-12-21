@@ -135,9 +135,17 @@ func TestResolvePublishedTimetableForDatePostgresIntegration(t *testing.T) {
 			school_id, academic_year_id, scope_type, section_id,
 			day_scope_type, weekday_mask, priority, timetable_version_id,
 			effective_from, supersedes_publication_id, published_by_principal_id, reason
-		) VALUES ($1, $2, 'school_default', NULL, 'all_week', 127, 1, $3, $4, NULL, $5, 'unpublished guard')
-	`, fixture.schoolID, fixture.academicYearID, draft.ID, yearStart, fixture.adminPrincipalID); err != nil {
+		) VALUES ($1, $2, 'school_default', NULL, 'all_week', 127, 0, $3, $4::date, $5, $6, 'unpublished guard')
+	`, fixture.schoolID, fixture.academicYearID, draft.ID, dayAfterConfiguredEnd, publicationID, fixture.adminPrincipalID); err != nil {
 		t.Fatalf("insert unpublished ledger fixture: %v", err)
+	}
+	if _,err:=draftTx.Exec(fixture.ctx, `
+		INSERT INTO public.timetable_publication_school_lineage
+			(publication_id,school_id,predecessor_publication_id,effective_from)
+		SELECT id,$2,$3,$4::date FROM public.timetable_publications
+		 WHERE timetable_version_id=$1 AND school_id=$2
+	`,draft.ID,fixture.schoolID,publicationID,dayAfterConfiguredEnd);err!=nil {
+		t.Fatalf("insert successor lineage for unpublished fixture: %v",err)
 	}
 	if err := draftTx.Commit(fixture.ctx); err != nil {
 		t.Fatalf("commit unpublished-ledger fixture: %v", err)
