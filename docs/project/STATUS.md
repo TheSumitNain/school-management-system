@@ -1,3 +1,12 @@
+## CURRENT STATUS — Correct Auto-publish switch alignment (2026-12-21)
+
+- **USER FEEDBACK:** Auto-publish control was still visually incorrect. Required layout is the toggle on the right, with “Auto-publish” and “Automatically publish this timetable on its Start Date.” stacked on the left.
+- **ROOT CAUSE:** The shared modal form's generic label rule had higher CSS specificity than the switch row rule, forcing the label into a vertical column and breaking the intended left-copy/right-toggle layout.
+- **FIX:** Added a properly scoped higher-specificity override so the label stays a full-width horizontal row; kept the title and helper text stacked on the left and the switch on the right. Refined the switch to a 44×24px track with an 18px thumb, clear ON/OFF contrast, smooth movement, and visible keyboard focus. Existing checkbox state, accessibility role and save behaviour are unchanged.
+- **COMMIT:** CSS 4c1f53842d7f6c92b0958a58d706efd06b2bdd4b.
+- **VALIDATION:** CSS-only change; no build, typecheck, browser test, database, migration, timetable data, publication, or deployment action.
+- **NEXT:** Pull and visually check both Create and Edit timetable modals.
+
 ## CURRENT STATUS — Compact Working Days and Auto-publish switch (2026-12-21)
 
 - **USER FEEDBACK:** Working-day chips were visually too prominent and the Auto-publish switch did not look right.
