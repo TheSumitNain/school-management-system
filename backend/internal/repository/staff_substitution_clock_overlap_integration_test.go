@@ -118,85 +118,52 @@ func TestStaffSubstitutionDatabaseGuardUsesOperationalClockOverlapPostgresIntegr
 		t.Fatalf("create busy subject: %v", err)
 	}
 
-	var targetVersionID, busyVersionID int64
-	if err := tx.QueryRow(ctx, `
-		INSERT INTO public.timetable_versions(
-			school_id,academic_year_id,scope_type,section_id,
-			day_scope_type,weekday_mask,priority,name,revision_number,
-			status,created_by_principal_id,updated_by_principal_id
-		) VALUES($1,$2,'section_override',$3,'selected_weekdays',1,0,$4,1,'draft',$5,$5)
-		RETURNING id
-	`, fixture.schoolID, fixture.academicYearID, targetSectionID,
-		"Clock overlap target "+suffix, fixture.adminPrincipalID).Scan(&targetVersionID); err != nil {
-		t.Fatalf("create target timetable version: %v", err)
+	startDate:=academicYearStartDate
+	endDate:=academicYearEndDate
+	var targetVersionID int64
+	if err:=tx.QueryRow(ctx,`
+		SELECT id FROM public.create_timetable_version_draft(
+			$1,$2,$3,'school_default',NULL::bigint,'all_week',127::smallint,0,
+			$4,$5::date,$6::date,FALSE
+		)
+	`,fixture.adminPrincipalID,fixture.schoolID,fixture.academicYearID,
+		"Clock overlap school-wide "+suffix,startDate,endDate).Scan(&targetVersionID);err!=nil {
+		t.Fatalf("create school-wide timetable version: %v",err)
 	}
-	if err := tx.QueryRow(ctx, `
-		INSERT INTO public.timetable_versions(
-			school_id,academic_year_id,scope_type,section_id,
-			day_scope_type,weekday_mask,priority,name,revision_number,
-			status,created_by_principal_id,updated_by_principal_id
-		) VALUES($1,$2,'section_override',$3,'selected_weekdays',1,0,$4,1,'draft',$5,$5)
-		RETURNING id
-	`, fixture.schoolID, fixture.academicYearID, busySectionID,
-		"Clock overlap busy "+suffix, fixture.adminPrincipalID).Scan(&busyVersionID); err != nil {
-		t.Fatalf("create busy timetable version: %v", err)
-	}
-
-	var targetTimingSetID, busyTimingSetID int64
-	if err := tx.QueryRow(ctx, `
+	var targetTimingSetID int64
+	if err:=tx.QueryRow(ctx,`
 		INSERT INTO public.timetable_timing_sets(
 			school_id,academic_year_id,timetable_version_id,name,sort_order,created_by_principal_id
-		) VALUES($1,$2,$3,'Target timing',1,$4) RETURNING id
-	`, fixture.schoolID, fixture.academicYearID, targetVersionID, fixture.adminPrincipalID).Scan(&targetTimingSetID); err != nil {
-		t.Fatalf("create target timing set: %v", err)
+		) VALUES($1,$2,$3,'School-wide timing',1,$4) RETURNING id
+	`,fixture.schoolID,fixture.academicYearID,targetVersionID,fixture.adminPrincipalID).Scan(&targetTimingSetID);err!=nil {
+		t.Fatalf("create school-wide timing set: %v",err)
 	}
-	if err := tx.QueryRow(ctx, `
-		INSERT INTO public.timetable_timing_sets(
-			school_id,academic_year_id,timetable_version_id,name,sort_order,created_by_principal_id
-		) VALUES($1,$2,$3,'Busy timing',1,$4) RETURNING id
-	`, fixture.schoolID, fixture.academicYearID, busyVersionID, fixture.adminPrincipalID).Scan(&busyTimingSetID); err != nil {
-		t.Fatalf("create busy timing set: %v", err)
-	}
-	for _, item := range []struct {
-		versionID, timingSetID int64
-	}{
-		{targetVersionID, targetTimingSetID},
-		{busyVersionID, busyTimingSetID},
-	} {
-		if _, err := tx.Exec(ctx, `
-			INSERT INTO public.timetable_version_weekdays(
-				school_id,academic_year_id,timetable_version_id,iso_weekday,
-				day_state,timing_set_id,updated_by_principal_id
-			) VALUES($1,$2,$3,1,'working',$4,$5)
-		`, fixture.schoolID, fixture.academicYearID, item.versionID,
-			item.timingSetID, fixture.adminPrincipalID); err != nil {
-			t.Fatalf("configure Monday timing set for version %d: %v", item.versionID, err)
-		}
+	if _,err:=tx.Exec(ctx,`
+		INSERT INTO public.timetable_version_weekdays(
+			school_id,academic_year_id,timetable_version_id,iso_weekday,day_state,timing_set_id,updated_by_principal_id
+		)
+		SELECT $1,$2,$3,d,CASE WHEN d=1 THEN 'working' ELSE 'non_working' END,
+		       CASE WHEN d=1 THEN $4::bigint ELSE NULL END,$5
+		  FROM generate_series(1,7) AS weekdays(d)
+	`,fixture.schoolID,fixture.academicYearID,targetVersionID,targetTimingSetID,fixture.adminPrincipalID);err!=nil {
+		t.Fatalf("configure school-wide weekday calendar: %v",err)
 	}
 
-	var overlapPeriodID, laterPeriodID, busyPeriodID int64
-	if err := tx.QueryRow(ctx, `
+	var overlapPeriodID,laterPeriodID int64
+	if err:=tx.QueryRow(ctx,`
 		INSERT INTO public.timetable_periods(
 			school_id,academic_year_id,timing_set_id,period_number,name,starts_at,ends_at
 		) VALUES($1,$2,$3,1,'Target P1',TIME '09:00',TIME '09:40') RETURNING id
-	`, fixture.schoolID, fixture.academicYearID, targetTimingSetID).Scan(&overlapPeriodID); err != nil {
-		t.Fatalf("create target period: %v", err)
+	`,fixture.schoolID,fixture.academicYearID,targetTimingSetID).Scan(&overlapPeriodID);err!=nil {
+		t.Fatalf("create target P1: %v",err)
 	}
-	if err := tx.QueryRow(ctx, `
+	if err:=tx.QueryRow(ctx,`
 		INSERT INTO public.timetable_periods(
 			school_id,academic_year_id,timing_set_id,period_number,name,starts_at,ends_at
 		) VALUES($1,$2,$3,2,'Target P2',TIME '11:00',TIME '11:40') RETURNING id
-	`, fixture.schoolID, fixture.academicYearID, targetTimingSetID).Scan(&laterPeriodID); err != nil {
-		t.Fatalf("create non-overlapping target period: %v", err)
+	`,fixture.schoolID,fixture.academicYearID,targetTimingSetID).Scan(&laterPeriodID);err!=nil {
+		t.Fatalf("create target P2: %v",err)
 	}
-	if err := tx.QueryRow(ctx, `
-		INSERT INTO public.timetable_periods(
-			school_id,academic_year_id,timing_set_id,period_number,name,starts_at,ends_at
-		) VALUES($1,$2,$3,1,'Busy P1',TIME '09:20',TIME '10:00') RETURNING id
-	`, fixture.schoolID, fixture.academicYearID, busyTimingSetID).Scan(&busyPeriodID); err != nil {
-		t.Fatalf("create overlapping period in a different timing set: %v", err)
-	}
-
 	var originalTargetAssignmentID, substituteTargetAssignmentID, substituteBusyAssignmentID int64
 	if err := tx.QueryRow(ctx, `
 		INSERT INTO public.teacher_subject_assignments(
@@ -226,65 +193,60 @@ func TestStaffSubstitutionDatabaseGuardUsesOperationalClockOverlapPostgresIntegr
 		t.Fatalf("assign substitute to their existing busy lesson: %v", err)
 	}
 
-	var overlapEntryID, laterEntryID int64
-	if err := tx.QueryRow(ctx, `
+	var overlapEntryID,laterEntryID int64
+	if err:=tx.QueryRow(ctx,`
 		INSERT INTO public.timetable_entries(
 			school_id,academic_year_id,section_id,subject_id,teacher_principal_id,
 			teacher_subject_assignment_id,period_id,day_of_week,timetable_version_id,
 			created_by_principal_id,updated_by_principal_id
 		) VALUES($1,$2,$3,$4,$5,$6,$7,1,$8,$9,$9) RETURNING id
-	`, fixture.schoolID, fixture.academicYearID, targetSectionID, targetSubjectID,
-		originalPrincipalID, originalTargetAssignmentID, overlapPeriodID,
-		targetVersionID, fixture.adminPrincipalID).Scan(&overlapEntryID); err != nil {
-		t.Fatalf("create target lesson with overlapping interval: %v", err)
+	`,fixture.schoolID,fixture.academicYearID,targetSectionID,targetSubjectID,
+		originalPrincipalID,originalTargetAssignmentID,overlapPeriodID,targetVersionID,fixture.adminPrincipalID).Scan(&overlapEntryID);err!=nil {
+		t.Fatalf("create target lesson with P1 interval: %v",err)
 	}
-	if err := tx.QueryRow(ctx, `
+	if err:=tx.QueryRow(ctx,`
 		INSERT INTO public.timetable_entries(
 			school_id,academic_year_id,section_id,subject_id,teacher_principal_id,
 			teacher_subject_assignment_id,period_id,day_of_week,timetable_version_id,
 			created_by_principal_id,updated_by_principal_id
 		) VALUES($1,$2,$3,$4,$5,$6,$7,1,$8,$9,$9) RETURNING id
-	`, fixture.schoolID, fixture.academicYearID, targetSectionID, targetSubjectID,
-		originalPrincipalID, originalTargetAssignmentID, laterPeriodID,
-		targetVersionID, fixture.adminPrincipalID).Scan(&laterEntryID); err != nil {
-		t.Fatalf("create target lesson with non-overlapping interval: %v", err)
+	`,fixture.schoolID,fixture.academicYearID,targetSectionID,targetSubjectID,
+		originalPrincipalID,originalTargetAssignmentID,laterPeriodID,targetVersionID,fixture.adminPrincipalID).Scan(&laterEntryID);err!=nil {
+		t.Fatalf("create target lesson with P2 interval: %v",err)
 	}
-	if _, err := tx.Exec(ctx, `
+	if _,err:=tx.Exec(ctx,`
 		INSERT INTO public.timetable_entries(
 			school_id,academic_year_id,section_id,subject_id,teacher_principal_id,
 			teacher_subject_assignment_id,period_id,day_of_week,timetable_version_id,
 			created_by_principal_id,updated_by_principal_id
 		) VALUES($1,$2,$3,$4,$5,$6,$7,1,$8,$9,$9)
-	`, fixture.schoolID, fixture.academicYearID, busySectionID, busySubjectID,
-		fixture.staffPrincipalID, substituteBusyAssignmentID, busyPeriodID,
-		busyVersionID, fixture.adminPrincipalID); err != nil {
-		t.Fatalf("create substitute's existing overlapping lesson: %v", err)
+	`,fixture.schoolID,fixture.academicYearID,busySectionID,busySubjectID,
+		fixture.staffPrincipalID,substituteBusyAssignmentID,overlapPeriodID,targetVersionID,fixture.adminPrincipalID);err!=nil {
+		t.Fatalf("create substitute's existing P1 lesson: %v",err)
 	}
-
-	for _, item := range []struct {
-		versionID int64
-		sectionID int64
-	}{
-		{targetVersionID, targetSectionID},
-		{busyVersionID, busySectionID},
-	} {
-		if _, err := tx.Exec(ctx, `
-			INSERT INTO public.timetable_publications(
-				school_id,academic_year_id,scope_type,section_id,
-				day_scope_type,weekday_mask,priority,timetable_version_id,
-				effective_from,supersedes_publication_id,published_by_principal_id,reason
-			) VALUES($1,$2,'section_override',$3,'selected_weekdays',1,0,$4,$5::date,NULL,$6,'clock-overlap integration')
-		`, fixture.schoolID, fixture.academicYearID, item.sectionID,
-			item.versionID, coverDate, fixture.adminPrincipalID); err != nil {
-			t.Fatalf("publish section timetable version %d in fixture ledger: %v", item.versionID, err)
-		}
-		if _, err := tx.Exec(ctx, `
-			UPDATE public.timetable_versions
-			SET status='published',updated_by_principal_id=$2,updated_at=statement_timestamp()
-			WHERE id=$1 AND school_id=$3 AND status='draft'
-		`, item.versionID, fixture.adminPrincipalID, fixture.schoolID); err != nil {
-			t.Fatalf("mark timetable version %d published: %v", item.versionID, err)
-		}
+	var publicationID int64
+	if err:=tx.QueryRow(ctx,`
+		INSERT INTO public.timetable_publications(
+			school_id,academic_year_id,scope_type,section_id,day_scope_type,weekday_mask,
+			priority,timetable_version_id,effective_from,supersedes_publication_id,published_by_principal_id,reason
+		) VALUES($1,$2,'school_default',NULL,'all_week',127,0,$3,$4::date,NULL,$5,'clock-overlap integration')
+		RETURNING id
+	`,fixture.schoolID,fixture.academicYearID,targetVersionID,academicYearStartDate,fixture.adminPrincipalID).Scan(&publicationID);err!=nil {
+		t.Fatalf("insert school-wide publication: %v",err)
+	}
+	if _,err:=tx.Exec(ctx,`
+		INSERT INTO public.timetable_publication_school_lineage(
+			publication_id,school_id,predecessor_publication_id,effective_from
+		) VALUES($1,$2,NULL,$3::date)
+	`,publicationID,fixture.schoolID,academicYearStartDate);err!=nil {
+		t.Fatalf("insert school-wide publication lineage root: %v",err)
+	}
+	if _,err:=tx.Exec(ctx,`
+		UPDATE public.timetable_versions
+		   SET status='published',updated_by_principal_id=$2,updated_at=statement_timestamp()
+		 WHERE id=$1 AND school_id=$3 AND status='draft'
+	`,targetVersionID,fixture.adminPrincipalID,fixture.schoolID);err!=nil {
+		t.Fatalf("mark school-wide timetable published: %v",err)
 	}
 	if err := tx.Commit(ctx); err != nil {
 		t.Fatalf("commit clock-overlap timetable fixture: %v", err)
@@ -294,7 +256,7 @@ func TestStaffSubstitutionDatabaseGuardUsesOperationalClockOverlapPostgresIntegr
 		ctx, fixture.adminPrincipalID, fixture.schoolID, overlapEntryID, 0, coverDate,
 	)
 	if err != nil {
-		t.Fatalf("list candidates for overlapping timing-set periods: %v", err)
+		t.Fatalf("list candidates for overlapping school-wide P1 periods: %v", err)
 	}
 	for _, candidate := range candidates {
 		if candidate.PrincipalID == fixture.staffPrincipalID {
@@ -306,14 +268,14 @@ func TestStaffSubstitutionDatabaseGuardUsesOperationalClockOverlapPostgresIntegr
 		originalPrincipalID, fixture.staffPrincipalID, coverDate, nil,
 		"Must reject overlapping clock-time lesson",
 	); err == nil {
-		t.Fatal("database accepted substitute whose different timing-set period overlaps by clock time")
+		t.Fatal("database accepted substitute whose P1 lesson overlaps by clock time")
 	}
 
 	candidates, err = repo.ListStaffSubstitutionCandidates(
 		ctx, fixture.adminPrincipalID, fixture.schoolID, laterEntryID, 0, coverDate,
 	)
 	if err != nil {
-		t.Fatalf("list candidates for non-overlapping timing-set period: %v", err)
+		t.Fatalf("list candidates for non-overlapping school-wide P2 period: %v", err)
 	}
 	foundAvailable := false
 	for _, candidate := range candidates {
@@ -322,13 +284,13 @@ func TestStaffSubstitutionDatabaseGuardUsesOperationalClockOverlapPostgresIntegr
 		}
 	}
 	if !foundAvailable {
-		t.Fatalf("teacher with a non-overlapping lesson should remain eligible; candidates=%+v", candidates)
+		t.Fatalf("teacher with a non-overlapping P2 lesson should remain eligible; candidates=%+v", candidates)
 	}
 	if _, err := repo.CreateStaffSubstitution(
 		ctx, fixture.adminPrincipalID, fixture.schoolID, laterEntryID,
 		originalPrincipalID, fixture.staffPrincipalID, coverDate, nil,
 		"Non-overlapping clock-time control",
 	); err != nil {
-		t.Fatalf("database rejected a substitute whose existing lesson does not overlap: %v", err)
+		t.Fatalf("database rejected a substitute whose existing P1 lesson does not overlap the P2 target: %v", err)
 	}
 }
