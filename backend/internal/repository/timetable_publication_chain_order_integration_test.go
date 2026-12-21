@@ -47,13 +47,20 @@ func TestV151ClaimDoesNotOvertakeEarlierActiveSchoolWideSchedulePostgresIntegrat
 		if err != nil { t.Fatalf("create draft %s: %v",name,err) }
 		// The test exercises the worker's claim ordering, so it enables the
 		// durable Auto-publish trigger directly instead of building lesson data.
-		if _, err := fixture.pool.Exec(ctx,`
+		tx,err:=fixture.pool.Begin(ctx)
+		if err!=nil { t.Fatalf("begin Auto-publish setup for %s: %v",name,err) }
+		defer func(){ _=tx.Rollback(ctx) }()
+		if err:=lockAcademicScheduleWrite(ctx,tx,fixture.schoolID);err!=nil {
+			t.Fatalf("lock school schedule before enabling Auto-publish for %s: %v",name,err)
+		}
+		if _,err:=tx.Exec(ctx,`
 			UPDATE public.timetable_versions
 			   SET auto_publish=TRUE,updated_by_principal_id=$2,updated_at=statement_timestamp()
 			 WHERE id=$1 AND school_id=$3 AND status='draft'
-		`,v.ID,fixture.adminPrincipalID,fixture.schoolID); err != nil {
+		`,v.ID,fixture.adminPrincipalID,fixture.schoolID);err!=nil {
 			t.Fatalf("enable Auto-publish for %s: %v",name,err)
 		}
+		if err:=tx.Commit(ctx);err!=nil { t.Fatalf("commit Auto-publish setup for %s: %v",name,err) }
 		return v.ID
 	}
 
