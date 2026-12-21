@@ -72,6 +72,12 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
       await route.fulfill({ json: { timing_sets: [{ id: 801, school_id: 10, academic_year_id: 2026, timetable_version_id: 701, name: "Regular timings", sort_order: 1, created_at: "2026-12-15T06:00:00Z" }] } });
       return;
     }
+    if (path === "/school/timetable/versions/701/weekdays" && method === "PUT") {
+      const payload = request.postDataJSON() as { academic_year_id: number; weekdays: Array<{ iso_weekday: number; day_state: string; timing_set_id?: number | null }> };
+      expect(payload.weekdays).toHaveLength(7);
+      await route.fulfill({ json: { weekdays: payload.weekdays.map(day => ({ ...day, school_id: 10, academic_year_id: 2026, timetable_version_id: 701, updated_at: "2026-12-21T06:00:00Z" })) } });
+      return;
+    }
     if (path === "/school/timetable/version-weekdays" && method === "GET") {
       await route.fulfill({ json: { weekdays: [1,2,3,4,5,6,7].map(day => ({ iso_weekday: day, day_state: day <= 5 ? "working" : "non_working", timing_set_id: day <= 5 ? 801 : null })) } });
       return;
