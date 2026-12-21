@@ -353,10 +353,10 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await expect(firstVersionTrigger).toHaveAttribute("aria-expanded", "true");
   await expect(secondVersionTrigger).toHaveAttribute("aria-expanded", "false");
   await expect(createDialog).toHaveCount(0);
-  await expect(workspace.locator(".timetable-version-list-trigger")).toHaveAttribute("aria-expanded", "true");
+  await expect(firstVersionTrigger).toHaveAttribute("aria-expanded", "true");
   await expect(workspace).toContainText("School-wide · All classes and sections");
   await expect(workspace).not.toContainText("Legacy draft");
-  await workspace.locator(".timetable-version-card-actions").getByRole("button", { name: "Edit" }).click();
+  await versionCards.nth(0).locator(".timetable-version-card-actions").getByRole("button", { name: "Edit" }).click();
   const editDialog = page.getByRole("dialog", { name: "Edit timetable" });
   await expect(editDialog).toBeVisible();
   await expect(editDialog.getByLabel("Timetable name *")).toHaveValue("Regular");
@@ -372,7 +372,7 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
     day_scope_type: "all_week", weekday_mask: 127, name: "Regular", end_date: "2027-03-30",
   });
   await expect(workspace).toContainText("School-wide · All classes and sections");
-  await expect(workspace.locator(".timetable-version-card-actions").getByRole("button", { name: "Edit" })).toBeVisible();
+  await expect(versionCards.nth(0).locator(".timetable-version-card-actions").getByRole("button", { name: "Edit" })).toBeVisible();
   await firstVersionTrigger.click();
   await expect(workspace.locator(".timetable-version-configuration")).toHaveCount(0);
   await expect(firstVersionTrigger).toHaveAttribute("aria-expanded", "false");
