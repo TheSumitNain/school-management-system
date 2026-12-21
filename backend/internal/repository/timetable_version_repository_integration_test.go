@@ -66,26 +66,12 @@ func TestTimetableVersionDraftMetadataCreateListAndRevisionPostgresIntegration(t
 		t.Fatalf("second revision=%d, want 2", second.RevisionNumber)
 	}
 
-	selected, err := repo.CreateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
-		AcademicYearID: fixture.academicYearID,
-		ScopeType: "school_default",
-		DayScopeType: "selected_weekdays",
-		WeekdayMask: 32,
-		Priority: 10,
-		Name: "Saturday",
-	StartDate: timetableVersionTestDate("2026-01-01"), EndDate: timetableVersionTestDate("2026-12-31"), AutoPublish: false,
-	})
-	if err != nil { t.Fatalf("create selected-weekday version: %v", err) }
-	if selected.RevisionNumber != 1 || selected.WeekdayMask != 32 || selected.DayScopeType != "selected_weekdays" {
-		t.Fatalf("unexpected selected-weekday version: %+v", selected)
-	}
-
 	items, err := repo.ListTimetableVersions(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, fixture.academicYearID)
 	if err != nil { t.Fatalf("list timetable versions: %v", err) }
-	if len(items) != 3 { t.Fatalf("version list returned %d rows, want 3", len(items)) }
+	if len(items) != 2 { t.Fatalf("version list returned %d rows, want 2", len(items)) }
 	seen := map[int64]bool{}
 	for _, item := range items { seen[item.ID] = true }
-	if !seen[first.ID] || !seen[second.ID] || !seen[selected.ID] {
+	if !seen[first.ID] || !seen[second.ID] {
 		t.Fatalf("version list omitted created versions: %+v", items)
 	}
 
@@ -98,7 +84,7 @@ func TestTimetableVersionDraftMetadataCreateListAndRevisionPostgresIntegration(t
 		fixture.schoolID, fixture.adminPrincipalID).Scan(&auditCount); err != nil {
 		t.Fatalf("count timetable version creation audits: %v", err)
 	}
-	if auditCount != 3 { t.Fatalf("version creation audit count=%d, want 3", auditCount) }
+	if auditCount != 2 { t.Fatalf("version creation audit count=%d, want 2", auditCount) }
 }
 
 func TestTimetableVersionCreateRejectsInvalidScopeAndWeekdayMask(t *testing.T) {
@@ -112,8 +98,8 @@ func TestTimetableVersionCreateRejectsInvalidScopeAndWeekdayMask(t *testing.T) {
 		{AcademicYearID: fixture.academicYearID, ScopeType:"school_default", DayScopeType:"selected_weekdays", WeekdayMask:0, Name:"Empty weekday mask"},
 	}
 	for i, input := range cases {
-		if _, err := repo.CreateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, input); err != ErrInvalidTimetableInput {
-			t.Fatalf("invalid input case %d error=%v, want ErrInvalidTimetableInput", i+1, err)
+		if _, err := repo.CreateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, input); !errors.Is(err, ErrTimetableScopeUnsupported) {
+			t.Fatalf("unsupported scope case %d error=%v, want ErrTimetableScopeUnsupported", i+1, err)
 		}
 	}
 }
