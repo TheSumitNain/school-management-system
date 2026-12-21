@@ -24,7 +24,7 @@ CREATE OR REPLACE FUNCTION public.publish_timetable_version_unverified(
 RETURNS SETOF public.timetable_publications
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path=pg_catalog,public
+SET search_path=pg_catalog,public,pg_temp
 AS $v153_publish$
 DECLARE
   v_version public.timetable_versions%ROWTYPE;
@@ -217,7 +217,7 @@ $v153_publish$;
 
 ALTER FUNCTION public.publish_timetable_version_unverified(BIGINT,BIGINT,BIGINT,BIGINT,DATE,TEXT,BIGINT) OWNER TO school_owner;
 ALTER FUNCTION public.publish_timetable_version_unverified(BIGINT,BIGINT,BIGINT,BIGINT,DATE,TEXT,BIGINT) SECURITY DEFINER;
-ALTER FUNCTION public.publish_timetable_version_unverified(BIGINT,BIGINT,BIGINT,BIGINT,DATE,TEXT,BIGINT) SET search_path=pg_catalog,public;
+ALTER FUNCTION public.publish_timetable_version_unverified(BIGINT,BIGINT,BIGINT,BIGINT,DATE,TEXT,BIGINT) SET search_path=pg_catalog,public,pg_temp;
 REVOKE ALL ON FUNCTION public.publish_timetable_version_unverified(BIGINT,BIGINT,BIGINT,BIGINT,DATE,TEXT,BIGINT) FROM PUBLIC,school_runtime,school_timetable_publisher;
 
 DO $v153_assert$
@@ -232,7 +232,7 @@ BEGIN
     SELECT 1 FROM pg_catalog.pg_proc p
     WHERE p.oid='public.publish_timetable_version_unverified(bigint,bigint,bigint,bigint,date,text,bigint)'::regprocedure
       AND p.prosecdef AND pg_catalog.pg_get_userbyid(p.proowner)='school_owner'
-      AND COALESCE(array_to_string(p.proconfig,','),'') LIKE '%search_path=pg_catalog, public%'
+      AND COALESCE(array_to_string(p.proconfig,','),'') LIKE '%search_path=pg_catalog, public, pg_temp%'
   ) THEN
     RAISE EXCEPTION 'V153 unverified append function security boundary is invalid';
   END IF;
