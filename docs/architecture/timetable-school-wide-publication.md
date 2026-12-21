@@ -58,7 +58,7 @@ The Go publication ledger loader and impact planner must load the global lineage
 
 ## Implementation status — source committed, validation pending (2026-12-21)
 
-- V152 adds the separate append-only global lineage table with fail-closed preflight/backfill; V153 appends against the global predecessor while preserving the V130 signed wrapper and legacy same-year FK; V154 switches SQL operational resolution to the global lineage; V155 enforces school-wide Auto-publish schedule scope/date/uniqueness; V156 adds durable admin alerts.
+- V152 adds the separate append-only global lineage table with fail-closed preflight/backfill; V153 appends against the global predecessor while preserving the V130 signed wrapper and legacy same-year FK; V154 switches SQL operational resolution to the global lineage; V155 enforces school-wide Auto-publish schedule scope/date/uniqueness; V156 adds durable admin alerts; V157 rejects creation/editing of independently scoped timetable versions.
 - Go operational/impact readers and the resolver load the global lineage. The resolver returns no active timetable after expiry and does not restore a previous publication or legacy baseline.
 - Cross-academic-year Go resolver and PostgreSQL lineage tests are now in source. The SQL integration test asserts one root and the next academic year's global successor.
 - The schedule worker refreshes deduplicated upcoming, expiry and failed-publication alerts. School admins can view and acknowledge alerts in the Timetable page.
