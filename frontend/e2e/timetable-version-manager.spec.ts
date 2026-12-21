@@ -376,7 +376,7 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await expect(versionConfiguration.getByText("Auto-publish off")).toBeVisible();
   await expect(versionConfiguration.getByRole("heading", { name: "Weekly Class Schedule" })).toBeVisible();
   await expect(versionConfiguration.getByRole("button", { name: "Add period", exact: true })).toBeVisible();
-  await expect(versionConfiguration.getByRole("button", { name: "Add class", exact: true })).toBeVisible();
+  await expect(versionConfiguration.locator(".timetable-weekly-class-actions").getByRole("button", { name: "Add class", exact: true })).toBeVisible();
   await expect(workspace.locator(".timetable-version-weekday-table")).toHaveCount(0);
   await expect(workspace.getByText("Weekday calendar", { exact: true })).toHaveCount(0);
   const versionSectionFilter = versionConfiguration.getByRole("button", { name: "Class / section" });
@@ -437,7 +437,7 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await expect(weekGrid.locator("tbody tr").first().locator("th")).toContainText("Period 1 revised");
   expect(updatedPeriod).toMatchObject({ id: 901, period_number: 2, name: "Period 1 revised", starts_at: "09:00", ends_at: "09:40" });
 
-  await workspace.getByRole("button", { name: "Add period · Regular timings" }).click();
+  await workspace.getByRole("button", { name: "Add period", exact: true }).click();
   const addPeriodDialog = page.getByRole("dialog", { name: "Add period · Regular timings" });
   await addPeriodDialog.getByLabel("Number *").fill("3");
   await addPeriodDialog.getByLabel("Period name *").fill("Period 3");
@@ -521,7 +521,7 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await expect(workspace.getByRole("checkbox", { name: "Automatically publish this timetable on the selected date" })).toHaveCount(0);
   await expect(workspace.getByRole("button", { name: "Effective from" })).toHaveCount(0);
   await workspace.getByRole("button", { name: "Schedule auto-publish" }).click();
-  await expect(page.getByRole("dialog", { name: "Replace published timetable?" })).toHaveCount(0);
+  await expect(page.getByRole("dialog", { name: "Publish timetable?" })).toHaveCount(0);
   await expect(workspace).toContainText("Automatic publication schedule");
   await expect(workspace).toContainText("scheduled");
   expect(schedulePayload).toEqual({ effective_from: "2026-12-21", reason: "Scheduled from SchoolDesk timetable management." });
