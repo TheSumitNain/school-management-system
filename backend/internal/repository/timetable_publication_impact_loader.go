@@ -74,7 +74,9 @@ func effectiveTimetableEntriesForPublicationDate(
 		if !ok {
 			continue
 		}
-		if selectedVersionID == 0 {
+		if selectedVersionID < 0 {
+			continue // a publication expired: no version or legacy baseline is active
+		} else if selectedVersionID == 0 {
 			if entry.TimetableVersionID != nil { continue }
 		} else if entry.TimetableVersionID == nil || *entry.TimetableVersionID != selectedVersionID {
 			continue
@@ -303,14 +305,24 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 				return nil, fmt.Errorf("resolve existing timetable for section %d on %s: %w", sectionID, date, previousErr)
 			}
 			if selected == nil {
-				// No publication in either state means this section continues
-				// using its legacy timetable. This is expected when a section
-				// override is published before the school-default baseline.
-				bySection[sectionID] = 0
-				previousBySection[sectionID] = 0
-				changedSections[sectionID] = previous != nil
+				currentExpired, expiredErr := timetablePublicationExistsForDate(publications, schoolID, academicYearID, sectionID, date)
+				if expiredErr != nil { return nil, expiredErr }
+				previousExpired, previousExpiredErr := timetablePublicationExistsForDate(existingPublications, schoolID, academicYearID, sectionID, date)
+				if previousExpiredErr != nil { return nil, previousExpiredErr }
+				if currentExpired { bySection[sectionID] = -1 } else { bySection[sectionID] = 0 }
+				if previous != nil {
+					previousBySection[sectionID] = previous.TimetableVersionID
+					selectedVersionIDs[previous.TimetableVersionID] = struct{}{}
+				} else if previousExpired {
+					previousBySection[sectionID] = -1
+				} else {
+					previousBySection[sectionID] = 0
+				}
+				changedSections[sectionID] = bySection[sectionID] != previousBySection[sectionID]
+				scope := "legacy"
+				if currentExpired { scope = "expired" }
 				snapshot.Selections = append(snapshot.Selections, TimetablePublicationImpactSelection{
-					Date: date, SectionID: sectionID, ScopeType: "legacy",
+					Date: date, SectionID: sectionID, ScopeType: scope,
 				})
 				continue
 			}
@@ -320,11 +332,11 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 				previousBySection[sectionID] = previous.TimetableVersionID
 				selectedVersionIDs[previous.TimetableVersionID] = struct{}{}
 			} else {
-				// No ledger publication means the legacy timetable is the
-				// before-state for this section/date.
-				previousBySection[sectionID] = 0
+				previousExpired, previousExpiredErr := timetablePublicationExistsForDate(existingPublications, schoolID, academicYearID, sectionID, date)
+				if previousExpiredErr != nil { return nil, previousExpiredErr }
+				if previousExpired { previousBySection[sectionID] = -1 } else { previousBySection[sectionID] = 0 }
 			}
-			changedSections[sectionID] = previous == nil || previous.TimetableVersionID != selected.TimetableVersionID
+			changedSections[sectionID] = bySection[sectionID] != previousBySection[sectionID]
 			snapshot.Selections = append(snapshot.Selections, TimetablePublicationImpactSelection{
 				Date: date, SectionID: sectionID, PublicationID: selected.ID,
 				VersionID: selected.TimetableVersionID, ScopeType: selected.ScopeType, Priority: selected.Priority,
