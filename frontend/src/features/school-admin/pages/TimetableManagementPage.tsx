@@ -149,6 +149,7 @@ export function TimetableManagementPage({ permissions }: Props) {
   const [publicationSaving, setPublicationSaving] = useState(false);
   const [publicationError, setPublicationError] = useState("");
   const [publicationSuccess, setPublicationSuccess] = useState("");
+  const [publicationConfirmOpen, setPublicationConfirmOpen] = useState(false);
   const [autoPublishEnabled, setAutoPublishEnabled] = useState(false);
   const [publicationSchedules, setPublicationSchedules] = useState<TimetablePublicationSchedule[]>([]);
   const [publicationAlerts, setPublicationAlerts] = useState<TimetablePublicationAlert[]>([]);
@@ -621,6 +622,7 @@ export function TimetableManagementPage({ permissions }: Props) {
         reason: publicationReason.trim(),
       });
       setPublicationSuccess(result.message || "Timetable version published successfully.");
+      setPublicationConfirmOpen(false);
       notifyToast("success", result.message || "Timetable version published successfully.");
       setPublicationPreview(null);
       setPublicationReason("");
@@ -631,6 +633,7 @@ export function TimetableManagementPage({ permissions }: Props) {
     } catch (reason) {
       const message = errorText(reason);
       setPublicationError(message);
+      setPublicationConfirmOpen(false);
       notifyToast("error", message);
       // A preview is advisory only. Force a fresh preview after any publish failure.
       setPublicationPreview(null);
@@ -1519,7 +1522,7 @@ export function TimetableManagementPage({ permissions }: Props) {
                     <small id="timetable-publication-reason-hint">A reason is required before publishing; maximum 500 characters.</small>
                     <small id="timetable-publication-reason-count" className="timetable-publication-character-count" aria-live="polite">{publicationReason.length}/500 characters</small>
                   </label>
-                  <button type="button" className="timetable-primary" onClick={() => void (autoPublishEnabled ? schedulePublication() : confirmPublication())}
+                  <button type="button" className="timetable-primary" onClick={() => autoPublishEnabled ? void schedulePublication() : setPublicationConfirmOpen(true)}
                     disabled={!publicationPreview.can_publish || !publicationReason.trim() || publicationReason.trim().length > 500 || publicationSaving}>
                     {publicationSaving ? (autoPublishEnabled ? "Scheduling…" : "Publishing…") : (autoPublishEnabled ? "Schedule auto-publish" : "Confirm publish")}
                   </button>
@@ -1580,6 +1583,30 @@ export function TimetableManagementPage({ permissions }: Props) {
           </div>
         </Modal>;
       })()}
+      <Modal className="timetable-modal timetable-publication-confirm-dialog" open={publicationConfirmOpen} title="Replace published timetable?" description="One published timetable applies to all classes and sections." onClose={() => { if (!publicationSaving) setPublicationConfirmOpen(false); }} closeDisabled={publicationSaving}>
+        <div className="timetable-publication-replacement">
+          {publicationPreview?.current_publication ? <section>
+            <b>Current timetable</b>
+            <p>{publicationPreview.current_publication.name}</p>
+            <strong>Will become inactive</strong>
+          </section> : <section>
+            <b>Current timetable</b>
+            <p>No currently published timetable is active.</p>
+          </section>}
+          <section>
+            <b>New timetable</b>
+            <p>{publicationPreview?.version.name}</p>
+            <strong>Will become active from {publicationPreview?.effective_from}</strong>
+          </section>
+          <p className="timetable-modal-summary">The existing publication history will be retained. The new timetable is rechecked by the server before it becomes active.</p>
+          <div className="app-modal-actions">
+            <button type="button" className="app-modal-cancel" onClick={() => setPublicationConfirmOpen(false)} disabled={publicationSaving}>Review</button>
+            <button type="button" className="app-modal-confirm" onClick={() => void confirmPublication()} disabled={publicationSaving}>
+              {publicationSaving ? "Publishing…" : "Confirm replacement"}
+            </button>
+          </div>
+        </div>
+      </Modal>
       <Modal className="timetable-modal timetable-publication-cancel-dialog" open={scheduleToCancel !== null} title="Cancel automatic publication?" description="This will stop the scheduled publication if the worker has not started processing it." onClose={() => { if (!publicationSaving) setScheduleToCancel(null); }} closeDisabled={publicationSaving}>
         <p className="timetable-modal-summary">A schedule that is already processing cannot be cancelled. No timetable will be published by this cancellation action.</p>
         <div className="app-modal-actions">
