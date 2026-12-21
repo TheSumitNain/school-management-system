@@ -8,7 +8,7 @@ import (
 )
 
 // lockSchoolScheduleWrite serializes schedule-affecting writes within one
-// school. Call it after lockAndVerifySchoolTimezone and before taking any
+// school. Acquire it before lockAndVerifySchoolTimezone or any school-row,
 // schedule, staff, assignment, leave, substitution, or timetable row lock.
 // The transaction-scoped lock is released automatically on commit/rollback.
 func lockSchoolScheduleWrite(ctx context.Context, tx pgx.Tx, schoolID int64) error {
