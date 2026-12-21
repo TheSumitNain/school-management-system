@@ -911,8 +911,6 @@ export function TimetableManagementPage({ permissions }: Props) {
   async function submitVersion(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const name = versionDraft.name.trim();
-    const priority = 0;
-    const weekdayMask = 127;
     if (!name || name.length > 120) {
       setVersionNameError("Enter a version name between 1 and 120 characters.");
       setFocusTarget("timetable-version-name");
