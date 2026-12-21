@@ -118,7 +118,14 @@ FOR EACH ROW EXECUTE FUNCTION public.reject_conflicting_timetable_publication_sc
 
 DO $v155_assert$
 BEGIN
-  IF has_table_privilege('school_runtime','public.timetable_publication_schedules','INSERT')
+  IF has_table_privilege('school_runtime','public.timetable_publication_schedules','SELECT')
+     OR has_table_privilege('school_runtime','public.timetable_publication_schedules','INSERT')
+     OR has_table_privilege('school_runtime','public.timetable_publication_schedules','UPDATE')
+     OR has_table_privilege('school_runtime','public.timetable_publication_schedules','DELETE')
+     OR has_table_privilege('school_timetable_publisher','public.timetable_publication_schedules','SELECT')
+     OR has_table_privilege('school_timetable_publisher','public.timetable_publication_schedules','INSERT')
+     OR has_table_privilege('school_timetable_publisher','public.timetable_publication_schedules','UPDATE')
+     OR has_table_privilege('school_timetable_publisher','public.timetable_publication_schedules','DELETE')
      OR NOT has_function_privilege('school_runtime','public.schedule_timetable_version_publication(bigint,bigint,bigint,bigint,date,text)','EXECUTE') THEN
     RAISE EXCEPTION 'V155 schedule write boundary is invalid';
   END IF;
