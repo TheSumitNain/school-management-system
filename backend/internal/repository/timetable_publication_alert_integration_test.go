@@ -25,6 +25,14 @@ func TestV156UpcomingAndExpiryAlertsNameConfiguredTimetablesPostgresIntegration(
 	}
 	todayDate,err:=time.Parse("2006-01-02",today)
 	if err!=nil { t.Fatal(err) }
+	yearStart=today
+	yearEnd=todayDate.AddDate(1,0,-1).Format("2006-01-02")
+	if _,err:=fixture.pool.Exec(ctx,`
+		UPDATE public.academic_years SET starts_on=$2::date,ends_on=$3::date
+		 WHERE id=$1 AND school_id=$4
+	`,fixture.academicYearID,yearStart,yearEnd,fixture.schoolID);err!=nil {
+		t.Fatalf("align alert fixture academic year with school-local today: %v",err)
+	}
 	expiryDate:=todayDate.AddDate(0,0,3).Format("2006-01-02")
 	nextDate:=todayDate.AddDate(0,0,4).Format("2006-01-02")
 	yearEndDate,err:=time.Parse("2006-01-02",yearEnd)
@@ -243,6 +251,14 @@ func TestV156ExpiryAlertWithoutUpcomingScheduleExplainsNextAdminActionPostgresIn
 	}
 	todayDate,err:=time.Parse("2006-01-02",today)
 	if err!=nil { t.Fatal(err) }
+	yearStart=today
+	yearEnd=todayDate.AddDate(1,0,-1).Format("2006-01-02")
+	if _,err:=fixture.pool.Exec(ctx,`
+		UPDATE public.academic_years SET starts_on=$2::date,ends_on=$3::date
+		 WHERE id=$1 AND school_id=$4
+	`,fixture.academicYearID,yearStart,yearEnd,fixture.schoolID);err!=nil {
+		t.Fatalf("align no-upcoming alert academic year with school-local today: %v",err)
+	}
 	expiry:=todayDate.AddDate(0,0,3).Format("2006-01-02")
 	yearEndDate,err:=time.Parse("2006-01-02",yearEnd)
 	if err!=nil { t.Fatal(err) }
