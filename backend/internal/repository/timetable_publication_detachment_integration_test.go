@@ -115,6 +115,11 @@ func TestTimetablePublicationBlocksDetachedLegacyUncoveredDecisionPostgresIntegr
 	if _, err := repo.SetTimetableVersionWeekday(ctx, fixture.adminPrincipalID, fixture.schoolID, yearID, candidate.ID, 1, "working", &set.ID); err != nil {
 		t.Fatalf("set candidate Monday working: %v", err)
 	}
+	for day:=2;day<=7;day++ {
+		if _,err:=repo.SetTimetableVersionWeekday(ctx,fixture.adminPrincipalID,fixture.schoolID,yearID,candidate.ID,day,"non_working",nil);err!=nil {
+			t.Fatalf("set candidate weekday %d non-working: %v",day,err)
+		}
+	}
 	period, err := repo.SaveTimetableTimingSetPeriod(ctx, fixture.adminPrincipalID, fixture.schoolID, 0, yearID, candidate.ID, set.ID, 1, "Replacement P1", "10:00", "10:40", false)
 	if err != nil { t.Fatalf("create candidate period: %v", err) }
 	if _, err := repo.SaveTimetableVersionEntry(ctx, fixture.adminPrincipalID, fixture.schoolID, 0, yearID, candidate.ID, sectionID, assignmentID, period.ID, 1, nil); err != nil {
@@ -157,6 +162,11 @@ func TestTimetablePublicationBlocksDetachedLegacyUncoveredDecisionPostgresIntegr
 	if err != nil { t.Fatalf("create empty replacement timing set: %v", err) }
 	if _, err := repo.SetTimetableVersionWeekday(ctx, fixture.adminPrincipalID, fixture.schoolID, yearID, emptyCandidate.ID, 1, "working", &emptySet.ID); err != nil {
 		t.Fatalf("set empty replacement Monday working: %v", err)
+	}
+	for day:=2;day<=7;day++ {
+		if _,err:=repo.SetTimetableVersionWeekday(ctx,fixture.adminPrincipalID,fixture.schoolID,yearID,emptyCandidate.ID,day,"non_working",nil);err!=nil {
+			t.Fatalf("set empty replacement weekday %d non-working: %v",day,err)
+		}
 	}
 	if _, err := repo.SaveTimetableTimingSetPeriod(ctx, fixture.adminPrincipalID, fixture.schoolID, 0, yearID,
 		emptyCandidate.ID, emptySet.ID, 1, "Empty replacement P1", "10:00", "10:40", false); err != nil {
