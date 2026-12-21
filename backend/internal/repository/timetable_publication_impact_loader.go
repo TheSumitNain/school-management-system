@@ -141,7 +141,7 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 	if err := r.db.QueryRow(ctx, `
 		SELECT id,school_id,academic_year_id,scope_type,section_id,
 		       day_scope_type,weekday_mask,priority,status,legacy_compatibility,
-		       to_char(end_date,'YYYY-MM-DD')
+		       COALESCE(to_char(end_date,'YYYY-MM-DD'),'')
 		FROM public.timetable_versions
 		WHERE id=$1 AND school_id=$2 AND academic_year_id=$3`,
 		versionID, schoolID, academicYearID).Scan(
@@ -192,7 +192,7 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 		       publication.scope_type,publication.section_id,publication.day_scope_type,
 		       publication.weekday_mask,publication.priority,publication.timetable_version_id,
 		       to_char(publication.effective_from,'YYYY-MM-DD'),
-		       to_char(version.end_date,'YYYY-MM-DD'),publication.supersedes_publication_id
+		       COALESCE(to_char(version.end_date,'YYYY-MM-DD'),''),publication.supersedes_publication_id
 		FROM public.timetable_publications publication
 		JOIN public.timetable_versions version
 		  ON version.id=publication.timetable_version_id
