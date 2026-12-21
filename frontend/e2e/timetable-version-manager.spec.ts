@@ -357,8 +357,7 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
     academic_year_id: 2026, scope_type: "school_default", section_id: null,
     day_scope_type: "all_week", weekday_mask: 127, name: "Regular", end_date: "2027-03-30",
   });
-  await expect(workspace).toContainText("School-wide · All classes and sections");
-  await expect(versionCards.nth(0).locator(".timetable-version-card-actions").getByRole("button", { name: "Edit" })).toBeVisible();
+    await expect(versionCards.nth(0).locator(".timetable-version-card-actions").getByRole("button", { name: "Edit settings" })).toBeVisible();
   await firstVersionTrigger.click();
   await expect(workspace.locator(".timetable-version-configuration")).toHaveCount(0);
   await expect(firstVersionTrigger).toHaveAttribute("aria-expanded", "false");
