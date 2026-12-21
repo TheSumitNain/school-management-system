@@ -1721,3 +1721,27 @@
   opacity: .65;
   cursor: wait;
 }
+
+
+/* Final control order: switch first, Auto-publish copy beside it. */
+.app-modal.timetable-modal.timetable-version-create-dialog .timetable-version-create-form label.timetable-auto-publish-switch {
+  justify-content: flex-start;
+  gap: var(--space-3);
+}
+.app-modal.timetable-modal.timetable-version-create-dialog .timetable-version-create-form label.timetable-auto-publish-switch .timetable-switch-track {
+  order: 0;
+  flex: 0 0 44px;
+}
+.app-modal.timetable-modal.timetable-version-create-dialog .timetable-version-create-form label.timetable-auto-publish-switch .timetable-auto-publish-copy {
+  order: 1;
+  flex: 1 1 auto;
+}
+.app-modal.timetable-modal.timetable-version-create-dialog .timetable-working-days legend {
+  margin-bottom: 0;
+}
+.app-modal.timetable-modal.timetable-version-create-dialog .timetable-working-days > small {
+  margin: 0 0 var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--form-helper-font-size);
+  line-height: var(--line-height-normal);
+}
