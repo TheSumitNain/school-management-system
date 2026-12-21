@@ -33,9 +33,18 @@ type TimetablePublicationOperationalBlocker struct {
 	Message               string `json:"message"`
 }
 
+type TimetablePublicationCurrentSummary struct {
+	PublicationID      int64  `json:"publication_id"`
+	TimetableVersionID int64  `json:"timetable_version_id"`
+	Name               string `json:"name"`
+	EffectiveFrom      string `json:"effective_from"`
+	EndDate            string `json:"end_date,omitempty"`
+}
+
 type TimetablePublicationImpactSnapshot struct {
 	Version                  TimetableVersion                           `json:"version"`
 	Plan                   TimetablePublicationAppendPlan           `json:"plan"`
+	CurrentPublication     *TimetablePublicationCurrentSummary     `json:"current_publication,omitempty"`
 	EffectiveFrom          string                                    `json:"effective_from"`
 	EffectiveUntilExclusive string                                   `json:"effective_until_exclusive"`
 	AffectedDates          []string                                  `json:"affected_dates"`
@@ -232,6 +241,27 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 	if err != nil {
 		return nil, err
 	}
+	var currentPublication *TimetablePublicationCurrentSummary
+	if predecessorID := plan.Publication.GlobalPredecessorPublicationID; predecessorID != nil {
+		current := &TimetablePublicationCurrentSummary{}
+		if err := r.db.QueryRow(ctx, `
+			SELECT publication.id,publication.timetable_version_id,version.name,
+			       to_char(publication.effective_from,'YYYY-MM-DD'),
+			       COALESCE(to_char(version.end_date,'YYYY-MM-DD'),'')
+		FROM public.timetable_publications publication
+		JOIN public.timetable_versions version
+		  ON version.id=publication.timetable_version_id
+		 AND version.school_id=publication.school_id
+		 AND version.academic_year_id=publication.academic_year_id
+		WHERE publication.id=$1 AND publication.school_id=$2
+		`, *predecessorID, schoolID).Scan(
+			&current.PublicationID,&current.TimetableVersionID,&current.Name,
+			&current.EffectiveFrom,&current.EndDate,
+		); err != nil {
+			return nil, fmt.Errorf("load current timetable for replacement confirmation: %w", err)
+		}
+		currentPublication = current
+	}
 	affectedDates, err := TimetablePublicationAffectedDates(
 		plan.Publication.EffectiveFrom, plan.EffectiveUntilExclusive,
 		plan.Publication.DayScopeType, plan.Publication.WeekdayMask,
@@ -277,7 +307,8 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 	}
 
 	snapshot := &TimetablePublicationImpactSnapshot{
-		Version: *version, Plan: *plan, EffectiveFrom: plan.Publication.EffectiveFrom,
+		Version: *version, Plan: *plan, CurrentPublication: currentPublication,
+		EffectiveFrom: plan.Publication.EffectiveFrom,
 		EffectiveUntilExclusive: plan.EffectiveUntilExclusive,
 		AffectedDates: affectedDates, AffectedSections: make([]int64, 0),
 		AffectedTeachers: make([]int64, 0), AffectedRooms: make([]string, 0),
