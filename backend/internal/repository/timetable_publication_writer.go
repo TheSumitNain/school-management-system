@@ -77,10 +77,7 @@ func (r *AcademicRepository) PublishTimetableVersion(
 	if calendarErr != nil {
 		return nil, calendarErr
 	}
-	if err := lockAndVerifySchoolTimezone(ctx, tx, schoolID, timezone); err != nil {
-		return nil, err
-	}
-	if err := lockSchoolScheduleWrite(ctx, tx, schoolID); err != nil {
+	if err := lockSchoolScheduleWriteAndVerifyTimezone(ctx, tx, schoolID, timezone); err != nil {
 		return nil, err
 	}
 
