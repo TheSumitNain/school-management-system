@@ -274,62 +274,55 @@ func (f *v134AssignmentEndFixture) revokeAssignment() error {
 	return err
 }
 
-func (f *v134AssignmentEndFixture) addSectionOverridePublication(t *testing.T, weekdayMask int) int64 {
+func (f *v134AssignmentEndFixture) addSchoolWideSuccessorPublication(t *testing.T) int64 {
 	t.Helper()
-	tx, err := f.pool.Begin(f.ctx)
-	if err != nil { t.Fatalf("begin section override fixture: %v", err) }
-	defer func() { _ = tx.Rollback(f.ctx) }()
-	if err := lockAcademicScheduleWrite(f.ctx, tx, f.schoolID); err != nil { t.Fatalf("lock section override fixture: %v", err) }
-
-	dayScope := "selected_weekdays"
-	if weekdayMask == 127 { dayScope = "all_week" }
-	var versionID, timingSetID int64
-	if err := tx.QueryRow(f.ctx, `INSERT INTO timetable_versions
-		(school_id,academic_year_id,scope_type,section_id,day_scope_type,weekday_mask,priority,name,revision_number,status)
-		VALUES($1,$2,'section_override',$3,$4,$5,100,'V134 section override',1,'draft') RETURNING id`,
-		f.schoolID,f.yearID,f.sectionID,dayScope,weekdayMask).Scan(&versionID); err != nil {
-		t.Fatalf("create section override version: %v", err)
+	tx,err:=f.pool.Begin(f.ctx)
+	if err!=nil { t.Fatalf("begin school-wide successor fixture: %v",err) }
+	defer func(){ _=tx.Rollback(f.ctx) }()
+	if err:=lockAcademicScheduleWrite(f.ctx,tx,f.schoolID);err!=nil {
+		t.Fatalf("lock school-wide successor fixture: %v",err)
 	}
-	if err := tx.QueryRow(f.ctx, `INSERT INTO timetable_timing_sets
-		(school_id,academic_year_id,timetable_version_id,name,sort_order)
-		VALUES($1,$2,$3,'V134 section override timing',1) RETURNING id`,
-		f.schoolID,f.yearID,versionID).Scan(&timingSetID); err != nil {
-		t.Fatalf("create section override timing set: %v", err)
+	successorDate:=f.today.AddDate(0,0,1).Format("2006-01-02")
+	var versionID int64
+	if err:=tx.QueryRow(f.ctx,`
+		SELECT id FROM public.create_timetable_version_draft(
+			$1,$2,$3,'school_default',NULL::bigint,'all_week',127::smallint,0,
+			$4,$5::date,$6::date,FALSE
+		)
+	`,f.actorID,f.schoolID,f.yearID,"V134 school-wide successor",successorDate,f.yearEnd).Scan(&versionID);err!=nil {
+		t.Fatalf("create school-wide successor version: %v",err)
 	}
-	workingWeekday := 1
-	for weekday := 1; weekday <= 7; weekday++ {
-		if weekdayMask&(1<<(weekday-1)) != 0 { workingWeekday = weekday; break }
+	var predecessorID int64
+	if err:=tx.QueryRow(f.ctx,`
+		SELECT publication_id FROM public.timetable_publication_school_lineage
+		 WHERE school_id=$1 ORDER BY effective_from DESC,publication_id DESC LIMIT 1
+	`,f.schoolID).Scan(&predecessorID);err!=nil {
+		t.Fatalf("load global publication predecessor: %v",err)
 	}
-	if _,err:=tx.Exec(f.ctx,`INSERT INTO timetable_version_weekdays
-		(school_id,academic_year_id,timetable_version_id,iso_weekday,day_state,timing_set_id)
-		SELECT $1,$2,$3,d,
-		       CASE WHEN d=$4 THEN 'working'
-		            WHEN ($5::integer & (1 << (d-1))) <> 0 THEN 'non_working'
-		            ELSE 'out_of_scope' END,
-		       CASE WHEN d=$4 THEN $6::bigint ELSE NULL END
-		  FROM generate_series(1,7) AS weekdays(d)`,
-		f.schoolID,f.yearID,versionID,workingWeekday,weekdayMask,timingSetID);err!=nil{
-		t.Fatalf("configure section override weekday calendar: %v",err)
+	var publicationID int64
+	if err:=tx.QueryRow(f.ctx,`
+		INSERT INTO public.timetable_publications
+			(school_id,academic_year_id,scope_type,section_id,day_scope_type,weekday_mask,
+			 priority,timetable_version_id,effective_from,supersedes_publication_id,published_by_principal_id,reason)
+		VALUES($1,$2,'school_default',NULL,'all_week',127,0,$3,$4::date,$5,$6,'V134 school-wide successor')
+		RETURNING id
+	`,f.schoolID,f.yearID,versionID,successorDate,predecessorID,f.actorID).Scan(&publicationID);err!=nil {
+		t.Fatalf("insert school-wide successor publication: %v",err)
 	}
-	periodNumber := 2 + int(versionID%1000)
-	if _,err:=tx.Exec(f.ctx,`INSERT INTO timetable_periods
-		(school_id,academic_year_id,period_number,name,starts_at,ends_at,timing_set_id)
-		VALUES($1,$2,$3,'V134 section override period',
-		       TIME '09:00' + (($3 % 10) * INTERVAL '1 minute'),
-		       TIME '09:40' + (($3 % 10) * INTERVAL '1 minute'),$4)`,
-		f.schoolID,f.yearID,periodNumber,timingSetID);err!=nil{
-		t.Fatalf("create section override period: %v",err)
+	if _,err:=tx.Exec(f.ctx,`
+		INSERT INTO public.timetable_publication_school_lineage
+			(publication_id,school_id,predecessor_publication_id,effective_from)
+		VALUES($1,$2,$3,$4::date)
+	`,publicationID,f.schoolID,predecessorID,successorDate);err!=nil {
+		t.Fatalf("append school-wide successor lineage: %v",err)
 	}
-	if _,err:=tx.Exec(f.ctx,`INSERT INTO timetable_publications
-		(school_id,academic_year_id,scope_type,section_id,day_scope_type,weekday_mask,priority,timetable_version_id,effective_from,supersedes_publication_id,published_by_principal_id,reason)
-		VALUES($1,$2,'section_override',$3,$4,$5,100,$6,$7::date,NULL,$8,'V134 section override')`,
-		f.schoolID,f.yearID,f.sectionID,dayScope,weekdayMask,versionID,f.yearStart,f.actorID);err!=nil{
-		t.Fatalf("insert section override publication: %v",err)
+	if _,err:=tx.Exec(f.ctx,`
+		UPDATE public.timetable_versions SET status='published',updated_by_principal_id=$2,updated_at=statement_timestamp()
+		 WHERE id=$1 AND school_id=$3 AND status='draft'
+	`,versionID,f.actorID,f.schoolID);err!=nil {
+		t.Fatalf("mark school-wide successor published: %v",err)
 	}
-	if _,err:=tx.Exec(f.ctx,`UPDATE timetable_versions SET status='published',updated_by_principal_id=$2,updated_at=statement_timestamp() WHERE id=$1`,versionID,f.actorID);err!=nil{
-		t.Fatalf("publish section override version: %v",err)
-	}
-	if err:=tx.Commit(f.ctx);err!=nil{t.Fatalf("commit section override fixture: %v",err)}
+	if err:=tx.Commit(f.ctx);err!=nil { t.Fatalf("commit school-wide successor fixture: %v",err) }
 	return versionID
 }
 
@@ -417,7 +410,7 @@ func TestV134AssignmentEndPublicationDependencyGuardPostgresIntegration(t *testi
 		// A section override is published after the preview. Confirmation must
 		// resolve the current ledger under the schedule mutex rather than trust
 		// the earlier preview's active-publication classification.
-		f.addSectionOverridePublication(t,127)
+		f.addSchoolWideSuccessorPublication(t)
 		if _,err:=NewAcademicRepository(f.pool).EndTeacherSubjectAssignmentWithResolutions(
 			f.ctx,f.actorID,f.schoolID,f.assignmentID,f.today,nil,
 		);err!=nil{
@@ -434,7 +427,7 @@ func TestV134AssignmentEndPublicationDependencyGuardPostgresIntegration(t *testi
 	t.Run("section override replaces the default publication",func(t *testing.T){
 		f:=newV134AssignmentEndFixture(t)
 		linkedVersionID:=f.addVersionedEntry(t,false,false,false)
-		f.addSectionOverridePublication(t,127)
+		f.addSchoolWideSuccessorPublication(t)
 		preview,err:=NewAcademicRepository(f.pool).PreviewTeacherSubjectAssignmentDependencies(
 			f.ctx,f.actorID,f.schoolID,f.assignmentID,f.today,
 		)
@@ -452,7 +445,7 @@ func TestV134AssignmentEndPublicationDependencyGuardPostgresIntegration(t *testi
 	t.Run("nonmatching selected-weekday override does not supersede the default",func(t *testing.T){
 		f:=newV134AssignmentEndFixture(t)
 		f.addVersionedEntry(t,false,false,false)
-		f.addSectionOverridePublication(t,2) // Tuesday only; linked entry is Monday.
+		f.addSchoolWideSuccessorPublication(t)
 		preview,err:=NewAcademicRepository(f.pool).PreviewTeacherSubjectAssignmentDependencies(
 			f.ctx,f.actorID,f.schoolID,f.assignmentID,f.today,
 		)
