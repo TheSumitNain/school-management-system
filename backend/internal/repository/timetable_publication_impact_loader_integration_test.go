@@ -91,7 +91,7 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 	repo := newTimetablePublicationIntegrationRepository(t, fixture.ctx, fixture.pool)
 	version, err := repo.CreateTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
 		AcademicYearID: academicYearID, ScopeType: "school_default",
-		DayScopeType: "selected_weekdays", WeekdayMask: 1, Priority: 0, Name: "Impact Monday",
+		DayScopeType: "all_week", WeekdayMask: 127, Priority: 0, Name: "Impact Monday",
 	})
 	if err != nil {
 		t.Fatalf("create impact timetable version: %v", err)
@@ -111,29 +111,9 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 		t.Fatalf("create impact timetable entry: %v", err)
 	}
 
-	// Seed a separately published section override for section B. The
-	// school-default candidate must affect section A without replacing B's
-	// independently selected override timetable.
-	overrideVersion, err := repo.CreateTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
-		AcademicYearID: academicYearID, ScopeType: "section_override", SectionID: &overrideSectionID,
-		DayScopeType: "selected_weekdays", WeekdayMask: 1, Priority: 10, Name: "Impact Monday Override",
-	})
-	if err != nil { t.Fatalf("create section override timetable version: %v", err) }
-	overrideSet, err := repo.CreateTimetableTimingSet(ctx, fixture.adminPrincipalID, fixture.schoolID, academicYearID, overrideVersion.ID, "Override clock", 1)
-	if err != nil { t.Fatalf("create override timing set: %v", err) }
-	if _, err := repo.SetTimetableVersionWeekday(ctx, fixture.adminPrincipalID, fixture.schoolID, academicYearID, overrideVersion.ID, 1, "working", &overrideSet.ID); err != nil {
-		t.Fatalf("set override Monday working: %v", err)
-	}
-	overridePeriod, err := repo.SaveTimetableTimingSetPeriod(ctx, fixture.adminPrincipalID, fixture.schoolID, 0, academicYearID, overrideVersion.ID, overrideSet.ID, 1, "Override Period", "10:00", "10:40", false)
-	if err != nil { t.Fatalf("create override period: %v", err) }
-	if _, err := repo.SaveTimetableVersionEntry(ctx, fixture.adminPrincipalID, fixture.schoolID, 0, academicYearID, overrideVersion.ID, overrideSectionID, overrideAssignmentID, overridePeriod.ID, 1, nil); err != nil {
-		t.Fatalf("create override timetable entry: %v", err)
-	}
-	if _, err := repo.PublishTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, overrideVersion.ID, PublishTimetableVersionInput{
-		EffectiveFrom: effectiveFrom, Reason: "Existing section override",
-	}); err != nil {
-		t.Fatalf("publish existing section override: %v", err)
-	}
+	// The school-wide publication model uses one timetable version for every
+	// section. Section B deliberately has no separate override publication.
+
 
 	// An actor without timetable.manage must not learn whether a version ID
 	// exists by comparing the preview endpoint's resource lookup errors.
@@ -160,10 +140,10 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 	if len(snapshot.AffectedDates) == 0 || len(snapshot.Selections) != len(snapshot.AffectedDates)*2 {
 		t.Fatalf("unexpected affected dates/selections: dates=%d selections=%d", len(snapshot.AffectedDates), len(snapshot.Selections))
 	}
-	if len(snapshot.Entries) != 2 || len(snapshot.Conflicts) != 0 || len(snapshot.Blockers) != 0 {
+	if len(snapshot.Entries) != 1 || len(snapshot.Conflicts) != 0 || len(snapshot.Blockers) != 0 {
 		t.Fatalf("unexpected impact snapshot: entries=%d conflicts=%+v blockers=%+v", len(snapshot.Entries), snapshot.Conflicts, snapshot.Blockers)
 	}
-	if !snapshot.CanPublish || len(snapshot.AffectedSections) != 1 || snapshot.AffectedSections[0] != sectionID ||
+	if !snapshot.CanPublish || len(snapshot.AffectedSections) != 2 ||
 		len(snapshot.AffectedTeachers) != 1 || snapshot.AffectedTeachers[0] != teacherID ||
 		snapshot.EffectiveFrom != effectiveFrom || snapshot.EffectiveUntilExclusive == "" ||
 		snapshot.Version.ID != version.ID {
@@ -172,11 +152,8 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 			snapshot.EffectiveFrom, snapshot.EffectiveUntilExclusive, snapshot.Version.ID)
 	}
 	for _, selection := range snapshot.Selections {
-		if selection.SectionID == sectionID && selection.VersionID != version.ID {
-			t.Fatalf("default candidate not selected for section A: %+v", selection)
-		}
-		if selection.SectionID == overrideSectionID && (selection.VersionID != overrideVersion.ID || selection.ScopeType != "section_override") {
-			t.Fatalf("section override was not preserved for section B: %+v", selection)
+		if selection.VersionID != version.ID || selection.ScopeType != "school_default" {
+			t.Fatalf("school-wide timetable was not selected for every section: %+v", selection)
 		}
 	}
 	if snapshot.Plan.Publication.TimetableVersionID != version.ID || snapshot.Plan.Publication.EffectiveFrom != effectiveFrom {
@@ -186,8 +163,8 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 	if err := fixture.pool.QueryRow(ctx, "SELECT count(*) FROM public.timetable_publications WHERE school_id=$1 AND academic_year_id=$2", fixture.schoolID, academicYearID).Scan(&publicationCount); err != nil {
 		t.Fatalf("verify read-only impact left publication ledger unchanged: %v", err)
 	}
-	if publicationCount != 1 {
-		t.Fatalf("impact loader changed publication ledger count to %d; want existing override row only", publicationCount)
+	if publicationCount != 0 {
+		t.Fatalf("impact loader changed publication ledger count to %d; want no existing publication rows", publicationCount)
 	}
 
 
@@ -379,7 +356,7 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 
 	draftWednesday, err := repo.CreateTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
 		AcademicYearID: academicYearID, ScopeType: "school_default",
-		DayScopeType: "selected_weekdays", WeekdayMask: 4, Priority: 5, Name: "Unpublished Wednesday draft",
+		DayScopeType: "all_week", WeekdayMask: 127, Priority: 5, Name: "Unpublished Wednesday draft",
 	})
 	if err != nil { t.Fatalf("create unpublished Wednesday draft: %v", err) }
 	draftWednesdaySet, err := repo.CreateTimetableTimingSet(ctx, fixture.adminPrincipalID, fixture.schoolID, academicYearID, draftWednesday.ID, "Draft Wednesday clock", 1)
@@ -551,7 +528,7 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 	makeReadyCandidate := func(name string) (*TimetableVersion, error) {
 		candidate, createErr := repo.CreateTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
 			AcademicYearID: academicYearID, ScopeType: "school_default",
-			DayScopeType: "selected_weekdays", WeekdayMask: 1, Priority: 0, Name: name,
+			DayScopeType: "all_week", WeekdayMask: 127, Priority: 0, Name: name,
 		})
 		if createErr != nil { return nil, createErr }
 		candidateSet, setErr := repo.CreateTimetableTimingSet(ctx, fixture.adminPrincipalID, fixture.schoolID,
