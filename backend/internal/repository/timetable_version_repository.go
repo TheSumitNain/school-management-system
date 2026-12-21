@@ -143,7 +143,12 @@ func (r *AcademicRepository) CreateTimetableVersion(ctx context.Context, actorID
 			ctx, actorID, schoolID, input.AcademicYearID, item.ID,
 			TimetablePublicationImpactInput{EffectiveFrom: *input.StartDate, Reason: "Auto-publish configured for timetable: " + item.Name},
 		)
-		if impactErr != nil { return nil, impactErr }
+		if impactErr != nil {
+			if strings.Contains(strings.ToLower(impactErr.Error()), "timetable version configuration is not ready") {
+				return nil,ErrTimetablePublicationBlocked
+			}
+			return nil,impactErr
+		}
 		if !impact.CanPublish { return nil, ErrTimetablePublicationBlocked }
 	}
 
@@ -188,7 +193,12 @@ func (r *AcademicRepository) UpdateTimetableVersion(ctx context.Context, actorID
 			ctx, actorID, schoolID, input.AcademicYearID, item.ID,
 			TimetablePublicationImpactInput{EffectiveFrom: *input.StartDate, Reason: "Auto-publish configured for timetable: " + item.Name},
 		)
-		if impactErr != nil { return nil, impactErr }
+		if impactErr != nil {
+			if strings.Contains(strings.ToLower(impactErr.Error()), "timetable version configuration is not ready") {
+				return nil,ErrTimetablePublicationBlocked
+			}
+			return nil,impactErr
+		}
 		if !impact.CanPublish { return nil, ErrTimetablePublicationBlocked }
 	}
 	if err := tx.Commit(ctx); err != nil { return nil, fmt.Errorf("commit timetable version update: %w", err) }
