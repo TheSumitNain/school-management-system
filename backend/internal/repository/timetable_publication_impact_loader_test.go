@@ -33,3 +33,14 @@ func TestEffectiveTimetableEntriesForPublicationDateRejectsInvalidDate(t *testin
 		})
 	}
 }
+
+func TestEffectiveTimetableEntriesForPublicationDateDoesNotRestoreLegacyAfterExpiry(t *testing.T) {
+	version := int64(10)
+	entries := []TimetableEntry{
+		{ID: 1, SectionID: 100, DayOfWeek: 1, TimetableVersionID: &version},
+		{ID: 2, SectionID: 100, DayOfWeek: 1, TimetableVersionID: nil},
+	}
+	got, err := effectiveTimetableEntriesForPublicationDate(entries, map[int64]int64{100: -1}, "2026-12-14")
+	if err != nil { t.Fatal(err) }
+	if len(got) != 0 { t.Fatalf("expired timetable must select no entries, got %+v", got) }
+}
