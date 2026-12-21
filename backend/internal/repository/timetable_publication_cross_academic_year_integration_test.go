@@ -114,9 +114,9 @@ func TestV152GlobalPublicationLineageCrossesAcademicYearBoundaryPostgresIntegrat
 			t.Fatalf("create %s period: %v",label,err)
 		}
 		if err:=fixture.pool.QueryRow(ctx,`INSERT INTO public.teacher_subject_assignments
-			(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,assigned_by_principal_id)
-			VALUES($1,$2,$3,$4,$5,$6) RETURNING id`,
-			fixture.schoolID,yearID,sectionID,subjectID,fixture.staffPrincipalID,fixture.adminPrincipalID).Scan(&assignmentID);err!=nil {
+			(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,assigned_by_principal_id,effective_from)
+			VALUES($1,$2,$3,$4,$5,$6,$7::date) RETURNING id`,
+			fixture.schoolID,yearID,sectionID,subjectID,fixture.staffPrincipalID,fixture.adminPrincipalID,yearStartDate).Scan(&assignmentID);err!=nil {
 			t.Fatalf("create %s teacher assignment: %v",label,err)
 		}
 		var entryVersion any=versionID
