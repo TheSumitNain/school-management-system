@@ -1745,3 +1745,8 @@
   font-size: var(--form-helper-font-size);
   line-height: var(--line-height-normal);
 }
+
+
+/* Timetable review refinements: readable teacher names and muted inactive weekdays. */
+.timetable-version-page .timetable-version-grid-entry-details .timetable-version-grid-entry-teacher{font-size:var(--font-size-sm);font-weight:var(--font-weight-medium);color:var(--color-text)}
+.timetable-version-page .timetable-basic-days>div>span.is-off{background:var(--color-surface-muted);border-color:var(--color-border);color:var(--color-text-muted)}
