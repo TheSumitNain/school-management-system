@@ -34,3 +34,8 @@ COMMENT ON COLUMN public.timetable_versions.end_date IS
   'Configured inclusive final effective date. NULL only for legacy versions awaiting explicit admin configuration.';
 COMMENT ON COLUMN public.timetable_versions.auto_publish IS
   'When true, this timetable is configured for scheduled automatic publication; this flag alone does not publish it.';
+
+-- The publisher repository reads these configured lifecycle fields after a signed
+-- publish. Keep the grant column-scoped; it does not permit direct mutation.
+GRANT SELECT (start_date,end_date,auto_publish)
+  ON TABLE public.timetable_versions TO school_timetable_publisher;
