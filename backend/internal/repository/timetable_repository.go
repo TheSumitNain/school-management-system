@@ -529,8 +529,7 @@ func (r *AcademicRepository) ReorderTimetableTimingSetPeriod(
  if err := timetableAuthorize(ctx, tx, actorID, schoolID, "timetable.manage"); err != nil { return nil, err }
  timezone, today, calendarErr := attendanceCalendarSnapshot(ctx, time.Now().UTC())
  if calendarErr != nil { return nil, calendarErr }
- if err := lockAndVerifySchoolTimezone(ctx, tx, schoolID, timezone); err != nil { return nil, err }
- if err := lockSchoolScheduleWrite(ctx, tx, schoolID); err != nil { return nil, err }
+ if err := lockSchoolScheduleWriteAndVerifyTimezone(ctx, tx, schoolID, timezone); err != nil { return nil, err }
  if err := lockTimetablePeriodSet(ctx, tx, schoolID, yearID); err != nil { return nil, err }
 
  // Keep the same version/timing-set lock prefix as draft period create/edit.
