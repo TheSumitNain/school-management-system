@@ -65,6 +65,13 @@ func TestResolvePublishedTimetableForDatePostgresIntegration(t *testing.T) {
 		t.Fatalf("insert publication fixture: %v", err)
 	}
 	if _, err := tx.Exec(fixture.ctx, `
+		INSERT INTO public.timetable_publication_school_lineage
+			(publication_id,school_id,predecessor_publication_id,effective_from)
+		VALUES($1,$2,NULL,$3::date)
+	`, publicationID, fixture.schoolID, yearStart); err != nil {
+		t.Fatalf("insert global publication lineage fixture: %v", err)
+	}
+	if _, err := tx.Exec(fixture.ctx, `
 		UPDATE public.timetable_versions
 		SET status = 'published', updated_by_principal_id = $2, updated_at = statement_timestamp()
 		WHERE id = $1 AND school_id = $3 AND status = 'draft'
