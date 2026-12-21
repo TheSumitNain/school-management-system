@@ -1,5 +1,3 @@
-func timetableVersionTestDate(value string) *string { return &value }
-
 package repository
 
 import (
@@ -9,6 +7,9 @@ import (
 	"testing"
 	"time"
 )
+
+func timetableVersionTestDate(value string) *string { return &value }
+
 
 func TestTimetableVersionDraftMetadataCreateListAndRevisionPostgresIntegration(t *testing.T) {
 	fixture := newStaffLeaveIntegrationFixture(t)
