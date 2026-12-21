@@ -336,10 +336,7 @@ func lockAcademicScheduleWrite(ctx context.Context, tx pgx.Tx, schoolID int64) e
 	if err != nil {
 		return err
 	}
-	if err = lockAndVerifySchoolTimezone(ctx, tx, schoolID, timezone); err != nil {
-		return err
-	}
-	return lockSchoolScheduleWrite(ctx, tx, schoolID)
+	return lockSchoolScheduleWriteAndVerifyTimezone(ctx,tx,schoolID,timezone)
 }
 
 func (r *AcademicRepository) ListAcademicYears(ctx context.Context, actorID, schoolID int64) ([]AcademicYear, error) {
