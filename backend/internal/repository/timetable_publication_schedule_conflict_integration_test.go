@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-func TestV143RejectsDuplicatePendingPublicationScopeDatePostgresIntegration(t *testing.T) {
+func TestV155RejectsSchedulesOutsideSchoolWideAutoPublishLifecyclePostgresIntegration(t *testing.T) {
 	fixture := newStaffLeaveIntegrationFixture(t)
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(fixture.ctx), 45*time.Second)
 	defer cancel()
@@ -41,7 +41,8 @@ func TestV143RejectsDuplicatePendingPublicationScopeDatePostgresIntegration(t *t
 
 	firstVersionID := createVersion("V143 first chain", "all_week", 127)
 	conflictingVersionID := createVersion("V143 conflicting chain", "all_week", 127)
-	sameSchoolVersionID := createVersion("V154 same school-wide chain", "all_week", 127)
+	invalidScopeVersionID := createVersion("V155 selected weekday chain", "selected_weekdays", 1)
+	sameSchoolVersionID := createVersion("V155 same school-wide chain", "all_week", 127)
 
 	var timezone, today string
 	if err := fixture.pool.QueryRow(ctx, `
@@ -60,19 +61,18 @@ func TestV143RejectsDuplicatePendingPublicationScopeDatePostgresIntegration(t *t
 		`, fixture.schoolID, fixture.academicYearID, versionID, fixture.adminPrincipalID, today, timezone, reason)
 		return err
 	}
-	if err := insertSchedule(firstVersionID, "V143 first scheduled chain"); err != nil {
-		t.Fatalf("insert first pending schedule: %v", err)
+	err := insertSchedule(firstVersionID, "V155 Auto-publish OFF must not schedule")
+	if err == nil || !strings.Contains(strings.ToLower(err.Error()), "auto-publish is off") {
+		t.Fatalf("schedule with Auto-publish OFF error=%v, want explicit Auto-publish OFF rejection", err)
 	}
 
-	err := insertSchedule(conflictingVersionID, "V143 duplicate chain date")
-	if err == nil || !strings.Contains(strings.ToLower(err.Error()), "already scheduled for this publication scope and effective date") {
-		t.Fatalf("duplicate pending scope/date error=%v, want explicit scope/date conflict", err)
+	err = insertSchedule(invalidScopeVersionID, "V155 selected weekday schedule")
+	if err == nil || !strings.Contains(strings.ToLower(err.Error()), "only a school-wide all week timetable") {
+		t.Fatalf("selected-weekday schedule error=%v, want school-wide scope rejection", err)
 	}
 
-	// There is no independent weekday chain: another pending schedule for the
-	// same school/date must conflict even when it belongs to a different version.
-	err = insertSchedule(sameSchoolVersionID, "V154 duplicate school-wide date")
-	if err == nil || !strings.Contains(strings.ToLower(err.Error()), "already scheduled for this publication scope and effective date") {
-		t.Fatalf("second school-wide pending schedule error=%v, want explicit school/date conflict", err)
+	err = insertSchedule(sameSchoolVersionID, "V155 duplicate school-wide date")
+	if err == nil || !strings.Contains(strings.ToLower(err.Error()), "auto-publish is off") {
+		t.Fatalf("second school-wide schedule error=%v, want Auto-publish OFF rejection", err)
 	}
 }
