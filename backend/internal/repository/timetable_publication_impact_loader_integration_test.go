@@ -558,6 +558,10 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 		if setErr != nil { return nil, setErr }
 		if _, setErr = repo.SetTimetableVersionWeekday(ctx, fixture.adminPrincipalID, fixture.schoolID,
 			academicYearID, candidate.ID, 1, "working", &candidateSet.ID); setErr != nil { return nil, setErr }
+		for weekday := 2; weekday <= 7; weekday++ {
+			if _, setErr = repo.SetTimetableVersionWeekday(ctx, fixture.adminPrincipalID, fixture.schoolID,
+				academicYearID, candidate.ID, weekday, "non_working", nil); setErr != nil { return nil, setErr }
+		}
 		candidatePeriod, periodErr := repo.SaveTimetableTimingSetPeriod(ctx, fixture.adminPrincipalID, fixture.schoolID,
 			0, academicYearID, candidate.ID, candidateSet.ID, 1, name+" P1", "09:00", "09:40", false)
 		if periodErr != nil { return nil, periodErr }
