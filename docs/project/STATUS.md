@@ -4,6 +4,7 @@
 - **VERSION WORKSPACE:** The expanded version card now moves directly to Weekly timetable, followed by Publication readiness and preview. The weekly grid still reads the saved weekday configuration to show only working days and the matching timing-set periods; no weekday data/API/migration was removed.
 - **CODE:** Removed the now-unused per-day weekday editor handler from the page. Updated the focused Playwright assertions to expect two workspace sections and no Weekday Calendar section/table.
 - **COMMITS:** UI fdfd7df3f8cfe7a287ec9be5bc389df86e0f7b05; E2E af639a8dd191408f89f50832047b84a65a836b32.
+- **POST-PULL TYPECHECK FINDING:** User's local `npm run typecheck` and `npm run build` both stopped on TS6133 because the removed per-day editor left `setTimetableVersionWeekday` imported but unused. Removed only that stale import in commit a7acd1e43577a9245602effb46405826d8209b35; rerun typecheck/build after pulling.
 - **VALIDATION:** Source changes committed; frontend typecheck/build and focused Playwright test are pending. User previously confirmed the themed Create/Edit date picker works. No database changes, migrations, timetable publication, schedule cancellation, or production actions were performed.
 - **NEXT:** Pull latest branch and run frontend typecheck/build plus the focused timetable version-manager Playwright test. Preserve all local untracked files.
 
