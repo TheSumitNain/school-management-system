@@ -10,7 +10,7 @@ func publication(id, versionID int64, scope string, sectionID *int64, dayScope s
 	return TimetablePublication{
 		ID: id, SchoolID: 1, AcademicYearID: 7, ScopeType: scope,
 		SectionID: sectionID, DayScopeType: dayScope, WeekdayMask: mask,
-		Priority: priority, TimetableVersionID: versionID, EffectiveFrom: effective,
+		Priority: priority, TimetableVersionID: versionID, EffectiveFrom: effective, EndDate: "2027-03-31",
 	}
 }
 
@@ -503,4 +503,15 @@ func TestTimetablePublicationEffectiveUntilExclusiveHonorsInclusiveEndDate(t *te
 	until, err = TimetablePublicationEffectiveUntilExclusive([]TimetablePublication{current, next}, current, "2027-04-01")
 	if err != nil { t.Fatal(err) }
 	if until != "2026-06-15" { t.Fatalf("successor should end the interval earlier, got %s", until) }
+}
+
+func TestResolveTimetablePublicationForDateTreatsUnconfiguredEndDateAsInactive(t *testing.T) {
+	current := publication(1, 11, "school_default", nil, "all_week", 127, 0, "2026-04-01")
+	current.EndDate = ""
+	got, err := ResolveTimetablePublicationForDate([]TimetablePublication{current}, 1, 7, 22, "2026-04-06", "2026-04-01", "2027-04-01")
+	if err != nil { t.Fatal(err) }
+	if got != nil { t.Fatalf("date-unconfigured publication must not be active: %+v", got) }
+	exists, err := timetablePublicationExistsForDate([]TimetablePublication{current}, 1, 7, 22, "2026-04-06")
+	if err != nil { t.Fatal(err) }
+	if !exists { t.Fatal("expected resolver to distinguish an expired/unconfigured publication from no publication") }
 }
