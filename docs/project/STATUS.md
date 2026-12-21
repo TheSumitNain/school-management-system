@@ -1,3 +1,11 @@
+## CURRENT STATUS — Edit Timetable PATCH 500 diagnostics (2026-12-21)
+
+- **USER-REPORTED FAILURE:** Editing timetable version `/school/timetable/versions/:versionID` returned HTTP 500. The submitted payload was structurally valid and included `auto_publish=true`, Start Date `2026-12-01`, and End Date `2027-01-31`.
+- **CODE INSPECTION:** `UpdateVersion` uses the database function `update_timetable_version_draft` and, when Auto-publish is enabled, validates publication impact in the same transaction. The handler previously returned only the generic error response and did not log the underlying wrapped error.
+- **DIAGNOSTIC CHANGE:** Added server-side failure logging with school/actor/version/year IDs, Auto-publish state, date range and wrapped error. This is diagnostic only; request validation, database operations and publication behaviour are unchanged.
+- **VALIDATION / SAFETY:** Source-only change; no build, tests, local database query, migration, timetable mutation, publication, or deployment was performed.
+- **NEXT:** Pull the diagnostic commit, restart the local API, retry Edit Timetable once, and share the `[timetable] UpdateVersion failed:` line from the backend terminal. Fix the underlying issue based on that concrete error.
+
 ## CURRENT STATUS — Compact weekly schedule heading and toolbar (2026-12-21)
 
 - **USER FEEDBACK:** Show a compact range such as “MON – FRI” for consecutive working days rather than listing every weekday; remove the redundant allocation-count / working-days summary beside the class filter.
