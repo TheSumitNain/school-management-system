@@ -86,17 +86,25 @@ func TestV152GlobalPublicationLineageCrossesAcademicYearBoundaryPostgresIntegrat
 			VALUES($1,$2,$3,$4) RETURNING id`,fixture.schoolID,yearID,classID,label).Scan(&sectionID);err!=nil {
 			t.Fatalf("create %s section: %v",label,err)
 		}
-		if err:=fixture.pool.QueryRow(ctx,`INSERT INTO public.timetable_timing_sets
-			(school_id,academic_year_id,timetable_version_id,name,sort_order,created_by_principal_id)
-			VALUES($1,$2,$3,$4,1,$5) RETURNING id`,fixture.schoolID,yearID,versionID,label+" timing",fixture.adminPrincipalID).Scan(&timingSetID);err!=nil {
-			t.Fatalf("create %s timing set: %v",label,err)
-		}
-		if _,err:=fixture.pool.Exec(ctx,`INSERT INTO public.timetable_version_weekdays
-			(school_id,academic_year_id,timetable_version_id,iso_weekday,day_state,timing_set_id,updated_by_principal_id)
-			SELECT $1,$2,$3,d,CASE WHEN d=1 THEN 'working' ELSE 'non_working' END,
-			CASE WHEN d=1 THEN $4::bigint ELSE NULL END,$5 FROM generate_series(1,7) AS d`,
-			fixture.schoolID,yearID,versionID,timingSetID,fixture.adminPrincipalID);err!=nil {
-			t.Fatalf("configure %s weekdays: %v",label,err)
+		if legacy {
+			if err:=fixture.pool.QueryRow(ctx,`SELECT id FROM public.timetable_timing_sets
+				WHERE school_id=$1 AND academic_year_id=$2 AND timetable_version_id=$3 ORDER BY id LIMIT 1`,
+				fixture.schoolID,yearID,versionID).Scan(&timingSetID);err!=nil {
+				t.Fatalf("reuse %s version timing set for legacy period: %v",label,err)
+			}
+		} else {
+			if err:=fixture.pool.QueryRow(ctx,`INSERT INTO public.timetable_timing_sets
+				(school_id,academic_year_id,timetable_version_id,name,sort_order,created_by_principal_id)
+				VALUES($1,$2,$3,$4,1,$5) RETURNING id`,fixture.schoolID,yearID,versionID,label+" timing",fixture.adminPrincipalID).Scan(&timingSetID);err!=nil {
+				t.Fatalf("create %s timing set: %v",label,err)
+			}
+			if _,err:=fixture.pool.Exec(ctx,`INSERT INTO public.timetable_version_weekdays
+				(school_id,academic_year_id,timetable_version_id,iso_weekday,day_state,timing_set_id,updated_by_principal_id)
+				SELECT $1,$2,$3,d,CASE WHEN d=1 THEN 'working' ELSE 'non_working' END,
+				CASE WHEN d=1 THEN $4::bigint ELSE NULL END,$5 FROM generate_series(1,7) AS d`,
+				fixture.schoolID,yearID,versionID,timingSetID,fixture.adminPrincipalID);err!=nil {
+				t.Fatalf("configure %s weekdays: %v",label,err)
+			}
 		}
 		periodNumber:=1
 		if legacy { periodNumber=2 }
