@@ -1524,7 +1524,7 @@ export function TimetableManagementPage({ permissions }: Props) {
                   </label>
                   <button type="button" className="timetable-primary" onClick={() => autoPublishEnabled ? void schedulePublication() : setPublicationConfirmOpen(true)}
                     disabled={!publicationPreview.can_publish || !publicationReason.trim() || publicationReason.trim().length > 500 || publicationSaving}>
-                    {publicationSaving ? (autoPublishEnabled ? "Scheduling…" : "Publishing…") : (autoPublishEnabled ? "Schedule auto-publish" : "Confirm publish")}
+                    {publicationSaving ? (autoPublishEnabled ? "Scheduling…" : "Publishing…") : (autoPublishEnabled ? "Schedule auto-publish" : publicationPreview.current_publication ? "Review replacement" : "Review publish")}
                   </button>
                 </>}
                 {publicationSchedules.length > 0 && <div className="timetable-publication-schedule-history" aria-label="Automatic publication schedule history">
@@ -1583,11 +1583,11 @@ export function TimetableManagementPage({ permissions }: Props) {
           </div>
         </Modal>;
       })()}
-      <Modal className="timetable-modal timetable-publication-confirm-dialog" open={publicationConfirmOpen} title="Replace published timetable?" description="One published timetable applies to all classes and sections." onClose={() => { if (!publicationSaving) setPublicationConfirmOpen(false); }} closeDisabled={publicationSaving}>
+      <Modal className="timetable-modal timetable-publication-confirm-dialog" open={publicationConfirmOpen} title={publicationPreview?.current_publication ? "Replace published timetable?" : "Publish timetable?"} description="One published timetable applies to all classes and sections." onClose={() => { if (!publicationSaving) setPublicationConfirmOpen(false); }} closeDisabled={publicationSaving}>
         <div className="timetable-publication-replacement">
           {publicationPreview?.current_publication ? <section>
             <b>Current timetable</b>
-            <p>{publicationPreview.current_publication.name}</p>
+            <p>{publicationPreview.current_publication.name} · Active since {publicationPreview.current_publication.effective_from}{publicationPreview.current_publication.end_date ? " · Configured through " + publicationPreview.current_publication.end_date : ""}</p>
             <strong>Will become inactive</strong>
           </section> : <section>
             <b>Current timetable</b>
