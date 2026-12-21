@@ -106,6 +106,12 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
         start_date: String(createdPayload?.start_date ?? "2026-04-01"), end_date: String(createdPayload?.end_date ?? "2027-03-31"),
         auto_publish: Boolean(createdPayload?.auto_publish),
         created_at: "2026-12-15T06:00:00Z", updated_at: "2026-12-16T06:00:00Z",
+      }, {
+        id: 702, school_id: 10, academic_year_id: 2026, scope_type: "school_default",
+        section_id: null, day_scope_type: "all_week", weekday_mask: 127, priority: 0,
+        name: "Independent blank draft", revision_number: 1, status: "draft", legacy_compatibility: false,
+        start_date: "2027-01-01", end_date: "2027-01-31", auto_publish: false,
+        created_at: "2026-12-17T06:00:00Z", updated_at: "2026-12-17T06:00:00Z",
       }] : [] } });
       return;
     }
@@ -340,7 +346,12 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   expect(weekdayBatchPayload?.weekdays.find(day => day.iso_weekday === 7)).toMatchObject({ day_state: "non_working", timing_set_id: null });
 
   await expect(workspace).toContainText("Regular · Rev 1");
-  await expect(workspace.locator(".timetable-version-list-item")).toHaveCount(1);
+  await expect(workspace.locator(".timetable-version-list-item")).toHaveCount(2);
+  const versionCards = workspace.locator(".timetable-version-list-item");
+  const firstVersionTrigger = versionCards.nth(0).locator(".timetable-version-list-trigger");
+  const secondVersionTrigger = versionCards.nth(1).locator(".timetable-version-list-trigger");
+  await expect(firstVersionTrigger).toHaveAttribute("aria-expanded", "true");
+  await expect(secondVersionTrigger).toHaveAttribute("aria-expanded", "false");
   await expect(createDialog).toHaveCount(0);
   await expect(workspace.locator(".timetable-version-list-trigger")).toHaveAttribute("aria-expanded", "true");
   await expect(workspace).toContainText("School-wide · All classes and sections");
@@ -362,11 +373,16 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   });
   await expect(workspace).toContainText("School-wide · All classes and sections");
   await expect(workspace.locator(".timetable-version-card-actions").getByRole("button", { name: "Edit" })).toBeVisible();
-  await workspace.locator(".timetable-version-list-trigger").click();
+  await firstVersionTrigger.click();
   await expect(workspace.locator(".timetable-version-configuration")).toHaveCount(0);
-  await workspace.locator(".timetable-version-list-trigger").click();
+  await expect(firstVersionTrigger).toHaveAttribute("aria-expanded", "false");
+  await expect(secondVersionTrigger).toHaveAttribute("aria-expanded", "false");
+  await firstVersionTrigger.click();
   const versionConfiguration = workspace.locator(".timetable-version-configuration");
   await expect(versionConfiguration).toBeVisible();
+  await expect(workspace.locator(".timetable-version-configuration")).toHaveCount(1);
+  await expect(versionCards.nth(0).locator(".timetable-version-configuration")).toHaveCount(1);
+  await expect(versionCards.nth(1).locator(".timetable-version-configuration")).toHaveCount(0);
   await expect(versionConfiguration.locator("xpath=..")).toHaveClass(/timetable-version-list-item/);
   await expect(versionConfiguration.locator("details.timetable-workspace-card")).toHaveCount(2);
   for (const heading of ["Weekly timetable", "Publication readiness and preview"]) {
