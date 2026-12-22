@@ -11929,3 +11929,12 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **CSS:** Removed `margin-top` from `.timetable-version-page .timetable-version-configuration`; all other layout properties are unchanged.
 - **VALIDATION:** CSS-only source change. No frontend typecheck, build, browser test, database, migration, publication, or deployment was run.
 - **SAFETY:** No timetable data or API behaviour changed.
+
+## CURRENT STATUS — Keep Weekly Timetable on published operational data only (2026-12-22)
+
+- **ROOT CAUSE:** The Weekly Timetable page was still rendering the legacy V26 `timetable_periods` and `timetable_entries` API data whenever no publication existed. Those legacy periods retained the old 40-minute slots even though the new draft version had its own 30-minute timing set.
+- **FIX (SOURCE):** Weekly Timetable no longer exposes legacy Add Period / Add Class controls or renders legacy period rows before publication. When no timetable is published, it now shows a clear empty state with an Open Versions action. Published operational schedules continue to use the date-effective operational timetable response. Draft period/allocation editing remains inside Versions.
+- **DATA SAFETY:** No timetable periods, version data, entries, assignments, staff, or academic-year data were changed by this UI fix. The prior narrowly scoped cleanup of legacy entry IDs 2 and 3 and linked substitution history was committed separately in the local database.
+- **COMMITS:** Frontend fix `5a0bd8b827db998a76d1d684a20f901df0f90624`, follow-up conditional correction `3bc5e1612f0319000aa9d874b81a6b15affddf96`.
+- **VALIDATION:** Source review only. Frontend typecheck/build and browser verification are pending. No CI rerun, migration, publication, or deployment.
+- **NEXT:** Pull the source fix, run local frontend build and focused timetable UI test only (no CI), then verify Weekly Timetable shows the no-publication state while Versions continues to show the fresh draft's configured 30-minute periods.
