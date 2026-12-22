@@ -1,2 +1,2 @@
--- V164 down: remove the timetable reset capability. Deleted timetable data cannot be restored.
-DROP FUNCTION IF EXISTS public.delete_all_school_timetable_data(BIGINT, BIGINT);
+-- V164 down: remove the per-version timetable deletion capability.
+DROP FUNCTION IF EXISTS public.delete_school_timetable_version(BIGINT, BIGINT, BIGINT);
