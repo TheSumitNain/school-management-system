@@ -517,7 +517,7 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await expect(workspace.getByRole("button", { name: "Effective from" })).toHaveCount(0);
   await workspace.getByRole("button", { name: "Schedule auto-publish" }).click();
   await expect(page.getByRole("dialog", { name: "Publish timetable?" })).toHaveCount(0);
-  await expect(workspace).toContainText("Automatic publication schedule");
+  await expect(workspace).toContainText("Timetable auto-publication scheduled successfully");
   await expect(workspace).toContainText("scheduled");
   expect(schedulePayload).toEqual({ effective_from: "2026-12-21", reason: "Scheduled from SchoolDesk timetable management." });
   expect(published).toBe(false);
