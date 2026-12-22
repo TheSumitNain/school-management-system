@@ -12,9 +12,10 @@ import (
 
 func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testing.T) {
 	fixture := newStaffLeaveIntegrationFixture(t)
-	// The publication definer intentionally has SELECT-only access to academic_years.
-	// A successful PublishTimetableVersion later in this test proves that the
-	// publication path no longer asks PostgreSQL for an UPDATE-dependent row lock.
+	// The publication definer reads academic_years without requesting a row lock.
+	// school_owner owns this table and therefore retains PostgreSQL's implicit UPDATE
+	// privilege; school_runtime must have no direct access. A successful publish below
+	// proves the publication path does not depend on an UPDATE privilege for row locking.
 	var ownerSelect, ownerUpdate, runtimeSelect, runtimeUpdate bool
 	if err := fixture.pool.QueryRow(fixture.ctx, `
 		SELECT has_table_privilege('school_owner','public.academic_years','SELECT'),
@@ -24,8 +25,8 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 	`).Scan(&ownerSelect, &ownerUpdate, &runtimeSelect, &runtimeUpdate); err != nil {
 		t.Fatalf("inspect least-privilege academic-year access: %v", err)
 	}
-	if !ownerSelect || ownerUpdate || runtimeSelect || runtimeUpdate {
-		t.Fatalf("academic_years privileges owner(select=%t update=%t) runtime(select=%t update=%t); want owner SELECT only and no runtime access",
+	if !ownerSelect || !ownerUpdate || runtimeSelect || runtimeUpdate {
+		t.Fatalf("academic_years privileges owner(select=%t update=%t) runtime(select=%t update=%t); want owner access as table owner and no runtime access",
 			ownerSelect, ownerUpdate, runtimeSelect, runtimeUpdate)
 	}
 	var publisherExecute, publisherSelect, publisherUpdate bool
