@@ -11947,3 +11947,6 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **UI CLEANUP:** Removed the obsolete helper that instructed School Admins to add classes directly from empty Weekly Timetable slots. Draft timetable setup and editing belong in Versions.
 - **CHANGE:** `3258e1ea3f2dff32f84274597854e1afddc540c2` (`fix: remove obsolete weekly timetable edit guidance [skip ci]`). No CI workflow was rerun.
 - **NEXT:** Pull this UI-only change and run the frontend production build. Then continue the fresh draft workflow in Versions, verify its configured 30-minute periods, add the approved test allocations, and validate save/refresh before publication. Do not run CI.
+
+
+- **FOLLOW-UP COPY:** Updated the Weekly Timetable heading to describe its published-view role and direct draft management to Versions. Commit: `5a26654af7147e07f4af21907a774174965e40e1` (`[skip ci]`).
