@@ -70,13 +70,9 @@ func main() {
 	}
 
 	migrationsPath = filepath.ToSlash(migrationsPath)
-	// A Windows absolute path such as D:/repo/backend/migrations must be
-	// encoded as file:///D:/repo/backend/migrations. Without the extra
-	// leading slash, golang-migrate's file source cannot open the directory.
-	if len(migrationsPath) >= 2 && migrationsPath[1] == ':' {
-		migrationsPath = "/" + migrationsPath
-	}
-	sourceURL := (&url.URL{Scheme: "file", Path: migrationsPath}).String()
+	// Keep Windows drive paths opaque (file:D:/...) so golang-migrate's file
+	// source restores the drive path before filepath.Abs handles it.
+	sourceURL := "file:" + migrationsPath
 
 	m, err := migrate.New(sourceURL, dbURL.String())
 	if err != nil {
