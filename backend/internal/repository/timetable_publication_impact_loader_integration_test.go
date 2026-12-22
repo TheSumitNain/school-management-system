@@ -26,8 +26,22 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 		t.Fatalf("inspect least-privilege academic-year access: %v", err)
 	}
 	if !ownerSelect || !ownerUpdate || runtimeSelect || runtimeUpdate {
-		t.Fatalf("academic_years privileges owner(select=%t update=%t) runtime(select=%t update=%t); want owner access as table owner and no runtime access",
-			ownerSelect, ownerUpdate, runtimeSelect, runtimeUpdate)
+		var relationACL, runtimeMemberships string
+		_ = fixture.pool.QueryRow(fixture.ctx, `
+			SELECT COALESCE(c.relacl::text, '<default ACL>')
+			  FROM pg_catalog.pg_class c
+			  JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+			 WHERE n.nspname='public' AND c.relname='academic_years'
+		`).Scan(&relationACL)
+		_ = fixture.pool.QueryRow(fixture.ctx, `
+			SELECT COALESCE(string_agg(granted.rolname, ', ' ORDER BY granted.rolname), '<none>')
+			  FROM pg_catalog.pg_auth_members m
+			  JOIN pg_catalog.pg_roles member ON member.oid=m.member
+			  JOIN pg_catalog.pg_roles granted ON granted.oid=m.roleid
+			 WHERE member.rolname='school_runtime'
+		`).Scan(&runtimeMemberships)
+		t.Fatalf("academic_years privileges owner(select=%t update=%t) runtime(select=%t update=%t); ACL=%s runtime_memberships=%s; want owner access as table owner and no runtime access",
+			ownerSelect, ownerUpdate, runtimeSelect, runtimeUpdate, relationACL, runtimeMemberships)
 	}
 	var publisherExecute, publisherSelect, publisherUpdate bool
 	if err := fixture.pool.QueryRow(fixture.ctx, `
