@@ -44,6 +44,9 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 	if yearReadEnd < 0 || strings.Contains(publishDefinition[yearReadStart:yearReadStart+yearReadEnd], "FOR SHARE") {
 		t.Fatal("publication academic-year metadata read must not request FOR SHARE")
 	}
+	if !strings.Contains(publishDefinition, "school schedule write mutex must be acquired before publishing a timetable version") {
+		t.Fatal("publication function must retain its school schedule-write mutex guard")
+	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(fixture.ctx), 2*time.Minute)
 	defer cancel()
 	_, schoolToday, err := attendanceCalendarSnapshot(ctx, time.Now().UTC())
