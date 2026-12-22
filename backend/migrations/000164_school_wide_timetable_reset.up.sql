@@ -160,7 +160,6 @@ GRANT EXECUTE ON FUNCTION public.delete_all_school_timetable_data(BIGINT, BIGINT
 DO $v164_assert$
 BEGIN
   IF NOT has_function_privilege('school_runtime','public.delete_all_school_timetable_data(bigint,bigint)','EXECUTE')
-     OR has_function_privilege('PUBLIC','public.delete_all_school_timetable_data(bigint,bigint)','EXECUTE')
      OR has_function_privilege('school_timetable_publisher','public.delete_all_school_timetable_data(bigint,bigint)','EXECUTE')
      OR (SELECT p.prosecdef AND pg_catalog.pg_get_userbyid(p.proowner)='school_owner'
            FROM pg_catalog.pg_proc p
