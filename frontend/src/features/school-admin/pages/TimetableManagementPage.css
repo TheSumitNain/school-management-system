@@ -1332,7 +1332,7 @@
 .timetable-version-page .timetable-version-list-heading strong{color:var(--color-text-muted);font-size:var(--font-size-xs);font-weight:var(--font-weight-medium)}
 .timetable-version-page .timetable-version-list-items{display:flex;flex-direction:column;gap:var(--space-2);width:100%;min-width:0}
 .timetable-version-page .timetable-version-list-item{overflow:hidden;border:1px solid var(--color-border);border-radius:var(--radius-md);background:var(--color-surface)}
-.timetable-version-page .timetable-version-list-item.is-expanded{border-color:var(--color-brand);box-shadow:0 0 0 1px color-mix(in srgb,var(--color-brand) 18%,transparent)}
+.timetable-version-page .timetable-version-list-item.is-expanded{border-color:var(--color-border);box-shadow:none}
 .timetable-version-page .timetable-version-list-trigger{display:flex;align-items:center;gap:var(--space-3);width:100%;min-width:0;min-height:76px;padding:var(--space-3) var(--space-4);border:0;background:transparent;color:var(--color-text);text-align:left;cursor:pointer}
 .timetable-version-page .timetable-version-list-trigger:hover:not(:disabled){background:var(--color-surface-muted)}
 .timetable-version-page .timetable-version-list-trigger:focus-visible{outline:var(--border-width-strong) solid var(--color-focus);outline-offset:-2px}
@@ -1573,7 +1573,7 @@
 }
 
 /* Timetable card layout aligned to the approved SchoolDesk scheduling design. */
-.timetable-version-page .timetable-version-list-header{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);min-height:60px;padding:var(--space-2) var(--space-4)}
+.timetable-version-page .timetable-version-list-header{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);min-height:60px;padding:var(--space-2) var(--space-4);border:0;box-shadow:none}
 .timetable-version-page .timetable-version-list-item.is-expanded .timetable-version-list-header{background:var(--color-brand-soft)}
 .timetable-version-page .timetable-version-list-main>b{display:flex;align-items:center;gap:var(--space-2)}
 .timetable-version-page .timetable-version-draft-badge{display:inline-flex;align-items:center;padding:3px 8px;border-radius:var(--radius-full);background:var(--color-warning-soft);color:var(--color-warning);font-size:var(--font-size-xs);font-weight:var(--font-weight-semibold);line-height:var(--line-height-normal)}
@@ -1610,6 +1610,7 @@
 .timetable-version-page .timetable-weekly-class-actions{display:flex;align-items:center;gap:var(--space-2)}
 .timetable-version-page .timetable-weekly-class-actions>span{padding:5px 10px;border-radius:var(--radius-full);background:var(--color-surface-muted);color:var(--color-text-muted);font-size:var(--font-size-xs);font-weight:var(--font-weight-semibold);white-space:nowrap}
 .timetable-version-page .timetable-weekly-class-actions button{display:inline-flex;align-items:center;gap:var(--space-1);white-space:nowrap}
+.timetable-version-page .timetable-weekly-class-schedule>.timetable-config-empty{margin:var(--space-3) var(--space-4) 0}
 .timetable-version-page .timetable-weekly-class-schedule>.timetable-version-grid-toolbar{padding:0 var(--space-4)}
 .timetable-version-page .timetable-version-grid-toolbar>label{display:flex;flex-direction:column;align-items:stretch;gap:var(--space-1);width:min(100%,280px);min-width:0}
 .timetable-version-page .timetable-version-grid-toolbar>label>div{width:100%;min-width:0}
