@@ -1,3 +1,15 @@
+## CURRENT STATUS — Per-timetable deletion review and published-chain regression coverage (2026-12-22)
+
+- **LATEST BRANCH HEAD:** `b68a889f9ee72b003e3d6bf820b35ced1accf195` on `feature/academic-assignment-lifecycle`.
+- **USER REQUIREMENT:** Keep one Delete action per timetable card. Do not add a global Delete All action. User explicitly requested that CI must not be rerun; no workflow rerun or new CI run has been requested for the commits below.
+- **FRONTEND ASSERTION FIX:** Updated the published status assertion in `frontend/e2e/timetable-version-manager.spec.ts` from lowercase `published` to the UI's rendered `PUBLISHED` label. Commit: `ce06ef1126a609bf9f6fb527fcb314bbbeb546af`. This change is not covered by a new Playwright run.
+- **PUBLISHED DELETION REGRESSION TEST:** Added `TestDeletePublishedTimetableVersionRestoresPreviousPublicationPostgresIntegration` in `timetable_version_repository_integration_test.go`. It covers: refusing to delete an older publication while a successor exists; confirming the rejected delete leaves the successor current; deleting the latest publication and restoring the predecessor; then deleting the final publication and confirming no publication remains current. Commits: `4a34bb929b36241a2bb8c211e460b87ee6dd0b63`, `b68a889f9ee72b003e3d6bf820b35ced1accf195`.
+- **VALIDATION:** No CI reruns were started. The previously completed backend PASS and frontend Playwright failure belong to older commit `7f426ac5831867246ddbe705464a19378d62044b`; they do not validate the later assertion/test changes. The new PostgreSQL deletion test has not been executed. Treat V164 as unverified until the user runs the focused integration test in the approved local test environment.
+- **DATABASE SAFETY:** V164 has not been applied locally. No timetable rows were deleted, no DB credentials/roles/ACLs were changed locally, and no production/deployment action was performed.
+- **NEXT:** When validation is next authorized, first run the focused published-deletion PostgreSQL integration test and the existing draft-deletion test; do not rerun CI unless the user explicitly changes this instruction. Only after successful validation, prepare the local backup/preflight and V164 migration instructions. Then the user can delete dummy timetable cards individually (published versions newest-first), create one fresh timetable and run the clean end-to-end workflow.
+
+---
+
 ## CURRENT STATUS — Align timetable card browser assertion (2026-12-22)
 
 - **PLAYWRIGHT FAILURE:** The latest browser run failed because the version-card UI renders the current label as `Regular Draft`, while one assertion still expected the removed separator (`Regular · Draft`). The production build and three of four Playwright shards passed.
