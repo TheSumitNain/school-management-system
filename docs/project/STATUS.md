@@ -11774,3 +11774,12 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **REGRESSION COVERAGE:** Extended the PostgreSQL timetable-version integration test to update a draft through the repository/runtime connection and verify the same version ID and updated name.
 - **VALIDATION:** Source and migration added; no local database migration, Go test, CI, publication, or deployment has been run. Local migration remains pending.
 - **NEXT:** Pull latest branch, run the normal local DB backup/preflight, apply V159 with the established migrator role, restart API, and retry the same draft edit.
+
+## CURRENT STATUS — Timetable draft update runtime academic-year read (2026-12-22)
+
+- **V159 VERIFICATION:** Local read-only SQL confirms database `school_management`, migration version 159 clean, `school_owner` has SELECT on `academic_years`, and the date-aware update function is SECURITY DEFINER owned by `school_owner` with the expected fixed search_path. `school_runtime` correctly has no direct SELECT.
+- **ROOT CAUSE REFINED:** The V147 update wrapper calls the V145 owner-controlled metadata function, but after that succeeds the repository's Auto-publish readiness validation calls `LoadTimetablePublicationImpact` on the runtime connection. That loader directly SELECTs `public.academic_years`; V159 intentionally did not grant that table to runtime. The generic repository error label made this post-update validation failure look like the secured SQL update itself.
+- **FIX (SOURCE / V160):** Added `get_timetable_academic_year_bounds(BIGINT,BIGINT)`, a narrow owner-owned SECURITY DEFINER read function with fixed search_path and EXECUTE granted to runtime only. Updated the impact loader to use this function instead of directly reading `academic_years`. Migration assertions explicitly preserve the absence of direct runtime SELECT.
+- **COMMITS:** Loader correction `5b1fed1f6af618c9c7114bc556ea9ef2f85ff6f0`; V160 up `19901039659f0f72222cf750dfbb8710e978a03d`; V160 down `787276e2f190fd4ad9be657350f29e0d4c125e66`.
+- **VALIDATION:** Source/migration review only. V160 has not been applied locally; no Go tests, CI, publication or deployment have been run.
+- **NEXT:** Pull latest branch, perform the normal local DB backup/preflight, apply V160 with the established migrator role, restart API, and retry the same timetable edit. Do not grant direct `academic_years` SELECT to `school_runtime`.
