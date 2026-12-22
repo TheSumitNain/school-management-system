@@ -670,8 +670,8 @@ export function createTimetableVersion(input: CreateTimetableVersionInput) {
 export function updateTimetableVersion(versionID: number, input: CreateTimetableVersionInput) {
   return api<{ version: TimetableVersion }>("/school/timetable/versions/" + versionID, { method: "PATCH", body: JSON.stringify(input) });
 }
-export function deleteAllTimetables() {
-  return api<{ message: string }>("/school/timetable/all", { method: "DELETE" });
+export function deleteTimetableVersion(versionID: number) {
+  return api<{ message: string }>(`/school/timetable/versions/${versionID}`, { method: "DELETE" });
 }
 
 export type TimetableTimingSet = {
