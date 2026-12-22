@@ -41,31 +41,98 @@ func TestStaffSubstitutionRuntimeRoleCanMarkAndListUncoveredPostgresIntegration(
 		t.Fatalf("load Teacher role: %v", err)
 	}
 
+	// Record the pre-test runtime grants so cleanup removes only privileges
+	// introduced by this fixture and preserves the migration's baseline ACL.
+	selectTables := []string{
+		"auth_principals", "users", "schools", "principal_roles", "roles",
+		"role_permissions", "permissions", "role_permission_delegations",
+		"user_permission_overrides", "staff_profiles", "staff_substitution_uncovered_periods",
+		"timetable_entries", "academic_years", "teacher_subject_assignments",
+		"staff_leave_requests", "staff_substitutions",
+	}
+	insertTables := []string{"staff_substitution_uncovered_periods", "staff_substitutions", "audit_events"}
+	baselineSelect := make(map[string]bool, len(selectTables))
+	baselineInsert := make(map[string]bool, len(insertTables))
+	for _, table := range selectTables {
+		var granted bool
+		if err := setupPool.QueryRow(ctx, `SELECT has_table_privilege('school_runtime', 'public.' || $1, 'SELECT')`, table).Scan(&granted); err != nil {
+			t.Fatalf("inspect baseline runtime SELECT on %s: %v", table, err)
+		}
+		baselineSelect[table] = granted
+	}
+	for _, table := range insertTables {
+		var granted bool
+		if err := setupPool.QueryRow(ctx, `SELECT has_table_privilege('school_runtime', 'public.' || $1, 'INSERT')`, table).Scan(&granted); err != nil {
+			t.Fatalf("inspect baseline runtime INSERT on %s: %v", table, err)
+		}
+		baselineInsert[table] = granted
+	}
+	t.Cleanup(func() {
+		cleanupCtx, cleanupCancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cleanupCancel()
+		cleanupTx, beginErr := setupPool.Begin(cleanupCtx)
+		if beginErr != nil {
+			t.Errorf("begin uncovered runtime grant cleanup: %v", beginErr)
+			return
+		}
+		if _, roleErr := cleanupTx.Exec(cleanupCtx, `SET LOCAL ROLE school_owner`); roleErr != nil {
+			t.Errorf("assume school_owner for uncovered runtime grant cleanup: %v", roleErr)
+			_ = cleanupTx.Rollback(cleanupCtx)
+			return
+		}
+		for _, table := range selectTables {
+			if baselineSelect[table] {
+				continue
+			}
+			if _, revokeErr := cleanupTx.Exec(cleanupCtx, fmt.Sprintf("REVOKE SELECT ON TABLE public.%s FROM school_runtime", table)); revokeErr != nil {
+				t.Errorf("revoke uncovered runtime SELECT on %s: %v", table, revokeErr)
+			}
+		}
+		for _, table := range insertTables {
+			if baselineInsert[table] {
+				continue
+			}
+			if _, revokeErr := cleanupTx.Exec(cleanupCtx, fmt.Sprintf("REVOKE INSERT ON TABLE public.%s FROM school_runtime", table)); revokeErr != nil {
+				t.Errorf("revoke uncovered runtime INSERT on %s: %v", table, revokeErr)
+			}
+		}
+		if err := cleanupTx.Commit(cleanupCtx); err != nil {
+			t.Errorf("commit uncovered runtime grant cleanup: %v", err)
+		}
+	})
 	// These grants are deliberately confined to the disposable integration DB.
-	// They express the candidate minimum for this read/insert workflow; this
-	// test does not change deployment grants or any persistent database.
-	if _, err := setupPool.Exec(ctx, `GRANT SELECT ON TABLE
+	// The setup and cleanup use the same owner role so later privilege audits
+	// observe the original runtime boundary.
+	grantTx, err := setupPool.Begin(ctx)
+	if err != nil {
+		t.Fatalf("begin uncovered runtime privilege fixture: %v", err)
+	}
+	defer func() { _ = grantTx.Rollback(context.Background()) }()
+	if _, err := grantTx.Exec(ctx, `SET LOCAL ROLE school_owner`); err != nil {
+		t.Fatalf("assume school_owner for uncovered runtime privilege fixture: %v", err)
+	}
+	if _, err := grantTx.Exec(ctx, `GRANT SELECT ON TABLE
 		auth_principals,users,schools,principal_roles,roles,role_permissions,
 		permissions,role_permission_delegations,user_permission_overrides,
 		staff_profiles,staff_substitution_uncovered_periods
 		TO school_runtime`); err != nil {
 		t.Fatalf("grant disposable runtime authorization/history read surface: %v", err)
 	}
-	if _, err := setupPool.Exec(ctx, `GRANT INSERT ON TABLE staff_substitution_uncovered_periods TO school_runtime`); err != nil {
+	if _, err := grantTx.Exec(ctx, `GRANT INSERT ON TABLE staff_substitution_uncovered_periods TO school_runtime`); err != nil {
 		t.Fatalf("grant disposable runtime uncovered-decision insert: %v", err)
 	}
-	// The same workflow also creates a dated cover after proving that the
-	// published lesson is operational. Grant only INSERT (never UPDATE/DELETE)
-	// on the cover and append-only audit tables, plus the read dependencies
-	// used by the repository's exact-date resolver and candidate query.
-	if _, err := setupPool.Exec(ctx, `GRANT SELECT ON TABLE
+	if _, err := grantTx.Exec(ctx, `GRANT SELECT ON TABLE
 		timetable_entries,academic_years,teacher_subject_assignments,
 		staff_leave_requests,staff_substitutions TO school_runtime`); err != nil {
 		t.Fatalf("grant disposable runtime substitution resolver read surface: %v", err)
 	}
-	if _, err := setupPool.Exec(ctx, `GRANT INSERT ON TABLE staff_substitutions,audit_events TO school_runtime`); err != nil {
+	if _, err := grantTx.Exec(ctx, `GRANT INSERT ON TABLE staff_substitutions,audit_events TO school_runtime`); err != nil {
 		t.Fatalf("grant disposable runtime substitution create surface: %v", err)
 	}
+	if err := grantTx.Commit(ctx); err != nil {
+		t.Fatalf("commit uncovered runtime privilege fixture: %v", err)
+	}
+
 	var canInsert, canUpdate, canDelete, canTruncate bool
 	if err := setupPool.QueryRow(ctx, `SELECT
 		has_table_privilege('school_runtime','public.staff_substitutions','INSERT'),
