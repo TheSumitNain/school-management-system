@@ -1292,8 +1292,11 @@ export function TimetableManagementPage({ permissions }: Props) {
                   <div className="timetable-version-list-header">
                     <span className="timetable-version-list-main"><b>{version.name} <span className="timetable-version-draft-badge">{version.status === "draft" ? "Draft" : "Rev " + version.revision_number}</span>{version.auto_publish && <span className="timetable-version-auto-publish-badge is-on">Auto-publish on</span>}</b><span>{version.start_date && version.end_date ? formatVersionDate(version.start_date) + " – " + formatVersionDate(version.end_date) : "Dates not configured"}</span></span>
                     <div className="timetable-version-card-actions">
-                      <button type="button" className="timetable-secondary" disabled={versionSaving || configurationSaving}
+                      <button type="button" className="timetable-secondary"
+                        disabled={versionSaving || configurationSaving || version.status !== "draft"}
+                        title={version.status !== "draft" ? "Published timetable versions are immutable. Create a new draft to make changes." : undefined}
                         onClick={async () => {
+                          if (version.status !== "draft") return;
                           try {
                             const calendar = await getTimetableVersionWeekdays(yearID, version.id);
                             setVersionWorkingDays((calendar.weekdays ?? []).filter(day => day.day_state === "working").map(day => day.iso_weekday));
