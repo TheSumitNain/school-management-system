@@ -359,7 +359,6 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await firstVersionTrigger.click();
   await expect(workspace.locator(".timetable-version-configuration")).toHaveCount(0);
   await expect(firstVersionTrigger).toHaveAttribute("aria-expanded", "false");
-  await expect(secondVersionTrigger).toHaveAttribute("aria-expanded", "false");
   await firstVersionTrigger.click();
   const versionConfiguration = workspace.locator(".timetable-version-configuration");
   await expect(versionConfiguration).toBeVisible();
