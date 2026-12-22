@@ -507,8 +507,8 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
     await versionCards.nth(0).locator(".timetable-version-card-actions").getByRole("button", { name: "Edit settings" }).click();
     const basicDetails = page.getByRole("dialog", { name: "Edit timetable" });
     const autoPublish = basicDetails.getByRole("switch", { name: "Auto-publish on Start Date" });
-    if (enabled) await autoPublish.check();
-    else await autoPublish.uncheck();
+    await basicDetails.locator(".timetable-auto-publish-switch").click();
+    await expect(autoPublish).toBeChecked({ checked: enabled });
     await basicDetails.getByRole("button", { name: "Save changes" }).click();
     await expect(basicDetails).toHaveCount(0);
   };
