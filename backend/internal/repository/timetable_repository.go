@@ -28,6 +28,9 @@ var (
 	ErrTimetablePublicationScheduleConflict = errors.New("another timetable version is already scheduled for this publication scope and effective date")
 	ErrTimetablePublicationConflict = errors.New("timetable publication chain changed; reload the impact preview")
 	ErrTimetablePublicationAuthorization = errors.New("timetable publication authorization assertion was rejected")
+	ErrTimetableVersionHasDependents = errors.New("delete newer timetable revisions before deleting this source version")
+	ErrTimetableVersionPublicationNotLatest = errors.New("only the latest published timetable can be deleted; delete newer published timetables first")
+	ErrTimetableVersionPublicationProcessing = errors.New("a publication worker is processing this timetable; wait for it to finish before deleting")
 )
 
 type TimetablePeriod struct {
