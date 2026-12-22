@@ -1,3 +1,10 @@
+## CURRENT STATUS — Remove divider after Edit settings and add empty-state bottom spacing (2026-12-22)
+
+- **USER FEEDBACK:** Remove the horizontal line directly below the timetable header/actions (including the area immediately after Edit settings). Add a little space below the “Add periods to the timing set assigned to a working day…” empty-state card.
+- **UI CHANGE:** Added a final scoped override to suppress the header's bottom border, shadow and pseudo-element dividers, and removed any top divider on Basic Details. Increased the empty-state card's bottom margin while retaining its existing top spacing.
+- **VALIDATION / SAFETY:** CSS-only change. No build, typecheck, browser test, database, migration, timetable data, publication, or deployment was performed.
+- **NEXT:** Pull and visually verify the header-to-details transition and the gap below the empty-state card.
+
 ## CURRENT STATUS — Remove timetable header divider and selected-card accent (2026-12-22)
 
 - **USER FEEDBACK:** Remove the horizontal line immediately below the timetable card header and the brand-colored border/highlight around the expanded card. Add a little space above the empty weekly-timetable message.
