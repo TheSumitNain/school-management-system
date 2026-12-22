@@ -1164,7 +1164,7 @@ export function TimetableManagementPage({ permissions }: Props) {
       {error ? <div className="timetable-state error" role="alert"><b>Could not load timetable</b><span>{error}</span><button type="button" onClick={() => yearID ? void loadSchedule(yearID) : setYearLoadAttempt(attempt => attempt + 1)}>Try again</button></div>
         : timetableLoading ? <div className="timetable-state" role="status" aria-live="polite"><span className="timetable-spinner" aria-hidden="true"/>Loading timetable…</div>
         : !selectedYear ? <div className="timetable-state" role="status"><b>No academic year available</b><span>Create an academic year before setting up a timetable.</span></div>
-        : operationalWeek?.has_published_timetable ? <div className="timetable-operational-week">
+        : publishedOperationalView ? <div className="timetable-operational-week">
           <p className="timetable-note">Date-effective operational timetable. Published content is read-only; use Versions to create and publish a revision.</p>
           {visibleWeekdays.map(({ day, index }) => {
             const dayPeriods = (operationalWeek.periods ?? []).filter(period => period.day_of_week === index + 1)
@@ -1191,7 +1191,7 @@ export function TimetableManagementPage({ permissions }: Props) {
             </section>;
           })}
         </div>
-        : !operationalWeek?.has_published_timetable ? <div className="timetable-state" role="status"><CalendarClock size={24} aria-hidden="true"/><b>No timetable published</b><span>{canManage ? "The Weekly Timetable is a read-only view of the published schedule. Open Versions to configure and publish the draft timetable." : "No timetable has been published for this academic year."}</span>{canManage && <button type="button" className="timetable-secondary" onClick={() => void openVersionManager()}>Open Versions</button>}</div>
+        : !publishedOperationalView ? <div className="timetable-state" role="status"><CalendarClock size={24} aria-hidden="true"/><b>No timetable published</b><span>{canManage ? "The Weekly Timetable is a read-only view of the published schedule. Open Versions to configure and publish the draft timetable." : "No timetable has been published for this academic year."}</span>{canManage && <button type="button" className="timetable-secondary" onClick={() => void openVersionManager()}>Open Versions</button>}</div>
         : periods.length === 0 ? <div className="timetable-state" role="status"><CalendarClock size={24} aria-hidden="true"/><b>No periods configured</b><span>{canManage ? "Add the school's teaching periods and breaks to begin." : "The school has not configured timetable periods for this academic year yet."}</span></div>
         : !canManage && visibleEntries.length === 0 ? <div className="timetable-state" role="status"><CalendarClock size={24} aria-hidden="true"/><b>No classes scheduled yet</b><span>No timetable entries are assigned to your account for this academic year.</span></div>
         : <div className="timetable-table-wrap" role="region" aria-label="Weekly timetable" tabIndex={0}><table className={"timetable-grid" + (dayFilter === "all" ? "" : " single-day")}>
