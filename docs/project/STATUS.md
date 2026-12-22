@@ -1,3 +1,12 @@
+## CURRENT STATUS — Capture nested PostgreSQL context for timetable draft update (2026-12-22)
+
+- **FRESH FAILURE:** After V160 was pulled/applied, Edit Timetable still returns HTTP 500. The 08:29:34 backend log reports SQLSTATE 42501, permission denied for table `academic_years`, with the repository prefix `update timetable version:`.
+- **DIAGNOSTIC INTERPRETATION:** That prefix confirms the failure occurs while scanning the result of `update_timetable_version_draft(...)`, before the Auto-publish impact-loader step. The earlier assumption that V160's impact loader was the remaining failure point is therefore not supported by this fresh log.
+- **SOURCE DIAGNOSTIC:** Updated the repository error wrapper to include PostgreSQL's `PgError.Where` PL/pgSQL call stack when the draft-update function fails. This is logging-only; no grants, SQL function behavior, data, or publication logic changed.
+- **COMMIT:** `0d9b1e88c096c2538a22525ea3e7855877f33823`.
+- **VALIDATION / SAFETY:** Source-only diagnostic; no build, Go tests, database query, migration, timetable mutation, publication, or deployment performed.
+- **NEXT:** Pull this commit, restart the local API, retry Edit → Save once, and share the new complete `[timetable] UpdateVersion failed:` line, including its `postgres context`. Use the exact nested function/trigger named there to make the narrow privilege correction; do not grant direct `academic_years` access to `school_runtime`.
+
 ## CURRENT STATUS — Edit Timetable PATCH 500 diagnostics (2026-12-21)
 
 - **USER-REPORTED FAILURE:** Editing timetable version `/school/timetable/versions/:versionID` returned HTTP 500. The submitted payload was structurally valid and included `auto_publish=true`, Start Date `2026-12-01`, and End Date `2027-01-31`.
