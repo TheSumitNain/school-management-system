@@ -455,6 +455,16 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 		t.Fatalf("grant disposable runtime cancellation columns: %v",grantErr)
 	}
 
+	// This integration test temporarily provisions the disposable runtime login.
+	// Always remove its grants before later tests inspect the baseline role boundary.
+	t.Cleanup(func() {
+		cleanupCtx, cleanupCancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cleanupCancel()
+		_, _ = setupPool.Exec(cleanupCtx, `REVOKE SELECT ON TABLE auth_principals,users,schools,principal_roles,roles,role_permissions,permissions,role_permission_delegations,user_permission_overrides,staff_profiles,staff_substitutions,timetable_entries,academic_years,teacher_subject_assignments,staff_leave_requests FROM school_runtime`)
+		_, _ = setupPool.Exec(cleanupCtx, `REVOKE INSERT ON TABLE staff_substitutions,audit_events FROM school_runtime`)
+		_, _ = setupPool.Exec(cleanupCtx, `REVOKE UPDATE(status,cancelled_by_principal_id,cancelled_at,updated_at) ON TABLE staff_substitutions FROM school_runtime`)
+	})
+
 
 	tx,err:=setupPool.Begin(ctx)
 	if err!=nil { t.Fatalf("begin privileged non-empty fixture: %v",err) }
