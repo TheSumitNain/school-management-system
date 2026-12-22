@@ -158,11 +158,26 @@ type timetableVersionUpdateRepository interface {
 	UpdateTimetableVersion(context.Context, int64, int64, int64, repository.CreateTimetableVersionInput) (*repository.TimetableVersion, error)
 }
 
+type timetableVersionDeleteRepository interface {
+	DeleteTimetableVersion(context.Context, int64, int64, int64) error
+}
+
 func (s *TimetableService) UpdateVersion(ctx context.Context, actorID, schoolID, versionID int64, input repository.CreateTimetableVersionInput) (*repository.TimetableVersion, error) {
 	if s == nil || s.repository == nil { return nil, repository.ErrTimetableAccessDenied }
 	repo, ok := s.repository.(timetableVersionUpdateRepository)
 	if !ok { return nil, repository.ErrTimetableAccessDenied }
 	return repo.UpdateTimetableVersion(ctx, actorID, schoolID, versionID, input)
+}
+
+func (s *TimetableService) DeleteTimetableVersion(ctx context.Context, actorID, schoolID, versionID int64) error {
+	if s == nil || s.repository == nil {
+		return repository.ErrTimetableAccessDenied
+	}
+	repo, ok := s.repository.(timetableVersionDeleteRepository)
+	if !ok {
+		return repository.ErrTimetableAccessDenied
+	}
+	return repo.DeleteTimetableVersion(ctx, actorID, schoolID, versionID)
 }
 
 
