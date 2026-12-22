@@ -130,6 +130,45 @@ func assertRuntimeStatementDenied(t *testing.T,ctx context.Context,pool *pgxpool
 	}
 }
 
+func registerRuntimeSelectGrantCleanup(t *testing.T, pool *pgxpool.Pool, tables []string) {
+	t.Helper()
+	baseline := make(map[string]bool, len(tables))
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	for _, table := range tables {
+		var granted bool
+		if err := pool.QueryRow(ctx, `SELECT has_table_privilege('school_runtime', 'public.' || $1, 'SELECT')`, table).Scan(&granted); err != nil {
+			t.Fatalf("inspect baseline school_runtime SELECT on %s: %v", table, err)
+		}
+		baseline[table] = granted
+	}
+	t.Cleanup(func() {
+		cleanupCtx, cleanupCancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cleanupCancel()
+		tx, err := pool.Begin(cleanupCtx)
+		if err != nil {
+			t.Errorf("begin school_runtime SELECT cleanup: %v", err)
+			return
+		}
+		if _, err := tx.Exec(cleanupCtx, `SET LOCAL ROLE school_owner`); err != nil {
+			t.Errorf("assume school_owner for school_runtime SELECT cleanup: %v", err)
+			_ = tx.Rollback(cleanupCtx)
+			return
+		}
+		for _, table := range tables {
+			if baseline[table] {
+				continue
+			}
+			if _, err := tx.Exec(cleanupCtx, fmt.Sprintf("REVOKE SELECT ON TABLE public.%s FROM school_runtime", table)); err != nil {
+				t.Errorf("revoke temporary school_runtime SELECT on %s: %v", table, err)
+			}
+		}
+		if err := tx.Commit(cleanupCtx); err != nil {
+			t.Errorf("commit school_runtime SELECT cleanup: %v", err)
+		}
+	})
+}
+
 func envOrDefault(key,fallback string) string {
 	if value:=strings.TrimSpace(os.Getenv(key));value!="" { return value }
 	return fallback
@@ -166,6 +205,7 @@ func TestStaffSubstitutionRuntimeRoleCanListPostgresIntegration(t *testing.T) {
 		t.Fatalf("load fixture School Admin role: %v", err)
 	}
 
+	registerRuntimeSelectGrantCleanup(t, setupPool, []string{"auth_principals", "users", "schools", "principal_roles", "roles", "role_permissions", "permissions", "role_permission_delegations", "user_permission_overrides", "staff_profiles", "staff_substitutions"})
 	// Grant only the read surface used by authorizeAcademic/loadEffectivePermissions
 	// and ListStaffSubstitutions. This is applied to the disposable integration DB
 	// by the privileged setup connection, never to a persistent environment.
@@ -278,6 +318,7 @@ func TestStaffSubstitutionRuntimeRoleListsNonEmptyPostgresIntegration(t *testing
 	if err := setupPool.QueryRow(ctx, `SELECT id FROM roles WHERE school_id=$1 AND role_key='teacher' AND is_system AND scope_type='school' AND principal_type='staff'`,schoolID).Scan(&teacherRoleID); err != nil {
 		t.Fatalf("load Teacher role: %v",err)
 	}
+	registerRuntimeSelectGrantCleanup(t, setupPool, []string{"auth_principals", "users", "schools", "principal_roles", "roles", "role_permissions", "permissions", "role_permission_delegations", "user_permission_overrides", "staff_profiles", "staff_substitutions"})
 	if _,err:=setupPool.Exec(ctx,`GRANT SELECT ON TABLE auth_principals,users,schools,principal_roles,roles,role_permissions,permissions,role_permission_delegations,user_permission_overrides,staff_profiles,staff_substitutions TO school_runtime`);err!=nil {
 		t.Fatalf("grant disposable runtime list read surface: %v",err)
 	}
@@ -1452,6 +1493,7 @@ func TestStaffSubstitutionRuntimeCreateRequiresAuthenticatedCalendarPostgresInte
 	if err := setupPool.QueryRow(ctx, `SELECT id FROM roles WHERE school_id=$1 AND role_key='school_admin' AND is_system AND scope_type='school' AND principal_type='staff'`, schoolID).Scan(&adminRoleID); err != nil {
 		t.Fatalf("load School Admin role: %v", err)
 	}
+	registerRuntimeSelectGrantCleanup(t, setupPool, []string{"auth_principals", "users", "schools", "principal_roles", "roles", "role_permissions", "permissions", "role_permission_delegations", "user_permission_overrides", "staff_profiles"})
 	if _, err := setupPool.Exec(ctx, `GRANT SELECT ON TABLE auth_principals,users,schools,principal_roles,roles,role_permissions,permissions,role_permission_delegations,user_permission_overrides,staff_profiles TO school_runtime`); err != nil {
 		t.Fatalf("grant disposable authorization read surface: %v", err)
 	}
