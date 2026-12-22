@@ -644,3 +644,35 @@ func (r *AcademicRepository) ListPublishedTimetableEntriesForDate(
 	}
 	return items, nil
 }
+
+
+// DeleteAllTimetables removes every timetable artifact for one school across all
+// academic years, including legacy weekly entries and dummy publication and
+// substitution history. The database function performs the reset atomically.
+func (r *AcademicRepository) DeleteAllTimetables(ctx context.Context, actorID, schoolID int64) error {
+	if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 {
+		return ErrInvalidTimetableInput
+	}
+	if err := timetableAuthorize(ctx, r.db, actorID, schoolID, "timetable.manage"); err != nil {
+		return err
+	}
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("begin school timetable reset: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if err := lockAcademicScheduleWrite(ctx, tx, schoolID); err != nil {
+		return err
+	}
+	var reset bool
+	if err := tx.QueryRow(ctx, `SELECT public.delete_all_school_timetable_data($1,$2)`, actorID, schoolID).Scan(&reset); err != nil {
+		return fmt.Errorf("delete all school timetable data: %w", err)
+	}
+	if !reset {
+		return fmt.Errorf("delete all school timetable data: reset was not confirmed by database")
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("commit school timetable reset: %w", err)
+	}
+	return nil
+}
