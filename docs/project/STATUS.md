@@ -1,3 +1,10 @@
+## CURRENT STATUS — Remove timetable header divider and selected-card accent (2026-12-22)
+
+- **USER FEEDBACK:** Remove the horizontal line immediately below the timetable card header and the brand-colored border/highlight around the expanded card. Add a little space above the empty weekly-timetable message.
+- **UI CHANGE:** Removed the expanded-card brand border and focus-like shadow while retaining the neutral card border. Explicitly removed header border/shadow. Added compact top spacing and horizontal alignment for the “Add periods to the timing set…” empty state within the weekly schedule.
+- **VALIDATION / SAFETY:** CSS-only change. No build, typecheck, browser test, database, migration, timetable data, publication, or deployment was performed.
+- **NEXT:** Pull the change and visually verify the expanded card header, selected card outline, and empty-state spacing.
+
 ## CURRENT STATUS — Refine expanded timetable card header and workspace spacing (2026-12-22)
 
 - **USER FEEDBACK:** Show the brand background only on the expanded/maximized timetable card; remove the header's horizontal divider and the divider immediately before Weekly Class Schedule; tighten header/basic-details spacing; show Auto-publish status only when ON; replace outdated heading copy that referred to draft schedules and effective-date impact.
