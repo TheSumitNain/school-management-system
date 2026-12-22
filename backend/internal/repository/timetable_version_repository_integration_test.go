@@ -612,3 +612,178 @@ func TestDeleteTimetableVersionRemovesOnlySelectedVersionPostgresIntegration(t *
 	`).Scan(&disabledTriggers); err != nil { t.Fatalf("verify deletion trigger restoration: %v", err) }
 	if disabledTriggers != 0 { t.Fatalf("deletion left %d user triggers disabled", disabledTriggers) }
 }
+
+
+func TestDeletePublishedTimetableVersionRestoresPreviousPublicationPostgresIntegration(t *testing.T) {
+	fixture := newStaffLeaveIntegrationFixture(t)
+	repo := NewAcademicRepository(fixture.pool)
+
+	var yearStart, yearEnd string
+	if err := fixture.pool.QueryRow(fixture.ctx, `
+		SELECT to_char(starts_on, 'YYYY-MM-DD'), to_char(ends_on, 'YYYY-MM-DD')
+		FROM public.academic_years
+		WHERE id = $1 AND school_id = $2
+	`, fixture.academicYearID, fixture.schoolID).Scan(&yearStart, &yearEnd); err != nil {
+		t.Fatalf("load academic-year bounds: %v", err)
+	}
+	start, err := time.Parse("2006-01-02", yearStart)
+	if err != nil {
+		t.Fatalf("parse academic-year start: %v", err)
+	}
+	end, err := time.Parse("2006-01-02", yearEnd)
+	if err != nil {
+		t.Fatalf("parse academic-year end: %v", err)
+	}
+	secondEffective := start.AddDate(0, 0, 1)
+	if secondEffective.After(end) {
+		t.Skip("academic year has no room for two sequential publication dates")
+	}
+	secondEffectiveDate := secondEffective.Format("2006-01-02")
+
+	createVersion := func(name string) *TimetableVersion {
+		t.Helper()
+		version, err := repo.CreateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
+			AcademicYearID: fixture.academicYearID,
+			ScopeType:      "school_default",
+			DayScopeType:   "all_week",
+			WeekdayMask:    127,
+			Priority:       0,
+			Name:           name,
+			StartDate:      &yearStart,
+			EndDate:        &yearEnd,
+		})
+		if err != nil {
+			t.Fatalf("create %s: %v", name, err)
+		}
+		return version
+	}
+	first := createVersion("Published deletion predecessor")
+	latest := createVersion("Published deletion successor")
+
+	tx, err := fixture.pool.Begin(fixture.ctx)
+	if err != nil {
+		t.Fatalf("begin published deletion fixture: %v", err)
+	}
+	defer func() { _ = tx.Rollback(fixture.ctx) }()
+	if err := lockAcademicScheduleWrite(fixture.ctx, tx, fixture.schoolID); err != nil {
+		t.Fatalf("lock school schedule for published deletion fixture: %v", err)
+	}
+
+	var classID, sectionID int64
+	if err := tx.QueryRow(fixture.ctx, `
+		INSERT INTO public.classes (school_id, name)
+		VALUES ($1, 'Published deletion integration class')
+		RETURNING id
+	`, fixture.schoolID).Scan(&classID); err != nil {
+		t.Fatalf("create class for published deletion resolver: %v", err)
+	}
+	if err := tx.QueryRow(fixture.ctx, `
+		INSERT INTO public.sections (school_id, academic_year_id, class_id, name)
+		VALUES ($1, $2, $3, 'A')
+		RETURNING id
+	`, fixture.schoolID, fixture.academicYearID, classID).Scan(&sectionID); err != nil {
+		t.Fatalf("create section for published deletion resolver: %v", err)
+	}
+
+	var firstPublicationID, latestPublicationID int64
+	if err := tx.QueryRow(fixture.ctx, `
+		INSERT INTO public.timetable_publications (
+			school_id, academic_year_id, scope_type, section_id,
+			day_scope_type, weekday_mask, priority, timetable_version_id,
+			effective_from, supersedes_publication_id, published_by_principal_id, reason
+		) VALUES ($1, $2, 'school_default', NULL, 'all_week', 127, 0, $3, $4, NULL, $5,
+		          'Published deletion predecessor fixture')
+		RETURNING id
+	`, fixture.schoolID, fixture.academicYearID, first.ID, yearStart, fixture.adminPrincipalID).Scan(&firstPublicationID); err != nil {
+		t.Fatalf("insert predecessor publication: %v", err)
+	}
+	if _, err := tx.Exec(fixture.ctx, `
+		INSERT INTO public.timetable_publication_school_lineage
+			(publication_id, school_id, predecessor_publication_id, effective_from)
+		VALUES ($1, $2, NULL, $3::date)
+	`, firstPublicationID, fixture.schoolID, yearStart); err != nil {
+		t.Fatalf("insert predecessor publication lineage: %v", err)
+	}
+
+	if err := tx.QueryRow(fixture.ctx, `
+		INSERT INTO public.timetable_publications (
+			school_id, academic_year_id, scope_type, section_id,
+			day_scope_type, weekday_mask, priority, timetable_version_id,
+			effective_from, supersedes_publication_id, published_by_principal_id, reason
+		) VALUES ($1, $2, 'school_default', NULL, 'all_week', 127, 0, $3, $4, $5, $6,
+		          'Published deletion successor fixture')
+		RETURNING id
+	`, fixture.schoolID, fixture.academicYearID, latest.ID, secondEffectiveDate, firstPublicationID, fixture.adminPrincipalID).Scan(&latestPublicationID); err != nil {
+		t.Fatalf("insert successor publication: %v", err)
+	}
+	if _, err := tx.Exec(fixture.ctx, `
+		INSERT INTO public.timetable_publication_school_lineage
+			(publication_id, school_id, predecessor_publication_id, effective_from)
+		VALUES ($1, $2, $3, $4::date)
+	`, latestPublicationID, fixture.schoolID, firstPublicationID, secondEffectiveDate); err != nil {
+		t.Fatalf("insert successor publication lineage: %v", err)
+	}
+	if _, err := tx.Exec(fixture.ctx, `
+		UPDATE public.timetable_versions
+		SET status = 'published', updated_by_principal_id = $2, updated_at = statement_timestamp()
+		WHERE school_id = $3 AND id = ANY($1::bigint[]) AND status = 'draft'
+	`, []int64{first.ID, latest.ID}, fixture.adminPrincipalID, fixture.schoolID); err != nil {
+		t.Fatalf("mark fixture versions published: %v", err)
+	}
+	if err := tx.Commit(fixture.ctx); err != nil {
+		t.Fatalf("commit published deletion fixture: %v", err)
+	}
+
+	selected, err := repo.ResolvePublishedTimetableForDate(
+		fixture.ctx, fixture.adminPrincipalID, fixture.schoolID,
+		fixture.academicYearID, sectionID, secondEffectiveDate,
+	)
+	if err != nil {
+		t.Fatalf("resolve latest publication before deletion: %v", err)
+	}
+	if selected == nil || selected.ID != latestPublicationID || selected.TimetableVersionID != latest.ID {
+		t.Fatalf("selected publication before deletion = %+v, want latest publication %d", selected, latestPublicationID)
+	}
+
+	if err := repo.DeleteTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, first.ID); !errors.Is(err, ErrTimetableVersionPublicationNotLatest) {
+		t.Fatalf("delete older published timetable error = %v, want ErrTimetableVersionPublicationNotLatest", err)
+	}
+	if err := repo.DeleteTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, latest.ID); err != nil {
+		t.Fatalf("delete latest published timetable: %v", err)
+	}
+
+	selected, err = repo.ResolvePublishedTimetableForDate(
+		fixture.ctx, fixture.adminPrincipalID, fixture.schoolID,
+		fixture.academicYearID, sectionID, secondEffectiveDate,
+	)
+	if err != nil {
+		t.Fatalf("resolve predecessor after latest deletion: %v", err)
+	}
+	if selected == nil || selected.ID != firstPublicationID || selected.TimetableVersionID != first.ID {
+		t.Fatalf("selected publication after latest deletion = %+v, want predecessor publication %d", selected, firstPublicationID)
+	}
+
+	if err := repo.DeleteTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, first.ID); err != nil {
+		t.Fatalf("delete final published timetable: %v", err)
+	}
+	selected, err = repo.ResolvePublishedTimetableForDate(
+		fixture.ctx, fixture.adminPrincipalID, fixture.schoolID,
+		fixture.academicYearID, sectionID, secondEffectiveDate,
+	)
+	if err != nil {
+		t.Fatalf("resolve date after deleting final publication: %v", err)
+	}
+	if selected != nil {
+		t.Fatalf("publication remained current after deleting final timetable: %+v", selected)
+	}
+	var remainingPublications int
+	if err := fixture.pool.QueryRow(fixture.ctx, `
+		SELECT count(*) FROM public.timetable_publications
+		WHERE school_id = $1 AND id = ANY($2::bigint[])
+	`, fixture.schoolID, []int64{firstPublicationID, latestPublicationID}).Scan(&remainingPublications); err != nil {
+		t.Fatalf("count remaining published deletion ledger rows: %v", err)
+	}
+	if remainingPublications != 0 {
+		t.Fatalf("remaining publications after deleting both versions = %d, want 0", remainingPublications)
+	}
+}
