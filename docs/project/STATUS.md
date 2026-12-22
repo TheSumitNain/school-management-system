@@ -1,3 +1,11 @@
+## CURRENT STATUS — Fix signed timetable publication academic-year permission failure (2026-12-22)
+
+- **ROOT CAUSE:** The V153 internal publication function reads `public.academic_years` using `FOR SHARE`. PostgreSQL requires UPDATE privilege for this row lock, but the intended `school_owner` boundary is SELECT-only (V159). This caused the publish request to fail with SQLSTATE 42501 and surface as a generic HTTP 500.
+- **FIX:** V162 replaces only `publish_timetable_version_unverified()` and removes the academic-year `FOR SHARE`. The caller's existing school schedule-write advisory mutex remains mandatory; all publication validation, version/lineage locks, signed assertion wrapper, and audit writes remain unchanged. No UPDATE grant is added to `school_owner` and no direct `academic_years` access is added to `school_runtime`.
+- **REGRESSION COVERAGE:** Extended `TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration` to assert owner SELECT-only/runtime no-access privileges and verify the function's academic-year read is non-locking. The existing successful publish path in that test proves publication completes under the intended ACL.
+- **VALIDATION / SAFETY:** Source, migration and test authored; no local DB migration, Go test, CI, timetable mutation, publication, or deployment has been run. V162 is pending local backup/preflight and application.
+- **NEXT:** Pull the branch, back up and preflight the local DB, apply V162 as `school_owner`, run the focused PostgreSQL publication integration test, then retry Publish once.
+
 ## CURRENT STATUS — Remove divider after Edit settings and add empty-state bottom spacing (2026-12-22)
 
 - **USER FEEDBACK:** Remove the horizontal line directly below the timetable header/actions (including the area immediately after Edit settings). Add a little space below the “Add periods to the timing set assigned to a working day…” empty-state card.
