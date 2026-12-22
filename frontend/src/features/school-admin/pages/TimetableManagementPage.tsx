@@ -1166,13 +1166,13 @@ export function TimetableManagementPage({ permissions }: Props) {
         : !selectedYear ? <div className="timetable-state" role="status"><b>No academic year available</b><span>Create an academic year before setting up a timetable.</span></div>
         : publishedOperationalView ? <div className="timetable-operational-week">
           <p className="timetable-note">Date-effective operational timetable. Published content is read-only; use Versions to create and publish a revision.</p>
-          {visibleWeekdays.map(({ day, index }) => {
-            const dayPeriods = (operationalWeek.periods ?? []).filter(period => period.day_of_week === index + 1)
+          {(() => { const publishedWeek = operationalWeek; return visibleWeekdays.map(({ day, index }) => {
+            const dayPeriods = (publishedWeek!.periods ?? []).filter(period => period.day_of_week === index + 1)
               .filter((period, position, all) => all.findIndex(item => item.id === period.id) === position)
               .sort((a, b) => a.period_number - b.period_number);
-            const dayEntries = (operationalWeek.entries ?? []).filter(entry => entry.day_of_week === index + 1 && (!sectionID || entry.section_id === sectionID));
+            const dayEntries = (publishedWeek!.entries ?? []).filter(entry => entry.day_of_week === index + 1 && (!sectionID || entry.section_id === sectionID));
             const slots = sectionID ? dayPeriods : dayPeriods.filter(period => period.is_break || dayEntries.some(entry => entry.period_id === period.id));
-            const date = new Date(operationalWeek.week_start + "T00:00:00Z");
+            const date = new Date(publishedWeek!.week_start + "T00:00:00Z");
             date.setUTCDate(date.getUTCDate() + index);
             const dateLabel = date.toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
             return <section className="timetable-operational-day" key={day}>
@@ -1189,7 +1189,7 @@ export function TimetableManagementPage({ permissions }: Props) {
                 })}
               </div>}
             </section>;
-          })}
+          }); })()}
         </div>
         : !publishedOperationalView ? <div className="timetable-state" role="status"><CalendarClock size={24} aria-hidden="true"/><b>No timetable published</b><span>{canManage ? "The Weekly Timetable is a read-only view of the published schedule. Open Versions to configure and publish the draft timetable." : "No timetable has been published for this academic year."}</span>{canManage && <button type="button" className="timetable-secondary" onClick={() => void openVersionManager()}>Open Versions</button>}</div>
         : periods.length === 0 ? <div className="timetable-state" role="status"><CalendarClock size={24} aria-hidden="true"/><b>No periods configured</b><span>{canManage ? "Add the school's teaching periods and breaks to begin." : "The school has not configured timetable periods for this academic year yet."}</span></div>
