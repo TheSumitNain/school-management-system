@@ -230,7 +230,6 @@ export function TimetableManagementPage({ permissions }: Props) {
   const selectedVersion = versions.find(version => version.id === selectedVersionID);
   const versionCurrentSnapshot = JSON.stringify({ ...versionDraft, workingDays: [...versionWorkingDays].sort((a, b) => a - b) });
   const versionHasChanges = editingVersionID === null || versionCurrentSnapshot !== versionInitialSnapshot;
-  const latestPublicationSchedule = [...publicationSchedules].sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
   const activePublicationSchedule = publicationSchedules.find(schedule => schedule.status === "scheduled" || schedule.status === "processing");
   const versionSectionFilterID = selectedVersion?.scope_type === "section_override" ? (selectedVersion.section_id ?? 0) : sectionID;
   const visibleVersionEntries = useMemo(
