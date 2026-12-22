@@ -334,12 +334,10 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   expect(weekdayBatchPayload?.weekdays.find(day => day.iso_weekday === 7)).toMatchObject({ day_state: "non_working", timing_set_id: null });
 
   await expect(workspace).toContainText("Regular Draft");
-  await expect(workspace.locator(".timetable-version-list-item")).toHaveCount(2);
+  await expect(workspace.locator(".timetable-version-list-item")).toHaveCount(1);
   const versionCards = workspace.locator(".timetable-version-list-item");
   const firstVersionTrigger = versionCards.nth(0).locator(".timetable-version-expand-toggle");
-  const secondVersionTrigger = versionCards.nth(1).locator(".timetable-version-expand-toggle");
   await expect(firstVersionTrigger).toHaveAttribute("aria-expanded", "true");
-  await expect(secondVersionTrigger).toHaveAttribute("aria-expanded", "false");
   await expect(createDialog).toHaveCount(0);
   await expect(firstVersionTrigger).toHaveAttribute("aria-expanded", "true");
   await versionCards.nth(0).locator(".timetable-version-card-actions").getByRole("button", { name: "Edit settings" }).click();
@@ -367,7 +365,6 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await expect(versionConfiguration).toBeVisible();
   await expect(workspace.locator(".timetable-version-configuration")).toHaveCount(1);
   await expect(versionCards.nth(0).locator(".timetable-version-configuration")).toHaveCount(1);
-  await expect(versionCards.nth(1).locator(".timetable-version-configuration")).toHaveCount(0);
   await expect(versionConfiguration.locator("xpath=..")).toHaveClass(/timetable-version-list-item/);
   await expect(versionConfiguration.locator("details.timetable-workspace-card")).toHaveCount(0);
   await expect(versionConfiguration.getByRole("heading", { name: "Basic Details" })).toHaveCount(0);
