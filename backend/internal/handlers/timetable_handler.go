@@ -31,8 +31,8 @@ type timetableVersionManagementService interface {
 	CreateVersion(context.Context, int64, int64, repository.CreateTimetableVersionInput) (*repository.TimetableVersion, error)
 }
 
-type timetableResetService interface {
-	DeleteAllTimetables(context.Context, int64, int64) error
+type timetableVersionDeleteService interface {
+	DeleteTimetableVersion(context.Context, int64, int64, int64) error
 }
 
 type timetableVersionUpdateService interface {
@@ -120,6 +120,10 @@ func timetableError(c *gin.Context,err error,resource string){
 	case errors.Is(err, repository.ErrTimetablePublisherUnavailable):
 		c.JSON(http.StatusServiceUnavailable, gin.H{"status": "error", "code": "timetable_publisher_unavailable", "message": "Timetable publication is temporarily unavailable. Please contact your school administrator."})
 	case errors.Is(err,repository.ErrTimetableNotFound):c.JSON(http.StatusNotFound,gin.H{"status":"error","message":resource+" not found"})
+	case errors.Is(err, repository.ErrTimetableVersionHasDependents),
+		errors.Is(err, repository.ErrTimetableVersionPublicationNotLatest),
+		errors.Is(err, repository.ErrTimetableVersionPublicationProcessing):
+		c.JSON(http.StatusConflict, gin.H{"status":"error","code":"timetable_version_delete_blocked","message":err.Error()})
 	case errors.Is(err,repository.ErrTimetableTeacherConflict):c.JSON(http.StatusConflict,gin.H{"status":"error","code":"timetable_teacher_conflict","message":"This teacher is already scheduled in another class during the selected period. Choose another teacher or period."})
 	case errors.Is(err,repository.ErrTimetableSectionConflict):c.JSON(http.StatusConflict,gin.H{"status":"error","code":"timetable_section_conflict","message":"This section already has a class during the selected period. Choose another period."})
 	case errors.Is(err, repository.ErrTimetableAutoPublishOverlap):
@@ -414,16 +418,24 @@ func (h *TimetableHandler) CreateVersion(c *gin.Context) {
 }
 
 
-func (h *TimetableHandler) DeleteAllTimetables(c *gin.Context) {
+func (h *TimetableHandler) DeleteVersion(c *gin.Context) {
 	actor, schoolID, ok := h.ready(c)
 	if !ok { return }
-	service, supported := h.service.(timetableResetService)
-	if !supported { c.JSON(http.StatusServiceUnavailable, gin.H{"status":"error","message":"Timetable reset is unavailable"}); return }
-	if err := service.DeleteAllTimetables(timetableOperationContext(c), actor, schoolID); err != nil {
-		timetableError(c, err, "Timetable data")
+	versionID, valid := timetablePathID(c, "versionID")
+	if !valid {
+		c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid timetable version ID"})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"status":"success","message":"All timetable data has been deleted. You can create a new timetable now."})
+	service, supported := h.service.(timetableVersionDeleteService)
+	if !supported {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"status":"error","message":"Timetable version deletion is unavailable"})
+		return
+	}
+	if err := service.DeleteTimetableVersion(timetableOperationContext(c), actor, schoolID, versionID); err != nil {
+		timetableError(c, err, "Timetable version")
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"status":"success","message":"Timetable deleted successfully."})
 }
 
 func (h *TimetableHandler) UpdateVersion(c *gin.Context) {
