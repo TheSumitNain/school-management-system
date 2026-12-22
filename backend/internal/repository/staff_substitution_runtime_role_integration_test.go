@@ -460,13 +460,13 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 	t.Cleanup(func() {
 		cleanupCtx, cleanupCancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cleanupCancel()
-		if _, cleanupErr := setupPool.Exec(cleanupCtx, `REVOKE SELECT ON TABLE auth_principals,users,schools,principal_roles,roles,role_permissions,permissions,role_permission_delegations,user_permission_overrides,staff_profiles,staff_substitutions,timetable_entries,academic_years,teacher_subject_assignments,staff_leave_requests FROM school_runtime`); cleanupErr != nil {
+		if _, cleanupErr := setupPool.Exec(cleanupCtx, `REVOKE SELECT ON TABLE auth_principals,users,schools,principal_roles,roles,role_permissions,permissions,role_permission_delegations,user_permission_overrides,staff_profiles,staff_substitutions,timetable_entries,academic_years,teacher_subject_assignments,staff_leave_requests FROM school_runtime GRANTED BY school_owner`); cleanupErr != nil {
 			t.Errorf("revoke disposable runtime SELECT grants: %v", cleanupErr)
 		}
-		if _, cleanupErr := setupPool.Exec(cleanupCtx, `REVOKE INSERT ON TABLE staff_substitutions,audit_events FROM school_runtime`); cleanupErr != nil {
+		if _, cleanupErr := setupPool.Exec(cleanupCtx, `REVOKE INSERT ON TABLE staff_substitutions,audit_events FROM school_runtime GRANTED BY school_owner`); cleanupErr != nil {
 			t.Errorf("revoke disposable runtime INSERT grants: %v", cleanupErr)
 		}
-		if _, cleanupErr := setupPool.Exec(cleanupCtx, `REVOKE UPDATE(status,cancelled_by_principal_id,cancelled_at,updated_at) ON TABLE staff_substitutions FROM school_runtime`); cleanupErr != nil {
+		if _, cleanupErr := setupPool.Exec(cleanupCtx, `REVOKE UPDATE(status,cancelled_by_principal_id,cancelled_at,updated_at) ON TABLE staff_substitutions FROM school_runtime GRANTED BY school_owner`); cleanupErr != nil {
 			t.Errorf("revoke disposable runtime UPDATE grants: %v", cleanupErr)
 		}
 		var academicYearSelect, substitutionSelect, substitutionInsert, substitutionUpdate bool
