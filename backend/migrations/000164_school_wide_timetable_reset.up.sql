@@ -48,17 +48,17 @@ BEGIN
   -- transaction owns the table locks; PostgreSQL FK constraint triggers stay
   -- enabled. If any statement fails, PostgreSQL rolls back both the deletes
   -- and these trigger-state changes.
-  ALTER TABLE public.timetable_publication_alerts DISABLE TRIGGER USER;
-  ALTER TABLE public.timetable_publication_schedules DISABLE TRIGGER USER;
-  ALTER TABLE public.timetable_publication_school_lineage DISABLE TRIGGER USER;
-  ALTER TABLE public.timetable_publications DISABLE TRIGGER USER;
-  ALTER TABLE public.staff_substitution_uncovered_periods DISABLE TRIGGER USER;
-  ALTER TABLE public.staff_substitutions DISABLE TRIGGER USER;
-  ALTER TABLE public.timetable_entries DISABLE TRIGGER USER;
-  ALTER TABLE public.timetable_periods DISABLE TRIGGER USER;
-  ALTER TABLE public.timetable_version_weekdays DISABLE TRIGGER USER;
-  ALTER TABLE public.timetable_timing_sets DISABLE TRIGGER USER;
-  ALTER TABLE public.timetable_versions DISABLE TRIGGER USER;
+  EXECUTE 'ALTER TABLE public.timetable_publication_alerts DISABLE TRIGGER USER';
+  EXECUTE 'ALTER TABLE public.timetable_publication_schedules DISABLE TRIGGER USER';
+  EXECUTE 'ALTER TABLE public.timetable_publication_school_lineage DISABLE TRIGGER USER';
+  EXECUTE 'ALTER TABLE public.timetable_publications DISABLE TRIGGER USER';
+  EXECUTE 'ALTER TABLE public.staff_substitution_uncovered_periods DISABLE TRIGGER USER';
+  EXECUTE 'ALTER TABLE public.staff_substitutions DISABLE TRIGGER USER';
+  EXECUTE 'ALTER TABLE public.timetable_entries DISABLE TRIGGER USER';
+  EXECUTE 'ALTER TABLE public.timetable_periods DISABLE TRIGGER USER';
+  EXECUTE 'ALTER TABLE public.timetable_version_weekdays DISABLE TRIGGER USER';
+  EXECUTE 'ALTER TABLE public.timetable_timing_sets DISABLE TRIGGER USER';
+  EXECUTE 'ALTER TABLE public.timetable_versions DISABLE TRIGGER USER';
 
   -- Remove dependants before their timetable parents. This is school-wide
   -- across every academic year and includes legacy Weekly Timetable rows.
@@ -134,17 +134,17 @@ BEGIN
   -- Restore every trigger before commit. Signing keys and consumed publication
   -- assertion nonces are intentionally retained because they are security
   -- replay-protection state, not timetable content or audit history.
-  ALTER TABLE public.timetable_versions ENABLE TRIGGER USER;
-  ALTER TABLE public.timetable_timing_sets ENABLE TRIGGER USER;
-  ALTER TABLE public.timetable_version_weekdays ENABLE TRIGGER USER;
-  ALTER TABLE public.timetable_periods ENABLE TRIGGER USER;
-  ALTER TABLE public.timetable_entries ENABLE TRIGGER USER;
-  ALTER TABLE public.staff_substitutions ENABLE TRIGGER USER;
-  ALTER TABLE public.staff_substitution_uncovered_periods ENABLE TRIGGER USER;
-  ALTER TABLE public.timetable_publications ENABLE TRIGGER USER;
-  ALTER TABLE public.timetable_publication_school_lineage ENABLE TRIGGER USER;
-  ALTER TABLE public.timetable_publication_schedules ENABLE TRIGGER USER;
-  ALTER TABLE public.timetable_publication_alerts ENABLE TRIGGER USER;
+  EXECUTE 'ALTER TABLE public.timetable_versions ENABLE TRIGGER USER';
+  EXECUTE 'ALTER TABLE public.timetable_timing_sets ENABLE TRIGGER USER';
+  EXECUTE 'ALTER TABLE public.timetable_version_weekdays ENABLE TRIGGER USER';
+  EXECUTE 'ALTER TABLE public.timetable_periods ENABLE TRIGGER USER';
+  EXECUTE 'ALTER TABLE public.timetable_entries ENABLE TRIGGER USER';
+  EXECUTE 'ALTER TABLE public.staff_substitutions ENABLE TRIGGER USER';
+  EXECUTE 'ALTER TABLE public.staff_substitution_uncovered_periods ENABLE TRIGGER USER';
+  EXECUTE 'ALTER TABLE public.timetable_publications ENABLE TRIGGER USER';
+  EXECUTE 'ALTER TABLE public.timetable_publication_school_lineage ENABLE TRIGGER USER';
+  EXECUTE 'ALTER TABLE public.timetable_publication_schedules ENABLE TRIGGER USER';
+  EXECUTE 'ALTER TABLE public.timetable_publication_alerts ENABLE TRIGGER USER';
 
   RETURN TRUE;
 END;
