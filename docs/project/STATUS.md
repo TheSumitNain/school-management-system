@@ -11958,3 +11958,9 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **AUTO-PUBLISH SWITCH:** Only the switch track is a label/control target. Clicking the explanatory copy or surrounding empty space no longer toggles the setting.
 - **COMMITS:** UI source `99c017e466baa551f100d9cff80edf6e9526b5d1`; CSS `edbc16e600cc5a01d92a8ae980e31c7960f78a29`. Both use `[skip ci]`.
 - **VALIDATION:** GitHub source review only. User should pull and run local `npm run build`, then browser-check the three interactions. No CI rerun, database mutation, migration, publication or deployment.
+## CURRENT STATUS — Auto-publish switch styling and cancel action emphasis (2026-12-22)
+
+- **SWITCH UI:** Restored the compact 44×24 switch track and 18px thumb styling for the revised input + label markup; only the track remains interactive, with the explanatory copy inert.
+- **CANCEL ACTION:** The Cancel schedule button now uses the destructive semantic style (danger border, soft danger background, stronger text; solid danger hover), visually distinguishing it from neutral actions. Status remains directly beneath it.
+- **COMMITS:** CSS `d2c982191722d0352afaa3769204c1e55f8c5c9d`; button semantic class `36384d4224e64293c7c73dc14d60fc41a153e2de`. Both use `[skip ci]`.
+- **VALIDATION:** Source-level change only. Local frontend build and browser verification are pending. No CI rerun or database/publication changes.
