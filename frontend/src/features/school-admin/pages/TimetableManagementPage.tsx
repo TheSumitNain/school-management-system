@@ -1105,7 +1105,7 @@ export function TimetableManagementPage({ permissions }: Props) {
   return (
     <section className="content timetable-page">
       <div className="heading">
-        <div><span className="eyebrow">SCHOOL OPERATIONS</span><h1>Timetable</h1><p>Plan the weekly teaching schedule and keep class and teacher periods conflict-free.</p></div>
+        <div><span className="eyebrow">SCHOOL OPERATIONS</span><h1>Timetable</h1><p>Review the published teaching schedule. Create and manage drafts in Versions.</p></div>
         
       </div>
 
