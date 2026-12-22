@@ -11840,3 +11840,10 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **BEHAVIOUR PRESERVED:** No changes to edit/remove handlers, substitution-history protection, timetable data, publication, or API contracts.
 - **VALIDATION:** Source/CSS review only; frontend typecheck, production build and browser verification have not yet been run.
 - **SAFETY:** No database, migration, RBAC, timetable data, publication, or deployment changes.
+
+
+## CURRENT STATUS — Remove timetable configuration top margin (2026-12-22)
+
+- **CSS:** Removed `margin-top` from `.timetable-version-page .timetable-version-configuration`; all other layout properties are unchanged.
+- **VALIDATION:** CSS-only source change. No frontend typecheck, build, browser test, database, migration, publication, or deployment was run.
+- **SAFETY:** No timetable data or API behaviour changed.
