@@ -1867,3 +1867,9 @@
 .timetable-version-page .timetable-basic-publish-actions>button.timetable-secondary.is-danger:focus-visible{
   outline:var(--border-width-strong) solid var(--color-focus);outline-offset:2px
 }
+
+/* Cancel schedule keeps its normal destructive styling on hover; only the pointer changes. */
+.timetable-version-page .timetable-basic-publish-actions>button.timetable-secondary.is-danger:hover:not(:disabled),
+.timetable-version-page .timetable-publication-schedule-actions>button.timetable-secondary.is-danger:hover:not(:disabled){
+  border-color:var(--color-danger);background:var(--color-danger-soft);color:var(--color-danger);cursor:pointer
+}
