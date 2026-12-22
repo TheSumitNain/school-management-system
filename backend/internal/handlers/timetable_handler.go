@@ -31,6 +31,10 @@ type timetableVersionManagementService interface {
 	CreateVersion(context.Context, int64, int64, repository.CreateTimetableVersionInput) (*repository.TimetableVersion, error)
 }
 
+type timetableResetService interface {
+	DeleteAllTimetables(context.Context, int64, int64) error
+}
+
 type timetableVersionUpdateService interface {
 	UpdateVersion(context.Context, int64, int64, int64, repository.CreateTimetableVersionInput) (*repository.TimetableVersion, error)
 }
@@ -409,6 +413,18 @@ func (h *TimetableHandler) CreateVersion(c *gin.Context) {
 	c.JSON(http.StatusCreated, gin.H{"status":"success","version":item})
 }
 
+
+func (h *TimetableHandler) DeleteAllTimetables(c *gin.Context) {
+	actor, schoolID, ok := h.ready(c)
+	if !ok { return }
+	service, supported := h.service.(timetableResetService)
+	if !supported { c.JSON(http.StatusServiceUnavailable, gin.H{"status":"error","message":"Timetable reset is unavailable"}); return }
+	if err := service.DeleteAllTimetables(timetableOperationContext(c), actor, schoolID); err != nil {
+		timetableError(c, err, "Timetable data")
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"status":"success","message":"All timetable data has been deleted. You can create a new timetable now."})
+}
 
 func (h *TimetableHandler) UpdateVersion(c *gin.Context) {
 	actor, schoolID, ok := h.ready(c)
