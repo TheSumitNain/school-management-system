@@ -1,3 +1,11 @@
+## CURRENT STATUS — Align timetable card browser assertion (2026-12-22)
+
+- **PLAYWRIGHT FAILURE:** The latest browser run failed because the version-card UI renders the current label as `Regular Draft`, while one assertion still expected the removed separator (`Regular · Draft`). The production build and three of four Playwright shards passed.
+- **FIX:** Updated the stale assertion in `frontend/e2e/timetable-version-manager.spec.ts` to match the current rendered label. Commit: `46d8ba9eeb091887ba1ff8bfb0eaf353fe76b8ff`.
+- **BACKEND CI BLOCKER:** Migration execution still stops at V162's `school_owner SELECT-only access to academic_years` assertion, before V164 and before Go/integration tests. The CI log also shows the publisher-role negative membership checks rejecting the deliberately injected memberships as expected. Root cause of the V162 assertion is not yet established; do not alter role grants or migration security checks without inspecting the exact V162 SQL and ownership/ACL state.
+- **SAFETY:** No local migration, DB role/ACL change, timetable deletion, publication or deployment was performed.
+- **NEXT:** Check the new frontend run for commit `46d8ba9e`; inspect V162 SQL/ACL ownership and resolve the backend CI blocker before applying V164 locally.
+
 ## CURRENT STATUS — Per-timetable card deletion (2026-12-22)
 
 - **USER REQUIREMENT:** Delete each timetable independently from its own Versions card. There is no school-wide Delete All control.
