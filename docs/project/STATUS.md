@@ -11979,3 +11979,9 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **SWITCH ALIGNMENT:** The track dimensions were correct, but flex alignment left the thumb vulnerable to inherited layout rules. The thumb is now absolutely positioned at 2px from the track's top/left, with a 20px horizontal checked-state offset for symmetric ON/OFF placement.
 - **COMMITS:** TSX `fdd49e671a79f12d124be291b24a4810476ec3a9`; CSS `e3d9c5a4b01eea7b29c3d38dbcf91b5187dba1c7`. Both use `[skip ci]`.
 - **VALIDATION:** Source changes pushed; local frontend build and browser verification are pending. No CI rerun, database mutation, migration, publication or deployment.
+
+## CURRENT STATUS — Cancel schedule hover cleanup (2026-12-22)
+
+- **UI:** Cancel schedule retains its normal danger border, soft background and text colour on hover; hover no longer changes background, border or text colour. The pointer cursor remains to indicate the button is interactive.
+- **CHANGE:** CSS commit `1b4a8c8848abd2648692a43df8b090867fa081c6` (`[skip ci]`).
+- **VALIDATION:** Source-only CSS change. No CI rerun, database change, migration or publication.
