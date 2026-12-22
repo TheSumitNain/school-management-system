@@ -1,3 +1,13 @@
+## CURRENT STATUS — Add school-wide Delete All Timetables (2026-12-22)
+
+- **USER APPROVAL:** User confirmed that current timetable data is dummy and approved deleting both Draft and Published timetables, including timetable-linked publication and substitution test history. No live timetable rows have been deleted yet.
+- **FEATURE:** Added V164 with an atomic, school-scoped reset across every academic year. It removes versioned and legacy Weekly Timetable entries/periods, timetable versions and timing configuration, publication ledger/lineage, publication schedules/alerts, substitution records and uncovered-period decisions. It retains schools, academic years, classes, sections, subjects, staff, teacher-subject assignments, publication signing keys and consumed assertion nonces.
+- **SAFETY:** API requires `timetable.manage`, validates the active school actor, and runs the reset in one transaction under the existing school schedule mutex. The database reset temporarily disables user-defined triggers only on the timetable-domain tables while holding table locks, performs FK-ordered deletion with system FK constraints still enabled, and restores all triggers before commit. A failure rolls the transaction back.
+- **UI:** Added a “Delete all timetables” action in Versions with a confirmation dialog explaining the scope and irreversible effect. Successful deletion reloads the page.
+- **COMMITS:** V164 migration and down migration; backend reset repository/handler/route; frontend API/dialog/styles; PostgreSQL integration test. Latest branch commit: `eeb123f2252c6a0209303ad1a2172c8a3a94fc24`.
+- **VALIDATION / SAFETY:** GitHub source changes only. The integration test, Go tests, frontend typecheck/build and browser verification have NOT been run. V164 has NOT been applied locally. No timetable data, DB roles, credentials, production systems or deployment were changed.
+- **NEXT:** Pull the branch, inspect the diff, take the normal local DB backup/preflight, apply V164 as `school_owner`, run the focused reset integration test, then use the Versions confirmation dialog to clear the dummy data. Create one new timetable and proceed with clean testing.
+
 ## CURRENT STATUS — Published timetable settings guard and V163 local verification (2026-12-22)
 
 - **V163 APPLIED LOCALLY:** User verified `public.schema_migrations` as `163 | false`. The publisher privilege boundary also passed: EXECUTE on `get_timetable_academic_year_bounds(bigint,bigint)` = true; direct SELECT and UPDATE on `academic_years` = false.
