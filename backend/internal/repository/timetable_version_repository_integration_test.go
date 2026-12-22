@@ -572,7 +572,7 @@ func TestDeleteAllTimetablesRemovesSchoolTimetableDataPostgresIntegration(t *tes
 		t.Fatalf("delete all school timetables: %v", err)
 	}
 
-	var versions, entries, periods, publications, schedules, substitutions, uncovered, sectionsAfter int
+	var versions, entries, periods, publications, schedules, alerts, lineage, substitutions, uncovered, sectionsAfter, disabledTriggers int
 	err = fixture.pool.QueryRow(fixture.ctx, `
 		SELECT
 		  (SELECT count(*) FROM public.timetable_versions WHERE school_id=$1),
@@ -580,16 +580,28 @@ func TestDeleteAllTimetablesRemovesSchoolTimetableDataPostgresIntegration(t *tes
 		  (SELECT count(*) FROM public.timetable_periods WHERE school_id=$1),
 		  (SELECT count(*) FROM public.timetable_publications WHERE school_id=$1),
 		  (SELECT count(*) FROM public.timetable_publication_schedules WHERE school_id=$1),
+		  (SELECT count(*) FROM public.timetable_publication_alerts WHERE school_id=$1),
+		  (SELECT count(*) FROM public.timetable_publication_school_lineage WHERE school_id=$1),
 		  (SELECT count(*) FROM public.staff_substitutions WHERE school_id=$1),
 		  (SELECT count(*) FROM public.staff_substitution_uncovered_periods WHERE school_id=$1),
-		  (SELECT count(*) FROM public.sections WHERE school_id=$1)
-	`, fixture.schoolID).Scan(&versions, &entries, &periods, &publications, &schedules, &substitutions, &uncovered, &sectionsAfter)
+		  (SELECT count(*) FROM public.sections WHERE school_id=$1),
+		  (SELECT count(*) FROM pg_catalog.pg_trigger WHERE NOT tgisinternal AND tgenabled <> 'O' AND tgrelid IN (
+		    'public.timetable_versions'::regclass, 'public.timetable_timing_sets'::regclass,
+		    'public.timetable_version_weekdays'::regclass, 'public.timetable_periods'::regclass,
+		    'public.timetable_entries'::regclass, 'public.staff_substitutions'::regclass,
+		    'public.staff_substitution_uncovered_periods'::regclass, 'public.timetable_publications'::regclass,
+		    'public.timetable_publication_school_lineage'::regclass, 'public.timetable_publication_schedules'::regclass,
+		    'public.timetable_publication_alerts'::regclass))
+	`, fixture.schoolID).Scan(&versions, &entries, &periods, &publications, &schedules, &alerts, &lineage, &substitutions, &uncovered, &sectionsAfter, &disabledTriggers)
 	if err != nil {
 		t.Fatalf("verify timetable reset results: %v", err)
 	}
-	if versions+entries+periods+publications+schedules+substitutions+uncovered != 0 {
-		t.Fatalf("timetable reset left data: versions=%d entries=%d periods=%d publications=%d schedules=%d substitutions=%d uncovered=%d",
-			versions, entries, periods, publications, schedules, substitutions, uncovered)
+	if versions+entries+periods+publications+schedules+alerts+lineage+substitutions+uncovered != 0 {
+		t.Fatalf("timetable reset left data: versions=%d entries=%d periods=%d publications=%d schedules=%d alerts=%d lineage=%d substitutions=%d uncovered=%d",
+			versions, entries, periods, publications, schedules, alerts, lineage, substitutions, uncovered)
+	}
+	if disabledTriggers != 0 {
+		t.Fatalf("reset left %d user triggers disabled", disabledTriggers)
 	}
 	if sectionsAfter != sectionsBefore {
 		t.Fatalf("reset changed unrelated sections: before=%d after=%d", sectionsBefore, sectionsAfter)
