@@ -12,6 +12,38 @@ import (
 
 func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testing.T) {
 	fixture := newStaffLeaveIntegrationFixture(t)
+	// The publication definer intentionally has SELECT-only access to academic_years.
+	// A successful PublishTimetableVersion later in this test proves that the
+	// publication path no longer asks PostgreSQL for an UPDATE-dependent row lock.
+	var ownerSelect, ownerUpdate, runtimeSelect, runtimeUpdate bool
+	if err := fixture.pool.QueryRow(fixture.ctx, `
+		SELECT has_table_privilege('school_owner','public.academic_years','SELECT'),
+		       has_table_privilege('school_owner','public.academic_years','UPDATE'),
+		       has_table_privilege('school_runtime','public.academic_years','SELECT'),
+		       has_table_privilege('school_runtime','public.academic_years','UPDATE')
+	`).Scan(&ownerSelect, &ownerUpdate, &runtimeSelect, &runtimeUpdate); err != nil {
+		t.Fatalf("inspect least-privilege academic-year access: %v", err)
+	}
+	if !ownerSelect || ownerUpdate || runtimeSelect || runtimeUpdate {
+		t.Fatalf("academic_years privileges owner(select=%t update=%t) runtime(select=%t update=%t); want owner SELECT only and no runtime access",
+			ownerSelect, ownerUpdate, runtimeSelect, runtimeUpdate)
+	}
+	var publishDefinition string
+	if err := fixture.pool.QueryRow(fixture.ctx, `
+		SELECT pg_catalog.pg_get_functiondef(
+			'public.publish_timetable_version_unverified(bigint,bigint,bigint,bigint,date,text,bigint)'::regprocedure
+		)
+	`).Scan(&publishDefinition); err != nil {
+		t.Fatalf("inspect internal publication function definition: %v", err)
+	}
+	yearReadStart := strings.Index(publishDefinition, "FROM public.academic_years ay")
+	if yearReadStart < 0 {
+		t.Fatal("publication function no longer contains the expected academic-year metadata read")
+	}
+	yearReadEnd := strings.Index(publishDefinition[yearReadStart:], "IF NOT FOUND")
+	if yearReadEnd < 0 || strings.Contains(publishDefinition[yearReadStart:yearReadStart+yearReadEnd], "FOR SHARE") {
+		t.Fatal("publication academic-year metadata read must not request FOR SHARE")
+	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(fixture.ctx), 2*time.Minute)
 	defer cancel()
 	_, schoolToday, err := attendanceCalendarSnapshot(ctx, time.Now().UTC())
