@@ -445,14 +445,25 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 	if err := setupPool.QueryRow(ctx, `SELECT id FROM roles WHERE school_id=$1 AND role_key='teacher' AND is_system AND scope_type='school' AND principal_type='staff'`,schoolID).Scan(&teacherRoleID); err != nil {
 		t.Fatalf("load Teacher role: %v",err)
 	}
-	if _,err:=setupPool.Exec(ctx,`GRANT SELECT ON TABLE auth_principals,users,schools,principal_roles,roles,role_permissions,permissions,role_permission_delegations,user_permission_overrides,staff_profiles,staff_substitutions,timetable_entries,academic_years,teacher_subject_assignments,staff_leave_requests TO school_runtime`);err!=nil {
-		t.Fatalf("grant disposable runtime list read surface: %v",err)
+	grantTx, grantBeginErr := setupPool.Begin(ctx)
+	if grantBeginErr != nil {
+		t.Fatalf("begin disposable runtime privilege fixture: %v", grantBeginErr)
 	}
-	if _,grantErr:=setupPool.Exec(ctx,`GRANT INSERT ON TABLE staff_substitutions,audit_events TO school_runtime`);grantErr!=nil {
-		t.Fatalf("grant disposable runtime create write surface: %v",grantErr)
+	defer func() { _ = grantTx.Rollback(context.Background()) }()
+	if _, roleErr := grantTx.Exec(ctx, `SET LOCAL ROLE school_owner`); roleErr != nil {
+		t.Fatalf("assume school_owner for disposable runtime privilege fixture: %v", roleErr)
 	}
-	if _,grantErr:=setupPool.Exec(ctx,`GRANT UPDATE(status,cancelled_by_principal_id,cancelled_at,updated_at) ON TABLE staff_substitutions TO school_runtime`);grantErr!=nil {
-		t.Fatalf("grant disposable runtime cancellation columns: %v",grantErr)
+	if _, err := grantTx.Exec(ctx, `GRANT SELECT ON TABLE auth_principals,users,schools,principal_roles,roles,role_permissions,permissions,role_permission_delegations,user_permission_overrides,staff_profiles,staff_substitutions,timetable_entries,academic_years,teacher_subject_assignments,staff_leave_requests TO school_runtime`); err != nil {
+		t.Fatalf("grant disposable runtime list read surface: %v", err)
+	}
+	if _, grantErr := grantTx.Exec(ctx, `GRANT INSERT ON TABLE staff_substitutions,audit_events TO school_runtime`); grantErr != nil {
+		t.Fatalf("grant disposable runtime create write surface: %v", grantErr)
+	}
+	if _, grantErr := grantTx.Exec(ctx, `GRANT UPDATE(status,cancelled_by_principal_id,cancelled_at,updated_at) ON TABLE staff_substitutions TO school_runtime`); grantErr != nil {
+		t.Fatalf("grant disposable runtime cancellation columns: %v", grantErr)
+	}
+	if err := grantTx.Commit(ctx); err != nil {
+		t.Fatalf("commit disposable runtime privilege fixture: %v", err)
 	}
 
 	// This integration test temporarily provisions the disposable runtime login.
