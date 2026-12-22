@@ -540,3 +540,61 @@ func TestTimetableVersionAutoPublishRequiresPublicationReadinessPostgresIntegrat
 		t.Fatalf("rejected Auto-publish persisted flag=%v pending schedules=%d; want false and zero", autoPublish, schedules)
 	}
 }
+
+
+func TestDeleteAllTimetablesRemovesSchoolTimetableDataPostgresIntegration(t *testing.T) {
+	fixture := newStaffLeaveIntegrationFixture(t)
+	repo := NewAcademicRepository(fixture.pool)
+
+	var sectionsBefore int
+	if err := fixture.pool.QueryRow(fixture.ctx,
+		`SELECT count(*) FROM public.sections WHERE school_id=$1`, fixture.schoolID,
+	).Scan(&sectionsBefore); err != nil {
+		t.Fatalf("count sections before timetable reset: %v", err)
+	}
+
+	version, err := repo.CreateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
+		AcademicYearID: fixture.academicYearID,
+		ScopeType: "school_default",
+		DayScopeType: "all_week",
+		WeekdayMask: 127,
+		Priority: 0,
+		Name: "Dummy timetable to reset",
+		StartDate: timetableVersionTestDate(fixture.fixtureDate(3, 1)),
+		EndDate: timetableVersionTestDate(fixture.fixtureDate(3, 31)),
+		AutoPublish: false,
+	})
+	if err != nil {
+		t.Fatalf("create dummy timetable version: %v", err)
+	}
+
+	if err := repo.DeleteAllTimetables(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID); err != nil {
+		t.Fatalf("delete all school timetables: %v", err)
+	}
+
+	var versions, entries, periods, publications, schedules, substitutions, uncovered, sectionsAfter int
+	err = fixture.pool.QueryRow(fixture.ctx, `
+		SELECT
+		  (SELECT count(*) FROM public.timetable_versions WHERE school_id=$1),
+		  (SELECT count(*) FROM public.timetable_entries WHERE school_id=$1),
+		  (SELECT count(*) FROM public.timetable_periods WHERE school_id=$1),
+		  (SELECT count(*) FROM public.timetable_publications WHERE school_id=$1),
+		  (SELECT count(*) FROM public.timetable_publication_schedules WHERE school_id=$1),
+		  (SELECT count(*) FROM public.staff_substitutions WHERE school_id=$1),
+		  (SELECT count(*) FROM public.staff_substitution_uncovered_periods WHERE school_id=$1),
+		  (SELECT count(*) FROM public.sections WHERE school_id=$1)
+	`, fixture.schoolID).Scan(&versions, &entries, &periods, &publications, &schedules, &substitutions, &uncovered, &sectionsAfter)
+	if err != nil {
+		t.Fatalf("verify timetable reset results: %v", err)
+	}
+	if versions+entries+periods+publications+schedules+substitutions+uncovered != 0 {
+		t.Fatalf("timetable reset left data: versions=%d entries=%d periods=%d publications=%d schedules=%d substitutions=%d uncovered=%d",
+			versions, entries, periods, publications, schedules, substitutions, uncovered)
+	}
+	if sectionsAfter != sectionsBefore {
+		t.Fatalf("reset changed unrelated sections: before=%d after=%d", sectionsBefore, sectionsAfter)
+	}
+	if version.ID <= 0 {
+		t.Fatal("dummy timetable version was not created")
+	}
+}
