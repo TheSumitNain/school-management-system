@@ -1780,3 +1780,29 @@
 
 .timetable-version-page .timetable-version-card-actions .timetable-secondary.is-danger{color:var(--color-danger)}
 .timetable-version-page .timetable-version-card-actions .timetable-secondary.is-danger:hover:not(:disabled){border-color:var(--color-danger);background:var(--color-danger-soft)}
+
+
+/* Keep schedule state below its action and use semantic status surfaces. */
+.timetable-version-page .timetable-publication-schedule-status{display:flex;justify-content:flex-end;margin-top:var(--space-1)}
+.timetable-version-page .timetable-publication-schedule-actions{display:flex;flex-direction:column;align-items:flex-end;gap:var(--space-1)}
+.timetable-version-page .timetable-publication-schedule-message{display:inline-flex;align-items:center;gap:4px;padding:3px 7px;border-radius:var(--radius-sm);font-size:var(--font-size-xs);line-height:var(--line-height-normal)}
+.timetable-version-page .timetable-publication-schedule-message.is-scheduled,
+.timetable-version-page .timetable-publication-schedule-message.is-processing{background:var(--color-info-soft);color:var(--color-info)}
+.timetable-version-page .timetable-publication-schedule-message.is-failed{background:var(--color-danger-soft);color:var(--color-danger)}
+.timetable-version-page .timetable-publication-schedule-message.is-cancelled{background:var(--color-surface-muted);color:var(--color-text-muted)}
+.timetable-version-page .timetable-publication-schedule-message.is-published{background:var(--color-success-soft);color:var(--color-success)}
+
+/* Only the switch track is interactive; explanatory copy and surrounding space are inert. */
+.app-modal.timetable-modal.timetable-version-create-dialog .timetable-version-create-form .timetable-auto-publish-switch{
+  position:relative;display:flex;flex-direction:row;align-items:center;justify-content:flex-start;width:100%;min-height:48px;gap:var(--space-3);padding:var(--space-2) 0;background:transparent;cursor:default
+}
+.app-modal.timetable-modal.timetable-version-create-dialog .timetable-version-create-form .timetable-auto-publish-switch input{
+  position:absolute;width:1px;height:1px;margin:0;opacity:0
+}
+.app-modal.timetable-modal.timetable-version-create-dialog .timetable-version-create-form .timetable-auto-publish-switch .timetable-switch-track{
+  position:relative;display:inline-flex;align-items:center;flex:0 0 38px;width:38px;height:22px;padding:3px;border:1px solid var(--color-border-strong);border-radius:var(--radius-full);background:var(--color-border);cursor:pointer;transition:background-color .15s ease,border-color .15s ease
+}
+.app-modal.timetable-modal.timetable-version-create-dialog .timetable-version-create-form .timetable-auto-publish-switch input:checked+.timetable-switch-track{border-color:var(--color-brand);background:var(--color-brand)}
+.app-modal.timetable-modal.timetable-version-create-dialog .timetable-version-create-form .timetable-auto-publish-switch input:checked+.timetable-switch-track i{transform:translateX(16px)}
+.app-modal.timetable-modal.timetable-version-create-dialog .timetable-version-create-form .timetable-auto-publish-switch input:focus-visible+.timetable-switch-track{outline:var(--border-width-strong) solid var(--color-focus);outline-offset:2px}
+.app-modal.timetable-modal.timetable-version-create-dialog .timetable-version-create-form .timetable-auto-publish-switch:has(input:disabled){opacity:.65}
