@@ -1,3 +1,10 @@
+## CURRENT STATUS — Refine expanded timetable card header and workspace spacing (2026-12-22)
+
+- **USER FEEDBACK:** Show the brand background only on the expanded/maximized timetable card; remove the header's horizontal divider and the divider immediately before Weekly Class Schedule; tighten header/basic-details spacing; show Auto-publish status only when ON; replace outdated heading copy that referred to draft schedules and effective-date impact.
+- **UI CHANGE:** Header background is now conditional on the card being expanded. Removed the header divider and Basic Details bottom divider, reduced header height/padding and Basic Details vertical spacing. Auto-publish ON remains a green badge; OFF is not displayed. Updated the intro copy to describe working days, periods, class allocations and publishing.
+- **VALIDATION / SAFETY:** Source/CSS-only change. No build, typecheck, browser test, database, migration, timetable data, publication, or deployment was performed.
+- **NEXT:** Pull the changes and visually verify expanded/collapsed card states and the revised heading.
+
 ## CURRENT STATUS — Remove technical auto-publication schedule history from timetable card (2026-12-22)
 
 - **USER FEEDBACK:** The schedule history details (scheduled date, timezone, attempt count, cancelled status and Cancel schedule action) are not useful to school users and should not appear in the timetable card. The card header also needed a visible color treatment.
