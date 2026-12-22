@@ -121,7 +121,9 @@ BEGIN
   WHERE a.school_id = p_school_id
     AND (a.timetable_version_id = p_timetable_version_id
       OR a.schedule_id IN (SELECT s.id FROM public.timetable_publication_schedules s
-                           WHERE s.school_id = p_school_id AND s.timetable_version_id = p_timetable_version_id)
+                           WHERE s.school_id = p_school_id
+                             AND (s.timetable_version_id = p_timetable_version_id
+                               OR s.publication_id = ANY(v_publication_ids)))
       OR a.publication_id = ANY(v_publication_ids));
 
   DELETE FROM public.staff_substitution_uncovered_periods u
@@ -149,7 +151,9 @@ BEGIN
   WHERE school_id = p_school_id AND timetable_version_id = p_timetable_version_id;
 
   DELETE FROM public.timetable_publication_schedules
-  WHERE school_id = p_school_id AND timetable_version_id = p_timetable_version_id;
+  WHERE school_id = p_school_id
+    AND (timetable_version_id = p_timetable_version_id
+      OR publication_id = ANY(v_publication_ids));
 
   IF cardinality(v_publication_ids) > 0 THEN
     DELETE FROM public.timetable_publication_school_lineage
