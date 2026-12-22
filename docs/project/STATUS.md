@@ -7,13 +7,13 @@
 - **VALIDATION:** GitHub source changes only. V164 is not applied and no database rows have been deleted. Go integration tests, frontend typecheck/build and browser verification remain pending.
 - **NEXT:** Pull changes, review and run focused tests, then take a fresh local DB backup before applying V164 and deleting selected dummy timetable cards one by one.
 
-## CURRENT STATUS — Add school-wide Delete All Timetables (2026-12-22)
+## SUPERSEDED — School-wide Delete All Timetables proposal (2026-12-22)
 
 - **USER APPROVAL:** User confirmed that current timetable data is dummy and approved deleting both Draft and Published timetables, including timetable-linked publication and substitution test history. No live timetable rows have been deleted yet.
-- **FEATURE:** Added V164 with an atomic, school-scoped reset across every academic year. It removes versioned and legacy Weekly Timetable entries/periods, timetable versions and timing configuration, publication ledger/lineage, publication schedules/alerts, substitution records and uncovered-period decisions. It retains schools, academic years, classes, sections, subjects, staff, teacher-subject assignments, publication signing keys and consumed assertion nonces.
+- **FEATURE:** The initial proposal added a school-wide reset across every academic year; this was withdrawn after the user clarified that each timetable needs its own Delete action. It removes versioned and legacy Weekly Timetable entries/periods, timetable versions and timing configuration, publication ledger/lineage, publication schedules/alerts, substitution records and uncovered-period decisions. It retains schools, academic years, classes, sections, subjects, staff, teacher-subject assignments, publication signing keys and consumed assertion nonces.
 - **SAFETY:** API requires `timetable.manage`, validates the active school actor, and runs the reset in one transaction under the existing school schedule mutex. The database reset temporarily disables only the specific append-only and published-content guard triggers required for deletion; schedule-mutex triggers and PostgreSQL FK constraint triggers remain enabled. It restores those exact guards before commit. A failure rolls the transaction back.
-- **UI:** Added a “Delete all timetables” action in Versions with a confirmation dialog explaining the scope and irreversible effect. Successful deletion reloads the page.
-- **COMMITS:** V164 migration and down migration; backend reset repository/handler/route; frontend API/dialog/styles; PostgreSQL integration test. Latest implementation commit: `23a370bb7d2bad995ec6c7ba11e4baf2df2e1a22`.
+- **UI:** The initial global action was removed and must not be used.
+- **COMMITS:** This intermediate implementation was replaced before V164 was applied. The current implementation is the per-timetable card deletion described in the status section above.
 - **VALIDATION / SAFETY:** GitHub source changes only. The integration test, Go tests, frontend typecheck/build and browser verification have NOT been run. V164 has NOT been applied locally. No timetable data, DB roles, credentials, production systems or deployment were changed.
 - **NEXT:** Pull the branch, inspect the diff, take the normal local DB backup/preflight, apply V164 as `school_owner`, run the focused reset integration test, then use the Versions confirmation dialog to clear the dummy data. Create one new timetable and proceed with clean testing.
 
