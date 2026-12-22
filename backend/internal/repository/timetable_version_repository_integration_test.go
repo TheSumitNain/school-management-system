@@ -748,6 +748,16 @@ func TestDeletePublishedTimetableVersionRestoresPreviousPublicationPostgresInteg
 	if err := repo.DeleteTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, first.ID); !errors.Is(err, ErrTimetableVersionPublicationNotLatest) {
 		t.Fatalf("delete older published timetable error = %v, want ErrTimetableVersionPublicationNotLatest", err)
 	}
+	selected, err = repo.ResolvePublishedTimetableForDate(
+		fixture.ctx, fixture.adminPrincipalID, fixture.schoolID,
+		fixture.academicYearID, sectionID, secondEffectiveDate,
+	)
+	if err != nil {
+		t.Fatalf("resolve publication after rejected predecessor deletion: %v", err)
+	}
+	if selected == nil || selected.ID != latestPublicationID || selected.TimetableVersionID != latest.ID {
+		t.Fatalf("rejected predecessor deletion changed current publication: %+v", selected)
+	}
 	if err := repo.DeleteTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, latest.ID); err != nil {
 		t.Fatalf("delete latest published timetable: %v", err)
 	}
