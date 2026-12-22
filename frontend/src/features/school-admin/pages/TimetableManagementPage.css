@@ -1792,7 +1792,7 @@
 .timetable-version-page .timetable-publication-schedule-message.is-cancelled{background:var(--color-surface-muted);color:var(--color-text-muted)}
 .timetable-version-page .timetable-publication-schedule-message.is-published{background:var(--color-success-soft);color:var(--color-success)}
 
-/* Only the switch track is interactive; explanatory copy and surrounding space are inert. */
+/* Auto-publish switch: compact horizontal layout; only the track is clickable. */
 .app-modal.timetable-modal.timetable-version-create-dialog .timetable-version-create-form .timetable-auto-publish-switch{
   position:relative;display:flex;flex-direction:row;align-items:center;justify-content:flex-start;width:100%;min-height:48px;gap:var(--space-3);padding:var(--space-2) 0;background:transparent;cursor:default
 }
@@ -1800,9 +1800,25 @@
   position:absolute;width:1px;height:1px;margin:0;opacity:0
 }
 .app-modal.timetable-modal.timetable-version-create-dialog .timetable-version-create-form .timetable-auto-publish-switch .timetable-switch-track{
-  position:relative;display:inline-flex;align-items:center;flex:0 0 38px;width:38px;height:22px;padding:3px;border:1px solid var(--color-border-strong);border-radius:var(--radius-full);background:var(--color-border);cursor:pointer;transition:background-color .15s ease,border-color .15s ease
+  position:relative;display:inline-flex;align-items:center;flex:0 0 44px;width:44px;height:24px;box-sizing:border-box;padding:2px;border:1px solid var(--color-border-strong);border-radius:var(--radius-full);background:var(--color-border);cursor:pointer;transition:background-color .18s ease,border-color .18s ease
+}
+.app-modal.timetable-modal.timetable-version-create-dialog .timetable-version-create-form .timetable-auto-publish-switch .timetable-switch-track i{
+  display:block;width:18px;height:18px;flex:0 0 18px;border-radius:50%;background:var(--color-surface);transform:translateX(0);transition:transform .18s ease
 }
 .app-modal.timetable-modal.timetable-version-create-dialog .timetable-version-create-form .timetable-auto-publish-switch input:checked+.timetable-switch-track{border-color:var(--color-brand);background:var(--color-brand)}
-.app-modal.timetable-modal.timetable-version-create-dialog .timetable-version-create-form .timetable-auto-publish-switch input:checked+.timetable-switch-track i{transform:translateX(16px)}
-.app-modal.timetable-modal.timetable-version-create-dialog .timetable-version-create-form .timetable-auto-publish-switch input:focus-visible+.timetable-switch-track{outline:var(--border-width-strong) solid var(--color-focus);outline-offset:2px}
+.app-modal.timetable-modal.timetable-version-create-dialog .timetable-version-create-form .timetable-auto-publish-switch input:checked+.timetable-switch-track i{transform:translateX(20px)}
+.app-modal.timetable-modal.timetable-version-create-dialog .timetable-version-create-form .timetable-auto-publish-switch input:focus-visible+.timetable-switch-track{outline:var(--border-width-strong) solid var(--color-focus);outline-offset:3px}
 .app-modal.timetable-modal.timetable-version-create-dialog .timetable-version-create-form .timetable-auto-publish-switch:has(input:disabled){opacity:.65}
+.app-modal.timetable-modal.timetable-version-create-dialog .timetable-version-create-form .timetable-auto-publish-switch .timetable-auto-publish-copy{display:flex;flex:1 1 auto;flex-direction:column;gap:3px;min-width:0}
+
+
+/* Make the schedule cancellation action visually distinct from neutral actions. */
+.timetable-version-page .timetable-publication-schedule-actions>button.timetable-secondary.is-danger{
+  min-height:var(--control-height-sm);padding:0 var(--space-3);border-color:var(--color-danger);background:var(--color-danger-soft);color:var(--color-danger);font-weight:var(--font-weight-semibold)
+}
+.timetable-version-page .timetable-publication-schedule-actions>button.timetable-secondary.is-danger:hover:not(:disabled){
+  border-color:var(--color-danger);background:var(--color-danger);color:var(--color-text-inverse)
+}
+.timetable-version-page .timetable-publication-schedule-actions>button.timetable-secondary.is-danger:focus-visible{
+  outline:var(--border-width-strong) solid var(--color-focus);outline-offset:2px
+}
