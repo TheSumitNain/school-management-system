@@ -549,39 +549,56 @@ func TestDeleteTimetableVersionRemovesOnlySelectedVersionPostgresIntegration(t *
 	endDate := timetableVersionTestDate(fixture.fixtureDate(3, 31))
 	create := func(name string) *TimetableVersion {
 		item, err := repo.CreateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
-			AcademicYearID: fixture.academicYearID,
-			ScopeType: "school_default",
-			DayScopeType: "all_week",
-			WeekdayMask: 127,
-			Priority: 0,
-			Name: name,
-			StartDate: startDate,
-			EndDate: endDate,
-			AutoPublish: false,
+			AcademicYearID: fixture.academicYearID, ScopeType: "school_default",
+			DayScopeType: "all_week", WeekdayMask: 127, Priority: 0, Name: name,
+			StartDate: startDate, EndDate: endDate, AutoPublish: false,
 		})
 		if err != nil { t.Fatalf("create %s: %v", name, err) }
 		return item
 	}
+	configure := func(versionID int64, name string) {
+		timingSet, err := repo.CreateTimetableTimingSet(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID,
+			fixture.academicYearID, versionID, name, 1)
+		if err != nil { t.Fatalf("create %s timing set: %v", name, err) }
+		updates := make([]TimetableVersionWeekdayUpdate, 0, 7)
+		for day := 1; day <= 7; day++ {
+			if day == 1 {
+				setID := timingSet.ID
+				updates = append(updates, TimetableVersionWeekdayUpdate{ISOWeekday: day, DayState: "working", TimingSetID: &setID})
+			} else {
+				updates = append(updates, TimetableVersionWeekdayUpdate{ISOWeekday: day, DayState: "non_working"})
+			}
+		}
+		if _, err := repo.SetTimetableVersionWeekdays(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID,
+			fixture.academicYearID, versionID, updates); err != nil {
+			t.Fatalf("configure %s weekdays: %v", name, err)
+		}
+	}
 	target := create("Version selected for deletion")
 	keep := create("Independent timetable to retain")
+	configure(target.ID, "Target timing")
+	configure(keep.ID, "Keep timing")
 
 	if err := repo.DeleteTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, target.ID); err != nil {
 		t.Fatalf("delete selected timetable version: %v", err)
 	}
 
-	var targetCount, keepCount, keepTimingSets, keepWeekdays int
+	var targetCount, targetTimingSets, targetWeekdays, keepCount, keepTimingSets, keepWeekdays int
 	err := fixture.pool.QueryRow(fixture.ctx, `
 		SELECT
 		  (SELECT count(*) FROM public.timetable_versions WHERE school_id=$1 AND id=$2),
+		  (SELECT count(*) FROM public.timetable_timing_sets WHERE school_id=$1 AND timetable_version_id=$2),
+		  (SELECT count(*) FROM public.timetable_version_weekdays WHERE school_id=$1 AND timetable_version_id=$2),
 		  (SELECT count(*) FROM public.timetable_versions WHERE school_id=$1 AND id=$3),
 		  (SELECT count(*) FROM public.timetable_timing_sets WHERE school_id=$1 AND timetable_version_id=$3),
 		  (SELECT count(*) FROM public.timetable_version_weekdays WHERE school_id=$1 AND timetable_version_id=$3)
-	`, fixture.schoolID, target.ID, keep.ID).Scan(&targetCount, &keepCount, &keepTimingSets, &keepWeekdays)
+	`, fixture.schoolID, target.ID, keep.ID).Scan(&targetCount, &targetTimingSets, &targetWeekdays, &keepCount, &keepTimingSets, &keepWeekdays)
 	if err != nil { t.Fatalf("verify individual timetable deletion: %v", err) }
-	if targetCount != 0 { t.Fatalf("deleted timetable still exists: count=%d", targetCount) }
-	if keepCount != 1 { t.Fatalf("unrelated timetable was changed: count=%d", keepCount) }
-	if keepTimingSets == 0 || keepWeekdays == 0 {
-		t.Fatalf("unrelated timetable configuration was removed: timing_sets=%d weekdays=%d", keepTimingSets, keepWeekdays)
+	if targetCount+targetTimingSets+targetWeekdays != 0 {
+		t.Fatalf("selected timetable configuration remains: version=%d timing_sets=%d weekdays=%d", targetCount, targetTimingSets, targetWeekdays)
+	}
+	if keepCount != 1 || keepTimingSets != 1 || keepWeekdays != 7 {
+		t.Fatalf("unrelated timetable was changed: version=%d timing_sets=%d weekdays=%d", keepCount, keepTimingSets, keepWeekdays)
 	}
 	var disabledTriggers int
 	if err := fixture.pool.QueryRow(fixture.ctx, `
