@@ -690,7 +690,12 @@ func (h *TimetableHandler) PublishVersion(c *gin.Context) {
 	if !supported { c.JSON(http.StatusServiceUnavailable, gin.H{"status":"error","message":"Timetable publication is unavailable"}); return }
 	publication, err := service.PublishVersion(timetableOperationContext(c), actor, schoolID, versionID,
 		repository.PublishTimetableVersionInput{EffectiveFrom:req.EffectiveFrom, Reason:req.Reason})
-	if err != nil { timetableError(c, err, "Timetable publication"); return }
+	if err != nil {
+		log.Printf("[timetable] PublishVersion failed: school_id=%d actor_id=%d version_id=%d effective_from=%q err=%v",
+			schoolID, actor, versionID, req.EffectiveFrom, err)
+		timetableError(c, err, "Timetable publication")
+		return
+	}
 	c.JSON(http.StatusCreated, gin.H{"status":"success","publication":publication,"message":"Timetable version published successfully"})
 }
 
