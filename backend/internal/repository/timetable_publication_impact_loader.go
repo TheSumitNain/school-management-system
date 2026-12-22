@@ -119,9 +119,8 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 
 	var yearStart, yearEnd string
 	if err := r.db.QueryRow(ctx, `
-		SELECT to_char(starts_on,'YYYY-MM-DD'),to_char(ends_on + 1,'YYYY-MM-DD')
-		FROM public.academic_years
-		WHERE id=$1 AND school_id=$2 AND status <> 'closed'`,
+		SELECT to_char(starts_on,'YYYY-MM-DD'),to_char(ends_on_exclusive,'YYYY-MM-DD')
+		FROM public.get_timetable_academic_year_bounds($1,$2)`,
 		academicYearID, schoolID).Scan(&yearStart, &yearEnd); err != nil {
 		return nil, timetableWriteError(err)
 	}
