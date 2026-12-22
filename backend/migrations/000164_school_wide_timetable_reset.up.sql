@@ -54,6 +54,14 @@ BEGIN
       USING ERRCODE = '55000';
   END IF;
 
+  -- Lock the schedule rows before checking worker state. The worker claims with
+  -- FOR UPDATE SKIP LOCKED, so it cannot claim this version during deletion.
+  PERFORM 1
+  FROM public.timetable_publication_schedules s
+  WHERE s.school_id = p_school_id AND s.timetable_version_id = p_timetable_version_id
+  ORDER BY s.id
+  FOR UPDATE;
+
   IF EXISTS (
     SELECT 1 FROM public.timetable_publication_schedules s
     WHERE s.school_id = p_school_id AND s.timetable_version_id = p_timetable_version_id
