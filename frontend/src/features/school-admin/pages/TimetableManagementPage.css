@@ -1778,3 +1778,6 @@
   .timetable-version-page .timetable-version-workspace-actions{width:100%;justify-content:flex-start;flex-wrap:wrap}
   .timetable-version-page .timetable-version-workspace-actions>button{flex:1 1 auto}
 }
+
+.timetable-version-page .timetable-version-card-actions .timetable-secondary.is-danger{color:var(--color-danger)}
+.timetable-version-page .timetable-version-card-actions .timetable-secondary.is-danger:hover:not(:disabled){border-color:var(--color-danger);background:var(--color-danger-soft)}
