@@ -1,3 +1,12 @@
+## CURRENT STATUS — Per-timetable card deletion (2026-12-22)
+
+- **USER REQUIREMENT:** Delete each timetable independently from its own Versions card. There is no school-wide Delete All control.
+- **IMPLEMENTATION:** Replaced the un-applied V164 reset migration with a per-version delete function and API route. It removes only the selected version and its timing configuration, versioned periods/entries, linked substitution/uncovered-period test records, publication schedules/alerts, and its publication record when it is the latest node in the school-wide publication chain. Legacy Weekly Timetable rows and unrelated versions remain untouched.
+- **SAFETY:** Deletion is rejected if newer source revisions depend on the selected version, if an auto-publish worker is processing it, or if a newer publication depends on its publication record. Deleting the latest published timetable allows the previous publication to become current. Named immutable/history guards are temporarily disabled only inside the transaction; mutex and FK triggers remain enabled and all guards are restored before commit.
+- **UI:** Added a Delete action to every timetable card with a version-specific confirmation. Removed the school-wide Delete All action, endpoint and handler.
+- **VALIDATION:** GitHub source changes only. V164 is not applied and no database rows have been deleted. Go integration tests, frontend typecheck/build and browser verification remain pending.
+- **NEXT:** Pull changes, review and run focused tests, then take a fresh local DB backup before applying V164 and deleting selected dummy timetable cards one by one.
+
 ## CURRENT STATUS — Add school-wide Delete All Timetables (2026-12-22)
 
 - **USER APPROVAL:** User confirmed that current timetable data is dummy and approved deleting both Draft and Published timetables, including timetable-linked publication and substitution test history. No live timetable rows have been deleted yet.
