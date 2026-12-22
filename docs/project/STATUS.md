@@ -11950,3 +11950,11 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 
 
 - **FOLLOW-UP COPY:** Updated the Weekly Timetable heading to describe its published-view role and direct draft management to Versions. Commit: `5a26654af7147e07f4af21907a774174965e40e1` (`[skip ci]`).
+
+## CURRENT STATUS — Timetable version edit and auto-publish status UI (2026-12-22)
+
+- **SCHEDULE STATUS:** The latest publication schedule is now displayed below its Cancel schedule action, using compact semantic status styling (info for scheduled/processing, danger for failed, neutral for cancelled, success for published).
+- **EDIT MODAL:** Save changes is disabled when the timetable name, working days, dates and Auto-publish value match the values loaded into Edit settings. Submit also guards against a no-op save.
+- **AUTO-PUBLISH SWITCH:** Only the switch track is a label/control target. Clicking the explanatory copy or surrounding empty space no longer toggles the setting.
+- **COMMITS:** UI source `99c017e466baa551f100d9cff80edf6e9526b5d1`; CSS `edbc16e600cc5a01d92a8ae980e31c7960f78a29`. Both use `[skip ci]`.
+- **VALIDATION:** GitHub source review only. User should pull and run local `npm run build`, then browser-check the three interactions. No CI rerun, database mutation, migration, publication or deployment.
