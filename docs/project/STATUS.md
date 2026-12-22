@@ -1,3 +1,13 @@
+## CURRENT STATUS — V164 local apply and delete-service wiring fix (2026-12-22)
+
+- **LOCAL DATABASE:** User confirmed migration state `164 | false`. V164 function verification passed: owner `school_owner`, SECURITY DEFINER true, fixed search_path `pg_catalog, public`, runtime EXECUTE true, publisher EXECUTE false.
+- **BACKUP:** User confirmed the pre-V164 custom-format dump exists at `backups/school_management_before_v164_20261222.dump`, size 954,921 bytes; `pg_restore -l` successfully read its archive header/TOC.
+- **DELETE ATTEMPT:** Per-card DELETE requests for version IDs 6 and 1 returned 503 before repository/database execution. Root cause: `TimetableHandler.DeleteVersion` requires the service to implement `DeleteTimetableVersion`, but `TimetableService` did not expose that method. No timetable deletion was performed by those requests.
+- **FIX:** Added a repository capability interface and `TimetableService.DeleteTimetableVersion` forwarding method. Commit: `c10f07e8157bdb5d9bf46fd6b6a359202bea53cf` (`[skip ci]`).
+- **SAFETY / NEXT:** Do not retry deletion until the user pulls this commit and local backend service tests/build pass. Then retry one draft version and inspect the exact response; published versions remain newest-first. No CI reruns. No further migrations required.
+
+---
+
 ## CURRENT STATUS — Per-timetable deletion review and published-chain regression coverage (2026-12-22)
 
 - **LATEST BRANCH HEAD:** `b68a889f9ee72b003e3d6bf820b35ced1accf195` on `feature/academic-assignment-lifecycle`.
