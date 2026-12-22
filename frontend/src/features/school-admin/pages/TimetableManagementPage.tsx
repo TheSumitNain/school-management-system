@@ -7,7 +7,7 @@ import { Select } from "../../../shared/components/Select";
 import { DatePicker } from "../../../shared/components/DatePicker";
 import {
   getSchoolAcademicYears, getCurrentTimetableYear, getSchoolSections, getTeacherSubjectAssignments, getMyTimetableSubstitutionCovers,
-  getTimetablePeriods, getTimetableEntries, getOperationalTimetableWeek, getTimetableVersions, createTimetableVersion, updateTimetableVersion, getTimetableTimingSets, createTimetableTimingSet, getTimetableVersionWeekdays, getTimetableVersionReadiness, getTimetableVersionPeriods, saveTimetableTimingSetPeriod, updateTimetableTimingSetPeriod, getTimetableVersionEntries, saveTimetableVersionEntry, updateTimetableVersionEntry, deleteTimetableVersionEntry, deleteTimetableTimingSetPeriod, setTimetableVersionWeekdays, saveTimetablePeriod, updateTimetablePeriod, reorderTimetablePeriod, reorderTimetableTimingSetPeriod, createTimetableEntry, updateTimetableEntry, deleteTimetableEntry, publishTimetableVersion, scheduleTimetableVersionPublication, getTimetablePublicationAlerts, acknowledgeTimetablePublicationAlert,
+  getTimetablePeriods, getTimetableEntries, getOperationalTimetableWeek, getTimetableVersions, createTimetableVersion, updateTimetableVersion, deleteAllTimetables, getTimetableTimingSets, createTimetableTimingSet, getTimetableVersionWeekdays, getTimetableVersionReadiness, getTimetableVersionPeriods, saveTimetableTimingSetPeriod, updateTimetableTimingSetPeriod, getTimetableVersionEntries, saveTimetableVersionEntry, updateTimetableVersionEntry, deleteTimetableVersionEntry, deleteTimetableTimingSetPeriod, setTimetableVersionWeekdays, saveTimetablePeriod, updateTimetablePeriod, reorderTimetablePeriod, reorderTimetableTimingSetPeriod, createTimetableEntry, updateTimetableEntry, deleteTimetableEntry, publishTimetableVersion, scheduleTimetableVersionPublication, getTimetablePublicationAlerts, acknowledgeTimetablePublicationAlert,
   type StudentAcademicYear, type StudentSection, type TeacherSubjectAssignment,
   type TimetablePeriod, type TimetableEntry, type OperationalTimetableWeek, type TimetableVersion, type TimetableTimingSet, type TimetableVersionWeekday, type TimetableVersionReadiness, type TimetablePublicationAlert, type StaffSubstitution,
 } from "../api";
@@ -138,6 +138,9 @@ export function TimetableManagementPage({ permissions }: Props) {
   const [versionDraft, setVersionDraft] = useState({ name: "", start_date: "", end_date: "", auto_publish: false });
   const [versionWorkingDays, setVersionWorkingDays] = useState<number[]>([1, 2, 3, 4, 5, 6]);
   const [createVersionDialogOpen, setCreateVersionDialogOpen] = useState(false);
+  const [resetTimetableDialogOpen, setResetTimetableDialogOpen] = useState(false);
+  const [resetTimetableSaving, setResetTimetableSaving] = useState(false);
+  const [resetTimetableError, setResetTimetableError] = useState("");
   const [editingVersionID, setEditingVersionID] = useState<number | null>(null);
   const [selectedVersionID, setSelectedVersionID] = useState(0);
   const [timingSets, setTimingSets] = useState<TimetableTimingSet[]>([]);
@@ -550,6 +553,24 @@ export function TimetableManagementPage({ permissions }: Props) {
     } finally {
       setPublicationSaving(false);
       setConfigurationSaving(false);
+    }
+  }
+
+  async function confirmDeleteAllTimetables() {
+    if (resetTimetableSaving) return;
+    setResetTimetableSaving(true);
+    setResetTimetableError("");
+    try {
+      const result = await deleteAllTimetables();
+      notifyToast("success", result.message || "All timetable data deleted.");
+      setResetTimetableDialogOpen(false);
+      window.location.reload();
+    } catch (reason) {
+      const message = errorText(reason);
+      setResetTimetableError(message);
+      notifyToast("error", message);
+    } finally {
+      setResetTimetableSaving(false);
     }
   }
 
@@ -1238,7 +1259,7 @@ export function TimetableManagementPage({ permissions }: Props) {
         </div>
       </Modal>
 
-      <section className="timetable-version-page"><header className="timetable-version-workspace-heading"><div><h2>Timetable versions</h2><p>{selectedYear ? "Academic year · " + selectedYear.name + ". " : "Select an academic year in Weekly timetable first. "}Set up working days, periods and class allocations, then publish the school timetable.</p></div><button type="button" className="timetable-primary" onClick={() => { setVersionError(""); setVersionNameError(""); setVersionFieldErrors({}); setEditingVersionID(null); setVersionDraft({ name: "", start_date: "", end_date: "", auto_publish: false }); setVersionWorkingDays([1, 2, 3, 4, 5, 6]); setCreateVersionDialogOpen(true); }} disabled={versionsLoading || !yearID}>+ Create timetable</button></header>
+      <section className="timetable-version-page"><header className="timetable-version-workspace-heading"><div><h2>Timetable versions</h2><p>{selectedYear ? "Academic year · " + selectedYear.name + ". " : "Select an academic year in Weekly timetable first. "}Set up working days, periods and class allocations, then publish the school timetable.</p></div><div className="timetable-version-workspace-actions"><button type="button" className="timetable-secondary is-danger" onClick={() => { setResetTimetableError(""); setResetTimetableDialogOpen(true); }} disabled={resetTimetableSaving}>Delete all timetables</button><button type="button" className="timetable-primary" onClick={() => { setVersionError(""); setVersionNameError(""); setVersionFieldErrors({}); setEditingVersionID(null); setVersionDraft({ name: "", start_date: "", end_date: "", auto_publish: false }); setVersionWorkingDays([1, 2, 3, 4, 5, 6]); setCreateVersionDialogOpen(true); }} disabled={versionsLoading || !yearID}>+ Create timetable</button></div></header>
         <div className="timetable-form">
           <Modal className="timetable-modal timetable-version-create-dialog" open={createVersionDialogOpen} title={editingVersionID === null ? "Create timetable" : "Edit timetable"} description={editingVersionID === null ? "Enter the timetable details. You can configure working days, periods and class allocations for all classes after creation." : "Update the school-wide draft timetable details. Existing periods and class allocations will be retained."} onClose={() => { if (!versionSaving) { setCreateVersionDialogOpen(false); setEditingVersionID(null); } }} closeDisabled={versionSaving}>
             <form className="timetable-version-create-form" onSubmit={submitVersion} noValidate>
@@ -1450,6 +1471,13 @@ export function TimetableManagementPage({ permissions }: Props) {
           </div>
         </Modal>;
       })()}
+      <Modal className="timetable-modal timetable-publication-confirm-dialog" open={resetTimetableDialogOpen} title="Delete all timetables?" description="This permanently clears all timetable data for this school across every academic year." onClose={() => { if (!resetTimetableSaving) setResetTimetableDialogOpen(false); }} closeDisabled={resetTimetableSaving}>
+        <div className="timetable-publication-replacement">
+          <p className="timetable-modal-summary">All Draft and Published versions, legacy Weekly Timetable entries and periods, publication history and schedules, alerts, and substitution test records will be deleted. Classes, sections, subjects, staff, assignments and academic years will remain unchanged. This cannot be undone.</p>
+          {resetTimetableError && <p className="timetable-modal-error" role="alert">{resetTimetableError}</p>}
+          <div className="app-modal-actions"><button type="button" className="app-modal-cancel" onClick={() => setResetTimetableDialogOpen(false)} disabled={resetTimetableSaving}>Cancel</button><button type="button" className="app-modal-confirm is-danger" onClick={() => void confirmDeleteAllTimetables()} disabled={resetTimetableSaving}>{resetTimetableSaving ? "Deleting…" : "Delete all timetable data"}</button></div>
+        </div>
+      </Modal>
       <Modal className="timetable-modal timetable-publication-confirm-dialog" open={publicationConfirmOpen} title="Publish timetable?" description="One published timetable applies to all classes and sections." onClose={() => { if (!publicationSaving) setPublicationConfirmOpen(false); }} closeDisabled={publicationSaving}>
         <div className="timetable-publication-replacement">
           <section><b>New timetable</b><p>{selectedVersion?.name}</p><strong>Will become active from {selectedVersion?.start_date}</strong></section>
