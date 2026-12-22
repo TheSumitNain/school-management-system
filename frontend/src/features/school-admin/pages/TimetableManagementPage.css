@@ -1769,3 +1769,12 @@
 .timetable-version-page .timetable-weekly-class-schedule > .timetable-config-empty {
   margin: var(--space-3) var(--space-4) var(--space-4);
 }
+
+
+/* Keep the destructive reset beside Create timetable without crowding the heading. */
+.timetable-version-page .timetable-version-workspace-actions{display:flex;align-items:center;justify-content:flex-end;gap:var(--space-2);flex:0 0 auto}
+.timetable-version-page .timetable-version-workspace-actions>button{flex:0 0 auto;white-space:nowrap}
+@media(max-width:700px){
+  .timetable-version-page .timetable-version-workspace-actions{width:100%;justify-content:flex-start;flex-wrap:wrap}
+  .timetable-version-page .timetable-version-workspace-actions>button{flex:1 1 auto}
+}
