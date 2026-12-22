@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 type TimetableVersion struct {
@@ -187,7 +188,14 @@ func (r *AcademicRepository) UpdateTimetableVersion(ctx context.Context, actorID
 		SELECT `+timetableVersionColumns+` FROM public.update_timetable_version_draft($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::date,$12::date,$13)`,
 		actorID, schoolID, input.AcademicYearID, versionID, input.ScopeType, input.SectionID,
 		input.DayScopeType, input.WeekdayMask, input.Priority, input.Name, *input.StartDate, *input.EndDate, input.AutoPublish))
-	if err != nil { return nil, fmt.Errorf("update timetable version: %w", err) }
+	if err != nil {
+		// Preserve PostgreSQL's PL/pgSQL call stack. The message alone does not
+		// identify which nested SECURITY DEFINER function raised an ACL error.
+		if pgErr, ok := err.(*pgconn.PgError); ok && pgErr.Where != "" {
+			return nil, fmt.Errorf("update timetable version: %w (postgres context: %s)", err, pgErr.Where)
+		}
+		return nil, fmt.Errorf("update timetable version: %w", err)
+	}
 	if input.AutoPublish {
 		impact, impactErr := NewAcademicRepository(tx).LoadTimetablePublicationImpact(
 			ctx, actorID, schoolID, input.AcademicYearID, item.ID,
