@@ -234,6 +234,9 @@ BEGIN
      OR substring(v_year_read FROM 1 FOR v_year_read_end) LIKE '%FOR SHARE%' THEN
     RAISE EXCEPTION 'V162 publication academic-year validation must not request a row lock';
   END IF;
+  IF v_definition NOT LIKE '%school schedule write mutex must be acquired before publishing a timetable version%' THEN
+    RAISE EXCEPTION 'V162 must preserve the school schedule-write mutex guard';
+  END IF;
   IF NOT EXISTS (
     SELECT 1 FROM pg_catalog.pg_proc p
     WHERE p.oid='public.publish_timetable_version_unverified(BIGINT,BIGINT,BIGINT,BIGINT,DATE,TEXT,BIGINT)'::regprocedure
