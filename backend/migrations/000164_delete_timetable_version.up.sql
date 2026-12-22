@@ -198,9 +198,8 @@ BEGIN
   IF NOT has_function_privilege('school_runtime','public.delete_school_timetable_version(bigint,bigint,bigint)','EXECUTE')
      OR has_function_privilege('school_timetable_publisher','public.delete_school_timetable_version(bigint,bigint,bigint)','EXECUTE')
      OR (SELECT p.prosecdef AND pg_catalog.pg_get_userbyid(p.proowner)='school_owner'
-           FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
-          WHERE n.nspname='public' AND p.proname='delete_school_timetable_version'
-            AND pg_catalog.pg_get_function_identity_arguments(p.oid)='bigint, bigint, bigint') IS DISTINCT FROM TRUE THEN
+           FROM pg_catalog.pg_proc p
+          WHERE p.oid='public.delete_school_timetable_version(bigint,bigint,bigint)'::regprocedure) IS DISTINCT FROM TRUE THEN
     RAISE EXCEPTION 'V164 timetable version deletion function security boundary is invalid';
   END IF;
 END;
