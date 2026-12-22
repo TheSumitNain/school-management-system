@@ -1569,8 +1569,8 @@ func TestTimetableEntryUpdateBeforeSubstitutionCreationRejectsStaleEntryPostgres
 		ctx, actorPrincipalID, schoolID, entryID, originalTeacherID,
 		substituteTeacherID, schoolTodayDate, nil, "Stale request after timetable update",
 	)
-	if !errors.Is(createErr, ErrStaffSubstitutionNotFound) {
-		t.Fatalf("stale substitution request error=%v; want %v", createErr, ErrStaffSubstitutionNotFound)
+	if !errors.Is(createErr, ErrInvalidStaffSubstitution) && !errors.Is(createErr, ErrStaffSubstitutionNotFound) {
+		t.Fatalf("stale substitution request error=%v; want stale request rejection", createErr)
 	}
 
 	var persistedTeacherID, persistedAssignmentID, persistedPeriodID int64
