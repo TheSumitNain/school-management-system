@@ -1,3 +1,12 @@
+## CURRENT STATUS — Fix publisher academic-year bounds helper permission failure (2026-12-22)
+
+- **FRESH RUNTIME ERROR:** Publish reached the publication impact loader and failed with SQLSTATE 42501: `permission denied for function get_timetable_academic_year_bounds`. The failure is not in the signed append wrapper or the academic-year row-lock path.
+- **ROOT CAUSE:** V160 grants the narrow SECURITY DEFINER academic-year bounds helper to `school_runtime`, but `PublishTimetableVersion` deliberately runs its read-only impact recheck on the dedicated `school_timetable_publisher` connection. That publisher role therefore lacks EXECUTE on the helper.
+- **FIX:** Added V163 to grant only EXECUTE on `public.get_timetable_academic_year_bounds(BIGINT,BIGINT)` to `school_timetable_publisher`. It preserves the existing runtime grant and explicitly asserts that the publisher receives no direct SELECT or UPDATE on `academic_years`. Added a reversible down migration and a PostgreSQL integration assertion for the exact helper/table privilege boundary.
+- **COMMITS:** V163 up `dcefa1a9e8518a994725acad99e34da2740cfbb2`; down `efc853365680b4e2432a2b3de5a401d4a609425f`; integration assertion `3c0fdbc27609c4734e20409e20b062ba57a51830`.
+- **VALIDATION / SAFETY:** Source and regression assertion committed; tests NOT RUN. No local DB migration, ACL change, timetable mutation, publication, or deployment performed.
+- **NEXT:** Pull V163, take the required local backup and migration preflight, apply V163 as `school_owner`, verify its assertions, then retry Publish once. Do not grant direct `academic_years` access or broaden publisher privileges.
+
 ## CURRENT STATUS — Fix signed timetable publication academic-year permission failure (2026-12-22)
 
 - **ROOT CAUSE:** The V153 internal publication function reads `public.academic_years` using `FOR SHARE`. PostgreSQL requires UPDATE privilege for this row lock, but the intended `school_owner` boundary is SELECT-only (V159). This caused the publish request to fail with SQLSTATE 42501 and surface as a generic HTTP 500.
