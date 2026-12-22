@@ -1106,7 +1106,7 @@ export function TimetableManagementPage({ permissions }: Props) {
     <section className="content timetable-page">
       <div className="heading">
         <div><span className="eyebrow">SCHOOL OPERATIONS</span><h1>Timetable</h1><p>Plan the weekly teaching schedule and keep class and teacher periods conflict-free.</p></div>
-        {canManage && activeTab === "schedule" && <div className="timetable-actions">{!publishedOperationalView && <><button type="button" className="timetable-secondary" onClick={() => openPeriodDialog()} disabled={!yearID}><CalendarClock size={16} aria-hidden="true"/> Add Period</button><button type="button" className="timetable-secondary" onClick={() => openEntryDialog()} disabled={!yearID || !periods.some(period => !period.is_break) || !sections.length || !assignments.length} title={!periods.some(period => !period.is_break) || !sections.length || !assignments.length ? "Add teaching periods, sections and active teacher-subject assignments before adding a class." : undefined}><Plus size={16} aria-hidden="true"/> Add Class</button></>}</div>}
+        
       </div>
 
       {canManage && publicationAlerts.length > 0 && <section className="timetable-publication-alerts" aria-label="Timetable alerts">
@@ -1158,10 +1158,7 @@ export function TimetableManagementPage({ permissions }: Props) {
         })}
       </nav>
 
-      {canManage && !publishedOperationalView && selectedSection && periods.length > 0 && visibleEntries.length === 0 && !timetableLoading && !error && <div className="timetable-section-empty" role="status">
-        <div><b>No classes scheduled for {selectedSection.class_name} · Section {selectedSection.name}</b><span>Choose an empty period below or add the first class to start this section's weekly timetable.</span></div>
-        <button type="button" className="timetable-secondary" onClick={() => openEntryDialog()}><Plus size={14}/> Add first class</button>
-      </div>}
+      
 
       {feedback && <div className={"timetable-feedback " + feedback.kind} role={feedback.kind === "error" ? "alert" : "status"}>{feedback.message}</div>}
       {error ? <div className="timetable-state error" role="alert"><b>Could not load timetable</b><span>{error}</span><button type="button" onClick={() => yearID ? void loadSchedule(yearID) : setYearLoadAttempt(attempt => attempt + 1)}>Try again</button></div>
@@ -1194,6 +1191,7 @@ export function TimetableManagementPage({ permissions }: Props) {
             </section>;
           })}
         </div>
+        : <div className="timetable-state" role="status"><CalendarClock size={24} aria-hidden="true"/><b>No timetable published</b><span>{canManage ? "The Weekly Timetable is a read-only view of the published schedule. Open Versions to configure and publish the draft timetable." : "No timetable has been published for this academic year."}</span>{canManage && <button type="button" className="timetable-secondary" onClick={() => void openVersionManager()}>Open Versions</button>}</div>
         : periods.length === 0 ? <div className="timetable-state" role="status"><CalendarClock size={24} aria-hidden="true"/><b>No periods configured</b><span>{canManage ? "Add the school's teaching periods and breaks to begin." : "The school has not configured timetable periods for this academic year yet."}</span></div>
         : !canManage && visibleEntries.length === 0 ? <div className="timetable-state" role="status"><CalendarClock size={24} aria-hidden="true"/><b>No classes scheduled yet</b><span>No timetable entries are assigned to your account for this academic year.</span></div>
         : <div className="timetable-table-wrap" role="region" aria-label="Weekly timetable" tabIndex={0}><table className={"timetable-grid" + (dayFilter === "all" ? "" : " single-day")}>
