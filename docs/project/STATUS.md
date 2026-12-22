@@ -11964,3 +11964,11 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **CANCEL ACTION:** The Cancel schedule button now uses the destructive semantic style (danger border, soft danger background, stronger text; solid danger hover), visually distinguishing it from neutral actions. Status remains directly beneath it.
 - **COMMITS:** CSS `d2c982191722d0352afaa3769204c1e55f8c5c9d`; button semantic class `36384d4224e64293c7c73dc14d60fc41a153e2de`. Both use `[skip ci]`.
 - **VALIDATION:** Source-level change only. Local frontend build and browser verification are pending. No CI rerun or database/publication changes.
+
+## CURRENT STATUS — Auto-publish modal switch and scheduled publication header (2026-12-22)
+
+- **SWITCH ROOT CAUSE:** The modal's markup had changed from a wrapping `label.timetable-auto-publish-switch` to a `div` containing a separate track label. The previous corrective CSS still targeted the wrapping-label structure, allowing generic form-label styles to collapse/distort the actual switch track.
+- **SWITCH FIX:** Added explicit grid sizing for the modal control and explicit 44×24 track / 18px thumb dimensions on the actual `label.timetable-switch-track`. Only the track label toggles the checkbox; helper copy and surrounding space remain inert.
+- **SCHEDULED STATE:** When an active schedule exists, the misleading `READY TO PUBLISH` badge is replaced with `AUTO-PUBLISH SCHEDULED` (or `AUTO-PUBLISHING` while processing). The Cancel schedule action is displayed beside that status in the same compact action row. The duplicate status row beneath the button has been removed. Manual Publish Timetable remains available only when there is no active schedule.
+- **COMMITS:** TSX `14fca565f1f64c789adba253297079cf543bd75c`; CSS `64553735e4c99ca41d42c4afbbafb4019a3b7fae`. Both use `[skip ci]`.
+- **VALIDATION:** GitHub source review only. Local frontend build and browser verification are pending. No CI rerun, database mutation, migration, timetable publication or deployment.
