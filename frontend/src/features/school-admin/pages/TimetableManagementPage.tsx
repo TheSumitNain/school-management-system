@@ -1215,7 +1215,6 @@ export function TimetableManagementPage({ permissions }: Props) {
             })}
           </tr>)}</tbody>
         </table></div>}
-      {canManage && <div className="timetable-note">Choose a class/section to add classes directly from an empty timetable slot. Changes are checked against active teacher-subject assignments. A section or teacher cannot be scheduled twice in the same period.</div>}
       {!canManage && <section className="timetable-my-covers" aria-labelledby="timetable-my-covers-heading">
         <div className="timetable-my-covers-heading"><div><h2 id="timetable-my-covers-heading">My substitute cover assignments</h2><p>Dated lessons assigned to you. These do not change your recurring weekly timetable.</p></div></div>
         {myCoversLoading ? <p className="timetable-my-covers-state" role="status">Loading your cover assignments…</p>
