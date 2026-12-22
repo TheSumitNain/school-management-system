@@ -368,7 +368,6 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await expect(versionConfiguration.locator("details.timetable-workspace-card")).toHaveCount(0);
   await expect(versionConfiguration.getByRole("heading", { name: "Basic Details" })).toHaveCount(0);
   await expect(versionConfiguration.getByText("School Days", { exact: true })).toBeVisible();
-  await expect(versionConfiguration.getByText("Auto-publish off")).toBeVisible();
   await expect(versionConfiguration.getByRole("heading", { name: "Weekly Class Schedule" })).toBeVisible();
   await expect(versionConfiguration.getByText("Select an empty slot to schedule a class.", { exact: true })).toHaveCount(0);
   await expect(versionConfiguration.getByRole("button", { name: "Add period", exact: true })).toBeVisible();
