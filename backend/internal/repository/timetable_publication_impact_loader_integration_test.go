@@ -28,6 +28,19 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 		t.Fatalf("academic_years privileges owner(select=%t update=%t) runtime(select=%t update=%t); want owner SELECT only and no runtime access",
 			ownerSelect, ownerUpdate, runtimeSelect, runtimeUpdate)
 	}
+	var publisherExecute, publisherSelect, publisherUpdate bool
+	if err := fixture.pool.QueryRow(fixture.ctx, `
+		SELECT has_function_privilege('school_timetable_publisher',
+		         'public.get_timetable_academic_year_bounds(bigint,bigint)','EXECUTE'),
+		       has_table_privilege('school_timetable_publisher','public.academic_years','SELECT'),
+		       has_table_privilege('school_timetable_publisher','public.academic_years','UPDATE')
+	`).Scan(&publisherExecute, &publisherSelect, &publisherUpdate); err != nil {
+		t.Fatalf("inspect publisher academic-year helper boundary: %v", err)
+	}
+	if !publisherExecute || publisherSelect || publisherUpdate {
+		t.Fatalf("publisher academic-year access execute=%t select=%t update=%t; want helper EXECUTE only and no direct table access",
+			publisherExecute, publisherSelect, publisherUpdate)
+	}
 	var publishDefinition string
 	if err := fixture.pool.QueryRow(fixture.ctx, `
 		SELECT pg_catalog.pg_get_functiondef(
