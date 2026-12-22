@@ -1,3 +1,11 @@
+## CURRENT STATUS — Fix Windows migration source URL (2026-12-22)
+
+- **FAILURE:** The local V163 migration attempt stopped with `file does not exist`. The migration directory and both V163 SQL files were confirmed present; database migration state remains version 162, clean.
+- **ROOT CAUSE:** The migration command constructed a source URI as `file:D:/...` on Windows. That is not the canonical file URI form expected for a Windows drive path.
+- **FIX:** Updated the migration source URL builder to emit `file:///D:/...` for Windows absolute paths while retaining a standard file URI for Unix paths. No database permissions, credentials, migration SQL, or role settings were changed.
+- **VALIDATION:** GitHub source updated; local Go tests/build and V163 application are still pending. The failed attempt did not apply a migration.
+- **NEXT:** Pull the source fix, verify the exact generated migration source path, then run V163 once with the existing backup and approved local credentials.
+
 ## CURRENT STATUS — Fix publisher academic-year bounds helper permission failure (2026-12-22)
 
 - **FRESH RUNTIME ERROR:** Publish reached the publication impact loader and failed with SQLSTATE 42501: `permission denied for function get_timetable_academic_year_bounds`. The failure is not in the signed append wrapper or the academic-year row-lock path.
