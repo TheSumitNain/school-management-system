@@ -18,7 +18,6 @@ SET search_path = pg_catalog, public
 AS $v164_reset$
 DECLARE
   v_id BIGINT;
-  v_deleted INTEGER;
 BEGIN
   IF p_actor_principal_id IS NULL OR p_actor_principal_id <= 0
      OR p_school_id IS NULL OR p_school_id <= 0 THEN
