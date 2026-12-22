@@ -1,3 +1,11 @@
+## CURRENT STATUS — Published timetable settings guard and V163 local verification (2026-12-22)
+
+- **V163 APPLIED LOCALLY:** User verified `public.schema_migrations` as `163 | false`. The publisher privilege boundary also passed: EXECUTE on `get_timetable_academic_year_bounds(bigint,bigint)` = true; direct SELECT and UPDATE on `academic_years` = false.
+- **PUBLISH ATTEMPT CONTEXT:** The UI showed `Manual Testing - Dec 2026 · Rev 1`. Backend logs show Edit Settings sent PATCH to version ID 1; PostgreSQL correctly rejected it because published timetable versions are immutable. The page initially loaded version ID 6, then later loaded version ID 1 after the user selected/expanded it.
+- **UI FIX:** Edit settings is now disabled for non-draft versions, with an explanation that published versions are immutable and a new draft is required for changes. Commit: `43d5f7e211d699ccc471cb9b70278409ca8f55e4`.
+- **VALIDATION / SAFETY:** GitHub source change only; frontend typecheck/build and browser verification are pending. No further DB migration, timetable mutation, publication, or deployment was performed.
+- **NEXT:** Pull the UI guard. In Versions, select the actual Draft version (not Rev 1) and inspect its readiness/status. If the intended timetable needs changes, edit a draft or create a new draft; publish only after confirming the draft and its readiness.
+
 ## CURRENT STATUS — Fix Windows migration source URL (2026-12-22)
 
 - **FAILURE:** The local V163 migration attempt stopped with `file does not exist`. The migration directory and both V163 SQL files were confirmed present; database migration state remains version 162, clean.
