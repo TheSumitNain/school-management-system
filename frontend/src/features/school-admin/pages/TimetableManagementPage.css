@@ -1836,7 +1836,7 @@
   position:relative;display:inline-flex!important;grid-column:1;grid-row:1;align-items:center;justify-content:flex-start;flex:0 0 44px!important;width:44px!important;min-width:44px!important;max-width:44px!important;height:24px!important;min-height:24px!important;margin:0!important;padding:2px!important;box-sizing:border-box;border:1px solid var(--color-border-strong);border-radius:var(--radius-full);background:var(--color-border);line-height:1;cursor:pointer;transition:background-color .18s ease,border-color .18s ease
 }
 .app-modal.timetable-modal.timetable-version-create-dialog .timetable-version-create-form .timetable-auto-publish-switch>label.timetable-switch-track i{
-  display:block;flex:0 0 18px;width:18px;height:18px;margin:0;border-radius:50%;background:var(--color-surface);transform:translateX(0);transition:transform .18s ease
+  position:absolute;top:2px;left:2px;display:block;flex:0 0 18px;width:18px;height:18px;margin:0;border-radius:50%;background:var(--color-surface);transform:translateX(0);transition:transform .18s ease
 }
 .app-modal.timetable-modal.timetable-version-create-dialog .timetable-version-create-form .timetable-auto-publish-switch input:checked+label.timetable-switch-track{
   border-color:var(--color-brand);background:var(--color-brand)
