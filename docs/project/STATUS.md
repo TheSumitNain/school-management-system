@@ -11792,3 +11792,14 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **COMMITS:** Loader correction `5b1fed1f6af618c9c7114bc556ea9ef2f85ff6f0`; V160 up `19901039659f0f72222cf750dfbb8710e978a03d`; V160 down `787276e2f190fd4ad9be657350f29e0d4c125e66`.
 - **VALIDATION:** Source/migration review only. V160 has not been applied locally; no Go tests, CI, publication or deployment have been run.
 - **NEXT:** Pull latest branch, perform the normal local DB backup/preflight, apply V160 with the established migrator role, restart API, and retry the same timetable edit. Do not grant direct `academic_years` SELECT to `school_runtime`.
+
+
+## CURRENT STATUS — Fix Auto-publish schedule academic-year permission failure (2026-12-22)
+
+- **ROOT CAUSE CONFIRMED:** The fresh PostgreSQL context identifies `schedule_timetable_version_publication()`, called by `sync_timetable_version_auto_publish_schedule()` during the draft update trigger. Its academic-year query used `SELECT ... FOR SHARE`.
+- **PERMISSION DETAIL:** PostgreSQL row-locking SELECT clauses require UPDATE privilege in addition to SELECT. V159 intentionally granted only SELECT on `academic_years` to `school_owner`; the permission failure is therefore expected. V160's bounds helper was unrelated to this nested trigger path.
+- **FIX:** Added V161 to replace only the scheduling function's academic-year bounds query with a plain SELECT. Kept the function `SECURITY DEFINER`, owned by `school_owner`, with fixed `search_path`. No direct `academic_years` privileges are granted to `school_runtime`, and no UPDATE privilege is added to `school_owner`.
+- **MIGRATION FILES:** `000161_timetable_schedule_academic_year_read_only.up.sql` and matching down migration.
+- **COMMITS:** Up migration `b2b7025ac76e1f984f1a05302ba8df3a7b2fdefc`; down migration `d2f0615dfb9ee4fb42a70a223ba166501e21dff9`.
+- **VALIDATION / SAFETY:** Source/migration authored only; not yet pulled, applied, or tested. No local DB query, migration, timetable data mutation, publication, or deployment performed.
+- **NEXT:** Pull latest branch, apply V161 using the existing approved local migration workflow (as `school_owner`), then retry Edit → Save with Auto-publish ON. Capture backend output if any error remains. Do not manually grant table permissions.
