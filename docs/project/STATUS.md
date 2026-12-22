@@ -11803,3 +11803,12 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **COMMITS:** Up migration `b2b7025ac76e1f984f1a05302ba8df3a7b2fdefc`; down migration `d2f0615dfb9ee4fb42a70a223ba166501e21dff9`.
 - **VALIDATION / SAFETY:** Source/migration authored only; not yet pulled, applied, or tested. No local DB query, migration, timetable data mutation, publication, or deployment performed.
 - **NEXT:** Pull latest branch, apply V161 using the existing approved local migration workflow (as `school_owner`), then retry Edit → Save with Auto-publish ON. Capture backend output if any error remains. Do not manually grant table permissions.
+
+
+## CURRENT STATUS — Timetable header status and full-width weekly allocations (2026-12-22)
+
+- **HEADER STATUS:** Moved Auto-publish ON/OFF out of the expanded Basic Details summary and into the timetable card header, immediately after Draft/Rev. It is a read-only colored status badge; Edit settings remains the only place to change it.
+- **WEEKLY ALLOCATIONS:** Subject, teacher, class/section and room details now use the full Monday–Saturday cell width. Edit/Remove icons remain pinned to the right with a higher stacking order, overlaying the detail area rather than reserving a separate column. Long text wraps naturally to additional lines.
+- **BEHAVIOUR PRESERVED:** No changes to edit/remove handlers, substitution-history protection, timetable data, publication, or API contracts.
+- **VALIDATION:** Source/CSS review only; frontend typecheck, production build and browser verification have not yet been run.
+- **SAFETY:** No database, migration, RBAC, timetable data, publication, or deployment changes.
