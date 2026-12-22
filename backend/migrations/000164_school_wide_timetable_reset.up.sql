@@ -43,22 +43,18 @@ BEGIN
     pg_catalog.hashtextextended('school-schedule-write:' || p_school_id::TEXT, 0)
   );
 
-  -- The reset is deliberately the only path allowed to bypass append-only and
-  -- published-content triggers. USER triggers are disabled only while this
-  -- transaction owns the table locks; PostgreSQL FK constraint triggers stay
-  -- enabled. If any statement fails, PostgreSQL rolls back both the deletes
-  -- and these trigger-state changes.
-  EXECUTE 'ALTER TABLE public.timetable_publication_alerts DISABLE TRIGGER USER';
-  EXECUTE 'ALTER TABLE public.timetable_publication_schedules DISABLE TRIGGER USER';
-  EXECUTE 'ALTER TABLE public.timetable_publication_school_lineage DISABLE TRIGGER USER';
-  EXECUTE 'ALTER TABLE public.timetable_publications DISABLE TRIGGER USER';
-  EXECUTE 'ALTER TABLE public.staff_substitution_uncovered_periods DISABLE TRIGGER USER';
-  EXECUTE 'ALTER TABLE public.staff_substitutions DISABLE TRIGGER USER';
-  EXECUTE 'ALTER TABLE public.timetable_entries DISABLE TRIGGER USER';
-  EXECUTE 'ALTER TABLE public.timetable_periods DISABLE TRIGGER USER';
-  EXECUTE 'ALTER TABLE public.timetable_version_weekdays DISABLE TRIGGER USER';
-  EXECUTE 'ALTER TABLE public.timetable_timing_sets DISABLE TRIGGER USER';
-  EXECUTE 'ALTER TABLE public.timetable_versions DISABLE TRIGGER USER';
+  -- Disable only the exact guards that reject an intentional reset. The
+  -- schedule-mutex triggers remain enabled and are satisfied by the lock above;
+  -- PostgreSQL's internal FK constraint triggers are never disabled.
+  EXECUTE 'ALTER TABLE public.timetable_publications DISABLE TRIGGER trg_guard_timetable_publications_append_only';
+  EXECUTE 'ALTER TABLE public.timetable_publication_school_lineage DISABLE TRIGGER trg_guard_timetable_publication_school_lineage_append_only';
+  EXECUTE 'ALTER TABLE public.staff_substitutions DISABLE TRIGGER trg_guard_v60_staff_substitution_history';
+  EXECUTE 'ALTER TABLE public.staff_substitution_uncovered_periods DISABLE TRIGGER trg_guard_v105_staff_substitution_uncovered_period';
+  EXECUTE 'ALTER TABLE public.timetable_versions DISABLE TRIGGER trg_ab_v117_published_immutable_versions';
+  EXECUTE 'ALTER TABLE public.timetable_timing_sets DISABLE TRIGGER trg_ab_v117_published_immutable_timing_sets';
+  EXECUTE 'ALTER TABLE public.timetable_version_weekdays DISABLE TRIGGER trg_ab_v117_published_immutable_weekdays';
+  EXECUTE 'ALTER TABLE public.timetable_periods DISABLE TRIGGER trg_ab_v117_published_immutable_periods';
+  EXECUTE 'ALTER TABLE public.timetable_entries DISABLE TRIGGER trg_ab_v117_published_immutable_entries';
 
   -- Remove dependants before their timetable parents. This is school-wide
   -- across every academic year and includes legacy Weekly Timetable rows.
@@ -131,20 +127,17 @@ BEGIN
     RAISE EXCEPTION 'timetable version source chain contains a cycle; reset rolled back' USING ERRCODE = '23514';
   END IF;
 
-  -- Restore every trigger before commit. Signing keys and consumed publication
-  -- assertion nonces are intentionally retained because they are security
-  -- replay-protection state, not timetable content or audit history.
-  EXECUTE 'ALTER TABLE public.timetable_versions ENABLE TRIGGER USER';
-  EXECUTE 'ALTER TABLE public.timetable_timing_sets ENABLE TRIGGER USER';
-  EXECUTE 'ALTER TABLE public.timetable_version_weekdays ENABLE TRIGGER USER';
-  EXECUTE 'ALTER TABLE public.timetable_periods ENABLE TRIGGER USER';
-  EXECUTE 'ALTER TABLE public.timetable_entries ENABLE TRIGGER USER';
-  EXECUTE 'ALTER TABLE public.staff_substitutions ENABLE TRIGGER USER';
-  EXECUTE 'ALTER TABLE public.staff_substitution_uncovered_periods ENABLE TRIGGER USER';
-  EXECUTE 'ALTER TABLE public.timetable_publications ENABLE TRIGGER USER';
-  EXECUTE 'ALTER TABLE public.timetable_publication_school_lineage ENABLE TRIGGER USER';
-  EXECUTE 'ALTER TABLE public.timetable_publication_schedules ENABLE TRIGGER USER';
-  EXECUTE 'ALTER TABLE public.timetable_publication_alerts ENABLE TRIGGER USER';
+  -- Restore only the exact guards disabled above before commit. Signing keys
+  -- and consumed assertion nonces remain as security replay-protection state.
+  EXECUTE 'ALTER TABLE public.timetable_versions ENABLE TRIGGER trg_ab_v117_published_immutable_versions';
+  EXECUTE 'ALTER TABLE public.timetable_timing_sets ENABLE TRIGGER trg_ab_v117_published_immutable_timing_sets';
+  EXECUTE 'ALTER TABLE public.timetable_version_weekdays ENABLE TRIGGER trg_ab_v117_published_immutable_weekdays';
+  EXECUTE 'ALTER TABLE public.timetable_periods ENABLE TRIGGER trg_ab_v117_published_immutable_periods';
+  EXECUTE 'ALTER TABLE public.timetable_entries ENABLE TRIGGER trg_ab_v117_published_immutable_entries';
+  EXECUTE 'ALTER TABLE public.staff_substitutions ENABLE TRIGGER trg_guard_v60_staff_substitution_history';
+  EXECUTE 'ALTER TABLE public.staff_substitution_uncovered_periods ENABLE TRIGGER trg_guard_v105_staff_substitution_uncovered_period';
+  EXECUTE 'ALTER TABLE public.timetable_publications ENABLE TRIGGER trg_guard_timetable_publications_append_only';
+  EXECUTE 'ALTER TABLE public.timetable_publication_school_lineage ENABLE TRIGGER trg_guard_timetable_publication_school_lineage_append_only';
 
   RETURN TRUE;
 END;
@@ -164,7 +157,7 @@ BEGIN
            FROM pg_catalog.pg_proc p
            JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
           WHERE n.nspname='public' AND p.proname='delete_all_school_timetable_data'
-            AND pg_catalog.pg_get_function_identity_arguments(p.oid)='p_actor_principal_id bigint, p_school_id bigint') IS DISTINCT FROM TRUE THEN
+            AND pg_catalog.pg_get_function_identity_arguments(p.oid)='bigint, bigint') IS DISTINCT FROM TRUE THEN
     RAISE EXCEPTION 'V164 timetable reset function security boundary is invalid';
   END IF;
 END;
