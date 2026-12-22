@@ -1344,7 +1344,7 @@
 .timetable-version-page .timetable-version-status{flex:0 0 auto;padding:3px 8px;border:1px solid var(--color-border);border-radius:var(--radius-full);color:var(--color-text-muted);font-size:var(--font-size-xs);font-weight:var(--font-weight-semibold);text-transform:capitalize}
 .timetable-version-page .timetable-version-status.draft{background:var(--color-surface-muted)}
 .timetable-version-page .timetable-version-status.published{border-color:var(--color-success-border);background:var(--color-success-soft);color:var(--color-success)}
-.timetable-version-page .timetable-version-configuration{display:flex;flex-direction:column;gap:var(--space-3);min-width:0;margin-top:var(--space-2);padding:var(--space-3) var(--space-4) var(--space-4);border-top:1px solid var(--color-border)}
+.timetable-version-page .timetable-version-configuration{display:flex;flex-direction:column;gap:var(--space-3);min-width:0;padding:var(--space-3) var(--space-4) var(--space-4);border-top:1px solid var(--color-border)}
 @media(max-width:560px){
  .timetable-version-page .timetable-version-list-trigger{align-items:flex-start;gap:var(--space-2);padding:var(--space-3)}
  .timetable-version-page .timetable-version-status{margin-left:auto}
