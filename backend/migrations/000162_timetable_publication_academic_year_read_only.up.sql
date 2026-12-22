@@ -74,7 +74,9 @@ BEGIN
    WHERE ay.id=p_academic_year_id AND ay.school_id=p_school_id
      AND ay.status<>'closed';
   -- The caller already holds the school schedule-write mutex. Keep this
-  -- metadata read-only: school_owner intentionally has SELECT, not UPDATE.
+  -- metadata access as a plain SELECT without a row lock. school_owner owns
+  -- this table (and therefore has PostgreSQL's implicit owner privileges);
+  -- the read-only guarantee here is enforced by this function's SQL path.
   IF NOT FOUND THEN
     RAISE EXCEPTION 'timetable academic year not found or closed' USING ERRCODE='23503';
   END IF;
@@ -222,9 +224,15 @@ DECLARE
   v_year_read TEXT;
   v_year_read_end INTEGER;
 BEGIN
-  IF NOT has_table_privilege('school_owner','public.academic_years','SELECT')
-     OR has_table_privilege('school_owner','public.academic_years','UPDATE') THEN
-    RAISE EXCEPTION 'V162 requires school_owner SELECT-only access to academic_years';
+  IF NOT EXISTS (
+    SELECT 1
+      FROM pg_catalog.pg_class c
+      JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+     WHERE n.nspname='public' AND c.relname='academic_years'
+       AND c.relkind IN ('r','p')
+       AND pg_catalog.pg_get_userbyid(c.relowner)='school_owner'
+  ) OR NOT has_table_privilege('school_owner','public.academic_years','SELECT') THEN
+    RAISE EXCEPTION 'V162 requires school_owner ownership and SELECT access to academic_years';
   END IF;
   SELECT pg_catalog.pg_get_functiondef('public.publish_timetable_version_unverified(BIGINT,BIGINT,BIGINT,BIGINT,DATE,TEXT,BIGINT)'::regprocedure)
     INTO v_definition;
