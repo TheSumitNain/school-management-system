@@ -333,7 +333,7 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   expect(weekdayBatchPayload?.weekdays.find(day => day.iso_weekday === 6)).toMatchObject({ day_state: "non_working", timing_set_id: null });
   expect(weekdayBatchPayload?.weekdays.find(day => day.iso_weekday === 7)).toMatchObject({ day_state: "non_working", timing_set_id: null });
 
-  await expect(workspace).toContainText("Regular · Draft");
+  await expect(workspace).toContainText("Regular Draft");
   await expect(workspace.locator(".timetable-version-list-item")).toHaveCount(2);
   const versionCards = workspace.locator(".timetable-version-list-item");
   const firstVersionTrigger = versionCards.nth(0).locator(".timetable-version-expand-toggle");
