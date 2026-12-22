@@ -485,7 +485,6 @@ export function TimetableManagementPage({ permissions }: Props) {
       setVersionPeriods([]);
       setVersionPeriodDrafts({});
       setVersionEntries([]);
-      setPublicationSchedules([]);
       setEditingVersionEntryID(null);
     } finally {
       setConfigurationLoading(false);
