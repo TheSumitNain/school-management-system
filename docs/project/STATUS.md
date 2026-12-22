@@ -11938,3 +11938,12 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **COMMITS:** Frontend fix `5a0bd8b827db998a76d1d684a20f901df0f90624`, follow-up conditional correction `3bc5e1612f0319000aa9d874b81a6b15affddf96`.
 - **VALIDATION:** Source review only. Frontend typecheck/build and browser verification are pending. No CI rerun, migration, publication, or deployment.
 - **NEXT:** Pull the source fix, run local frontend build and focused timetable UI test only (no CI), then verify Weekly Timetable shows the no-publication state while Versions continues to show the fresh draft's configured 30-minute periods.
+
+
+## CURRENT STATUS — Weekly timetable read-only empty state cleanup (2026-12-22)
+
+- **LOCAL VALIDATION:** User pulled commit `6ec75cb1835bc3633be3f482aa58f344119ab82a` and confirmed `npm run build` passed: design-token check, TypeScript project build and Vite production build.
+- **WEEKLY VIEW:** The published-only operational timetable is displayed when a published timetable exists. When none exists, Weekly Timetable shows `No timetable published` with an `Open Versions` action; legacy draft/period data is not rendered there.
+- **UI CLEANUP:** Removed the obsolete helper that instructed School Admins to add classes directly from empty Weekly Timetable slots. Draft timetable setup and editing belong in Versions.
+- **CHANGE:** `3258e1ea3f2dff32f84274597854e1afddc540c2` (`fix: remove obsolete weekly timetable edit guidance [skip ci]`). No CI workflow was rerun.
+- **NEXT:** Pull this UI-only change and run the frontend production build. Then continue the fresh draft workflow in Versions, verify its configured 30-minute periods, add the approved test allocations, and validate save/refresh before publication. Do not run CI.
