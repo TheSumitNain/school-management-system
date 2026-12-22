@@ -466,6 +466,7 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 		} else {
 			if _, roleErr := cleanupTx.Exec(cleanupCtx, `SET LOCAL ROLE school_owner`); roleErr != nil {
 				t.Errorf("assume school_owner for disposable runtime grant cleanup: %v", roleErr)
+				_ = cleanupTx.Rollback(cleanupCtx)
 			} else {
 				if _, cleanupErr := cleanupTx.Exec(cleanupCtx, `REVOKE SELECT ON TABLE auth_principals,users,schools,principal_roles,roles,role_permissions,permissions,role_permission_delegations,user_permission_overrides,staff_profiles,staff_substitutions,timetable_entries,academic_years,teacher_subject_assignments,staff_leave_requests FROM school_runtime`); cleanupErr != nil {
 					t.Errorf("revoke disposable runtime SELECT grants: %v", cleanupErr)
@@ -479,8 +480,6 @@ func TestStaffSubstitutionRuntimeRoleCanCreatePostgresIntegration(t *testing.T) 
 				if commitErr := cleanupTx.Commit(cleanupCtx); commitErr != nil {
 					t.Errorf("commit disposable runtime grant cleanup: %v", commitErr)
 				}
-			} else {
-				_ = cleanupTx.Rollback(cleanupCtx)
 			}
 		}
 		var academicYearSelect, substitutionSelect, substitutionInsert, substitutionUpdate bool
