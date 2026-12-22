@@ -1,3 +1,10 @@
+## CURRENT STATUS — Remove technical auto-publication schedule history from timetable card (2026-12-22)
+
+- **USER FEEDBACK:** The schedule history details (scheduled date, timezone, attempt count, cancelled status and Cancel schedule action) are not useful to school users and should not appear in the timetable card. The card header also needed a visible color treatment.
+- **UI CHANGE:** Removed the technical schedule-history list and its cancel-schedule dialog from the timetable workspace. The actual Auto-publish setting and Schedule auto-publish action remain; switching Auto-publish off in Edit settings remains the user-facing control for disabling the schedule. Added a subtle brand-soft background and matching bottom divider to each timetable card header.
+- **VALIDATION / SAFETY:** Source/CSS-only change. No build, typecheck, browser test, database, migration, timetable data, schedule mutation, publication, or deployment was performed.
+- **NEXT:** Pull the changes and visually verify the colored timetable headers and that no schedule-history/attempt details appear.
+
 ## CURRENT STATUS — Capture nested PostgreSQL context for timetable draft update (2026-12-22)
 
 - **FRESH FAILURE:** After V160 was pulled/applied, Edit Timetable still returns HTTP 500. The 08:29:34 backend log reports SQLSTATE 42501, permission denied for table `academic_years`, with the repository prefix `update timetable version:`.
