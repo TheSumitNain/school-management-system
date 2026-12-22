@@ -1749,3 +1749,23 @@
 .timetable-version-page .timetable-version-grid-entry-details>b,
 .timetable-version-page .timetable-version-grid-entry-details>span{display:block;width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere;word-break:normal}
 .timetable-version-page .timetable-version-grid-entry-actions{position:absolute;top:8px;right:0;z-index:2;display:flex;justify-content:flex-end;align-items:flex-start;flex-wrap:nowrap;gap:3px}
+
+
+/* Final timetable workspace divider and empty-state spacing correction. */
+.timetable-version-page .timetable-version-list-item > .timetable-version-list-header,
+.timetable-version-page .timetable-version-list-item.is-expanded > .timetable-version-list-header {
+  border: 0 !important;
+  border-bottom: 0 !important;
+  box-shadow: none !important;
+}
+.timetable-version-page .timetable-version-list-item > .timetable-version-list-header::after,
+.timetable-version-page .timetable-version-list-item > .timetable-version-list-header::before {
+  content: none !important;
+  display: none !important;
+}
+.timetable-version-page .timetable-version-basic-details {
+  border-top: 0 !important;
+}
+.timetable-version-page .timetable-weekly-class-schedule > .timetable-config-empty {
+  margin: var(--space-3) var(--space-4) var(--space-4);
+}
