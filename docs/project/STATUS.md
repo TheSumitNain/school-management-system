@@ -11972,3 +11972,10 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **SCHEDULED STATE:** When an active schedule exists, the misleading `READY TO PUBLISH` badge is replaced with `AUTO-PUBLISH SCHEDULED` (or `AUTO-PUBLISHING` while processing). The Cancel schedule action is displayed beside that status in the same compact action row. The duplicate status row beneath the button has been removed. Manual Publish Timetable remains available only when there is no active schedule.
 - **COMMITS:** TSX `14fca565f1f64c789adba253297079cf543bd75c`; CSS `64553735e4c99ca41d42c4afbbafb4019a3b7fae`; destructive cancel-action styling follow-up `70d10273906f5961729f51a693db33969acc776b`. Both use `[skip ci]`.
 - **VALIDATION:** GitHub source review only. Local frontend build and browser verification are pending. No CI rerun, database mutation, migration, timetable publication or deployment.
+
+## CURRENT STATUS — Auto-publish switch thumb alignment and TypeScript build correction (2026-12-22)
+
+- **BUILD ERROR:** User's local build found TS6133 because an obsolete `latestPublicationSchedule` variable remained after the publication header switched to `activePublicationSchedule`. Removed the unused declaration; no runtime logic changed.
+- **SWITCH ALIGNMENT:** The track dimensions were correct, but flex alignment left the thumb vulnerable to inherited layout rules. The thumb is now absolutely positioned at 2px from the track's top/left, with a 20px horizontal checked-state offset for symmetric ON/OFF placement.
+- **COMMITS:** TSX `fdd49e671a79f12d124be291b24a4810476ec3a9`; CSS `e3d9c5a4b01eea7b29c3d38dbcf91b5187dba1c7`. Both use `[skip ci]`.
+- **VALIDATION:** Source changes pushed; local frontend build and browser verification are pending. No CI rerun, database mutation, migration, publication or deployment.
