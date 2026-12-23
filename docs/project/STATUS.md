@@ -1,3 +1,11 @@
+## CURRENT STATUS — Clarify timetable removal repository contract (2026-12-23)
+
+- Updated the repository method comment to describe the actual policy: draft versions are permanently deleted; superseded published versions are archived.
+- **COMMIT:** `d1b95c16dfca23986b1a3333b9050f36debf027e` (`[skip ci]`).
+- Documentation-only source clarification. No tests, CI, migration, or database operations were run.
+
+---
+
 ## CURRENT STATUS — Verify both timetable removal audit paths (2026-12-23)
 
 - Added a regression assertion that permanent draft deletion records exactly one `school.timetable.version.deleted` event, complementing the inactive-publication `school.timetable.version.archived` assertion.
