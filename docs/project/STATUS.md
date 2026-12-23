@@ -1,3 +1,11 @@
+## CURRENT STATUS — Align timetable archive integration test naming (2026-12-23)
+
+- Renamed the published deletion integration test to `TestDeletePublishedTimetableVersionArchivesInactiveAndProtectsCurrentPostgresIntegration`; its name now reflects the V165 archive-and-protect behaviour rather than the superseded restore-previous-publication policy.
+- **COMMIT:** `e08dbba95a6fced8fffae47dee8a318f2f9f22cf` (`[skip ci]`).
+- **VALIDATION:** Test not executed; PostgreSQL integration remains gated to `school_management_test`. No DB changes or CI run.
+
+---
+
 ## CURRENT STATUS — Keep timetable archive audit within runtime ACL (2026-12-23)
 
 - **SECURITY CORRECTION:** The repository no longer reads the restricted `timetable_version_archives` table as `school_runtime`. It acquires the same school schedule advisory lock as the deletion function, reads the timetable's status from `timetable_versions`, then records the matching `archived` or `deleted` audit action in the same transaction.
