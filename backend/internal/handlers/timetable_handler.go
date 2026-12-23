@@ -478,6 +478,9 @@ func (h *TimetableHandler) DeleteVersion(c *gin.Context) {
 		return
 	}
 	if err := service.DeleteTimetableVersion(timetableOperationContext(c), actor, schoolID, versionID); err != nil {
+		// Keep the underlying repository/driver error in server logs; the HTTP
+		// response intentionally remains generic for clients.
+		log.Printf("[timetable] DeleteVersion failed: school_id=%d actor_id=%d version_id=%d err=%v", schoolID, actor, versionID, err)
 		timetableError(c, err, "Timetable version")
 		return
 	}
