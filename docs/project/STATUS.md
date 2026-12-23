@@ -12271,3 +12271,12 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **COMMIT:** `fbbfbdb8295b0e92385d2861fdbae04d3195969d`.
 - **VALIDATION PENDING:** Pull the migration change; add/verify coverage for legacy NULL End Date rejection and multiple timing-set/weekday mappings in the clone integration test. Run local SQL syntax/preflight and focused tests without targeting `school_management_test`; use the user's approved `school_management` workflow only after explicit permission for any mutating test or migration.
 - **SAFETY:** No migration, local database mutation, timetable clone/archive, publication, CI run, or deployment was performed.
+
+
+## FOLLOW-UP — V167 multi-timing-set clone coverage (2026-12-23)
+
+- Expanded the inactive timetable clone PostgreSQL integration fixture from one timing set to two independently configured timing sets.
+- The fixture now assigns different weekdays to each timing set, creates a period and allocation in each, and asserts that the clone preserves both weekday-to-set mappings and allocation-to-period/set mappings while copying fresh period and entry IDs.
+- **COMMIT:** `8876470182eecdc65cc73421d64dc92cb16e15fa`.
+- **VALIDATION PENDING:** Run gofmt and the focused clone integration test only after resolving the test helper's table-permission issue. Do not redirect this test to `school_management`; the helper explicitly requires `school_management_test`. Local `school_management` remains the approved operational database for manual application checks, not for automated fixture-creating integration tests.
+- **SAFETY:** Test source only; no local DB mutation, migration, publication, clone/archive, CI run, or deployment.
