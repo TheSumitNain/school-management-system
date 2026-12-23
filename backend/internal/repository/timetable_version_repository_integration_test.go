@@ -750,6 +750,16 @@ func TestDeletePublishedTimetableVersionRestoresPreviousPublicationPostgresInteg
 	}
 
 	if err:=repo.DeleteTimetableVersion(fixture.ctx,fixture.adminPrincipalID,fixture.schoolID,first.ID);err!=nil{t.Fatalf("archive inactive published timetable: %v",err)}
+	var archivedAuditCount int
+	if err:=fixture.pool.QueryRow(fixture.ctx,`
+		SELECT count(*) FROM public.audit_events
+		WHERE school_id=$1 AND actor_principal_id=$2
+		  AND action='school.timetable.version.archived'
+		  AND resource_type='timetable_version' AND resource_id=$3
+	`,fixture.schoolID,fixture.adminPrincipalID,fmt.Sprint(first.ID)).Scan(&archivedAuditCount);err!=nil{
+		t.Fatalf("verify inactive timetable archive audit event: %v",err)
+	}
+	if archivedAuditCount!=1{t.Fatalf("inactive timetable archive audit events=%d; want 1",archivedAuditCount)}
 	selected,err=repo.ResolvePublishedTimetableForDate(fixture.ctx,fixture.adminPrincipalID,fixture.schoolID,fixture.academicYearID,sectionID,secondEffectiveDate)
 	if err!=nil{t.Fatalf("resolve active publication after archive: %v",err)}
 	if selected==nil||selected.ID!=latestPublicationID||selected.TimetableVersionID!=latest.ID{t.Fatalf("archive changed active publication: %+v",selected)}
