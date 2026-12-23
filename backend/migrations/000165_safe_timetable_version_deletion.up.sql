@@ -280,35 +280,6 @@ BEGIN
       USING ERRCODE = '55000';
   END IF;
 
-  IF cardinality(v_publication_ids) > 0 THEN
-    IF EXISTS (
-      SELECT 1 FROM public.timetable_publication_school_lineage l
-      WHERE l.school_id = p_school_id AND l.publication_id = ANY(v_publication_ids)
-        AND EXISTS (
-          SELECT 1 FROM public.timetable_publication_school_lineage child
-          WHERE child.school_id = l.school_id AND child.predecessor_publication_id = l.publication_id
-        )
-    ) OR EXISTS (
-      SELECT 1 FROM public.timetable_publications child
-      WHERE child.school_id = p_school_id AND child.supersedes_publication_id = ANY(v_publication_ids)
-    ) THEN
-      RAISE EXCEPTION 'only the latest published timetable can be deleted; delete newer published timetables first'
-        USING ERRCODE = '55000';
-    END IF;
-
-    IF EXISTS (
-      SELECT 1 FROM public.timetable_publications p
-      WHERE p.id = ANY(v_publication_ids)
-        AND NOT EXISTS (
-          SELECT 1 FROM public.timetable_publication_school_lineage l
-          WHERE l.publication_id = p.id AND l.school_id = p_school_id
-        )
-    ) THEN
-      RAISE EXCEPTION 'timetable publication lineage is incomplete; deletion was blocked'
-        USING ERRCODE = '55000';
-    END IF;
-  END IF;
-
   UPDATE public.timetable_versions SET source_version_id=NULL
    WHERE school_id=p_school_id AND source_version_id=p_timetable_version_id;
 
