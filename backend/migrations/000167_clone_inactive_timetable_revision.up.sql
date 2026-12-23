@@ -105,10 +105,27 @@ BEGIN
     RAISE EXCEPTION 'timetable academic year is missing or closed' USING ERRCODE='23503';
   END IF;
 
+  -- Legacy publications created before configured validity dates were
+  -- enforced may still have a NULL End Date. Their effective window is
+  -- unknown, so a finite clone date cannot be proven non-overlapping.
+  -- Fail closed instead of silently ignoring those published versions.
+  IF EXISTS (
+    SELECT 1
+      FROM public.timetable_publications p
+      JOIN public.timetable_versions v
+        ON v.id=p.timetable_version_id AND v.school_id=p.school_id
+       AND v.academic_year_id=p.academic_year_id
+     WHERE p.school_id=p_school_id
+       AND v.status='published'
+       AND v.end_date IS NULL
+  ) THEN
+    RAISE EXCEPTION 'a published timetable has no configured End Date; resolve its validity range before creating a revision'
+      USING ERRCODE='55000';
+  END IF;
+
   -- The signed publication chain is school-wide across academic years.
   -- Advance beyond every published validity window and active scheduled
-  -- validity window, not merely
-  -- the source academic year's local history.
+  -- validity window, not merely the source academic year's local history.
   SELECT GREATEST(
            COALESCE((SELECT max(p.effective_from) FROM public.timetable_publications p
                       WHERE p.school_id=p_school_id), DATE '-infinity'),
