@@ -670,6 +670,25 @@ func (r *AcademicRepository) DeleteTimetableVersion(ctx context.Context, actorID
 	if err := timetableAuthorize(ctx, tx, actorID, schoolID, "timetable.manage"); err != nil {
 		return err
 	}
+	// Match the database deletion function's school-wide write mutex before
+	// reading status, so a concurrent publication cannot change the audit action.
+	if _, err := tx.Exec(ctx, `
+		SELECT pg_catalog.pg_advisory_xact_lock(
+			pg_catalog.hashtextextended('school-schedule-write:' || $1::TEXT, 0)
+		)`, schoolID); err != nil {
+		return fmt.Errorf("lock school timetable writes before deletion: %w", err)
+	}
+	var versionStatus string
+	if err := tx.QueryRow(ctx, `
+		SELECT status FROM public.timetable_versions
+		WHERE id = $1 AND school_id = $2
+		FOR UPDATE
+	`, versionID, schoolID).Scan(&versionStatus); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrTimetableNotFound
+		}
+		return fmt.Errorf("read timetable version status before deletion: %w", err)
+	}
 	var deleted bool
 	if err := tx.QueryRow(ctx,
 		`SELECT public.delete_school_timetable_version($1, $2, $3)`,
@@ -692,16 +711,8 @@ func (r *AcademicRepository) DeleteTimetableVersion(ctx context.Context, actorID
 	if !deleted {
 		return ErrTimetableNotFound
 	}
-	var archived bool
-	if err := tx.QueryRow(ctx, `
-		SELECT EXISTS (
-			SELECT 1 FROM public.timetable_version_archives
-			WHERE school_id = $1 AND timetable_version_id = $2
-		)`, schoolID, versionID).Scan(&archived); err != nil {
-		return fmt.Errorf("check timetable version archive state for audit: %w", err)
-	}
 	action := "school.timetable.version.deleted"
-	if archived {
+	if versionStatus == "published" {
 		action = "school.timetable.version.archived"
 	}
 	if _, err := tx.Exec(ctx, `INSERT INTO public.audit_events
