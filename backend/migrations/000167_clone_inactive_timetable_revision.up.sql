@@ -13,7 +13,7 @@ CREATE FUNCTION public.create_timetable_revision_from_inactive(
 RETURNS SETOF public.timetable_versions
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = pg_catalog, public, pg_temp
+SET search_path = pg_catalog, public
 AS $v167_clone$
 DECLARE
   v_source public.timetable_versions%ROWTYPE;
@@ -28,6 +28,8 @@ DECLARE
   v_period RECORD;
   v_new_set_id BIGINT;
   v_new_period_id BIGINT;
+  v_set_map JSONB := '{}'::JSONB;
+  v_period_map JSONB := '{}'::JSONB;
   v_source_set_count BIGINT;
   v_source_period_count BIGINT;
   v_source_entry_count BIGINT;
@@ -145,9 +147,6 @@ BEGIN
    WHERE id=v_new.id AND school_id=p_school_id
   RETURNING * INTO v_new;
 
-  CREATE TEMP TABLE timetable_clone_set_map(old_id BIGINT PRIMARY KEY, new_id BIGINT NOT NULL) ON COMMIT DROP;
-  CREATE TEMP TABLE timetable_clone_period_map(old_id BIGINT PRIMARY KEY, new_id BIGINT NOT NULL) ON COMMIT DROP;
-
   FOR v_set IN
     SELECT ts.* FROM public.timetable_timing_sets ts
      WHERE ts.school_id=p_school_id AND ts.academic_year_id=v_source.academic_year_id
@@ -158,16 +157,16 @@ BEGIN
       (school_id,academic_year_id,timetable_version_id,name,sort_order,created_by_principal_id)
     VALUES (p_school_id,v_source.academic_year_id,v_new.id,v_set.name,v_set.sort_order,p_actor_principal_id)
     RETURNING id INTO v_new_set_id;
-    INSERT INTO timetable_clone_set_map(old_id,new_id) VALUES(v_set.id,v_new_set_id);
+    v_set_map := pg_catalog.jsonb_set(v_set_map, ARRAY[v_set.id::TEXT], pg_catalog.to_jsonb(v_new_set_id), TRUE);
   END LOOP;
 
   UPDATE public.timetable_version_weekdays target
      SET day_state=source.day_state,
-         timing_set_id=map.new_id,
+         timing_set_id=CASE WHEN source.timing_set_id IS NULL THEN NULL
+                            ELSE (v_set_map ->> source.timing_set_id::TEXT)::BIGINT END,
          updated_by_principal_id=p_actor_principal_id,
          updated_at=statement_timestamp()
     FROM public.timetable_version_weekdays source
-    LEFT JOIN timetable_clone_set_map map ON map.old_id=source.timing_set_id
    WHERE source.school_id=p_school_id
      AND source.academic_year_id=v_source.academic_year_id
      AND source.timetable_version_id=p_source_version_id
@@ -177,18 +176,23 @@ BEGIN
      AND target.iso_weekday=source.iso_weekday;
 
   FOR v_period IN
-    SELECT p.*,m.new_id AS new_timing_set_id
+    SELECT p.*
       FROM public.timetable_periods p
-      JOIN timetable_clone_set_map m ON m.old_id=p.timing_set_id
-     WHERE p.school_id=p_school_id AND p.academic_year_id=v_source.academic_year_id
-     ORDER BY m.new_id,p.period_number,p.id
+      JOIN public.timetable_timing_sets ts ON ts.id=p.timing_set_id
+     WHERE ts.school_id=p_school_id AND ts.academic_year_id=v_source.academic_year_id
+       AND ts.timetable_version_id=p_source_version_id
+     ORDER BY p.timing_set_id,p.period_number,p.id
   LOOP
+    v_new_set_id := (v_set_map ->> v_period.timing_set_id::TEXT)::BIGINT;
+    IF v_new_set_id IS NULL THEN
+      RAISE EXCEPTION 'a source period has no copied timing set; revision copy was blocked' USING ERRCODE='55000';
+    END IF;
     INSERT INTO public.timetable_periods
       (school_id,academic_year_id,period_number,name,starts_at,ends_at,is_break,timing_set_id)
     VALUES (p_school_id,v_source.academic_year_id,v_period.period_number,v_period.name,
-            v_period.starts_at,v_period.ends_at,v_period.is_break,v_period.new_timing_set_id)
+            v_period.starts_at,v_period.ends_at,v_period.is_break,v_new_set_id)
     RETURNING id INTO v_new_period_id;
-    INSERT INTO timetable_clone_period_map(old_id,new_id) VALUES(v_period.id,v_new_period_id);
+    v_period_map := pg_catalog.jsonb_set(v_period_map, ARRAY[v_period.id::TEXT], pg_catalog.to_jsonb(v_new_period_id), TRUE);
   END LOOP;
 
   INSERT INTO public.timetable_entries
@@ -196,12 +200,12 @@ BEGIN
      teacher_subject_assignment_id,period_id,day_of_week,room,
      created_by_principal_id,updated_by_principal_id,timetable_version_id)
   SELECT e.school_id,e.academic_year_id,e.section_id,e.subject_id,e.teacher_principal_id,
-         e.teacher_subject_assignment_id,pm.new_id,e.day_of_week,e.room,
+         e.teacher_subject_assignment_id,(v_period_map ->> e.period_id::TEXT)::BIGINT,e.day_of_week,e.room,
          p_actor_principal_id,p_actor_principal_id,v_new.id
     FROM public.timetable_entries e
-    JOIN timetable_clone_period_map pm ON pm.old_id=e.period_id
    WHERE e.school_id=p_school_id AND e.academic_year_id=v_source.academic_year_id
      AND e.timetable_version_id=p_source_version_id
+     AND v_period_map ->> e.period_id::TEXT IS NOT NULL
    ORDER BY e.id;
 
   SELECT count(*) INTO v_source_set_count FROM public.timetable_timing_sets
@@ -254,7 +258,7 @@ $v167_clone$;
 
 ALTER FUNCTION public.create_timetable_revision_from_inactive(BIGINT,BIGINT,BIGINT) OWNER TO school_owner;
 ALTER FUNCTION public.create_timetable_revision_from_inactive(BIGINT,BIGINT,BIGINT) SECURITY DEFINER;
-ALTER FUNCTION public.create_timetable_revision_from_inactive(BIGINT,BIGINT,BIGINT) SET search_path=pg_catalog,public,pg_temp;
+ALTER FUNCTION public.create_timetable_revision_from_inactive(BIGINT,BIGINT,BIGINT) SET search_path=pg_catalog,public;
 REVOKE ALL ON FUNCTION public.create_timetable_revision_from_inactive(BIGINT,BIGINT,BIGINT) FROM PUBLIC,school_timetable_publisher;
 GRANT EXECUTE ON FUNCTION public.create_timetable_revision_from_inactive(BIGINT,BIGINT,BIGINT) TO school_runtime;
 
@@ -263,7 +267,7 @@ DO $v167_assert$ BEGIN
      OR has_function_privilege('school_timetable_publisher','public.create_timetable_revision_from_inactive(bigint,bigint,bigint)','EXECUTE')
      OR (SELECT p.prosecdef
                   AND pg_catalog.pg_get_userbyid(p.proowner)='school_owner'
-                  AND COALESCE(array_to_string(p.proconfig,','),'') LIKE '%search_path=pg_catalog, public, pg_temp%'
+                  AND COALESCE(array_to_string(p.proconfig,','),'') LIKE '%search_path=pg_catalog, public%'
            FROM pg_catalog.pg_proc p
           WHERE p.oid='public.create_timetable_revision_from_inactive(bigint,bigint,bigint)'::regprocedure) IS DISTINCT FROM TRUE
   THEN RAISE EXCEPTION 'V167 timetable revision clone security boundary is invalid'; END IF;
