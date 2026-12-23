@@ -103,11 +103,14 @@ BEGIN
     RAISE EXCEPTION 'timetable academic year is missing or closed' USING ERRCODE='23503';
   END IF;
 
+  -- The signed publication chain is school-wide across academic years.
+  -- Advance beyond every published or actively scheduled date, not merely
+  -- the source academic year's local history.
   SELECT GREATEST(
            COALESCE((SELECT max(p.effective_from) FROM public.timetable_publications p
-                      WHERE p.school_id=p_school_id AND p.academic_year_id=v_source.academic_year_id), DATE '-infinity'),
+                      WHERE p.school_id=p_school_id), DATE '-infinity'),
            COALESCE((SELECT max(s.effective_from) FROM public.timetable_publication_schedules s
-                      WHERE s.school_id=p_school_id AND s.academic_year_id=v_source.academic_year_id
+                      WHERE s.school_id=p_school_id
                         AND s.status IN ('scheduled','processing')), DATE '-infinity')
          )
     INTO v_last_effective_date;
