@@ -1158,15 +1158,15 @@ export function TimetableManagementPage({ permissions }: Props) {
               }))
               .filter(day => day.periods.length > 0);
             const rowCount = Math.max(0, ...gridDays.map(day => day.periods.length));
-            return gridDays.length && rowCount ? <div className="timetable-operational-grid-wrap" role="region" aria-label="Published weekly timetable" tabIndex={0}>
-              <table className="timetable-operational-grid">
+            return gridDays.length && rowCount ? <div className="timetable-operational-grid-wrap timetable-version-week-grid-wrap" role="region" aria-label="Published weekly timetable" tabIndex={0}>
+              <table className="timetable-operational-grid timetable-version-week-grid">
                 <caption className="timetable-visually-hidden">{selectedYear?.name ?? "Selected academic year"} published weekly timetable{selectedSection ? ` for ${selectedSection.class_name} · Section ${selectedSection.name}` : ""}</caption>
                 <thead><tr><th scope="col">Period</th>{gridDays.map(day => <th scope="col" key={day.index}>{day.day}</th>)}</tr></thead>
                 <tbody>{Array.from({length:rowCount},(_,rowIndex) => {
                   const rowPeriods = gridDays.map(day => ({day,period:day.periods[rowIndex]})).filter(item => item.period);
                   const uniqueRowPeriods = rowPeriods.filter((item,index,all) => all.findIndex(candidate => candidate.period?.id === item.period?.id) === index);
                   return <tr key={rowIndex}>
-                    <th scope="row"><div className="timetable-operational-row-periods">{uniqueRowPeriods.map(({period}) => period && <div className="timetable-operational-row-period" key={period.id}>
+                    <th scope="row"><div className="timetable-operational-row-periods timetable-version-grid-row-periods">{uniqueRowPeriods.map(({period}) => period && <div className="timetable-operational-row-period timetable-version-grid-row-period" key={period.id}>
                       <b>{period.period_number}. {period.name}</b>
                       <span>{formatTimeWithMeridiem(period.starts_at)} – {formatTimeWithMeridiem(period.ends_at)}</span>
                     </div>)}</div></th>
@@ -1175,10 +1175,10 @@ export function TimetableManagementPage({ permissions }: Props) {
                       if (!period) return <td key={day.index}><span className="timetable-version-grid-empty">—</span></td>;
                       const cellEntries = (publishedWeek.entries ?? []).filter(entry => entry.day_of_week === day.index + 1 && entry.period_id === period.id && (!sectionID || entry.section_id === sectionID));
                       return <td key={day.index}>
-                        <div className={"timetable-operational-grid-period" + (period.is_break ? " is-break" : "")}>
+                        <div className={"timetable-operational-grid-period timetable-version-grid-period" + (period.is_break ? " is-break" : "")}>
                           {period.is_break
-                            ? <div className="timetable-version-grid-break"><b>Break</b><span>{formatTimeWithMeridiem(period.starts_at)} – {formatTimeWithMeridiem(period.ends_at)}</span></div>
-                            : cellEntries.length ? <div className="timetable-operational-grid-allocations">{cellEntries.map(entry => <div className="timetable-operational-grid-entry" key={entry.id}>
+                            ? <div className="timetable-version-grid-break timetable-operational-grid-break"><b>Break</b><span>{formatTimeWithMeridiem(period.starts_at)} – {formatTimeWithMeridiem(period.ends_at)}</span></div>
+                            : cellEntries.length ? <div className="timetable-operational-grid-allocations timetable-version-grid-allocations">{cellEntries.map(entry => <div className="timetable-operational-grid-entry timetable-version-grid-entry" key={entry.id}>
                               <b>{entry.subject_name}</b>
                               <span>{entry.teacher_username}</span>
                               <span>{entry.class_name} · {entry.section_name}</span>
