@@ -1,3 +1,13 @@
+## CURRENT STATUS — Auto-publish cancellation flow and overlap validation (2026-12-23)
+
+- **MANUAL ACCEPTANCE — AUTO-PUBLISH OFF:** Version 8, “Regular - Jan 2027”, schedule ID 6 was verified through `GET /school/timetable/versions/8/publication-schedules` as `cancelled`; ID 5 was already cancelled. ID 6 has `attempts: 0`. The timetable remains a draft and was not published. This confirms that turning Auto-publish OFF in Edit settings cancels the pending schedule.
+- **MANUAL ACCEPTANCE — DATE-RANGE CONFLICT:** Auto-publish creation for “Conflict Test - Jan/Feb” (2027-01-15 through 2027-02-15) was rejected because it overlaps “Regular - Jan 2027” (Version 8) from 2027-01-15 through 2027-01-31. The API returned the conflicting timetable name/ID and exact overlapping dates; the UI displayed the returned error. Treat server-side overlap rejection and its user-facing error as PASS.
+- **UI ALIGNMENT:** Removed the direct “Cancel schedule” action and its modal/API call from the timetable workspace. The database only permits cancellation by switching Auto-publish OFF; the scheduled state now explains that the user should use Edit settings. This avoids exposing an action that conflicts with the database rule. Existing schedule display and manual Publish action when no schedule is active remain unchanged.
+- **SAFETY:** Source/docs only. No timetable was published, no schedule was cancelled by this code change, no local database/migration/role/ACL change, no production action, and no CI rerun.
+- **NEXT:** Pull the UI change; run frontend typecheck and production build locally only (no CI), then visually verify a scheduled draft shows the guidance and Edit settings can switch Auto-publish OFF. Do not click Publish Timetable.
+
+---
+
 ## CURRENT STATUS — V164 local apply and delete-service wiring fix (2026-12-22)
 
 - **LOCAL DATABASE:** User confirmed migration state `164 | false`. V164 function verification passed: owner `school_owner`, SECURITY DEFINER true, fixed search_path `pg_catalog, public`, runtime EXECUTE true, publisher EXECUTE false.
