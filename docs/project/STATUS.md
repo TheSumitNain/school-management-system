@@ -1,3 +1,13 @@
+## CURRENT STATUS — Timetable archive audit clarity (2026-12-23)
+
+- **AUDIT SEMANTICS:** Inactive published timetable removal now records `school.timetable.version.archived`; draft removal continues to record `school.timetable.version.deleted`. The repository determines the action from the archive registry within the same transaction.
+- **ERROR MAPPING:** Removed the obsolete “delete newer timetable revisions” mapping; the V165 policy no longer requires deleting newer revisions first.
+- **REGRESSION COVERAGE:** The PostgreSQL integration test now asserts exactly one archive audit event for an inactive published timetable.
+- **COMMITS:** Repository `9b76d88bd50daaca24041d30f1fedb7cc3ea9346`; integration assertion `9b313b87d008450a454b0ada416afe6bd05a3103` (both `[skip ci]`).
+- **VALIDATION / SAFETY:** Source changes only. No CI run, local migration, DB mutation, timetable publication, deletion, archive, or production action. PostgreSQL integration tests still require the explicitly isolated `school_management_test` database; the current `school_management` database must not be used.
+
+---
+
 ## CURRENT STATUS — Safe timetable deletion policy (2026-12-23)
 
 - **POLICY:** The currently published timetable cannot be deleted; publish another timetable first. Draft timetables can be permanently deleted in any order, detaching newer revisions' source reference. Superseded published timetables are hidden from Versions through an archive registry; signed publication ledger rows and immutable timetable content remain intact.
