@@ -1,3 +1,12 @@
+## CURRENT STATUS — Current-year authorization test coverage (2026-12-23)
+
+- Added handler middleware tests for read-only current-year access (allowed), read-only non-current-year access (403), and manager access to another year (allowed).
+- Test fixture current-year lookup returns academic year ID 12.
+- **COMMIT:** `7eb029b35cc432323fc3c98957d7401e9a2d6f92` (`[skip ci]`).
+- Go tests have not yet been run locally; test status remains pending.
+
+---
+
 ## CURRENT STATUS — Read-only timetable heading alignment (2026-12-23)
 
 - **UI DETAIL:** Added a dedicated heading-refresh class so read-only Refresh stays aligned to the far right of the Timetable heading on desktop and remains right-aligned on narrow layouts.
