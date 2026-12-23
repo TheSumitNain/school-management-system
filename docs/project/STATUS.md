@@ -1,3 +1,10 @@
+## CURRENT STATUS — Safe timetable deletion policy (2026-12-23)
+
+- **POLICY:** The currently published timetable cannot be deleted; publish another timetable first. Draft timetables can be permanently deleted in any order, detaching newer revisions' source reference. Superseded published timetables are hidden from Versions through an archive registry; signed publication ledger rows and immutable timetable content remain intact.
+- **SAFETY:** Backend deletion guard independently checks the publication-chain tip. Inactive published archives remove pending schedules and related alerts without changing publication lineage. Draft deletion retains linked-record cleanup and the school schedule mutex.
+- **IMPLEMENTATION:** Commit `1ed6607a6b39b12bf1d7933cdb03ea67c9a03b5c` adds V165, backend current-publication state, UI delete gating, and regression coverage for independent draft deletion plus inactive-published archival.
+- **VALIDATION:** No local migration has been applied. No timetable has been published, deleted, or archived. Go tests, frontend typecheck/build, and PostgreSQL integration tests remain pending. CI intentionally skipped.
+
 ## CURRENT STATUS — Published badge success styling (2026-12-23)
 
 - Commits `4c662a576618188026087df55b91d4751857cb1c` and `8a71ece12484b97b0e992d80acf0887192d9db1e` style the collapsed-card `Published` badge with the same semantic success soft background and success text colours used by publication status. Draft badge styling remains unchanged; expanded cards continue hiding the header badge.
