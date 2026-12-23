@@ -12203,3 +12203,15 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - Preserved assertions for authenticated actor, school, academic year, and optional section scope.
 - This changes the stale test expectation only; runtime handler behavior is unchanged.
 - Local verification is pending after pulling commit `282542de`. PostgreSQL integration tests remain opt-in and were skipped in the reported run.
+
+
+## CURRENT STATUS — V166 secure timetable deletion audit boundary (2026-12-23)
+
+- **500 ROOT CAUSE:** The V165 deletion function already had the intended `school_runtime` EXECUTE grant, but the Go repository performed a direct `SELECT ... FOR UPDATE` on `timetable_versions` and a direct `INSERT` into `audit_events`. Both are correctly denied to `school_runtime`, causing the DELETE endpoint to return HTTP 500.
+- **PRIVILEGE CHECK:** User confirmed `school_owner` has SELECT on `timetable_versions`, INSERT on `audit_events`, and INSERT on `timetable_version_archives`. No broad table privileges are granted to `school_runtime`.
+- **V166 FIX:** Added `delete_school_timetable_version_with_audit`, a `SECURITY DEFINER` function owned by `school_owner`. It locks and reads the version status, invokes the existing V165 safe delete/archive function, and writes the matching `school.timetable.version.deleted` or `.archived` audit event in the same transaction.
+- **GO REPOSITORY:** `DeleteTimetableVersion` now calls only the new secured wrapper for the status/delete/audit operation. Removed the direct runtime table SELECT and audit INSERT. Existing school write mutex, `timetable.manage` authorization, error mapping, and transaction commit remain.
+- **SECURITY:** V166 revokes wrapper execution from PUBLIC and `school_timetable_publisher`, grants EXECUTE only to `school_runtime`, and asserts the function owner / SECURITY DEFINER boundary. V165 is unchanged and must not be rerun.
+- **COMMITS:** V166 up migration `877ccf13`; down migration `ee891104`; repository fix `d769491f`. All use `[skip ci]`.
+- **VALIDATION PENDING:** Pull latest branch, run backend formatting and targeted repository tests, then apply V166 locally to `school_management` using the configured `school_migrator` → `school_owner` migration path. Restart the API and retry deleting draft Version 11. Confirm HTTP success, the draft disappears, and exactly one matching audit event is recorded. Do not run PostgreSQL integration tests against `school_management`; the automated integration helper is restricted to `school_management_test`.
+- **SAFETY:** No local migration was applied by this source change, no timetable was deleted/archived, no publication was performed, no runtime table grants were widened, and no CI or production deployment was run.
