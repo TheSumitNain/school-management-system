@@ -1,3 +1,11 @@
+## CURRENT STATUS — Read-only view state hardening (2026-12-23)
+
+- When permissions resolve to read-only, the page now always resets to the current academic year, clears any previously selected section, and returns to the Weekly Timetable view. Versions content is also explicitly gated by `timetable.manage`, even if component state previously held the Versions tab.
+- **COMMIT:** `c4bb289c76a50e3625e593e50e5eaf0d67af35f0` (`[skip ci]`).
+- **VALIDATION:** Go tests and frontend typecheck/build remain pending.
+
+---
+
 ## CURRENT STATUS — Current-year authorization test coverage (2026-12-23)
 
 - Added handler middleware tests for read-only current-year access (allowed), read-only non-current-year access (403), and manager access to another year (allowed).
