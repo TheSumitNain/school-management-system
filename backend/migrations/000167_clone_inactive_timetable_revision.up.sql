@@ -104,7 +104,7 @@ BEGIN
   END IF;
 
   -- The signed publication chain is school-wide across academic years.
-  -- Advance beyond every published or actively scheduled date, not merely
+  -- Advance beyond every published validity window and active scheduled\n  -- validity window, not merely
   -- the source academic year's local history.
   SELECT GREATEST(
            COALESCE((SELECT max(p.effective_from) FROM public.timetable_publications p
@@ -112,9 +112,13 @@ BEGIN
            COALESCE((SELECT max(v.end_date) FROM public.timetable_versions v
                       WHERE v.school_id=p_school_id AND v.status='published'
                         AND v.end_date IS NOT NULL), DATE '-infinity'),
-           COALESCE((SELECT max(s.effective_from) FROM public.timetable_publication_schedules s
-                      WHERE s.school_id=p_school_id
-                        AND s.status IN ('scheduled','processing')), DATE '-infinity')
+           COALESCE((SELECT max(GREATEST(s.effective_from,COALESCE(v.end_date,s.effective_from)))
+                        FROM public.timetable_publication_schedules s
+                        JOIN public.timetable_versions v
+                          ON v.id=s.timetable_version_id AND v.school_id=s.school_id
+                         AND v.academic_year_id=s.academic_year_id
+                       WHERE s.school_id=p_school_id
+                         AND s.status IN ('scheduled','processing')), DATE '-infinity')
          )
     INTO v_last_effective_date;
   IF v_last_effective_date = DATE '-infinity' THEN
