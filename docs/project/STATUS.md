@@ -12246,3 +12246,11 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **COMMITS:** V167 migration up/down 9b88aed2 / 36c17d2f; backend repository/service/handler/route 2cef49a9, c4c685d2, 62a9c9bf, dee9a9b5; frontend API/page 35d00655, 237db023, 6114839c; integration test af0c243d; follow-up correctness fixes 9a0f7dcd, 535da984, 73a4f745, d74d1993, 5e1133fb, 57f1e384.
 - **VALIDATION PENDING:** Pull the branch, run gofmt on changed Go files, run the targeted repository/handler Go tests and the V167 PostgreSQL integration test only against the configured school_management_test database, then run frontend npm run typecheck and npm run build. Do not run integration tests against school_management. No CI rerun.
 - **MIGRATION / SAFETY:** V167 has not been applied locally. Before applying to school_management, complete the usual DB backup and migration preflight and obtain the user's explicit go-ahead. No local database mutation, timetable clone/archive, publication, production deployment, or CI run has been performed.
+
+
+## FOLLOW-UP — V167 date overlap and security assertions
+
+- Tightened the clone date guard to advance beyond the full End Date of every published timetable and every scheduled/processing timetable, across the school-wide chain. This matches the existing publication append guard, which rejects any effective date overlapping a published timetable validity window. If no non-overlapping date remains in the source academic year, the operation fails without archiving the original.
+- V167 security assertion now also verifies the fixed SECURITY DEFINER search_path. The integration fixture covers a real allocation copy and confirms that the current publication cannot be cloned.
+- Commits: date-window guard f75c9e3c; SQL comment cleanup b6950936, 412b16f9; owner/search_path assertion ef5cebc1.
+- Validation remains pending; no local migration or database operation has been run.
