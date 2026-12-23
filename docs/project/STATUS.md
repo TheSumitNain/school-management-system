@@ -1,3 +1,15 @@
+## CURRENT STATUS — Role-based Weekly Timetable view and current-year access (2026-12-23)
+
+- **READ-ONLY UI:** Users without `timetable.manage` now land directly on the timetable. Workspace tabs (including Versions), Academic year / Class / section / Show days filters, the read-only permission explanation, and the “Recurring weekly timetable … use Versions” note are hidden for these users.
+- **REFRESH PLACEMENT:** Read-only users get a single Refresh button at the far right of the Timetable heading. Managers retain their existing filters, filter-row Refresh, and Versions workflow.
+- **ACADEMIC-YEAR SCOPE:** The frontend no longer requests the all-years academic-year list for read-only users. It loads only `/school/timetable/current-year` and selects that year automatically.
+- **SERVER ENFORCEMENT:** `GET /school/timetable/operational-week` now checks effective permissions. If the caller lacks `timetable.manage`, the requested academic year must equal the school's current year; other year IDs receive HTTP 403 (`timetable_current_year_only`). This is server-side enforcement, not just a hidden selector.
+- **COMMITS:** Frontend `a02029e980a709d300b3ef55972fc28e1961cd89`; backend `a5e3afd7ee426f2070d9d8ff6ec55299570fda5a` (both `[skip ci]`).
+- **VALIDATION PENDING:** Local frontend typecheck/build, Go handler tests, and manual role checks remain pending. Verify a read-only account sees no tabs/filters/notes and one header Refresh; verify current-year operational-week returns 200 and a non-current academic-year request returns 403. Verify managers retain year filters and Versions access.
+- **SCOPE NOTE:** This change restricts the recurring Weekly Timetable endpoint. Other legacy/report/version read endpoints should be separately audited for direct URL access by `timetable.read` users before considering the broader timetable data surface fully secured. No DB changes, migrations, timetable edits, publication, deployment, or CI run.
+
+---
+
 ## CURRENT STATUS — Remove legacy timetable API fetch from Weekly Timetable (2026-12-23)
 
 - **USER-REPORTED NETWORK ISSUE:** Weekly Timetable was still requesting `GET /school/timetable/periods?academic_year_id=1`. The page's shared reference-data effect was also fetching legacy `/school/timetable/entries` even though the recurring Weekly Timetable grid is rendered exclusively from `operational-week`.
