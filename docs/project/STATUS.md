@@ -1,3 +1,14 @@
+## CURRENT STATUS — Remove legacy timetable API fetch from Weekly Timetable (2026-12-23)
+
+- **USER-REPORTED NETWORK ISSUE:** Weekly Timetable was still requesting `GET /school/timetable/periods?academic_year_id=1`. The page's shared reference-data effect was also fetching legacy `/school/timetable/entries` even though the recurring Weekly Timetable grid is rendered exclusively from `operational-week`.
+- **FRONTEND FIX:** Removed legacy periods/entries requests from the Weekly Timetable/reference-data loading path. The Versions editor continues to load its own version-scoped periods and allocations; school sections and teacher-subject assignments remain loaded for that editor. Refresh now reloads only the recurring operational-week data.
+- **COMMIT:** `5aaa88c07d40d7119ef7e743fc3602560bf87117` (`[skip ci]`).
+- **BACKEND RESPONSE DIAGNOSIS:** User's captured `operational-week` payload still contains `week_start`, per-row `effective_date`, and legacy period IDs 1/2 for Monday/Tuesday mixed with Version 8 periods for Wednesday–Saturday. The current branch repository implementation already routes this endpoint through `listRecurringPublishedTimetableWeek`, which does not return legacy rows or calendar dates. This payload therefore indicates the locally running backend process is not serving that updated implementation (most likely stale backend binary/process or source not yet pulled/rebuilt/restarted); verify after updating the local backend.
+- **EXPECTED MANUAL CHECK:** After pulling and restarting the local backend, the `operational-week` response must omit `week_start` and `effective_date`, and every returned period must belong to the one selected published version. The Weekly Timetable page must no longer request `/school/timetable/periods` or legacy `/school/timetable/entries`; Versions-specific endpoints remain expected.
+- **SAFETY / VALIDATION:** Source-only frontend change. No DB changes, migrations, timetable edits, publication, deployment, or CI run. Frontend typecheck/build and the local backend restart/response check remain pending.
+
+---
+
 ## CURRENT STATUS — Auto-publish UI fix local build validation (2026-12-23)
 
 - **PULL:** User fast-forwarded `feature/academic-assignment-lifecycle` to `843e28a32`.
