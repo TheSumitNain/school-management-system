@@ -1581,6 +1581,7 @@
 .timetable-version-page .timetable-basic-publish-actions{display:flex;align-items:center;gap:var(--space-2)}
 .timetable-version-page .timetable-basic-publish-actions>span{padding:4px 8px;border-radius:var(--radius-full);background:var(--color-success-soft);color:var(--color-success);font-size:var(--font-size-xs);font-weight:var(--font-weight-semibold)}
 .timetable-version-page .timetable-basic-publish-actions>span.blocked{background:var(--color-danger-soft);color:var(--color-danger)}
+.timetable-version-page .timetable-basic-publish-actions>span.inactive{background:var(--color-surface-muted);color:var(--color-text-muted)}
 .timetable-version-page .timetable-basic-days{display:flex;flex-direction:column;gap:var(--space-2)}
 .timetable-version-page .timetable-basic-days>b{color:var(--color-text-muted);font-size:var(--font-size-xs);font-weight:var(--font-weight-semibold);text-transform:uppercase}
 .timetable-version-page .timetable-basic-days>div{display:flex;align-items:center;gap:var(--space-1);flex-wrap:wrap}
