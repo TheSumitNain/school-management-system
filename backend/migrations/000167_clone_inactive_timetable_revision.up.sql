@@ -109,6 +109,9 @@ BEGIN
   SELECT GREATEST(
            COALESCE((SELECT max(p.effective_from) FROM public.timetable_publications p
                       WHERE p.school_id=p_school_id), DATE '-infinity'),
+           COALESCE((SELECT max(v.end_date) FROM public.timetable_versions v
+                      WHERE v.school_id=p_school_id AND v.status='published'
+                        AND v.end_date IS NOT NULL), DATE '-infinity'),
            COALESCE((SELECT max(s.effective_from) FROM public.timetable_publication_schedules s
                       WHERE s.school_id=p_school_id
                         AND s.status IN ('scheduled','processing')), DATE '-infinity')
