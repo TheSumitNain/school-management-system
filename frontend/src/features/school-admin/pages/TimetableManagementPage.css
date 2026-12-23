@@ -1884,3 +1884,24 @@
 .timetable-operational-grid-entry+ .timetable-operational-grid-entry{border-top:1px solid var(--color-border)}
 .timetable-operational-grid-entry>b{font-weight:var(--font-weight-semibold)}
 .timetable-operational-grid-entry>span{color:var(--color-text-muted)}
+
+
+/* Keep the published read-only grid visually identical to the editable Versions grid. */
+.timetable-operational-grid-wrap{margin:0}
+.timetable-operational-grid thead th:first-child,.timetable-operational-grid tbody th{width:150px}
+.timetable-operational-grid td{min-width:125px;height:120px;background:var(--color-surface)}
+.timetable-operational-grid .timetable-version-grid-row-periods{display:flex;flex-direction:column;gap:10px}
+.timetable-operational-grid .timetable-version-grid-row-period{display:flex;flex-direction:column;align-items:flex-start;gap:5px;min-width:0}
+.timetable-operational-grid .timetable-version-grid-row-period+ .timetable-version-grid-row-period{padding-top:8px;border-top:1px solid var(--color-border)}
+.timetable-operational-grid .timetable-version-grid-row-period>b{color:var(--color-text);font-size:var(--font-size-xs)}
+.timetable-operational-grid .timetable-version-grid-row-period>span{color:var(--color-text-muted);font-size:var(--font-size-xs)}
+.timetable-operational-grid .timetable-version-grid-period{display:flex;flex-direction:column;gap:5px;min-height:100%;font-size:var(--font-size-xs)}
+.timetable-operational-grid .timetable-version-grid-period.is-break{justify-content:center;align-items:center;min-height:54px;background:var(--color-surface-muted);border:1px dashed var(--color-border-strong);border-radius:var(--radius-sm)}
+.timetable-operational-grid .timetable-version-grid-break{display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center}
+.timetable-operational-grid .timetable-version-grid-break b{color:var(--color-text);font-size:var(--font-size-xs);letter-spacing:.04em}
+.timetable-operational-grid .timetable-version-grid-break span{color:var(--color-text-muted);font-size:var(--font-size-xs)}
+.timetable-operational-grid .timetable-version-grid-allocations{display:flex;flex-direction:column;gap:6px;margin-top:4px}
+.timetable-operational-grid .timetable-version-grid-entry{display:block;min-width:0;padding:8px 0;color:var(--color-text);font-size:var(--font-size-xs);line-height:1.35;overflow-wrap:anywhere}
+.timetable-operational-grid .timetable-version-grid-entry>b{display:block;color:var(--color-text);font-size:var(--font-size-xs);line-height:1.35;overflow-wrap:anywhere}
+.timetable-operational-grid .timetable-version-grid-entry>span{display:block;color:var(--color-text-muted);font-size:var(--font-size-xs);line-height:1.35;overflow-wrap:anywhere}
+.timetable-operational-grid .timetable-version-grid-entry+ .timetable-version-grid-entry{border-top:1px solid var(--color-border)}
