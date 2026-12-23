@@ -12223,3 +12223,12 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **DIAGNOSIS STATUS:** The earlier UI DELETE request returned HTTP 500, but the successful audit event was subsequently verified after direct SQL function testing. The exact relationship between that HTTP 500 and the committed deletion is not yet established; do not claim the API path itself passed.
 - **DIAGNOSTIC CHANGE:** Commit `aea7edbe3517b500677dce4b15bf6f23ccecadf5` adds server-side logging in `TimetableHandler.DeleteVersion` for the underlying service/repository error while keeping the client response generic. No database logic or deletion policy changed.
 - **VALIDATION / SAFETY:** Source-only change. No CI, migration, database write, timetable deletion, publication, or production action. Local Go formatting/compilation and a controlled API-path validation remain pending. Do not repeat deletion of Version 11 or run another destructive test just to validate logging.
+
+
+## CURRENT STATUS — Timetable deletion advisory-lock parameter fix (2026-12-23)
+
+- **ROOT CAUSE CONFIRMED:** The controlled DELETE request for the deliberately nonexistent ID reached `DeleteVersion` and failed before the deletion function ran. In `DeleteTimetableVersion`, the advisory-lock SQL forced parameter `$1` to PostgreSQL `TEXT` via `$1::TEXT`, while pgx supplied the `schoolID` as int64. pgx could not encode int64 using the text codec, producing the observed HTTP 500.
+- **FIX:** Changed the SQL cast to `($1::BIGINT)::TEXT`, so pgx binds the argument as BIGINT and PostgreSQL converts it to text only for the lock-key concatenation. The lock prefix/hash and lock ordering are unchanged.
+- **COMMIT:** `418c03303e853c0f4db42f4931fae6bcad8e33cd`.
+- **VALIDATION PENDING:** Pull the fix, run gofmt and targeted repository/handler tests, restart the API, then repeat the non-existent-ID DELETE probe only. Expected result is a not-found response (not 500); no real timetable should be deleted for this check.
+- **SAFETY:** Source-only change. No migration, DB mutation, timetable deletion/archive, publication, permission grant, CI run, or production deployment.
