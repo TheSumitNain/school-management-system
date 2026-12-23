@@ -154,6 +154,17 @@ func (s *TimetableService) CreateVersion(ctx context.Context, actorID, schoolID 
 	return repo.CreateTimetableVersion(ctx, actorID, schoolID, input)
 }
 
+type timetableVersionCloneRepository interface {
+	CreateTimetableRevisionFromInactive(context.Context, int64, int64, int64) (*repository.TimetableVersion, error)
+}
+
+func (s *TimetableService) CreateRevisionFromInactive(ctx context.Context, actorID, schoolID, sourceVersionID int64) (*repository.TimetableVersion, error) {
+	if s == nil || s.repository == nil { return nil, repository.ErrTimetableAccessDenied }
+	repo, ok := s.repository.(timetableVersionCloneRepository)
+	if !ok { return nil, repository.ErrTimetableAccessDenied }
+	return repo.CreateTimetableRevisionFromInactive(ctx, actorID, schoolID, sourceVersionID)
+}
+
 type timetableVersionUpdateRepository interface {
 	UpdateTimetableVersion(context.Context, int64, int64, int64, repository.CreateTimetableVersionInput) (*repository.TimetableVersion, error)
 }
