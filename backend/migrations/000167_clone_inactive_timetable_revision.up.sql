@@ -263,4 +263,4 @@ DO $v167_assert$ BEGIN
 END; $v167_assert$;
 
 COMMENT ON FUNCTION public.create_timetable_revision_from_inactive(BIGINT,BIGINT,BIGINT) IS
-'Atomically clones all version-owned weekdays, timing sets, periods and allocations from a superseded publication into a new editable draft, shifts its inclusive date window after the latest published or scheduled date, disables Auto-publish on the copy, verifies copied row counts, and archives the source only after success.';
+'Atomically clones all version-owned weekdays, timing sets, periods and allocations from a superseded publication into a new editable draft, shifts its inclusive date window beyond every published validity window and active scheduled date, disables Auto-publish on the copy, verifies copied row counts, and archives the source only after success.';
