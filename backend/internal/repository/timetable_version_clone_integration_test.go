@@ -90,12 +90,16 @@ func TestCreateRevisionFromInactivePublicationClonesAndArchivesAtomicallyPostgre
 	timingSet, err := repo.CreateTimetableTimingSet(ctx, fixture.adminPrincipalID, fixture.schoolID,
 		academicYearID, source.ID, "Regular timings", 1)
 	if err != nil { t.Fatalf("create source timing set: %v", err) }
+	secondTimingSet, err := repo.CreateTimetableTimingSet(ctx, fixture.adminPrincipalID, fixture.schoolID,
+		academicYearID, source.ID, "Second timings", 2)
+	if err != nil { t.Fatalf("create second source timing set: %v", err) }
 
 	weekdayUpdates := make([]TimetableVersionWeekdayUpdate, 7)
 	for day := 1; day <= 7; day++ {
 		state := "non_working"
 		var setID *int64
 		if day == 1 { state = "working"; setID = &timingSet.ID }
+		if day == 2 { state = "working"; setID = &secondTimingSet.ID }
 		weekdayUpdates[day-1] = TimetableVersionWeekdayUpdate{ISOWeekday: day, DayState: state, TimingSetID: setID}
 	}
 	if _, err := repo.SetTimetableVersionWeekdays(ctx, fixture.adminPrincipalID, fixture.schoolID,
@@ -108,6 +112,12 @@ func TestCreateRevisionFromInactivePublicationClonesAndArchivesAtomicallyPostgre
 	sourceEntry, err := repo.SaveTimetableVersionEntry(ctx, fixture.adminPrincipalID, fixture.schoolID,
 		0, academicYearID, source.ID, sectionID, assignmentID, sourcePeriod.ID, 1, nil)
 	if err != nil { t.Fatalf("create source allocation: %v", err) }
+	secondSourcePeriod, err := repo.SaveTimetableTimingSetPeriod(ctx, fixture.adminPrincipalID, fixture.schoolID,
+		0, academicYearID, source.ID, secondTimingSet.ID, 1, "Second Period 1", "10:00", "10:40", false)
+	if err != nil { t.Fatalf("create second source period: %v", err) }
+	secondSourceEntry, err := repo.SaveTimetableVersionEntry(ctx, fixture.adminPrincipalID, fixture.schoolID,
+		0, academicYearID, source.ID, sectionID, assignmentID, secondSourcePeriod.ID, 2, nil)
+	if err != nil { t.Fatalf("create second source allocation: %v", err) }
 
 	nextStart := yearStart.AddDate(0, 0, 1)
 	nextStartText := nextStart.Format("2006-01-02")
@@ -182,10 +192,35 @@ func TestCreateRevisionFromInactivePublicationClonesAndArchivesAtomicallyPostgre
 	`, clone.ID, source.ID).Scan(&copiedSets, &copiedPeriods, &copiedWeekdays, &copiedEntries, &archived); err != nil {
 		t.Fatalf("verify clone row counts: %v", err)
 	}
-	if copiedSets != 1 || copiedPeriods != 1 || copiedWeekdays != 7 || copiedEntries != 1 || archived != 1 {
+	if copiedSets != 2 || copiedPeriods != 2 || copiedWeekdays != 7 || copiedEntries != 2 || archived != 1 {
 		t.Fatalf("unexpected cloned counts: sets=%d periods=%d weekdays=%d entries=%d source_archived=%d",
 			copiedSets, copiedPeriods, copiedWeekdays, copiedEntries, archived)
 	}
+	var mappedWeekdays int
+	if err := fixture.pool.QueryRow(ctx, `
+		SELECT count(*)
+		FROM public.timetable_version_weekdays w
+		JOIN public.timetable_timing_sets ts ON ts.id=w.timing_set_id
+		WHERE w.timetable_version_id=$1
+		  AND ((w.iso_weekday=1 AND ts.name='Regular timings')
+		    OR (w.iso_weekday=2 AND ts.name='Second timings'))
+	`, clone.ID).Scan(&mappedWeekdays); err != nil {
+		t.Fatalf("verify cloned weekday-to-timing-set mappings: %v", err)
+	}
+	if mappedWeekdays != 2 { t.Fatalf("cloned weekday timing-set mappings=%d, want 2", mappedWeekdays) }
+	var mappedEntries int
+	if err := fixture.pool.QueryRow(ctx, `
+		SELECT count(*)
+		FROM public.timetable_entries e
+		JOIN public.timetable_periods p ON p.id=e.period_id
+		JOIN public.timetable_timing_sets ts ON ts.id=p.timing_set_id
+		WHERE e.timetable_version_id=$1
+		  AND ((e.day_of_week=1 AND ts.name='Regular timings')
+		    OR (e.day_of_week=2 AND ts.name='Second timings'))
+	`, clone.ID).Scan(&mappedEntries); err != nil {
+		t.Fatalf("verify cloned entries retain their timing-set mappings: %v", err)
+	}
+	if mappedEntries != 2 { t.Fatalf("cloned entry timing-set mappings=%d, want 2", mappedEntries) }
 	var copiedPeriodID, copiedEntryID, copiedAssignmentID, copiedSectionID, copiedSubjectID int64
 	if err := fixture.pool.QueryRow(ctx, `
 		SELECT p.id,e.id,e.teacher_subject_assignment_id,e.section_id,e.subject_id
@@ -196,7 +231,8 @@ func TestCreateRevisionFromInactivePublicationClonesAndArchivesAtomicallyPostgre
 	`, clone.ID).Scan(&copiedPeriodID, &copiedEntryID, &copiedAssignmentID, &copiedSectionID, &copiedSubjectID); err != nil {
 		t.Fatalf("read cloned allocation: %v", err)
 	}
-	if copiedPeriodID == sourcePeriod.ID || copiedEntryID == sourceEntry.ID ||
+	if copiedPeriodID == sourcePeriod.ID || copiedPeriodID == secondSourcePeriod.ID ||
+		copiedEntryID == sourceEntry.ID || copiedEntryID == secondSourceEntry.ID ||
 		copiedAssignmentID != assignmentID || copiedSectionID != sectionID || copiedSubjectID != subjectID {
 		t.Fatalf("cloned allocation did not preserve data with independent row IDs: period=%d entry=%d assignment=%d section=%d subject=%d",
 			copiedPeriodID, copiedEntryID, copiedAssignmentID, copiedSectionID, copiedSubjectID)
