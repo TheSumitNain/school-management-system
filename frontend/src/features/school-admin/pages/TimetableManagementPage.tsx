@@ -326,8 +326,9 @@ export function TimetableManagementPage({ permissions }: Props) {
       setLoading(true);
       setError("");
       try {
-        const result = canReadYears ? await getSchoolAcademicYears() : null;
-        const current = canReadYears ? null : await getCurrentTimetableYear();
+        // Read-only timetable users receive only the current academic year.
+        const result = canManage && canReadYears ? await getSchoolAcademicYears() : null;
+        const current = canManage && canReadYears ? null : await getCurrentTimetableYear();
         if (!alive) return;
         const available = (result?.academic_years ?? (current?.academic_year ? [current.academic_year] : [])).filter(year => year.status !== "closed");
         setYears(available);
@@ -339,7 +340,7 @@ export function TimetableManagementPage({ permissions }: Props) {
     }
     void loadYears();
     return () => { alive = false; };
-  }, [canRead, canReadYears, yearLoadAttempt]);
+  }, [canRead, canManage, canReadYears, yearLoadAttempt]);
 
   useEffect(() => {
     if (!canRead || canManage || !yearID) {
@@ -1055,7 +1056,8 @@ export function TimetableManagementPage({ permissions }: Props) {
   return (
     <section className="content timetable-page">
       <div className="heading">
-        <div><span className="eyebrow">SCHOOL OPERATIONS</span><h1>Timetable</h1><p>Review the published teaching schedule. Create and manage drafts in Versions.</p></div>
+        <div><span className="eyebrow">SCHOOL OPERATIONS</span><h1>Timetable</h1>{canManage && <p>Review the published teaching schedule. Create and manage drafts in Versions.</p>}</div>
+        {!canManage && <button type="button" className="timetable-refresh" onClick={() => void loadSchedule(yearID)} disabled={timetableLoading}><RefreshCw size={16}/> Refresh</button>}
         
       </div>
 
@@ -1072,12 +1074,9 @@ export function TimetableManagementPage({ permissions }: Props) {
       </section>}
       {canManage && publicationAlertsError && <p className="timetable-alerts-load-error" role="status">Timetable alerts could not be loaded: {publicationAlertsError}</p>}
 
-      <nav className="timetable-workspace-tabs" aria-label="Timetable workspace"><button type="button" className={activeTab === "schedule" ? "active" : ""} aria-pressed={activeTab === "schedule"} onClick={() => setActiveTab("schedule")}>Weekly timetable</button>{canManage && <button type="button" className={activeTab === "versions" ? "active" : ""} aria-pressed={activeTab === "versions"} disabled={!yearID} title={!yearID ? "Select an academic year in Weekly timetable first." : undefined} onClick={() => void openVersionManager()}>Versions</button>}</nav>
-      {activeTab === "schedule" && <>
-      {!canManage && <div className="timetable-note" role="status">Read-only view: you can review the timetable, but you do not have permission to change periods or class assignments.</div>}
-
-      <div className="timetable-filters">
-        <div className="timetable-filter-primary-row">
+      {canManage && <nav className="timetable-workspace-tabs" aria-label="Timetable workspace"><button type="button" className={activeTab === "schedule" ? "active" : ""} aria-pressed={activeTab === "schedule"} onClick={() => setActiveTab("schedule")}>Weekly timetable</button><button type="button" className={activeTab === "versions" ? "active" : ""} aria-pressed={activeTab === "versions"} disabled={!yearID} title={!yearID ? "Select an academic year in Weekly timetable first." : undefined} onClick={() => void openVersionManager()}>Versions</button></nav>}
+      {(canManage ? activeTab === "schedule" : true) && <>
+      <div className="timetable-filters"><div className="timetable-filter-primary-row">
           <label>Academic year
             <Select ariaLabel="Academic year" value={String(yearID || "")} placeholder="Select academic year" onChange={value => { const nextYearID = Number(value); if (nextYearID === yearID) return; referenceRequestRef.current?.abort(); setLoading(true); setError(""); setPeriods([]); setEntries([]); setOperationalWeek(null); setSections([]); setAssignments([]); setYearID(nextYearID); setSectionID(0); setMyCoversPage(1); }} options={activeYears.map(year => ({ value: String(year.id), label: year.name + (year.is_current ? " · Current" : "") }))} />
           </label>
@@ -1089,17 +1088,14 @@ export function TimetableManagementPage({ permissions }: Props) {
           </label>
           <button type="button" className="timetable-refresh" onClick={() => void loadSchedule(yearID)} disabled={timetableLoading}><RefreshCw size={16}/> Refresh</button>
         </div>
-      </div>
-
-
-      
+      </div>}
 
       {feedback && <div className={"timetable-feedback " + feedback.kind} role={feedback.kind === "error" ? "alert" : "status"}>{feedback.message}</div>}
       {error ? <div className="timetable-state error" role="alert"><b>Could not load timetable</b><span>{error}</span><button type="button" onClick={() => yearID ? void loadSchedule(yearID) : setYearLoadAttempt(attempt => attempt + 1)}>Try again</button></div>
         : timetableLoading ? <div className="timetable-state" role="status" aria-live="polite"><span className="timetable-spinner" aria-hidden="true"/>Loading timetable…</div>
         : !selectedYear ? <div className="timetable-state" role="status"><b>No academic year available</b><span>Create an academic year before setting up a timetable.</span></div>
         : publishedOperationalView ? <div className="timetable-operational-week">
-          <p className="timetable-note">Recurring weekly timetable. Published content is read-only; use Versions to create and publish a revision.</p>
+          {canManage && <p className="timetable-note">Recurring weekly timetable. Published content is read-only; use Versions to create and publish a revision.</p>}
           {(() => {
             const publishedWeek = operationalWeek!;
             const gridDays = visibleWeekdays
