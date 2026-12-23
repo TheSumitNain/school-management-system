@@ -1,3 +1,8 @@
+## CURRENT STATUS — Published badge success styling (2026-12-23)
+
+- Commits `4c662a576618188026087df55b91d4751857cb1c` and `8a71ece12484b97b0e992d80acf0887192d9db1e` style the collapsed-card `Published` badge with the same semantic success soft background and success text colours used by publication status. Draft badge styling remains unchanged; expanded cards continue hiding the header badge.
+- Display-only change. Validation not run; CI skipped intentionally.
+
 ## CURRENT STATUS — Published timetable card status clarity (2026-12-23)
 
 - Commit `521406a418b60197db238fbb87c5adff0b0bab79` updates the Versions list badge: collapsed published timetable cards show `Published` instead of `Rev N`; when expanded, the published badge is hidden because the expanded publication panel already displays the publication status. Draft cards continue to show `Draft`; other non-draft statuses retain their revision label.
