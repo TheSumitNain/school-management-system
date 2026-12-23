@@ -140,6 +140,44 @@ AS $v119_list$
    ORDER BY v.scope_type, v.scope_key, v.priority DESC, v.day_scope_type,
             v.weekday_mask, v.revision_number DESC, v.id DESC
 $v119_list$;
+
+CREATE OR REPLACE FUNCTION public.list_timetable_versions_with_state(
+  p_school_id BIGINT, p_academic_year_id BIGINT
+)
+RETURNS TABLE (
+  id BIGINT, school_id BIGINT, academic_year_id BIGINT, scope_type TEXT, section_id BIGINT,
+  day_scope_type TEXT, weekday_mask SMALLINT, priority INTEGER, name VARCHAR(120),
+  revision_number INTEGER, status TEXT, legacy_compatibility BOOLEAN, source_version_id BIGINT,
+  created_by_principal_id BIGINT, updated_by_principal_id BIGINT, created_at TIMESTAMPTZ,
+  updated_at TIMESTAMPTZ, start_date TEXT, end_date TEXT, auto_publish BOOLEAN,
+  is_currently_published BOOLEAN
+)
+LANGUAGE SQL
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $v165_list_state$
+  SELECT v.id,v.school_id,v.academic_year_id,v.scope_type,v.section_id,v.day_scope_type,
+         v.weekday_mask,v.priority,v.name,v.revision_number,v.status,v.legacy_compatibility,
+         v.source_version_id,v.created_by_principal_id,v.updated_by_principal_id,v.created_at,v.updated_at,
+         pg_catalog.to_char(v.start_date,'YYYY-MM-DD'),pg_catalog.to_char(v.end_date,'YYYY-MM-DD'),v.auto_publish,
+         (v.status='published' AND (
+           NOT EXISTS (SELECT 1 FROM public.timetable_publications p
+                       WHERE p.school_id=v.school_id AND p.timetable_version_id=v.id)
+           OR EXISTS (SELECT 1 FROM public.timetable_publications p
+                      WHERE p.school_id=v.school_id AND p.timetable_version_id=v.id
+                        AND NOT EXISTS (SELECT 1 FROM public.timetable_publication_school_lineage child
+                                        WHERE child.school_id=p.school_id AND child.predecessor_publication_id=p.id)
+                        AND NOT EXISTS (SELECT 1 FROM public.timetable_publications child
+                                        WHERE child.school_id=p.school_id AND child.supersedes_publication_id=p.id))
+         ))
+    FROM public.list_timetable_versions(p_school_id,p_academic_year_id) v
+$v165_list_state$;
+ALTER FUNCTION public.list_timetable_versions_with_state(BIGINT,BIGINT) OWNER TO school_owner;
+ALTER FUNCTION public.list_timetable_versions_with_state(BIGINT,BIGINT) SECURITY DEFINER;
+ALTER FUNCTION public.list_timetable_versions_with_state(BIGINT,BIGINT) SET search_path=pg_catalog,public;
+REVOKE ALL ON FUNCTION public.list_timetable_versions_with_state(BIGINT,BIGINT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.list_timetable_versions_with_state(BIGINT,BIGINT) TO school_runtime;
+
 CREATE OR REPLACE FUNCTION public.delete_school_timetable_version(
   p_actor_principal_id BIGINT,
   p_school_id BIGINT,
