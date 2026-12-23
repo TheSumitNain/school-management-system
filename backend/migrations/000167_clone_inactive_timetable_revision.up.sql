@@ -123,7 +123,7 @@ BEGIN
 
   v_new_start := v_last_effective_date + 1;
   IF v_new_start > v_year_end THEN
-    RAISE EXCEPTION 'no dates remain in this academic year after the latest published or scheduled timetable' USING ERRCODE='23P01';
+    RAISE EXCEPTION 'no dates remain in this academic year after the latest published or scheduled timetable' USING ERRCODE='55000';
   END IF;
   v_duration := GREATEST(0, COALESCE(v_source.end_date - v_source.start_date, 0));
   v_new_end := LEAST(v_year_end, v_new_start + v_duration);
