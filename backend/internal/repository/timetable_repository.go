@@ -31,6 +31,7 @@ var (
 	ErrTimetableVersionHasDependents = errors.New("delete newer timetable revisions before deleting this source version")
 	ErrTimetableVersionPublicationNotLatest = errors.New("this timetable is currently published; publish another timetable before removing it")
 	ErrTimetableVersionPublicationProcessing = errors.New("a publication worker is processing this timetable; wait for it to finish before deleting")
+	ErrTimetableRevisionBlocked = errors.New("inactive timetable revision could not be created safely")
 )
 
 type TimetablePeriod struct {
