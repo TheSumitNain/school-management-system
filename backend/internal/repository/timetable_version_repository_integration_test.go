@@ -618,7 +618,7 @@ func TestDeleteTimetableVersionRemovesOnlySelectedVersionPostgresIntegration(t *
 }
 
 
-func TestDeletePublishedTimetableVersionRestoresPreviousPublicationPostgresIntegration(t *testing.T) {
+func TestDeletePublishedTimetableVersionArchivesInactiveAndProtectsCurrentPostgresIntegration(t *testing.T) {
 	fixture := newStaffLeaveIntegrationFixture(t)
 	repo := NewAcademicRepository(fixture.pool)
 
