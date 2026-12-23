@@ -25,7 +25,7 @@ export function StaffWorkloadPanel({ staff }: Props) {
     setError("");
     try {
       const current = await getCurrentTimetableYear(signal);
-      const result = await getOperationalTimetableWeek(current.academic_year.id, 0, undefined, signal, staff.principal_id);
+      const result = await getOperationalTimetableWeek(current.academic_year.id, 0, signal, staff.principal_id);
       if (signal.aborted) return;
       setYearName(current.academic_year.name);
       setEntries((result.timetable.entries ?? []).filter(entry => entry.teacher_principal_id === staff.principal_id));
