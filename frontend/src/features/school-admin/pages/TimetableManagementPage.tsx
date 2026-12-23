@@ -1146,30 +1146,54 @@ export function TimetableManagementPage({ permissions }: Props) {
         : !selectedYear ? <div className="timetable-state" role="status"><b>No academic year available</b><span>Create an academic year before setting up a timetable.</span></div>
         : publishedOperationalView ? <div className="timetable-operational-week">
           <p className="timetable-note">Date-effective operational timetable. Published content is read-only; use Versions to create and publish a revision.</p>
-          {(() => { const publishedWeek = operationalWeek; return visibleWeekdays.map(({ day, index }) => {
-            const dayPeriods = (publishedWeek!.periods ?? []).filter(period => period.day_of_week === index + 1)
-              .filter((period, position, all) => all.findIndex(item => item.id === period.id) === position)
-              .sort((a, b) => a.period_number - b.period_number);
-            const dayEntries = (publishedWeek!.entries ?? []).filter(entry => entry.day_of_week === index + 1 && (!sectionID || entry.section_id === sectionID));
-            const slots = sectionID ? dayPeriods : dayPeriods.filter(period => period.is_break || dayEntries.some(entry => entry.period_id === period.id));
-            const date = new Date(publishedWeek!.week_start + "T00:00:00Z");
-            date.setUTCDate(date.getUTCDate() + index);
-            const dateLabel = date.toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
-            return <section className="timetable-operational-day" key={day}>
-              <h3>{day} <span>{dateLabel}</span></h3>
-              {slots.length === 0 ? <p className="timetable-empty-slot-hint">No published classes for this day.</p> : <div className="timetable-operational-slots">
-                {slots.map(period => {
-                  const cell = dayEntries.filter(entry => entry.period_id === period.id);
-                  return <article className={period.is_break ? "timetable-operational-slot break-row" : "timetable-operational-slot"} key={period.id}>
-                    <div><b>{period.name}</b><span>{period.starts_at}–{period.ends_at}</span></div>
-                    <div>{period.is_break ? <span className="break-label">Break</span> : cell.length ? cell.map(entry => <article className="timetable-entry" key={entry.id}>
-                      <b>{entry.subject_name}</b><span>{entry.class_name} · {entry.section_name}</span><small>{entry.teacher_username}{entry.room ? " · " + entry.room : ""}</small>
-                    </article>) : <span className="timetable-empty-slot-hint">No scheduled class</span>}</div>
-                  </article>;
-                })}
-              </div>}
-            </section>;
-          }); })()}
+          {(() => {
+            const publishedWeek = operationalWeek!;
+            const gridDays = visibleWeekdays
+              .map(({day,index}) => ({
+                day,
+                index,
+                date: (() => { const value = new Date(publishedWeek.week_start + "T00:00:00Z"); value.setUTCDate(value.getUTCDate() + index); return value.toLocaleDateString("en-IN", {day:"numeric",month:"short",timeZone:"UTC"}); })(),
+                periods: (publishedWeek.periods ?? []).filter(period => period.day_of_week === index + 1)
+                  .filter((period, position, all) => all.findIndex(item => item.id === period.id) === position)
+                  .sort((a,b) => a.period_number - b.period_number || a.id - b.id),
+              }))
+              .filter(day => day.periods.length > 0);
+            const rowCount = Math.max(0, ...gridDays.map(day => day.periods.length));
+            return gridDays.length && rowCount ? <div className="timetable-operational-grid-wrap" role="region" aria-label="Published weekly timetable" tabIndex={0}>
+              <table className="timetable-operational-grid">
+                <caption className="timetable-visually-hidden">{selectedYear?.name ?? "Selected academic year"} published weekly timetable{selectedSection ? ` for ${selectedSection.class_name} · Section ${selectedSection.name}` : ""}</caption>
+                <thead><tr><th scope="col">Period</th>{gridDays.map(day => <th scope="col" key={day.index}>{day.day}<span>{day.date}</span></th>)}</tr></thead>
+                <tbody>{Array.from({length:rowCount},(_,rowIndex) => {
+                  const rowPeriods = gridDays.map(day => ({day,period:day.periods[rowIndex]})).filter(item => item.period);
+                  const uniqueRowPeriods = rowPeriods.filter((item,index,all) => all.findIndex(candidate => candidate.period?.id === item.period?.id) === index);
+                  return <tr key={rowIndex}>
+                    <th scope="row"><div className="timetable-operational-row-periods">{uniqueRowPeriods.map(({period}) => period && <div className="timetable-operational-row-period" key={period.id}>
+                      <b>{period.period_number}. {period.name}</b>
+                      <span>{formatTimeWithMeridiem(period.starts_at)} – {formatTimeWithMeridiem(period.ends_at)}</span>
+                    </div>)}</div></th>
+                    {gridDays.map(day => {
+                      const period = day.periods[rowIndex];
+                      if (!period) return <td key={day.index}><span className="timetable-version-grid-empty">—</span></td>;
+                      const cellEntries = (publishedWeek.entries ?? []).filter(entry => entry.day_of_week === day.index + 1 && entry.period_id === period.id && (!sectionID || entry.section_id === sectionID));
+                      return <td key={day.index}>
+                        <div className={"timetable-operational-grid-period" + (period.is_break ? " is-break" : "")}>
+                          {period.is_break
+                            ? <div className="timetable-version-grid-break"><b>Break</b><span>{formatTimeWithMeridiem(period.starts_at)} – {formatTimeWithMeridiem(period.ends_at)}</span></div>
+                            : cellEntries.length ? <div className="timetable-operational-grid-allocations">{cellEntries.map(entry => <div className="timetable-operational-grid-entry" key={entry.id}>
+                              <b>{entry.subject_name}</b>
+                              <span>{entry.teacher_username}</span>
+                              <span>{entry.class_name} · {entry.section_name}</span>
+                              {entry.room && <span>Room {entry.room}</span>}
+                            </div>)}</div>
+                            : <span className="timetable-version-grid-empty">—</span>}
+                        </div>
+                      </td>;
+                    })}
+                  </tr>;
+                })}</tbody>
+              </table>
+            </div> : <div className="timetable-state" role="status"><b>No published teaching periods</b><span>The published timetable has no working-day periods to display for this week.</span></div>;
+          })()}
         </div>
         : !publishedOperationalView ? <div className="timetable-state" role="status"><CalendarClock size={24} aria-hidden="true"/><b>No timetable published</b><span>{canManage ? "The Weekly Timetable is a read-only view of the published schedule. Open Versions to configure and publish the draft timetable." : "No timetable has been published for this academic year."}</span>{canManage && <button type="button" className="timetable-secondary" onClick={() => void openVersionManager()}>Open Versions</button>}</div>
         : periods.length === 0 ? <div className="timetable-state" role="status"><CalendarClock size={24} aria-hidden="true"/><b>No periods configured</b><span>{canManage ? "Add the school's teaching periods and breaks to begin." : "The school has not configured timetable periods for this academic year yet."}</span></div>
