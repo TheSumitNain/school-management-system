@@ -157,4 +157,17 @@ func TestCreateRevisionFromInactivePublicationClonesAndArchivesAtomicallyPostgre
 	if originalPublicationCount != 2 {
 		t.Fatalf("original append-only publication rows=%d, want 2", originalPublicationCount)
 	}
+	if _, err := repo.CreateTimetableRevisionFromInactive(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, successor.ID); !errors.Is(err, ErrTimetableRevisionBlocked) {
+		t.Fatalf("copying the current publication error=%v, want ErrTimetableRevisionBlocked", err)
+	}
+	var successorArchived int
+	if err := fixture.pool.QueryRow(fixture.ctx, `
+		SELECT count(*) FROM public.timetable_version_archives
+		WHERE school_id=$1 AND timetable_version_id=$2
+	`, fixture.schoolID, successor.ID).Scan(&successorArchived); err != nil {
+		t.Fatalf("verify current publication remains unarchived: %v", err)
+	}
+	if successorArchived != 0 {
+		t.Fatalf("current publication was archived after rejected clone: count=%d", successorArchived)
+	}
 }
