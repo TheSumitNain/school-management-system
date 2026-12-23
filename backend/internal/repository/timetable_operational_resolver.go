@@ -435,13 +435,13 @@ func listOperationalTimetableWeek(
 	return result, nil
 }
 
-// ListOperationalTimetableWeek is a read-only, date-effective view for the
-// school admin/teacher weekly timetable. It deliberately does not replace the
-// legacy API until every operational consumer has migrated together.
+// ListOperationalTimetableWeek is a read-only recurring weekly view for
+// the school admin/teacher timetable. Calendar dates are intentionally ignored;
+// date-effective resolution remains isolated to date-scoped consumers.
 func (r *AcademicRepository) ListOperationalTimetableWeek(
 	ctx context.Context,
 	actorID, schoolID, academicYearID, sectionID int64,
-	weekOf string,
+	_ string,
 ) (*OperationalTimetableWeek, error) {
 	if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 || academicYearID <= 0 || sectionID < 0 {
 		return nil, ErrInvalidTimetableInput
