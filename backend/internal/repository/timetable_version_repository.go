@@ -657,6 +657,38 @@ func (r *AcademicRepository) ListPublishedTimetableEntriesForDate(
 }
 
 
+// CreateTimetableRevisionFromInactive atomically clones an inactive publication into a new draft.
+func (r *AcademicRepository) CreateTimetableRevisionFromInactive(ctx context.Context, actorID, schoolID, sourceVersionID int64) (*TimetableVersion, error) {
+	if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 || sourceVersionID <= 0 {
+		return nil, ErrInvalidTimetableInput
+	}
+	if err := timetableAuthorize(ctx, r.db, actorID, schoolID, "timetable.manage"); err != nil {
+		return nil, err
+	}
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("begin inactive timetable revision: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if err := lockAcademicScheduleWrite(ctx, tx, schoolID); err != nil {
+		return nil, err
+	}
+	item, err := scanTimetableVersion(tx.QueryRow(ctx,
+		`SELECT `+timetableVersionColumns+` FROM public.create_timetable_revision_from_inactive($1,$2,$3)`,
+		actorID, schoolID, sourceVersionID))
+	if err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && (pgErr.Code == "55000" || pgErr.Code == "23P01" || pgErr.Code == "23503") {
+			return nil, fmt.Errorf("%w: %s", ErrTimetableRevisionBlocked, pgErr.Message)
+		}
+		return nil, fmt.Errorf("create inactive timetable revision: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, fmt.Errorf("commit inactive timetable revision: %w", err)
+	}
+	return item, nil
+}
+
 // DeleteTimetableVersion permanently deletes drafts and archives superseded publications.
 func (r *AcademicRepository) DeleteTimetableVersion(ctx context.Context, actorID, schoolID, versionID int64) error {
 	if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 || versionID <= 0 {
