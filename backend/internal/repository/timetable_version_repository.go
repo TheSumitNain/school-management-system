@@ -87,12 +87,7 @@ func (r *AcademicRepository) ListTimetableVersions(ctx context.Context, actorID,
 		return nil, fmt.Errorf("verify timetable version academic year: %w", err)
 	}
 	if !yearExists { return nil, ErrTimetableNotFound }
-	rows, err := r.db.Query(ctx, `SELECT `+timetableVersionColumns+`,
- (v.status='published' AND (NOT EXISTS(SELECT 1 FROM public.timetable_publications p WHERE p.school_id=v.school_id AND p.timetable_version_id=v.id)
- OR EXISTS(SELECT 1 FROM public.timetable_publications p WHERE p.school_id=v.school_id AND p.timetable_version_id=v.id
- AND NOT EXISTS(SELECT 1 FROM public.timetable_publication_school_lineage child WHERE child.school_id=p.school_id AND child.predecessor_publication_id=p.id)
- AND NOT EXISTS(SELECT 1 FROM public.timetable_publications child WHERE child.school_id=p.school_id AND child.supersedes_publication_id=p.id)))) AS is_currently_published
- FROM public.list_timetable_versions($1,$2) v`,schoolID,yearID)
+	rows, err := r.db.Query(ctx, `SELECT `+timetableVersionColumns+`, is_currently_published FROM public.list_timetable_versions_with_state($1,$2)`, schoolID, yearID)
 	if err != nil { return nil, fmt.Errorf("list timetable versions: %w", err) }
 	defer rows.Close()
 	items := make([]TimetableVersion, 0)
@@ -686,7 +681,7 @@ func (r *AcademicRepository) DeleteTimetableVersion(ctx context.Context, actorID
 			switch {
 			case strings.Contains(message, "delete newer timetable revisions"):
 				return ErrTimetableVersionHasDependents
-			case strings.Contains(message, "only the latest published timetable"):
+			case strings.Contains(message, "currently published timetable cannot be removed"):
 				return ErrTimetableVersionPublicationNotLatest
 			case strings.Contains(message, "publication worker is processing"):
 				return ErrTimetableVersionPublicationProcessing
