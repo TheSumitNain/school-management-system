@@ -85,7 +85,7 @@ func (s *timetableListEntriesTestService) AcknowledgeTimetablePublicationAlert(_
 }
 
 func (s *timetableListEntriesTestService) CurrentYear(context.Context, int64, int64) (*repository.AcademicYear, error) {
-	return nil, nil
+	return &repository.AcademicYear{ID: 12}, nil
 }
 func (s *timetableListEntriesTestService) ListPeriods(context.Context, int64, int64, int64) ([]repository.TimetablePeriod, error) {
 	return nil, nil
@@ -851,5 +851,39 @@ func TestTimetableErrorMapsUnsupportedTimetableScope(t *testing.T) {
 	timetableError(ctx,repository.ErrTimetableScopeUnsupported,"Timetable version")
 	if recorder.Code!=http.StatusBadRequest || !strings.Contains(recorder.Body.String(),"timetable_scope_unsupported") {
 		t.Fatalf("unsupported scope response status=%d body=%s",recorder.Code,recorder.Body.String())
+	}
+}
+
+
+func TestTimetableCurrentYearReadMiddleware(t *testing.T) {
+	for _, testCase := range []struct {
+		name string
+		yearID string
+		permissions map[string]struct{}
+		wantStatus int
+	}{
+		{name: "read-only current year allowed", yearID: "12", permissions: map[string]struct{}{}, wantStatus: http.StatusNoContent},
+		{name: "read-only other year denied", yearID: "11", permissions: map[string]struct{}{}, wantStatus: http.StatusForbidden},
+		{name: "manager may read another year", yearID: "11", permissions: map[string]struct{}{"timetable.manage": {}}, wantStatus: http.StatusNoContent},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			handler := NewTimetableHandler(&timetableListEntriesTestService{})
+			router := gin.New()
+			router.Use(func(c *gin.Context) {
+				c.Set(middleware.ContextPrincipalIDKey, int64(41))
+				c.Set(middleware.ContextSchoolIDKey, int64(7))
+				c.Set(middleware.ContextPermissionsKey, testCase.permissions)
+				c.Next()
+			})
+			router.GET("/school/timetable/operational-week", handler.RequireCurrentAcademicYear(), func(c *gin.Context) {
+				c.Status(http.StatusNoContent)
+			})
+			recorder := httptest.NewRecorder()
+			request := httptest.NewRequest(http.MethodGet, "/school/timetable/operational-week?academic_year_id="+testCase.yearID, nil)
+			router.ServeHTTP(recorder, request)
+			if recorder.Code != testCase.wantStatus {
+				t.Fatalf("status = %d, want %d: %s", recorder.Code, testCase.wantStatus, recorder.Body.String())
+			}
+		})
 	}
 }
