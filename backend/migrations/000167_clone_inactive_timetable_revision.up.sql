@@ -150,14 +150,20 @@ BEGIN
     INSERT INTO timetable_clone_set_map(old_id,new_id) VALUES(v_set.id,v_new_set_id);
   END LOOP;
 
-  INSERT INTO public.timetable_version_weekdays
-    (school_id,academic_year_id,timetable_version_id,iso_weekday,day_state,timing_set_id,updated_by_principal_id,updated_at)
-  SELECT wd.school_id,wd.academic_year_id,v_new.id,wd.iso_weekday,wd.day_state,m.new_id,
-         p_actor_principal_id,statement_timestamp()
-    FROM public.timetable_version_weekdays wd
-    LEFT JOIN timetable_clone_set_map m ON m.old_id=wd.timing_set_id
-   WHERE wd.school_id=p_school_id AND wd.academic_year_id=v_source.academic_year_id
-     AND wd.timetable_version_id=p_source_version_id;
+  UPDATE public.timetable_version_weekdays target
+     SET day_state=source.day_state,
+         timing_set_id=map.new_id,
+         updated_by_principal_id=p_actor_principal_id,
+         updated_at=statement_timestamp()
+    FROM public.timetable_version_weekdays source
+    LEFT JOIN timetable_clone_set_map map ON map.old_id=source.timing_set_id
+   WHERE source.school_id=p_school_id
+     AND source.academic_year_id=v_source.academic_year_id
+     AND source.timetable_version_id=p_source_version_id
+     AND target.school_id=p_school_id
+     AND target.academic_year_id=v_source.academic_year_id
+     AND target.timetable_version_id=v_new.id
+     AND target.iso_weekday=source.iso_weekday;
 
   FOR v_period IN
     SELECT p.*,m.new_id AS new_timing_set_id
@@ -210,6 +216,13 @@ BEGIN
           AND academic_year_id=v_source.academic_year_id AND timetable_version_id=v_new.id) THEN
     RAISE EXCEPTION 'timetable revision copy verification failed; original remains visible and unchanged' USING ERRCODE='55000';
   END IF;
+
+  DELETE FROM public.timetable_publication_alerts a
+   WHERE a.school_id=p_school_id
+     AND (a.timetable_version_id=p_source_version_id
+       OR a.publication_id=v_source_publication_id
+       OR a.schedule_id IN (SELECT s.id FROM public.timetable_publication_schedules s
+                             WHERE s.school_id=p_school_id AND s.timetable_version_id=p_source_version_id));
 
   INSERT INTO public.timetable_version_archives
     (school_id,academic_year_id,timetable_version_id,archived_by_principal_id)
