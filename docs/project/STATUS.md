@@ -1,3 +1,11 @@
+## CURRENT STATUS — Read-only timetable heading alignment (2026-12-23)
+
+- **UI DETAIL:** Added a dedicated heading-refresh class so read-only Refresh stays aligned to the far right of the Timetable heading on desktop and remains right-aligned on narrow layouts.
+- **COMMITS:** Frontend TSX `eb97f3733df2cad76428c1d417d6dd30d2b90be4`; CSS `c9e06c02430c261c819acedaa06f1bed3ac0caff` (both `[skip ci]`).
+- **VALIDATION:** Still pending; no CI run.
+
+---
+
 ## CURRENT STATUS — Extend timetable current-year authorization to read APIs (2026-12-23)
 
 - **CENTRAL MIDDLEWARE:** Added `TimetableHandler.RequireCurrentAcademicYear()`. For requests by users without `timetable.manage`, every year-scoped timetable read endpoint rejects a non-current academic-year ID with HTTP 403 (`timetable_current_year_only`). Missing or malformed IDs continue to be validated by the endpoint itself.
