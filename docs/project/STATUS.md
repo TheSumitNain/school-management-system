@@ -1,3 +1,11 @@
+## CURRENT STATUS — Verify both timetable removal audit paths (2026-12-23)
+
+- Added a regression assertion that permanent draft deletion records exactly one `school.timetable.version.deleted` event, complementing the inactive-publication `school.timetable.version.archived` assertion.
+- **COMMIT:** `27ce55f2dd02d63f8eb7832005d4cbbf816caaba` (`[skip ci]`).
+- **VALIDATION:** PostgreSQL integration tests remain unexecuted and gated to the dedicated `school_management_test` database. No CI run or local DB mutation.
+
+---
+
 ## CURRENT STATUS — Align timetable archive integration test naming (2026-12-23)
 
 - Renamed the published deletion integration test to `TestDeletePublishedTimetableVersionArchivesInactiveAndProtectsCurrentPostgresIntegration`; its name now reflects the V165 archive-and-protect behaviour rather than the superseded restore-previous-publication policy.
