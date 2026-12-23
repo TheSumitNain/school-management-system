@@ -1112,14 +1112,6 @@ export function TimetableManagementPage({ permissions }: Props) {
         </div>
       </div>
 
-      <nav className="timetable-mobile-day-nav" aria-label="Choose timetable day">
-        <button type="button" aria-pressed={dayFilter === "all"} className={dayFilter === "all" ? "active" : ""} onClick={() => setDayFilter("all")}>All</button>
-        {weekdays.map((day, index) => {
-          const value = String(index + 1);
-          const active = dayFilter === value;
-          return <button key={day} type="button" aria-label={day} aria-pressed={active} className={active ? "active" : ""} onClick={() => setDayFilter(value)}>{day.slice(0, 3)}</button>;
-        })}
-      </nav>
 
       
 
