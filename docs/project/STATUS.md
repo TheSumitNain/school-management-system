@@ -12215,3 +12215,11 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **COMMITS:** V166 up migration `877ccf13`; down migration `ee891104`; repository fix `d769491f`. All use `[skip ci]`.
 - **VALIDATION PENDING:** Pull latest branch, run backend formatting and targeted repository tests, then apply V166 locally to `school_management` using the configured `school_migrator` → `school_owner` migration path. Restart the API and retry deleting draft Version 11. Confirm HTTP success, the draft disappears, and exactly one matching audit event is recorded. Do not run PostgreSQL integration tests against `school_management`; the automated integration helper is restricted to `school_management_test`.
 - **SAFETY:** No local migration was applied by this source change, no timetable was deleted/archived, no publication was performed, no runtime table grants were widened, and no CI or production deployment was run.
+
+
+## CURRENT STATUS — Timetable deletion API failure diagnostics (2026-12-23)
+
+- **OBSERVED:** Draft Version 11 is absent from `timetable_versions` and the Versions UI. Audit event 2053 records `school.timetable.version.deleted` with outcome `success` for actor 2 / school 1. No further deletion attempt is required.
+- **DIAGNOSIS STATUS:** The earlier UI DELETE request returned HTTP 500, but the successful audit event was subsequently verified after direct SQL function testing. The exact relationship between that HTTP 500 and the committed deletion is not yet established; do not claim the API path itself passed.
+- **DIAGNOSTIC CHANGE:** Commit `aea7edbe3517b500677dce4b15bf6f23ccecadf5` adds server-side logging in `TimetableHandler.DeleteVersion` for the underlying service/repository error while keeping the client response generic. No database logic or deletion policy changed.
+- **VALIDATION / SAFETY:** Source-only change. No CI, migration, database write, timetable deletion, publication, or production action. Local Go formatting/compilation and a controlled API-path validation remain pending. Do not repeat deletion of Version 11 or run another destructive test just to validate logging.
