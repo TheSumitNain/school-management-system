@@ -12035,3 +12035,15 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - Local typecheck/build and browser visual verification are pending; no CI rerun.
 - Separate open issue: user's published Weekly Timetable showed old 30-minute Monday P1/P2 cells alongside 40-minute row labels, with break cells only Wed–Sat. The `/school/timetable/operational-week` resolver/query still needs tracing to establish whether legacy recurring rows are being mixed with published-version rows. Do not delete/clean legacy data without proving its role.
 - NEXT: pull latest branch and run local frontend typecheck/build, then inspect the operational-week response/resolver and verify both page grids visually match. Keep the Weekly page read-only.
+
+
+## CURRENT STATUS — Simplify recurring Weekly Timetable filters (2026-12-23)
+
+- Removed the date-specific “Week of …” navigation from the Weekly Timetable filters because the intended view is one recurring weekly pattern, not a selected calendar week.
+- Moved “Show days” onto the first filter row alongside Academic year, Class / section, and Refresh. Removed the Advanced filters / Hide advanced filters toggle.
+- Removed the now-unused week-selection state and week-navigation handler from the page. The operational-week request no longer receives a user-selected week date.
+- Updated the published schedule note to describe it as a recurring weekly timetable.
+- Commits: TSX `745e9951` (filter cleanup), `89e75e79` (Show days placement), CSS `a57cef75` (single-row alignment), all `[skip ci]`.
+- **VALIDATION PENDING:** Pull latest branch and run local frontend typecheck/build, then verify the filter row at desktop and mobile widths. No CI rerun.
+- **OPEN DATA WORK:** Backend `/school/timetable/operational-week` still needs the recurring-version selection change agreed with the user: select one currently applicable published version per section and return that version's recurring working weekdays/periods/allocations, rather than selecting versions independently for each date in the requested week. Do not show legacy rows as a fallback on this published Weekly Timetable view. Preserve historical legacy data; no DB cleanup or migration is authorized/required for this UI change.
+- **SAFETY:** Frontend-only UI changes; no DB mutation, additional publication, RBAC change, production publication, or deployment.
