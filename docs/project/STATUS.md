@@ -12120,3 +12120,12 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **SAFETY:** No database mutation, migration, legacy-data deletion, additional publication, RBAC change, production publication, or deployment.
 
 - **FOLLOW-UP CLEANUP:** Weekly Timetable response omits empty `week_start` / `effective_date` properties; removed the duplicate mobile day-nav control and obsolete advanced-filter CSS. Commits: `309bca71` and `69039b80` (`[skip ci]`).
+
+
+## 2026-12-23 — Weekly timetable grid visual parity and frontend typecheck cleanup
+- **UI:** Published Weekly Timetable now reuses the same Versions grid wrapper, table, period-row, period-cell, allocation, entry-detail and teacher-name classes. Subject, teacher, class/section and room typography/colour/spacing therefore follow the Versions table styling rather than the separate operational-grid styles.
+- **EMPTY CELLS:** The `—` placeholder is centered both in a cell with no matching period and in an available teaching-period cell with no allocation.
+- **TYPECHECK CLEANUP:** Removed obsolete `getTimetablePeriods` and `getTimetableEntries` imports from TimetableManagementPage. Corrected StaffWorkloadPanel's `getOperationalTimetableWeek` call to the current four-argument signature: academic year, section, AbortSignal, teacher principal ID.
+- **COMMITS:** Weekly grid TSX `fe915394`; grid CSS `55675052`; StaffWorkloadPanel API call `a2c648a3`. All `[skip ci]`.
+- **VALIDATION PENDING:** GitHub source changes reviewed for the intended JSX/class alignment. Local frontend typecheck/build and visual browser verification have not yet been run. No CI rerun.
+- **SAFETY:** No database mutation, migration, timetable data change, publication, RBAC change, production deployment, or CI run.
