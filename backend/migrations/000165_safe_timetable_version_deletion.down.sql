@@ -5,7 +5,6 @@ DO $v165_down$ BEGIN
  END IF;
 END; $v165_down$;
 DROP FUNCTION IF EXISTS public.list_timetable_versions_with_state(BIGINT,BIGINT);
-DROP TABLE public.timetable_version_archives;
 CREATE OR REPLACE FUNCTION public.guard_v117_published_timetable_content()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -304,6 +303,7 @@ BEGIN
   RETURN TRUE;
 END;
 $v164_delete$;
+DROP TABLE public.timetable_version_archives;
 ALTER FUNCTION public.delete_school_timetable_version(BIGINT,BIGINT,BIGINT) OWNER TO school_owner;
 ALTER FUNCTION public.delete_school_timetable_version(BIGINT,BIGINT,BIGINT) SECURITY DEFINER;
 ALTER FUNCTION public.delete_school_timetable_version(BIGINT,BIGINT,BIGINT) SET search_path=pg_catalog,public;
