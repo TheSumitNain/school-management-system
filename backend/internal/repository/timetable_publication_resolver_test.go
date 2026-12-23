@@ -602,3 +602,58 @@ func TestPrepareTimetablePublicationAppendUsesGlobalPredecessorAcrossAcademicYea
 		t.Fatalf("new academic-year publication must not point its legacy FK across years: %+v", plan.Publication.SupersedesPublicationID)
 	}
 }
+
+
+func TestResolveLatestTimetablePublication(t *testing.T) {
+	first := TimetablePublication{
+		ID: 10, SchoolID: 1, AcademicYearID: 7, ScopeType: "school_default",
+		DayScopeType: "all_week", WeekdayMask: 127, TimetableVersionID: 100,
+		EffectiveFrom: "2026-07-01", EndDate: "2026-12-31",
+	}
+	firstID := first.ID
+	second := TimetablePublication{
+		ID: 11, SchoolID: 1, AcademicYearID: 7, ScopeType: "school_default",
+		DayScopeType: "all_week", WeekdayMask: 127, TimetableVersionID: 101,
+		EffectiveFrom: "2027-01-01", EndDate: "2027-06-30",
+		GlobalPredecessorPublicationID: &firstID,
+	}
+	nextYearID := second.ID
+	nextYear := TimetablePublication{
+		ID: 12, SchoolID: 1, AcademicYearID: 8, ScopeType: "school_default",
+		DayScopeType: "all_week", WeekdayMask: 127, TimetableVersionID: 102,
+		EffectiveFrom: "2027-07-01", EndDate: "2028-06-30",
+		GlobalPredecessorPublicationID: &nextYearID,
+	}
+
+	t.Run("selects latest published version regardless of its effective calendar date", func(t *testing.T) {
+		got, err := ResolveLatestTimetablePublication([]TimetablePublication{first, second}, 1, 7)
+		if err != nil {
+			t.Fatalf("ResolveLatestTimetablePublication() error = %v", err)
+		}
+		if got == nil || got.ID != second.ID || got.TimetableVersionID != second.TimetableVersionID {
+			t.Fatalf("ResolveLatestTimetablePublication() = %#v, want publication %d", got, second.ID)
+		}
+	})
+	t.Run("does not fall back to an older academic year after the global chain advances", func(t *testing.T) {
+		got, err := ResolveLatestTimetablePublication([]TimetablePublication{first, second, nextYear}, 1, 7)
+		if err != nil {
+			t.Fatalf("ResolveLatestTimetablePublication() error = %v", err)
+		}
+		if got != nil {
+			t.Fatalf("ResolveLatestTimetablePublication() = %#v, want nil", got)
+		}
+	})
+	t.Run("returns nil when no publication exists", func(t *testing.T) {
+		got, err := ResolveLatestTimetablePublication(nil, 1, 7)
+		if err != nil || got != nil {
+			t.Fatalf("ResolveLatestTimetablePublication() = (%#v, %v), want (nil, nil)", got, err)
+		}
+	})
+	t.Run("rejects a broken publication lineage", func(t *testing.T) {
+		broken := second
+		broken.GlobalPredecessorPublicationID = nil
+		if _, err := ResolveLatestTimetablePublication([]TimetablePublication{first, broken}, 1, 7); err == nil {
+			t.Fatal("ResolveLatestTimetablePublication() error = nil, want lineage error")
+		}
+	})
+}
