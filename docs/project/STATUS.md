@@ -1,3 +1,12 @@
+## CURRENT STATUS — Keep timetable archive audit within runtime ACL (2026-12-23)
+
+- **SECURITY CORRECTION:** The repository no longer reads the restricted `timetable_version_archives` table as `school_runtime`. It acquires the same school schedule advisory lock as the deletion function, reads the timetable's status from `timetable_versions`, then records the matching `archived` or `deleted` audit action in the same transaction.
+- **RACE SAFETY:** The shared lock prevents a concurrent publication from changing the version state between the status read and the delete/archive operation.
+- **COMMIT:** Repository ACL/race correction `95875b5f3a8a6f56445439135c182de6916d2538` (`[skip ci]`).
+- **VALIDATION / SAFETY:** Source-only. No CI, migration, database write, timetable change, or production action. Integration test remains pending in the isolated test database only.
+
+---
+
 ## CURRENT STATUS — Timetable archive audit clarity (2026-12-23)
 
 - **AUDIT SEMANTICS:** Inactive published timetable removal now records `school.timetable.version.archived`; draft removal continues to record `school.timetable.version.deleted`. The repository determines the action from the archive registry within the same transaction.
