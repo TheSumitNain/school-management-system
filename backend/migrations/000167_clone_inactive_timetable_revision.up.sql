@@ -104,7 +104,8 @@ BEGIN
   END IF;
 
   -- The signed publication chain is school-wide across academic years.
-  -- Advance beyond every published validity window and active scheduled\n  -- validity window, not merely
+  -- Advance beyond every published validity window and active scheduled
+  -- validity window, not merely
   -- the source academic year's local history.
   SELECT GREATEST(
            COALESCE((SELECT max(p.effective_from) FROM public.timetable_publications p
