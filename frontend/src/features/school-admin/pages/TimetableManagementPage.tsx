@@ -1343,11 +1343,11 @@ export function TimetableManagementPage({ permissions }: Props) {
                   </div>
                   <div className={"timetable-basic-publish-actions" + (activePublicationSchedule?.status === "scheduled" ? " has-scheduled-note" : "")}>
                     <span className={version.status === "published" ? "published" : activePublicationSchedule?.status === "scheduled" ? "is-scheduled" : activePublicationSchedule?.status === "processing" ? "is-processing" : versionReadiness?.is_ready ? "ready" : "blocked"}>
-                      {version.status === "published" ? "PUBLISHED" : activePublicationSchedule?.status === "scheduled" ? "AUTO-PUBLISH SCHEDULED" : activePublicationSchedule?.status === "processing" ? "AUTO-PUBLISHING" : versionReadiness?.is_ready ? "READY TO PUBLISH" : "PUBLICATION BLOCKED"}
+                      {version.status === "published" ? (version.is_currently_published ? "PUBLISHED" : "INACTIVE") : activePublicationSchedule?.status === "scheduled" ? "AUTO-PUBLISH SCHEDULED" : activePublicationSchedule?.status === "processing" ? "AUTO-PUBLISHING" : versionReadiness?.is_ready ? "READY TO PUBLISH" : "PUBLICATION BLOCKED"}
                     </span>
                     {activePublicationSchedule?.status === "scheduled" ? <small className="timetable-schedule-cancel-guidance">To cancel this schedule, turn Auto-publish OFF in Edit settings.</small>
                       : activePublicationSchedule?.status === "processing" ? null
-                      : <button type="button" className="timetable-primary" onClick={() => version.auto_publish ? void schedulePublication() : setPublicationConfirmOpen(true)} disabled={!versionReadiness?.is_ready || publicationSaving || configurationSaving || version.status !== "draft"}>{publicationSaving ? (version.auto_publish ? "Scheduling…" : "Publishing…") : version.status === "published" ? "Already Published" : version.auto_publish ? "Schedule auto-publish" : "Publish Timetable"}</button>}
+                      : <button type="button" className="timetable-primary" onClick={() => version.auto_publish ? void schedulePublication() : setPublicationConfirmOpen(true)} disabled={!versionReadiness?.is_ready || publicationSaving || configurationSaving || version.status !== "draft"}>{publicationSaving ? (version.auto_publish ? "Scheduling…" : "Publishing…") : version.status === "published" ? (version.is_currently_published ? "Already Published" : "Inactive") : version.auto_publish ? "Schedule auto-publish" : "Publish Timetable"}</button>}
                   </div>
                 </div>
                 {publicationError && <p className="timetable-modal-error" role="alert">{publicationError}</p>}
