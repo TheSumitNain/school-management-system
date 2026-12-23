@@ -19,7 +19,7 @@ func TestCreateRevisionFromInactivePublicationClonesAndArchivesAtomicallyPostgre
 		t.Skip("academic year has insufficient remaining dates to exercise a superseded revision")
 	}
 	start := yearStart.Format("2006-01-02")
-	end := yearEnd.Format("2006-01-02")
+	end := start
 	source, err := repo.CreateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
 		AcademicYearID: fixture.academicYearID, ScopeType: "school_default", DayScopeType: "all_week",
 		WeekdayMask: 127, Priority: 0, Name: "Regular",
@@ -50,10 +50,11 @@ func TestCreateRevisionFromInactivePublicationClonesAndArchivesAtomicallyPostgre
 
 	nextStart := yearStart.AddDate(0, 0, 1)
 	nextStartText := nextStart.Format("2006-01-02")
+	successorEndText := nextStartText
 	successor, err := repo.CreateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
 		AcademicYearID: fixture.academicYearID, ScopeType: "school_default", DayScopeType: "all_week",
 		WeekdayMask: 127, Priority: 0, Name: "Regular next",
-		StartDate: &nextStartText, EndDate: &end, AutoPublish: false,
+		StartDate: &nextStartText, EndDate: &successorEndText, AutoPublish: false,
 	})
 	if err != nil { t.Fatalf("create successor draft: %v", err) }
 
