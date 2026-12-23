@@ -7,7 +7,7 @@ import { Select } from "../../../shared/components/Select";
 import { DatePicker } from "../../../shared/components/DatePicker";
 import {
   getSchoolAcademicYears, getCurrentTimetableYear, getSchoolSections, getTeacherSubjectAssignments, getMyTimetableSubstitutionCovers,
-  getTimetablePeriods, getTimetableEntries, getOperationalTimetableWeek, getTimetableVersions, createTimetableVersion, updateTimetableVersion, deleteTimetableVersion, getTimetableTimingSets, createTimetableTimingSet, getTimetableVersionWeekdays, getTimetableVersionReadiness, getTimetableVersionPeriods, saveTimetableTimingSetPeriod, updateTimetableTimingSetPeriod, getTimetableVersionEntries, saveTimetableVersionEntry, updateTimetableVersionEntry, deleteTimetableVersionEntry, deleteTimetableTimingSetPeriod, setTimetableVersionWeekdays, saveTimetablePeriod, updateTimetablePeriod, reorderTimetablePeriod, reorderTimetableTimingSetPeriod, createTimetableEntry, updateTimetableEntry, deleteTimetableEntry, publishTimetableVersion, scheduleTimetableVersionPublication, getTimetablePublicationAlerts, acknowledgeTimetablePublicationAlert, getTimetableVersionPublicationSchedules,
+  getOperationalTimetableWeek, getTimetableVersions, createTimetableVersion, updateTimetableVersion, deleteTimetableVersion, getTimetableTimingSets, createTimetableTimingSet, getTimetableVersionWeekdays, getTimetableVersionReadiness, getTimetableVersionPeriods, saveTimetableTimingSetPeriod, updateTimetableTimingSetPeriod, getTimetableVersionEntries, saveTimetableVersionEntry, updateTimetableVersionEntry, deleteTimetableVersionEntry, deleteTimetableTimingSetPeriod, setTimetableVersionWeekdays, saveTimetablePeriod, updateTimetablePeriod, reorderTimetablePeriod, reorderTimetableTimingSetPeriod, createTimetableEntry, updateTimetableEntry, deleteTimetableEntry, publishTimetableVersion, scheduleTimetableVersionPublication, getTimetablePublicationAlerts, acknowledgeTimetablePublicationAlert, getTimetableVersionPublicationSchedules,
   type StudentAcademicYear, type StudentSection, type TeacherSubjectAssignment,
   type TimetablePeriod, type TimetableEntry, type OperationalTimetableWeek, type TimetableVersion, type TimetableTimingSet, type TimetableVersionWeekday, type TimetableVersionReadiness, type TimetablePublicationAlert, type TimetablePublicationSchedule, type StaffSubstitution,
 } from "../api";
@@ -1098,7 +1098,7 @@ export function TimetableManagementPage({ permissions }: Props) {
       {error ? <div className="timetable-state error" role="alert"><b>Could not load timetable</b><span>{error}</span><button type="button" onClick={() => yearID ? void loadSchedule(yearID) : setYearLoadAttempt(attempt => attempt + 1)}>Try again</button></div>
         : timetableLoading ? <div className="timetable-state" role="status" aria-live="polite"><span className="timetable-spinner" aria-hidden="true"/>Loading timetable…</div>
         : !selectedYear ? <div className="timetable-state" role="status"><b>No academic year available</b><span>Create an academic year before setting up a timetable.</span></div>
-        : publishedOperationalView ? <div className="timetable-operational-week">
+        : publishedOperationalView ? <div className="timetable-operational-week timetable-version-page">
           {canManage && <p className="timetable-note">Recurring weekly timetable. Published content is read-only; use Versions to create and publish a revision.</p>}
           {(() => {
             const publishedWeek = operationalWeek!;
@@ -1112,15 +1112,15 @@ export function TimetableManagementPage({ permissions }: Props) {
               }))
               .filter(day => day.periods.length > 0);
             const rowCount = Math.max(0, ...gridDays.map(day => day.periods.length));
-            return gridDays.length && rowCount ? <div className="timetable-operational-grid-wrap timetable-version-week-grid-wrap" role="region" aria-label="Published weekly timetable" tabIndex={0}>
-              <table className="timetable-operational-grid timetable-version-week-grid">
+            return gridDays.length && rowCount ? <div className="timetable-version-week-grid-wrap" role="region" aria-label="Published weekly timetable" tabIndex={0}>
+              <table className="timetable-version-week-grid">
                 <caption className="timetable-visually-hidden">{selectedYear?.name ?? "Selected academic year"} published weekly timetable{selectedSection ? ` for ${selectedSection.class_name} · Section ${selectedSection.name}` : ""}</caption>
                 <thead><tr><th scope="col">Period</th>{gridDays.map(day => <th scope="col" key={day.index}>{day.day}</th>)}</tr></thead>
                 <tbody>{Array.from({length:rowCount},(_,rowIndex) => {
                   const rowPeriods = gridDays.map(day => ({day,period:day.periods[rowIndex]})).filter(item => item.period);
                   const uniqueRowPeriods = rowPeriods.filter((item,index,all) => all.findIndex(candidate => candidate.period?.id === item.period?.id) === index);
                   return <tr key={rowIndex}>
-                    <th scope="row"><div className="timetable-operational-row-periods timetable-version-grid-row-periods">{uniqueRowPeriods.map(({period}) => period && <div className="timetable-operational-row-period timetable-version-grid-row-period" key={period.id}>
+                    <th scope="row"><div className="timetable-version-grid-row-periods">{uniqueRowPeriods.map(({period}) => period && <div className="timetable-version-grid-row-period" key={period.id}>
                       <b>{period.period_number}. {period.name}</b>
                       <span>{formatTimeWithMeridiem(period.starts_at)} – {formatTimeWithMeridiem(period.ends_at)}</span>
                     </div>)}</div></th>
@@ -1129,15 +1129,15 @@ export function TimetableManagementPage({ permissions }: Props) {
                       if (!period) return <td key={day.index}><span className="timetable-version-grid-empty">—</span></td>;
                       const cellEntries = (publishedWeek.entries ?? []).filter(entry => entry.day_of_week === day.index + 1 && entry.period_id === period.id && (!sectionID || entry.section_id === sectionID));
                       return <td key={day.index}>
-                        <div className={"timetable-operational-grid-period timetable-version-grid-period" + (period.is_break ? " is-break" : "")}>
+                        <div className={"timetable-version-grid-period" + (period.is_break ? " is-break" : "")}>
                           {period.is_break
-                            ? <div className="timetable-version-grid-break timetable-operational-grid-break"><b>Break</b><span>{formatTimeWithMeridiem(period.starts_at)} – {formatTimeWithMeridiem(period.ends_at)}</span></div>
-                            : cellEntries.length ? <div className="timetable-operational-grid-allocations timetable-version-grid-allocations">{cellEntries.map(entry => <div className="timetable-operational-grid-entry timetable-version-grid-entry" key={entry.id}>
+                            ? <div className="timetable-version-grid-break"><b>Break</b><span>{formatTimeWithMeridiem(period.starts_at)} – {formatTimeWithMeridiem(period.ends_at)}</span></div>
+                            : cellEntries.length ? <div className="timetable-version-grid-allocations">{cellEntries.map(entry => <div className="timetable-version-grid-entry" key={entry.id}><div className="timetable-version-grid-entry-details">
                               <b>{entry.subject_name}</b>
-                              <span>{entry.teacher_username}</span>
+                              <span className="timetable-version-grid-entry-teacher">{entry.teacher_username}</span>
                               <span>{entry.class_name} · {entry.section_name}</span>
                               {entry.room && <span>Room {entry.room}</span>}
-                            </div>)}</div>
+                            </div></div>)}</div>
                             : <span className="timetable-version-grid-empty">—</span>}
                         </div>
                       </td>;
