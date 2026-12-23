@@ -583,6 +583,18 @@ func TestDeleteTimetableVersionRemovesOnlySelectedVersionPostgresIntegration(t *
 	if err := repo.DeleteTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, target.ID); err != nil {
 		t.Fatalf("delete selected timetable version: %v", err)
 	}
+	var deletedAuditCount int
+	if err := fixture.pool.QueryRow(fixture.ctx, `
+		SELECT count(*) FROM public.audit_events
+		WHERE school_id=$1 AND actor_principal_id=$2
+		  AND action='school.timetable.version.deleted'
+		  AND resource_type='timetable_version' AND resource_id=$3
+	`, fixture.schoolID, fixture.adminPrincipalID, fmt.Sprint(target.ID)).Scan(&deletedAuditCount); err != nil {
+		t.Fatalf("verify draft timetable deletion audit event: %v", err)
+	}
+	if deletedAuditCount != 1 {
+		t.Fatalf("draft timetable deletion audit events=%d; want 1", deletedAuditCount)
+	}
 
 	var targetCount, targetTimingSets, targetWeekdays, keepCount, keepTimingSets, keepWeekdays int
 	err := fixture.pool.QueryRow(fixture.ctx, `
