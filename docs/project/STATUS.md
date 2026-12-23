@@ -12262,3 +12262,12 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - The scheduled-date guard now considers each scheduled timetable's full End Date, not only its effective date. Constraint failures during a copy are returned as a clear revision conflict, and the source remains untouched because all steps share one transaction.
 - Commits: JSONB mapping/security path ef6fcb67; clone constraint mapping 405eea4b.
 - Validation remains pending. No local migration has been applied and no database data has been changed.
+
+
+## FOLLOW-UP — V167 fail-closed handling for legacy published date ranges (2026-12-23)
+
+- **REVIEW FINDING:** V146 explicitly permits legacy timetable versions with both configured dates NULL. V150 treats a selected published version with NULL End Date as non-operational, confirming that legacy published rows can exist without a known finite validity window.
+- **FIX:** V167 now checks the school-wide publication ledger before computing the clone start date. If any published timetable has a NULL End Date, cloning is rejected with a clear conflict until its validity range is resolved. This prevents NULL rows from being silently ignored by MAX(end_date) and avoids claiming a non-overlap date that cannot be proven.
+- **COMMIT:** `fbbfbdb8295b0e92385d2861fdbae04d3195969d`.
+- **VALIDATION PENDING:** Pull the migration change; add/verify coverage for legacy NULL End Date rejection and multiple timing-set/weekday mappings in the clone integration test. Run local SQL syntax/preflight and focused tests without targeting `school_management_test`; use the user's approved `school_management` workflow only after explicit permission for any mutating test or migration.
+- **SAFETY:** No migration, local database mutation, timetable clone/archive, publication, CI run, or deployment was performed.
