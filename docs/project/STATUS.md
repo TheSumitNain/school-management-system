@@ -12254,3 +12254,11 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - V167 security assertion now also verifies the fixed SECURITY DEFINER search_path. The integration fixture covers a real allocation copy and confirms that the current publication cannot be cloned.
 - Commits: date-window guard f75c9e3c; SQL comment cleanup b6950936, 412b16f9; owner/search_path assertion ef5cebc1.
 - Validation remains pending; no local migration or database operation has been run.
+
+
+## FOLLOW-UP — V167 clone implementation hardening
+
+- Replaced temporary-table ID maps with transaction-local JSONB ID maps, avoiding any dependency on database TEMP privileges while still assigning fresh timing-set and period IDs.
+- The scheduled-date guard now considers each scheduled timetable's full End Date, not only its effective date. Constraint failures during a copy are returned as a clear revision conflict, and the source remains untouched because all steps share one transaction.
+- Commits: JSONB mapping/security path ef6fcb67; clone constraint mapping 405eea4b.
+- Validation remains pending. No local migration has been applied and no database data has been changed.
