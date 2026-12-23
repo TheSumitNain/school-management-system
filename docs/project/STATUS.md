@@ -1,3 +1,14 @@
+## CURRENT STATUS — Extend timetable current-year authorization to read APIs (2026-12-23)
+
+- **CENTRAL MIDDLEWARE:** Added `TimetableHandler.RequireCurrentAcademicYear()`. For requests by users without `timetable.manage`, every year-scoped timetable read endpoint rejects a non-current academic-year ID with HTTP 403 (`timetable_current_year_only`). Missing or malformed IDs continue to be validated by the endpoint itself.
+- **COVERED READ ENDPOINTS:** Workload report, legacy periods, own substitution covers, substitution lesson options, operational workload report, operational week, date-resolved entries, and legacy entries.
+- **VERSION DATA:** Version list, publication schedules, timing sets, version weekdays, readiness, version periods, and version entries now require `timetable.manage`, because these are editor/configuration data and the read-only UI does not use them.
+- **COMMITS:** Handler middleware `02d3a8b7117108e851bb69244471215ab385b2dc`; route authorization `81c8e731cb954d3980e83dfe55aeec400bdf771a` (both `[skip ci]`).
+- **SECURITY INTENT:** Read-only roles can access current-year timetable data only; hiding the year selector is supplemented by server-side authorization. Managers retain all-year and Versions access.
+- **VALIDATION PENDING:** Go handler tests, frontend typecheck/build, and manual checks using both manager and read-only accounts remain pending. Confirm non-current year reads return 403 across covered endpoints and current-year requests still work. No DB changes, migrations, timetable edits, publication, deployment, or CI run.
+
+---
+
 ## CURRENT STATUS — Role-based Weekly Timetable view and current-year access (2026-12-23)
 
 - **READ-ONLY UI:** Users without `timetable.manage` now land directly on the timetable. Workspace tabs (including Versions), Academic year / Class / section / Show days filters, the read-only permission explanation, and the “Recurring weekly timetable … use Versions” note are hidden for these users.
