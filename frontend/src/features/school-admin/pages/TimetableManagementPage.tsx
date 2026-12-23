@@ -285,7 +285,7 @@ export function TimetableManagementPage({ permissions }: Props) {
     setOperationalWeek(null);
     setError("");
     try {
-      const result = await getOperationalTimetableWeek(nextYearID, nextSectionID, undefined, controller.signal);
+      const result = await getOperationalTimetableWeek(nextYearID, nextSectionID, controller.signal);
       if (!controller.signal.aborted) setOperationalWeek(result.timetable ?? null);
     } catch (reason) {
       if (!controller.signal.aborted) setError(errorText(reason));
