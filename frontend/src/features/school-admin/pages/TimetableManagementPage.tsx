@@ -1152,7 +1152,6 @@ export function TimetableManagementPage({ permissions }: Props) {
               .map(({day,index}) => ({
                 day,
                 index,
-                date: (() => { const value = new Date(publishedWeek.week_start + "T00:00:00Z"); value.setUTCDate(value.getUTCDate() + index); return value.toLocaleDateString("en-IN", {day:"numeric",month:"short",timeZone:"UTC"}); })(),
                 periods: (publishedWeek.periods ?? []).filter(period => period.day_of_week === index + 1)
                   .filter((period, position, all) => all.findIndex(item => item.id === period.id) === position)
                   .sort((a,b) => a.period_number - b.period_number || a.id - b.id),
@@ -1162,7 +1161,7 @@ export function TimetableManagementPage({ permissions }: Props) {
             return gridDays.length && rowCount ? <div className="timetable-operational-grid-wrap" role="region" aria-label="Published weekly timetable" tabIndex={0}>
               <table className="timetable-operational-grid">
                 <caption className="timetable-visually-hidden">{selectedYear?.name ?? "Selected academic year"} published weekly timetable{selectedSection ? ` for ${selectedSection.class_name} · Section ${selectedSection.name}` : ""}</caption>
-                <thead><tr><th scope="col">Period</th>{gridDays.map(day => <th scope="col" key={day.index}>{day.day}<span>{day.date}</span></th>)}</tr></thead>
+                <thead><tr><th scope="col">Period</th>{gridDays.map(day => <th scope="col" key={day.index}>{day.day}</th>)}</tr></thead>
                 <tbody>{Array.from({length:rowCount},(_,rowIndex) => {
                   const rowPeriods = gridDays.map(day => ({day,period:day.periods[rowIndex]})).filter(item => item.period);
                   const uniqueRowPeriods = rowPeriods.filter((item,index,all) => all.findIndex(candidate => candidate.period?.id === item.period?.id) === index);
