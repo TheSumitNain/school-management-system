@@ -48,6 +48,19 @@ type CreateTimetableVersionInput struct {
 	AutoPublish bool `json:"auto_publish"`
 }
 
+func scanTimetableVersionRaw(row interface{ Scan(...any) error }) (*TimetableVersion, error) {
+	var item TimetableVersion
+	err := row.Scan(
+		&item.ID, &item.SchoolID, &item.AcademicYearID, &item.ScopeType, &item.SectionID,
+		&item.DayScopeType, &item.WeekdayMask, &item.Priority, &item.Name, &item.RevisionNumber,
+		&item.Status, &item.LegacyCompatibility, &item.SourceVersionID, &item.CreatedByPrincipalID,
+		&item.UpdatedByPrincipalID, &item.CreatedAt, &item.UpdatedAt,
+		&item.StartDate, &item.EndDate, &item.AutoPublish,
+	)
+	if err != nil { return nil, err }
+	return &item, nil
+}
+
 func scanTimetableVersion(row interface{ Scan(...any) error }) (*TimetableVersion, error) {
 	var item TimetableVersion
 	err := row.Scan(
@@ -673,7 +686,7 @@ func (r *AcademicRepository) CreateTimetableRevisionFromInactive(ctx context.Con
 	if err := lockAcademicScheduleWrite(ctx, tx, schoolID); err != nil {
 		return nil, err
 	}
-	item, err := scanTimetableVersion(tx.QueryRow(ctx,
+	item, err := scanTimetableVersionRaw(tx.QueryRow(ctx,
 		`SELECT `+timetableVersionColumns+` FROM public.create_timetable_revision_from_inactive($1,$2,$3)`,
 		actorID, schoolID, sourceVersionID))
 	if err != nil {
