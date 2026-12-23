@@ -12025,3 +12025,13 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **INVESTIGATION:** The backend still supports legacy recurring entries with `timetable_version_id IS NULL` in legacy list/save paths. Do not assume the visible rows are safe to delete or clean up. Trace the operational-week resolver/query to confirm whether it is combining legacy periods/entries with the currently published version, then fix the resolver to return only the effective published version's period set and allocations for the requested date/week.
 - **VALIDATION:** Header-only frontend change pushed; local typecheck/build and browser check pending. Operational data mismatch remains open and requires backend resolver trace. No DB mutation, migration, cleanup, additional publication, CI rerun, or deployment.
 - **NEXT:** Pull the header fix, run local frontend typecheck/build (no CI), then continue the backend operational-week resolver investigation. Verify Class 12 · Science shows only the published Rev 1 period set and its matching allocations/breaks, with weekday-only headers.
+
+## CURRENT STATUS — Match Weekly Timetable table styling to Versions (2026-12-23)
+
+- User requested both Timetable pages to use identical table styling, with the Versions weekly grid as the visual reference.
+- Updated the published Weekly Timetable grid to reuse the Versions grid's table, row-period, cell, break, allocation, and entry class styling. Published grid remains read-only; no editing controls or behavior were added.
+- Commits: `aa937ca2` (shared grid class hooks in page markup), `e0207d15` (CSS alignment), both `[skip ci]`.
+- Earlier date-header cleanup remains in `5e0de4d8`: Weekly Timetable day headings show weekday names only, without dates.
+- Local typecheck/build and browser visual verification are pending; no CI rerun.
+- Separate open issue: user's published Weekly Timetable showed old 30-minute Monday P1/P2 cells alongside 40-minute row labels, with break cells only Wed–Sat. The `/school/timetable/operational-week` resolver/query still needs tracing to establish whether legacy recurring rows are being mixed with published-version rows. Do not delete/clean legacy data without proving its role.
+- NEXT: pull latest branch and run local frontend typecheck/build, then inspect the operational-week response/resolver and verify both page grids visually match. Keep the Weekly page read-only.
