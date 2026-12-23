@@ -1,3 +1,13 @@
+## CURRENT STATUS — Auto-publish UI fix local build validation (2026-12-23)
+
+- **PULL:** User fast-forwarded `feature/academic-assignment-lifecycle` to `843e28a32`.
+- **LOCAL FRONTEND VALIDATION:** `npm run typecheck` passed, including the design-token check and `tsc -b`. `npm run build` passed; Vite transformed 1,706 modules and completed the production build in 8.04 seconds.
+- **CI:** No CI workflow was rerun or started.
+- **REMAINING MANUAL CHECK:** The Version 8 schedule ID 6 is now cancelled, so there is no active schedule on that version to visually exercise the scheduled-state guidance. Do not recreate a schedule or enable Auto-publish solely for this visual check without an explicit test decision. No publish action is authorized.
+- **NEXT:** Continue the authenticated Staff Substitution acceptance / visual review without repeating completed modal E2E, pagination, or history checks. Keep the timetable drafts unpublished.
+
+---
+
 ## CURRENT STATUS — Auto-publish cancellation flow and overlap validation (2026-12-23)
 
 - **MANUAL ACCEPTANCE — AUTO-PUBLISH OFF:** Version 8, “Regular - Jan 2027”, schedule ID 6 was verified through `GET /school/timetable/versions/8/publication-schedules` as `cancelled`; ID 5 was already cancelled. ID 6 has `attempts: 0`. The timetable remains a draft and was not published. This confirms that turning Auto-publish OFF in Edit settings cancels the pending schedule.
