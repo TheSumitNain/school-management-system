@@ -588,7 +588,7 @@ export type TimetableVersion = {
   section_id?: number | null; day_scope_type: "all_week" | "selected_weekdays"; weekday_mask: number;
   priority: number; name: string; revision_number: number; status: "draft" | "published";
   legacy_compatibility: boolean; source_version_id?: number | null; created_at: string; updated_at: string;
-  start_date?: string | null; end_date?: string | null; auto_publish: boolean;
+  start_date?: string | null; end_date?: string | null; auto_publish: boolean; is_currently_published?: boolean;
 };
 export type TimetablePublicationBlocker = {
   code: string; kind: string; date: string; timetable_entry_id: number; related_timetable_entry_id?: number;

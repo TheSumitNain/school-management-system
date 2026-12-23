@@ -32,6 +32,7 @@ type TimetableVersion struct {
 	StartDate *string `json:"start_date,omitempty"`
 	EndDate *string `json:"end_date,omitempty"`
 	AutoPublish bool `json:"auto_publish"`
+	IsCurrentPublication bool `json:"is_currently_published"`
 }
 
 type CreateTimetableVersionInput struct {
@@ -60,6 +61,15 @@ func scanTimetableVersion(row interface{ Scan(...any) error }) (*TimetableVersio
 	return &item, nil
 }
 
+func scanTimetableVersionList(row interface{ Scan(...any) error }) (*TimetableVersion,error) {
+ var item TimetableVersion
+ err:=row.Scan(&item.ID,&item.SchoolID,&item.AcademicYearID,&item.ScopeType,&item.SectionID,&item.DayScopeType,
+ &item.WeekdayMask,&item.Priority,&item.Name,&item.RevisionNumber,&item.Status,&item.LegacyCompatibility,
+ &item.SourceVersionID,&item.CreatedByPrincipalID,&item.UpdatedByPrincipalID,&item.CreatedAt,&item.UpdatedAt,
+ &item.StartDate,&item.EndDate,&item.AutoPublish,&item.IsCurrentPublication)
+ if err!=nil{return nil,timetableWriteError(err)};return &item,nil
+}
+
 const timetableVersionColumns = `
 	id, school_id, academic_year_id, scope_type, section_id, day_scope_type,
 	weekday_mask, priority, name, revision_number, status, legacy_compatibility,
@@ -77,12 +87,17 @@ func (r *AcademicRepository) ListTimetableVersions(ctx context.Context, actorID,
 		return nil, fmt.Errorf("verify timetable version academic year: %w", err)
 	}
 	if !yearExists { return nil, ErrTimetableNotFound }
-	rows, err := r.db.Query(ctx, `SELECT `+timetableVersionColumns+` FROM public.list_timetable_versions($1,$2)`, schoolID, yearID)
+	rows, err := r.db.Query(ctx, `SELECT `+timetableVersionColumns+`,
+ (v.status='published' AND (NOT EXISTS(SELECT 1 FROM public.timetable_publications p WHERE p.school_id=v.school_id AND p.timetable_version_id=v.id)
+ OR EXISTS(SELECT 1 FROM public.timetable_publications p WHERE p.school_id=v.school_id AND p.timetable_version_id=v.id
+ AND NOT EXISTS(SELECT 1 FROM public.timetable_publication_school_lineage child WHERE child.school_id=p.school_id AND child.predecessor_publication_id=p.id)
+ AND NOT EXISTS(SELECT 1 FROM public.timetable_publications child WHERE child.school_id=p.school_id AND child.supersedes_publication_id=p.id)))) AS is_currently_published
+ FROM public.list_timetable_versions($1,$2) v`,schoolID,yearID)
 	if err != nil { return nil, fmt.Errorf("list timetable versions: %w", err) }
 	defer rows.Close()
 	items := make([]TimetableVersion, 0)
 	for rows.Next() {
-		item, err := scanTimetableVersion(rows)
+		item, err := scanTimetableVersionList(rows)
 		if err != nil { return nil, fmt.Errorf("scan timetable version: %w", err) }
 		items = append(items, *item)
 	}
@@ -660,6 +675,8 @@ func (r *AcademicRepository) DeleteTimetableVersion(ctx context.Context, actorID
 	if err := timetableAuthorize(ctx, tx, actorID, schoolID, "timetable.manage"); err != nil {
 		return err
 	}
+	var wasPublished bool
+	_ = tx.QueryRow(ctx, `SELECT status='published' FROM public.timetable_versions WHERE id=$1 AND school_id=$2`,versionID,schoolID).Scan(&wasPublished)
 	var deleted bool
 	if err := tx.QueryRow(ctx,
 		`SELECT public.delete_school_timetable_version($1, $2, $3)`,
@@ -684,11 +701,13 @@ func (r *AcademicRepository) DeleteTimetableVersion(ctx context.Context, actorID
 	if !deleted {
 		return ErrTimetableNotFound
 	}
+	action := "school.timetable.version.deleted"
+	if wasPublished { action = "school.timetable.version.archived" }
 	if _, err := tx.Exec(ctx, `INSERT INTO public.audit_events
 		(actor_principal_id, school_id, action, resource_type, resource_id, outcome, metadata)
-		VALUES ($1, $2, 'school.timetable.version.deleted', 'timetable_version', $3, 'success',
-		        jsonb_build_object('timetable_version_id', $4::bigint))`,
-		actorID, schoolID, fmt.Sprint(versionID), versionID); err != nil {
+		VALUES ($1, $2, $3, 'timetable_version', $4, 'success',
+		        jsonb_build_object('timetable_version_id', $5::bigint))`,
+		actorID, schoolID, action, fmt.Sprint(versionID), versionID); err != nil {
 		return fmt.Errorf("audit timetable version deletion: %w", err)
 	}
 	if err := tx.Commit(ctx); err != nil {

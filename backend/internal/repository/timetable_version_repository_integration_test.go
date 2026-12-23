@@ -578,6 +578,7 @@ func TestDeleteTimetableVersionRemovesOnlySelectedVersionPostgresIntegration(t *
 	keep := create("Independent timetable to retain")
 	configure(target.ID, "Target timing")
 	configure(keep.ID, "Keep timing")
+	if _,err:=fixture.pool.Exec(fixture.ctx,`UPDATE public.timetable_versions SET source_version_id=$1 WHERE id=$2 AND school_id=$3`,target.ID,keep.ID,fixture.schoolID);err!=nil{t.Fatalf("link newer draft to source: %v",err)}
 
 	if err := repo.DeleteTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, target.ID); err != nil {
 		t.Fatalf("delete selected timetable version: %v", err)
@@ -600,6 +601,9 @@ func TestDeleteTimetableVersionRemovesOnlySelectedVersionPostgresIntegration(t *
 	if keepCount != 1 || keepTimingSets != 1 || keepWeekdays != 7 {
 		t.Fatalf("unrelated timetable was changed: version=%d timing_sets=%d weekdays=%d", keepCount, keepTimingSets, keepWeekdays)
 	}
+	var detachedSource *int64
+	if err:=fixture.pool.QueryRow(fixture.ctx,`SELECT source_version_id FROM public.timetable_versions WHERE id=$1 AND school_id=$2`,keep.ID,fixture.schoolID).Scan(&detachedSource);err!=nil{t.Fatalf("read source link: %v",err)}
+	if detachedSource!=nil{t.Fatalf("source_version_id=%d, want NULL",*detachedSource)}
 	var disabledTriggers int
 	if err := fixture.pool.QueryRow(fixture.ctx, `
 		SELECT count(*) FROM pg_catalog.pg_trigger
@@ -745,55 +749,18 @@ func TestDeletePublishedTimetableVersionRestoresPreviousPublicationPostgresInteg
 		t.Fatalf("selected publication before deletion = %+v, want latest publication %d", selected, latestPublicationID)
 	}
 
-	if err := repo.DeleteTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, first.ID); !errors.Is(err, ErrTimetableVersionPublicationNotLatest) {
-		t.Fatalf("delete older published timetable error = %v, want ErrTimetableVersionPublicationNotLatest", err)
-	}
-	selected, err = repo.ResolvePublishedTimetableForDate(
-		fixture.ctx, fixture.adminPrincipalID, fixture.schoolID,
-		fixture.academicYearID, sectionID, secondEffectiveDate,
-	)
-	if err != nil {
-		t.Fatalf("resolve publication after rejected predecessor deletion: %v", err)
-	}
-	if selected == nil || selected.ID != latestPublicationID || selected.TimetableVersionID != latest.ID {
-		t.Fatalf("rejected predecessor deletion changed current publication: %+v", selected)
-	}
-	if err := repo.DeleteTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, latest.ID); err != nil {
-		t.Fatalf("delete latest published timetable: %v", err)
-	}
-
-	selected, err = repo.ResolvePublishedTimetableForDate(
-		fixture.ctx, fixture.adminPrincipalID, fixture.schoolID,
-		fixture.academicYearID, sectionID, secondEffectiveDate,
-	)
-	if err != nil {
-		t.Fatalf("resolve predecessor after latest deletion: %v", err)
-	}
-	if selected == nil || selected.ID != firstPublicationID || selected.TimetableVersionID != first.ID {
-		t.Fatalf("selected publication after latest deletion = %+v, want predecessor publication %d", selected, firstPublicationID)
-	}
-
-	if err := repo.DeleteTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, first.ID); err != nil {
-		t.Fatalf("delete final published timetable: %v", err)
-	}
-	selected, err = repo.ResolvePublishedTimetableForDate(
-		fixture.ctx, fixture.adminPrincipalID, fixture.schoolID,
-		fixture.academicYearID, sectionID, secondEffectiveDate,
-	)
-	if err != nil {
-		t.Fatalf("resolve date after deleting final publication: %v", err)
-	}
-	if selected != nil {
-		t.Fatalf("publication remained current after deleting final timetable: %+v", selected)
-	}
-	var remainingPublications int
-	if err := fixture.pool.QueryRow(fixture.ctx, `
-		SELECT count(*) FROM public.timetable_publications
-		WHERE school_id = $1 AND id = ANY($2::bigint[])
-	`, fixture.schoolID, []int64{firstPublicationID, latestPublicationID}).Scan(&remainingPublications); err != nil {
-		t.Fatalf("count remaining published deletion ledger rows: %v", err)
-	}
-	if remainingPublications != 0 {
-		t.Fatalf("remaining publications after deleting both versions = %d, want 0", remainingPublications)
-	}
+	if err:=repo.DeleteTimetableVersion(fixture.ctx,fixture.adminPrincipalID,fixture.schoolID,first.ID);err!=nil{t.Fatalf("archive inactive published timetable: %v",err)}
+	selected,err=repo.ResolvePublishedTimetableForDate(fixture.ctx,fixture.adminPrincipalID,fixture.schoolID,fixture.academicYearID,sectionID,secondEffectiveDate)
+	if err!=nil{t.Fatalf("resolve active publication after archive: %v",err)}
+	if selected==nil||selected.ID!=latestPublicationID||selected.TimetableVersionID!=latest.ID{t.Fatalf("archive changed active publication: %+v",selected)}
+	versions,err:=repo.ListTimetableVersions(fixture.ctx,fixture.adminPrincipalID,fixture.schoolID,fixture.academicYearID)
+	if err!=nil{t.Fatalf("list versions after archive: %v",err)}
+	for _,version:=range versions{if version.ID==first.ID{t.Fatalf("archived version %d remained listed",first.ID)};if version.ID==latest.ID&&!version.IsCurrentPublication{t.Fatalf("active version %d not marked current",latest.ID)}}
+	if err:=repo.DeleteTimetableVersion(fixture.ctx,fixture.adminPrincipalID,fixture.schoolID,latest.ID);!errors.Is(err,ErrTimetableVersionPublicationNotLatest){t.Fatalf("delete active published timetable error=%v",err)}
+	selected,err=repo.ResolvePublishedTimetableForDate(fixture.ctx,fixture.adminPrincipalID,fixture.schoolID,fixture.academicYearID,sectionID,secondEffectiveDate)
+	if err!=nil{t.Fatalf("resolve publication after blocked delete: %v",err)}
+	if selected==nil||selected.ID!=latestPublicationID||selected.TimetableVersionID!=latest.ID{t.Fatalf("active publication changed after blocked delete: %+v",selected)}
+	var pubs,archives int
+	if err:=fixture.pool.QueryRow(fixture.ctx,`SELECT (SELECT count(*) FROM public.timetable_publications WHERE school_id=$1 AND id=ANY($2::bigint[])),(SELECT count(*) FROM public.timetable_version_archives WHERE school_id=$1 AND timetable_version_id=$3)`,fixture.schoolID,[]int64{firstPublicationID,latestPublicationID},first.ID).Scan(&pubs,&archives);err!=nil{t.Fatalf("verify publication history: %v",err)}
+	if pubs!=2||archives!=1{t.Fatalf("publication history changed: publications=%d archives=%d",pubs,archives)}
 }
