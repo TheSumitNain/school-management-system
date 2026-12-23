@@ -96,7 +96,7 @@ type OperationalTimetablePeriod struct {
 
 type OperationalTimetableEntry struct {
 	TimetableEntry
-	EffectiveDate string `json:"effective_date"`
+	EffectiveDate string `json:"effective_date,omitempty"`
 }
 
 type OperationalTimetableWeek struct {
