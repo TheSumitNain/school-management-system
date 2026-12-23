@@ -657,7 +657,7 @@ func (r *AcademicRepository) ListPublishedTimetableEntriesForDate(
 }
 
 
-// DeleteTimetableVersion removes one timetable version and only its linked records.
+// DeleteTimetableVersion permanently deletes drafts and archives superseded publications.
 func (r *AcademicRepository) DeleteTimetableVersion(ctx context.Context, actorID, schoolID, versionID int64) error {
 	if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 || versionID <= 0 {
 		return ErrInvalidTimetableInput
