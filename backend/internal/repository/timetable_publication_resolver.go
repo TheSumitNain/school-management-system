@@ -120,6 +120,73 @@ func publicationGlobalPredecessor(publication TimetablePublication) *int64 {
 	return publication.GlobalPredecessorPublicationID
 }
 
+// ResolveLatestTimetablePublication returns the current publication-chain
+// tip for a school, but only when that tip belongs to the requested academic
+// year. Unlike ResolveTimetablePublicationForDate, this is intentionally
+// date-independent and is used only by the recurring Weekly Timetable view.
+func ResolveLatestTimetablePublication(
+	publications []TimetablePublication,
+	schoolID, academicYearID int64,
+) (*TimetablePublication, error) {
+	if schoolID <= 0 || academicYearID <= 0 {
+		return nil, fmt.Errorf("invalid timetable resolver scope")
+	}
+	chain := make([]TimetablePublication, 0, len(publications))
+	for _, publication := range publications {
+		if publication.SchoolID != schoolID {
+			continue
+		}
+		if publication.ID <= 0 || publication.TimetableVersionID <= 0 {
+			return nil, fmt.Errorf("publication has invalid identity or timetable version")
+		}
+		if publication.ScopeType != "school_default" || publication.SectionID != nil ||
+			publication.DayScopeType != "all_week" || publication.WeekdayMask != 127 {
+			return nil, fmt.Errorf("publication %d violates school-wide All Week scope", publication.ID)
+		}
+		effectiveDate, err := parseTimetablePublicationDate(publication.EffectiveFrom)
+		if err != nil {
+			return nil, fmt.Errorf("publication %d has invalid effective date: %w", publication.ID, err)
+		}
+		if publication.EndDate != "" {
+			endDate, endErr := parseTimetablePublicationDate(publication.EndDate)
+			if endErr != nil || endDate.Before(effectiveDate) {
+				return nil, fmt.Errorf("publication %d has invalid configured End Date", publication.ID)
+			}
+		}
+		chain = append(chain, publication)
+	}
+	if len(chain) == 0 {
+		return nil, nil
+	}
+	sort.Slice(chain, func(i, j int) bool {
+		if chain[i].EffectiveFrom != chain[j].EffectiveFrom {
+			return chain[i].EffectiveFrom < chain[j].EffectiveFrom
+		}
+		return chain[i].ID < chain[j].ID
+	})
+	for i := range chain {
+		predecessor := publicationGlobalPredecessor(chain[i])
+		if i == 0 {
+			if predecessor != nil {
+				return nil, fmt.Errorf("school-wide publication root %d unexpectedly has a predecessor", chain[i].ID)
+			}
+			continue
+		}
+		previous := chain[i-1]
+		if chain[i].EffectiveFrom == previous.EffectiveFrom {
+			return nil, fmt.Errorf("school-wide publication chain has duplicate effective date %s", chain[i].EffectiveFrom)
+		}
+		if predecessor == nil || *predecessor != previous.ID {
+			return nil, fmt.Errorf("publication %d does not follow global predecessor %d", chain[i].ID, previous.ID)
+		}
+	}
+	tip := chain[len(chain)-1]
+	if tip.AcademicYearID != academicYearID {
+		return nil, nil
+	}
+	return &tip, nil
+}
+
 // ResolveTimetablePublicationForDate selects the single school-wide timetable
 // effective on a school-local date. The global lineage is authoritative across
 // academic-year boundaries; a publication owned by another AY never falls back
