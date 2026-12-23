@@ -149,7 +149,7 @@ RETURNS TABLE (
   day_scope_type TEXT, weekday_mask SMALLINT, priority INTEGER, name VARCHAR(120),
   revision_number INTEGER, status TEXT, legacy_compatibility BOOLEAN, source_version_id BIGINT,
   created_by_principal_id BIGINT, updated_by_principal_id BIGINT, created_at TIMESTAMPTZ,
-  updated_at TIMESTAMPTZ, start_date TEXT, end_date TEXT, auto_publish BOOLEAN,
+  updated_at TIMESTAMPTZ, start_date DATE, end_date DATE, auto_publish BOOLEAN,
   is_currently_published BOOLEAN
 )
 LANGUAGE SQL
@@ -159,7 +159,7 @@ AS $v165_list_state$
   SELECT v.id,v.school_id,v.academic_year_id,v.scope_type,v.section_id,v.day_scope_type,
          v.weekday_mask,v.priority,v.name,v.revision_number,v.status,v.legacy_compatibility,
          v.source_version_id,v.created_by_principal_id,v.updated_by_principal_id,v.created_at,v.updated_at,
-         pg_catalog.to_char(v.start_date,'YYYY-MM-DD'),pg_catalog.to_char(v.end_date,'YYYY-MM-DD'),v.auto_publish,
+         v.start_date,v.end_date,v.auto_publish,
          (v.status='published' AND (
            NOT EXISTS (SELECT 1 FROM public.timetable_publications p
                        WHERE p.school_id=v.school_id AND p.timetable_version_id=v.id)
