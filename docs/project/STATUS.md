@@ -12047,3 +12047,15 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **VALIDATION PENDING:** Pull latest branch and run local frontend typecheck/build, then verify the filter row at desktop and mobile widths. No CI rerun.
 - **OPEN DATA WORK:** Backend `/school/timetable/operational-week` still needs the recurring-version selection change agreed with the user: select one currently applicable published version per section and return that version's recurring working weekdays/periods/allocations, rather than selecting versions independently for each date in the requested week. Do not show legacy rows as a fallback on this published Weekly Timetable view. Preserve historical legacy data; no DB cleanup or migration is authorized/required for this UI change.
 - **SAFETY:** Frontend-only UI changes; no DB mutation, additional publication, RBAC change, production publication, or deployment.
+
+
+## CURRENT STATUS — Date-independent recurring Weekly Timetable data (2026-12-23)
+
+- **API CONTRACT:** The Weekly Timetable request no longer sends a `week_of` value. The handler ignores calendar-week input and the frontend API type no longer exposes week/date fields.
+- **BACKEND RESOLUTION:** Added a recurring weekly resolver for the Weekly Timetable endpoint. It loads the immutable school publication ledger once, selects the latest publication-chain tip for the selected academic year (date-independent), then loads all configured working weekdays, periods/breaks, and version-owned allocations for that single published version in one response. It does not resolve each date independently and does not fall back to legacy NULL-version rows.
+- **SCOPE:** The existing date-effective resolver remains isolated for the teacher workload report and other date-scoped operational consumers. The weekly timetable page is read-only and does not expose calendar dates/week navigation.
+- **FRONTEND:** Removed date/week fields from the Weekly Timetable response type and request signature; Show days remains in the primary filter row and duplicate mobile day navigation was removed so there is one day filter control.
+- **TESTS ADDED:** Unit coverage for selecting the latest publication regardless of effective calendar date, no publication, broken lineage, and no fallback to an older academic year after the global chain advances.
+- **COMMITS:** Backend resolver `663b14e3`; latest-publication resolver `681b2a4f`; frontend API `baca3b86`; frontend call `3adcce0c`; resolver test `9794178c`; handler `139138b2`; resolver documentation `fd453258`; mobile filter cleanup TSX `33193a7e` and CSS `53374d31`. All `[skip ci]`.
+- **VALIDATION PENDING:** Run local backend targeted Go tests and frontend typecheck/build, then verify the Weekly Timetable makes one HTTP request per selected academic year/section and renders all configured weekdays from one published version, without any date/week UI or request parameter. No CI rerun.
+- **SAFETY:** No database mutation, migration, legacy-data deletion, additional publication, RBAC change, production publication, or deployment.
