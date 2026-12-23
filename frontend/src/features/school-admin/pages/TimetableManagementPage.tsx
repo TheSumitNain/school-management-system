@@ -333,7 +333,11 @@ export function TimetableManagementPage({ permissions }: Props) {
         const available = (result?.academic_years ?? (current?.academic_year ? [current.academic_year] : [])).filter(year => year.status !== "closed");
         setYears(available);
         const initial = available.find(year => year.is_current)?.id ?? available[0]?.id ?? 0;
-        setYearID(current => current || initial);
+        setYearID(previous => canManage ? (previous || initial) : initial);
+        if (!canManage) {
+          setSectionID(0);
+          setActiveTab("schedule");
+        }
       } catch (reason) {
         if (alive) { setError(errorText(reason)); setLoading(false); }
       }
@@ -1206,7 +1210,7 @@ export function TimetableManagementPage({ permissions }: Props) {
       </Modal>
 
             </>}
-      {activeTab === "versions" && <>
+      {canManage && activeTab === "versions" && <>
       <Modal
         className="timetable-modal"
         open={Boolean(versionPeriodToRemove)}
