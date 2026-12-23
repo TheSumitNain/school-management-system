@@ -294,13 +294,14 @@ func (h *TimetableHandler) OperationalWeek(c *gin.Context) {
 		}
 		teacherID = parsed
 	}
-	weekOf := strings.TrimSpace(c.Query("week_of"))
+	// Weekly Timetable is a recurring pattern view; calendar week dates are
+	// intentionally not accepted as an input.
 	service, supported := h.service.(timetableOperationalWeekService)
 	if !supported {
 		c.JSON(http.StatusServiceUnavailable, gin.H{"status": "error", "message": "Operational timetable is unavailable"})
 		return
 	}
-	result, err := service.OperationalWeek(timetableOperationContext(c), actor, school, yearID, sectionID, weekOf)
+	result, err := service.OperationalWeek(timetableOperationContext(c), actor, school, yearID, sectionID, "")
 	if err != nil {
 		timetableError(c, err, "Operational timetable")
 		return
