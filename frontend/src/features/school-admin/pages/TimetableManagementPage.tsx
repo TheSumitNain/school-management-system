@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { notifyToast } from "../../../shared/notifications";
-import { ArrowDown, ArrowUp, CalendarClock, ChevronDown, ChevronUp, Pencil, Plus, RefreshCw, SlidersHorizontal, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, CalendarClock, ChevronDown, ChevronUp, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { Modal } from "../../../shared/components/Modal";
 import { Select } from "../../../shared/components/Select";
 import { DatePicker } from "../../../shared/components/DatePicker";
@@ -121,11 +121,9 @@ export function TimetableManagementPage({ permissions }: Props) {
   const [sections, setSections] = useState<StudentSection[]>([]);
   const [sectionID, setSectionID] = useState(0);
   const [dayFilter, setDayFilter] = useState("all");
-  const [filtersExpanded, setFiltersExpanded] = useState(false);
   const [periods, setPeriods] = useState<TimetablePeriod[]>([]);
   const [entries, setEntries] = useState<TimetableEntry[]>([]);
   const [operationalWeek, setOperationalWeek] = useState<OperationalTimetableWeek | null>(null);
-  const [operationalWeekOf, setOperationalWeekOf] = useState("");
   const [assignments, setAssignments] = useState<TeacherSubjectAssignment[]>([]);
   const [mySubstitutionCovers, setMySubstitutionCovers] = useState<StaffSubstitution[]>([]);
   const [activeTab, setActiveTab] = useState<"schedule" | "versions">("schedule");
@@ -274,14 +272,7 @@ export function TimetableManagementPage({ permissions }: Props) {
   const teacherSlotConflict = Boolean(teacherSlotConflictEntry);
   const sectionSlotConflict = Boolean(sectionSlotConflictEntry);
 
-  function shiftOperationalWeek(offset: number) {
-    if (!operationalWeek?.week_start) return;
-    const date = new Date(operationalWeek.week_start + "T00:00:00Z");
-    date.setUTCDate(date.getUTCDate() + offset * 7);
-    setOperationalWeekOf(date.toISOString().slice(0, 10));
-  }
-
-  async function loadOperationalWeek(nextYearID: number, nextSectionID: number, weekOf?: string) {
+  async function loadOperationalWeek(nextYearID: number, nextSectionID: number) {
     operationalWeekRequestRef.current?.abort();
     if (!nextYearID) {
       setOperationalWeek(null);
@@ -294,7 +285,7 @@ export function TimetableManagementPage({ permissions }: Props) {
     setOperationalWeek(null);
     setError("");
     try {
-      const result = await getOperationalTimetableWeek(nextYearID, nextSectionID, weekOf || undefined, controller.signal);
+      const result = await getOperationalTimetableWeek(nextYearID, nextSectionID, undefined, controller.signal);
       if (!controller.signal.aborted) setOperationalWeek(result.timetable ?? null);
     } catch (reason) {
       if (!controller.signal.aborted) setError(errorText(reason));
@@ -329,7 +320,7 @@ export function TimetableManagementPage({ permissions }: Props) {
         if (referenceRequestRef.current === controller) referenceRequestRef.current = null;
       }
     }
-    if (!controller.signal.aborted) await loadOperationalWeek(nextYearID, sectionID, operationalWeekOf);
+    if (!controller.signal.aborted) await loadOperationalWeek(nextYearID, sectionID);
   }
 
   useEffect(() => {
@@ -454,9 +445,9 @@ export function TimetableManagementPage({ permissions }: Props) {
   }, [yearID, canReadSections, canReadAssignments, canManage]);
 
   useEffect(() => {
-    void loadOperationalWeek(yearID, sectionID, operationalWeekOf);
+    void loadOperationalWeek(yearID, sectionID);
     return () => operationalWeekRequestRef.current?.abort();
-  }, [yearID, sectionID, operationalWeekOf]);
+  }, [yearID, sectionID]);
 
   async function loadVersionConfiguration(version: TimetableVersion) {
     setSelectedVersionID(version.id);
@@ -1109,24 +1100,16 @@ export function TimetableManagementPage({ permissions }: Props) {
       <div className="timetable-filters">
         <div className="timetable-filter-primary-row">
           <label>Academic year
-            <Select ariaLabel="Academic year" value={String(yearID || "")} placeholder="Select academic year" onChange={value => { const nextYearID = Number(value); if (nextYearID === yearID) return; referenceRequestRef.current?.abort(); setLoading(true); setError(""); setPeriods([]); setEntries([]); setOperationalWeek(null); setOperationalWeekOf(""); setSections([]); setAssignments([]); setYearID(nextYearID); setSectionID(0); setMyCoversPage(1); }} options={activeYears.map(year => ({ value: String(year.id), label: year.name + (year.is_current ? " · Current" : "") }))} />
+            <Select ariaLabel="Academic year" value={String(yearID || "")} placeholder="Select academic year" onChange={value => { const nextYearID = Number(value); if (nextYearID === yearID) return; referenceRequestRef.current?.abort(); setLoading(true); setError(""); setPeriods([]); setEntries([]); setOperationalWeek(null); setSections([]); setAssignments([]); setYearID(nextYearID); setSectionID(0); setMyCoversPage(1); }} options={activeYears.map(year => ({ value: String(year.id), label: year.name + (year.is_current ? " · Current" : "") }))} />
           </label>
           {canManage && canReadSections && <label>Class / section
             <Select ariaLabel="Class / section" value={String(sectionID || "")} placeholder="All sections" onChange={value => setSectionID(Number(value))} options={[{ value: "0", label: "All sections" }, ...sections.map(section => ({ value: String(section.id), label: `${section.class_name} · Section ${section.name}` }))]} />
           </label>}
-          <button type="button" className="timetable-filter-toggle" aria-expanded={filtersExpanded} aria-controls="timetable-advanced-filters" onClick={() => setFiltersExpanded(value => !value)}><SlidersHorizontal size={15}/>{filtersExpanded ? "Hide advanced filters" : "Advanced filters"}</button>
           <button type="button" className="timetable-refresh" onClick={() => void loadSchedule(yearID)} disabled={timetableLoading}><RefreshCw size={16}/> Refresh</button>
         </div>
-        <div id="timetable-advanced-filters" className="timetable-filter-advanced" hidden={!filtersExpanded}>
           <label className="timetable-day-filter">Show days
             <Select ariaLabel="Show days" value={dayFilter} onChange={setDayFilter} options={[{ value: "all", label: "All days" }, ...weekdays.map((day, index) => ({ value: String(index + 1), label: day }))]} />
           </label>
-          {operationalWeek?.week_start && <div className="timetable-week-navigation" role="group" aria-label="Timetable week">
-            <button type="button" onClick={() => shiftOperationalWeek(-1)} disabled={timetableLoading} aria-label="Previous week">‹</button>
-            <span aria-live="polite" aria-atomic="true">Week of {new Date(operationalWeek.week_start + "T00:00:00Z").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}</span>
-            <button type="button" onClick={() => shiftOperationalWeek(1)} disabled={timetableLoading} aria-label="Next week">›</button>
-          </div>}
-        </div>
       </div>
 
       <nav className="timetable-mobile-day-nav" aria-label="Choose timetable day">
@@ -1145,7 +1128,7 @@ export function TimetableManagementPage({ permissions }: Props) {
         : timetableLoading ? <div className="timetable-state" role="status" aria-live="polite"><span className="timetable-spinner" aria-hidden="true"/>Loading timetable…</div>
         : !selectedYear ? <div className="timetable-state" role="status"><b>No academic year available</b><span>Create an academic year before setting up a timetable.</span></div>
         : publishedOperationalView ? <div className="timetable-operational-week">
-          <p className="timetable-note">Date-effective operational timetable. Published content is read-only; use Versions to create and publish a revision.</p>
+          <p className="timetable-note">Recurring weekly timetable. Published content is read-only; use Versions to create and publish a revision.</p>
           {(() => {
             const publishedWeek = operationalWeek!;
             const gridDays = visibleWeekdays
