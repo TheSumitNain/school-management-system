@@ -4,6 +4,7 @@ DO $v165_down$ BEGIN
   RAISE EXCEPTION 'V165 rollback blocked: archived published timetable versions require explicit restore review';
  END IF;
 END; $v165_down$;
+DROP FUNCTION IF EXISTS public.list_timetable_versions_with_state(BIGINT,BIGINT);
 DROP TABLE public.timetable_version_archives;
 CREATE OR REPLACE FUNCTION public.guard_v117_published_timetable_content()
 RETURNS trigger
