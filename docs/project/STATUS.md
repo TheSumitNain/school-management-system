@@ -12129,3 +12129,10 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **COMMITS:** Weekly grid TSX `fe915394`; grid CSS `55675052`; StaffWorkloadPanel API call `a2c648a3`. All `[skip ci]`.
 - **VALIDATION PENDING:** GitHub source changes reviewed for the intended JSX/class alignment. Local frontend typecheck/build and visual browser verification have not yet been run. No CI rerun.
 - **SAFETY:** No database mutation, migration, timetable data change, publication, RBAC change, production deployment, or CI run.
+
+## 2026-12-23 — Recurring timetable handler test alignment
+
+- Updated the operational-week handler test to match the recurring Weekly Timetable contract: legacy `week_of` query values are ignored and are not passed to the recurring-week service.
+- Preserved assertions for authenticated actor, school, academic year, and optional section scope.
+- This changes the stale test expectation only; runtime handler behavior is unchanged.
+- Local verification is pending after pulling commit `282542de`. PostgreSQL integration tests remain opt-in and were skipped in the reported run.
