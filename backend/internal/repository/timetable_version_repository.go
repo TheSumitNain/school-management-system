@@ -691,7 +691,7 @@ func (r *AcademicRepository) CreateTimetableRevisionFromInactive(ctx context.Con
 		actorID, schoolID, sourceVersionID))
 	if err != nil {
 		var pgErr *pgconn.PgError
-		if errors.As(err, &pgErr) && (pgErr.Code == "55000" || pgErr.Code == "23P01" || pgErr.Code == "23503") {
+		if errors.As(err, &pgErr) && (pgErr.Code == "55000" || pgErr.Code == "23P01" || pgErr.Code == "23503" || pgErr.Code == "23505" || pgErr.Code == "23514") {
 			return nil, fmt.Errorf("%w: %s", ErrTimetableRevisionBlocked, pgErr.Message)
 		}
 		return nil, fmt.Errorf("create inactive timetable revision: %w", err)
