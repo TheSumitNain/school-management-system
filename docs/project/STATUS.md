@@ -1,3 +1,8 @@
+## CURRENT STATUS — Published timetable card status clarity (2026-12-23)
+
+- Commit `521406a418b60197db238fbb87c5adff0b0bab79` updates the Versions list badge: collapsed published timetable cards show `Published` instead of `Rev N`; when expanded, the published badge is hidden because the expanded publication panel already displays the publication status. Draft cards continue to show `Draft`; other non-draft statuses retain their revision label.
+- Scope is display-only. No timetable data, publication state, permissions, or actions were changed. Validation: not run; CI skipped intentionally.
+
 ## CURRENT STATUS — Read-only view state hardening (2026-12-23)
 
 - When permissions resolve to read-only, the page now always resets to the current academic year, clears any previously selected section, and returns to the Weekly Timetable view. Versions content is also explicitly gated by `timetable.manage`, even if component state previously held the Versions tab.
