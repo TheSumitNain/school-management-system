@@ -7,7 +7,7 @@ import { Select } from "../../../shared/components/Select";
 import { DatePicker } from "../../../shared/components/DatePicker";
 import {
   getSchoolAcademicYears, getCurrentTimetableYear, getSchoolSections, getTeacherSubjectAssignments, getMyTimetableSubstitutionCovers,
-  getOperationalTimetableWeek, getTimetableVersions, createTimetableVersion, updateTimetableVersion, deleteTimetableVersion, getTimetableTimingSets, createTimetableTimingSet, getTimetableVersionWeekdays, getTimetableVersionReadiness, getTimetableVersionPeriods, saveTimetableTimingSetPeriod, updateTimetableTimingSetPeriod, getTimetableVersionEntries, saveTimetableVersionEntry, updateTimetableVersionEntry, deleteTimetableVersionEntry, deleteTimetableTimingSetPeriod, setTimetableVersionWeekdays, saveTimetablePeriod, updateTimetablePeriod, reorderTimetablePeriod, reorderTimetableTimingSetPeriod, createTimetableEntry, updateTimetableEntry, deleteTimetableEntry, publishTimetableVersion, scheduleTimetableVersionPublication, getTimetablePublicationAlerts, acknowledgeTimetablePublicationAlert, getTimetableVersionPublicationSchedules,
+  getOperationalTimetableWeek, getTimetableVersions, createTimetableVersion, updateTimetableVersion, deleteTimetableVersion, createTimetableRevisionFromInactive, getTimetableTimingSets, createTimetableTimingSet, getTimetableVersionWeekdays, getTimetableVersionReadiness, getTimetableVersionPeriods, saveTimetableTimingSetPeriod, updateTimetableTimingSetPeriod, getTimetableVersionEntries, saveTimetableVersionEntry, updateTimetableVersionEntry, deleteTimetableVersionEntry, deleteTimetableTimingSetPeriod, setTimetableVersionWeekdays, saveTimetablePeriod, updateTimetablePeriod, reorderTimetablePeriod, reorderTimetableTimingSetPeriod, createTimetableEntry, updateTimetableEntry, deleteTimetableEntry, publishTimetableVersion, scheduleTimetableVersionPublication, getTimetablePublicationAlerts, acknowledgeTimetablePublicationAlert, getTimetableVersionPublicationSchedules,
   type StudentAcademicYear, type StudentSection, type TeacherSubjectAssignment,
   type TimetablePeriod, type TimetableEntry, type OperationalTimetableWeek, type TimetableVersion, type TimetableTimingSet, type TimetableVersionWeekday, type TimetableVersionReadiness, type TimetablePublicationAlert, type TimetablePublicationSchedule, type StaffSubstitution,
 } from "../api";
@@ -509,6 +509,30 @@ export function TimetableManagementPage({ permissions }: Props) {
       setVersionReadiness(result.readiness);
     } catch {
       setVersionReadiness(null);
+    }
+  }
+
+  async function createRevisionFromInactive(version: TimetableVersion) {
+    if (version.status !== "published" || version.is_currently_published || publicationSaving || configurationSaving) return;
+    setPublicationSaving(true);
+    setConfigurationSaving(true);
+    setPublicationError("");
+    setPublicationSuccess("");
+    try {
+      const result = await createTimetableRevisionFromInactive(version.id);
+      const versionsResult = await getTimetableVersions(yearID);
+      const available = versionsResult.versions ?? [];
+      setVersions(available);
+      setPublicationSuccess(result.message || "Inactive timetable copied to a new draft.");
+      notifyToast("success", result.message || "Inactive timetable copied to a new draft.");
+      await loadVersionConfiguration(result.version);
+    } catch (reason) {
+      const message = errorText(reason);
+      setPublicationError(message);
+      notifyToast("error", message);
+    } finally {
+      setPublicationSaving(false);
+      setConfigurationSaving(false);
     }
   }
 
@@ -1299,7 +1323,7 @@ export function TimetableManagementPage({ permissions }: Props) {
                 const expanded = selectedVersionID === version.id;
                 return <article key={version.id} className={"timetable-version-list-item" + (expanded ? " is-expanded" : "")}>
                   <div className="timetable-version-list-header">
-                    <span className="timetable-version-list-main"><b>{version.name} {version.status === "draft" ? <span className="timetable-version-draft-badge">Draft</span> : version.status === "published" ? (!expanded && <span className={"timetable-version-draft-badge" + (version.is_currently_published ? " is-published" : "")}>{version.is_currently_published ? "Published" : "Inactive"}</span>) : <span className="timetable-version-draft-badge">Rev {version.revision_number}</span>}{version.auto_publish && <span className="timetable-version-auto-publish-badge is-on">Auto-publish on</span>}</b><span>{version.start_date && version.end_date ? formatVersionDate(version.start_date) + " – " + formatVersionDate(version.end_date) : "Dates not configured"}</span></span>
+                    <span className="timetable-version-list-main"><b>{version.name} {version.status === "draft" || (version.status === "published" && !version.is_currently_published) ? <span className="timetable-version-draft-badge">Draft</span> : version.status === "published" ? (!expanded && <span className="timetable-version-draft-badge is-published">Published</span>) : <span className="timetable-version-draft-badge">Rev {version.revision_number}</span>}{version.auto_publish && <span className="timetable-version-auto-publish-badge is-on">Auto-publish on</span>}</b><span>{version.start_date && version.end_date ? formatVersionDate(version.start_date) + " – " + formatVersionDate(version.end_date) : "Dates not configured"}</span></span>
                     <div className="timetable-version-card-actions">
                       <button type="button" className="timetable-secondary is-danger" onClick={() => { setDeleteVersionError(""); setDeleteVersionTarget(version); }} disabled={deleteVersionSaving || versionSaving || configurationSaving || publicationSaving || (version.status === "published" && version.is_currently_published)} title={version.status === "published" && version.is_currently_published ? "This timetable is currently published. Publish another timetable before removing it." : version.status === "published" ? "Remove this inactive timetable from the list; publication history is retained." : "Delete this draft timetable and its linked records."}><Trash2 size={14} aria-hidden="true"/> Delete</button>
                       <button type="button" className="timetable-secondary"
@@ -1343,11 +1367,11 @@ export function TimetableManagementPage({ permissions }: Props) {
                   </div>
                   <div className={"timetable-basic-publish-actions" + (activePublicationSchedule?.status === "scheduled" ? " has-scheduled-note" : "")}>
                     <span className={version.status === "published" ? (version.is_currently_published ? "published" : "inactive") : activePublicationSchedule?.status === "scheduled" ? "is-scheduled" : activePublicationSchedule?.status === "processing" ? "is-processing" : versionReadiness?.is_ready ? "ready" : "blocked"}>
-                      {version.status === "published" ? (version.is_currently_published ? "PUBLISHED" : "INACTIVE") : activePublicationSchedule?.status === "scheduled" ? "AUTO-PUBLISH SCHEDULED" : activePublicationSchedule?.status === "processing" ? "AUTO-PUBLISHING" : versionReadiness?.is_ready ? "READY TO PUBLISH" : "PUBLICATION BLOCKED"}
+                      {version.status === "published" ? (version.is_currently_published ? "PUBLISHED" : "DRAFT") : activePublicationSchedule?.status === "scheduled" ? "AUTO-PUBLISH SCHEDULED" : activePublicationSchedule?.status === "processing" ? "AUTO-PUBLISHING" : versionReadiness?.is_ready ? "READY TO PUBLISH" : "PUBLICATION BLOCKED"}
                     </span>
                     {activePublicationSchedule?.status === "scheduled" ? <small className="timetable-schedule-cancel-guidance">To cancel this schedule, turn Auto-publish OFF in Edit settings.</small>
                       : activePublicationSchedule?.status === "processing" ? null
-                      : <button type="button" className="timetable-primary" onClick={() => version.auto_publish ? void schedulePublication() : setPublicationConfirmOpen(true)} disabled={!versionReadiness?.is_ready || publicationSaving || configurationSaving || version.status !== "draft"}>{publicationSaving ? (version.auto_publish ? "Scheduling…" : "Publishing…") : version.status === "published" ? (version.is_currently_published ? "Already Published" : "Inactive") : version.auto_publish ? "Schedule auto-publish" : "Publish Timetable"}</button>}
+                      : <button type="button" className="timetable-primary" onClick={() => version.status === "published" && !version.is_currently_published ? void createRevisionFromInactive(version) : version.auto_publish ? void schedulePublication() : setPublicationConfirmOpen(true)} disabled={publicationSaving || configurationSaving || (version.status === "published" && version.is_currently_published) || (version.status === "draft" && !versionReadiness?.is_ready)}>{publicationSaving ? (version.status === "published" ? "Creating draft…" : version.auto_publish ? "Scheduling…" : "Publishing…") : version.status === "published" ? (version.is_currently_published ? "Already Published" : "Publish") : version.auto_publish ? "Schedule auto-publish" : "Publish Timetable"}</button>}
                   </div>
                 </div>
                 {publicationError && <p className="timetable-modal-error" role="alert">{publicationError}</p>}
