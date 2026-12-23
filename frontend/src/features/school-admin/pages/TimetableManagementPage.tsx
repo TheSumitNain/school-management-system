@@ -523,8 +523,12 @@ export function TimetableManagementPage({ permissions }: Props) {
       const versionsResult = await getTimetableVersions(yearID);
       const available = versionsResult.versions ?? [];
       setVersions(available);
-      setPublicationSuccess(result.message || "Inactive timetable copied to a new draft.");
-      notifyToast("success", result.message || "Inactive timetable copied to a new draft.");
+      const copiedRange = result.version.start_date && result.version.end_date
+        ? `${formatVersionDate(result.version.start_date)} – ${formatVersionDate(result.version.end_date)}`
+        : "the next available date range";
+      const copiedMessage = `Draft copy created for ${copiedRange}. Auto-publish is off; review the copied timetable before publishing. The original is archived.`;
+      setPublicationSuccess(copiedMessage);
+      notifyToast("success", copiedMessage);
       await loadVersionConfiguration(result.version);
     } catch (reason) {
       const message = errorText(reason);
