@@ -1057,7 +1057,7 @@ export function TimetableManagementPage({ permissions }: Props) {
     <section className="content timetable-page">
       <div className="heading">
         <div><span className="eyebrow">SCHOOL OPERATIONS</span><h1>Timetable</h1>{canManage && <p>Review the published teaching schedule. Create and manage drafts in Versions.</p>}</div>
-        {!canManage && <button type="button" className="timetable-refresh" onClick={() => void loadSchedule(yearID)} disabled={timetableLoading}><RefreshCw size={16}/> Refresh</button>}
+        {!canManage && <button type="button" className="timetable-refresh timetable-heading-refresh" onClick={() => void loadSchedule(yearID)} disabled={timetableLoading}><RefreshCw size={16}/> Refresh</button>}
         
       </div>
 
