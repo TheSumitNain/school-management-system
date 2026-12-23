@@ -12059,3 +12059,5 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **COMMITS:** Backend resolver `663b14e3`; latest-publication resolver `681b2a4f`; frontend API `baca3b86`; frontend call `3adcce0c`; resolver test `9794178c`; handler `139138b2`; resolver documentation `fd453258`; mobile filter cleanup TSX `33193a7e` and CSS `53374d31`. All `[skip ci]`.
 - **VALIDATION PENDING:** Run local backend targeted Go tests and frontend typecheck/build, then verify the Weekly Timetable makes one HTTP request per selected academic year/section and renders all configured weekdays from one published version, without any date/week UI or request parameter. No CI rerun.
 - **SAFETY:** No database mutation, migration, legacy-data deletion, additional publication, RBAC change, production publication, or deployment.
+
+- **FOLLOW-UP CLEANUP:** Weekly Timetable response omits empty `week_start` / `effective_date` properties; removed the duplicate mobile day-nav control and obsolete advanced-filter CSS. Commits: `309bca71` and `69039b80` (`[skip ci]`).
