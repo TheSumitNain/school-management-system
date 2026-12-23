@@ -674,7 +674,7 @@ func (r *AcademicRepository) DeleteTimetableVersion(ctx context.Context, actorID
 	// reading status, so a concurrent publication cannot change the audit action.
 	if _, err := tx.Exec(ctx, `
 		SELECT pg_catalog.pg_advisory_xact_lock(
-			pg_catalog.hashtextextended('school-schedule-write:' || $1::TEXT, 0)
+			pg_catalog.hashtextextended('school-schedule-write:' || ($1::BIGINT)::TEXT, 0)
 		)`, schoolID); err != nil {
 		return fmt.Errorf("lock school timetable writes before deletion: %w", err)
 	}
