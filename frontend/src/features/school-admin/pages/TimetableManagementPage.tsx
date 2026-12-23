@@ -299,28 +299,9 @@ export function TimetableManagementPage({ permissions }: Props) {
 
   async function loadSchedule(nextYearID: number) {
     if (!nextYearID) return;
-    referenceRequestRef.current?.abort();
-    const controller = new AbortController();
-    referenceRequestRef.current = controller;
-    setLoading(true);
-    setError("");
-    try {
-      const [periodResult, entryResult] = await Promise.all([
-        getTimetablePeriods(nextYearID, controller.signal),
-        getTimetableEntries(nextYearID, 0, controller.signal),
-      ]);
-      if (controller.signal.aborted) return;
-      setPeriods(periodResult.periods ?? []);
-      setEntries(entryResult.entries ?? []);
-    } catch (reason) {
-      if (!controller.signal.aborted) setError(errorText(reason));
-    } finally {
-      if (!controller.signal.aborted) {
-        setLoading(false);
-        if (referenceRequestRef.current === controller) referenceRequestRef.current = null;
-      }
-    }
-    if (!controller.signal.aborted) await loadOperationalWeek(nextYearID, sectionID);
+    // Weekly Timetable is powered exclusively by the published recurring-week
+    // endpoint. Do not fetch legacy academic-year periods or entries here.
+    await loadOperationalWeek(nextYearID, sectionID);
   }
 
   useEffect(() => {
@@ -407,24 +388,22 @@ export function TimetableManagementPage({ permissions }: Props) {
       setSections([]);
       setAssignments([]);
       try {
-        const jobs: Promise<unknown>[] = [
-          getTimetablePeriods(yearID, controller.signal),
-          getTimetableEntries(yearID, 0, controller.signal),
-        ];
+        // Only load supporting data used by the Versions editor. Weekly
+        // Timetable periods and allocations come from operational-week.
+        const jobs: Promise<unknown>[] = [];
         if (canReadSections && canManage) jobs.push(getSchoolSections(yearID, controller.signal));
         if (canReadAssignments && canManage) jobs.push(getTeacherSubjectAssignments({ academicYearID: yearID }, controller.signal));
         const results = await Promise.all(jobs);
         if (controller.signal.aborted) return;
-        const periodResult = results[0] as { periods: TimetablePeriod[] };
-        const entryResult = results[1] as { entries: TimetableEntry[] };
-        setPeriods(periodResult.periods ?? []);
-        setEntries(entryResult.entries ?? []);
+        setPeriods([]);
+        setEntries([]);
+        let resultIndex = 0;
         if (canReadSections && canManage) {
-          const sectionResult = results[2] as { sections: StudentSection[] };
+          const sectionResult = results[resultIndex++] as { sections: StudentSection[] };
           setSections((sectionResult.sections ?? []).filter(section => section.is_active));
         }
         if (canReadAssignments && canManage) {
-          const assignmentResult = results[canReadSections ? 3 : 2] as { assignments: TeacherSubjectAssignment[] };
+          const assignmentResult = results[resultIndex] as { assignments: TeacherSubjectAssignment[] };
           setAssignments(assignmentResult.assignments ?? []);
         }
       } catch (reason) {
