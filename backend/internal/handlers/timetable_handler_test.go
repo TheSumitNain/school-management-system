@@ -646,7 +646,7 @@ func TestTimetableResolvedEntriesRejectsMissingDate(t *testing.T) {
 	}
 }
 
-func TestTimetableOperationalWeekPassesOptionalSectionAndWeekAnchor(t *testing.T) {
+func TestTimetableOperationalWeekIgnoresCalendarWeekAnchor(t *testing.T) {
 	service := &timetableListEntriesTestService{}
 	handler := NewTimetableHandler(service)
 	ctx, recorder := newTimetableListEntriesTestContext("academic_year_id=12&section_id=8&week_of=2026-12-23")
@@ -654,12 +654,9 @@ func TestTimetableOperationalWeekPassesOptionalSectionAndWeekAnchor(t *testing.T
 	if recorder.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d: %s", recorder.Code, http.StatusOK, recorder.Body.String())
 	}
-	if !strings.Contains(recorder.Body.String(), `"week_start":"2026-12-21"`) {
-		t.Fatalf("operational week response missing: %s", recorder.Body.String())
-	}
 	if service.gotActor != 41 || service.gotSchool != 7 || service.gotOperationalYearID != 12 ||
-		service.gotOperationalSectionID != 8 || service.gotOperationalWeekOf != "2026-12-23" {
-		t.Fatalf("unexpected operational week scope: %+v", service)
+		service.gotOperationalSectionID != 8 || service.gotOperationalWeekOf != "" {
+		t.Fatalf("unexpected recurring operational week scope: %+v", service)
 	}
 }
 
