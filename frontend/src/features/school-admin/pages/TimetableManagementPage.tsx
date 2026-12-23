@@ -1105,11 +1105,11 @@ export function TimetableManagementPage({ permissions }: Props) {
           {canManage && canReadSections && <label>Class / section
             <Select ariaLabel="Class / section" value={String(sectionID || "")} placeholder="All sections" onChange={value => setSectionID(Number(value))} options={[{ value: "0", label: "All sections" }, ...sections.map(section => ({ value: String(section.id), label: `${section.class_name} · Section ${section.name}` }))]} />
           </label>}
-          <button type="button" className="timetable-refresh" onClick={() => void loadSchedule(yearID)} disabled={timetableLoading}><RefreshCw size={16}/> Refresh</button>
-        </div>
           <label className="timetable-day-filter">Show days
             <Select ariaLabel="Show days" value={dayFilter} onChange={setDayFilter} options={[{ value: "all", label: "All days" }, ...weekdays.map((day, index) => ({ value: String(index + 1), label: day }))]} />
           </label>
+          <button type="button" className="timetable-refresh" onClick={() => void loadSchedule(yearID)} disabled={timetableLoading}><RefreshCw size={16}/> Refresh</button>
+        </div>
       </div>
 
       <nav className="timetable-mobile-day-nav" aria-label="Choose timetable day">
