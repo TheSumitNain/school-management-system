@@ -12005,3 +12005,14 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **UI:** Cancel schedule retains its normal danger border, soft background and text colour on hover; hover no longer changes background, border or text colour. The pointer cursor remains to indicate the button is interactive.
 - **CHANGE:** CSS commit `1b4a8c8848abd2648692a43df8b090867fa081c6` (`[skip ci]`).
 - **VALIDATION:** Source-only CSS change. No CI rerun, database change, migration or publication.
+
+
+## CURRENT STATUS — Published Weekly Timetable full-week grid alignment (2026-12-23)
+
+- **LOCAL PUBLICATION ACCEPTANCE:** User manually published Version 8, “Regular - Jan 2027”, as Rev 1 for 23-Dec-2026 through 31-Jan-2027. UI confirmed “Timetable version published successfully” and the version now shows PUBLISHED / Already Published; Edit settings and publication action are disabled as expected for an immutable published version.
+- **USER-REQUESTED UI CHANGE:** Weekly Timetable must show the same full-week Period × working-day grid used inside the expanded Versions card, rather than stacking each day into separate vertical sections.
+- **IMPLEMENTED (SOURCE):** Replaced the published operational day-by-day layout with a read-only weekly grid: periods as rows, working days as columns, date labels in day headers, and subject / teacher / class-section / room details inside each cell. Break periods remain visibly distinct. The existing day filter, academic-year filter, section filter, week navigation, and read-only policy are retained.
+- **STYLING:** Added matching compact grid/table styling outside the Versions page scope so the published Weekly Timetable uses the same visual structure without enabling draft editing controls.
+- **COMMITS:** TSX `5269a6db72e3c270d406f02e947e4b462ca12b49`; CSS `d8f0ae004c8d629ea405bcf8c8281e7726bb0bcd`. Both use `[skip ci]`.
+- **VALIDATION PENDING:** Pull latest branch, run local `npm run typecheck` and `npm run build`, then browser-check Weekly Timetable against the published Rev 1. Confirm all configured working days and period rows appear, cells show the correct allocations, section/day filters still work, and no Add/Edit/Delete controls appear in Weekly Timetable. No CI rerun.
+- **SAFETY:** The local publication was explicitly performed by the user. These follow-up commits change frontend source/CSS only; no migration, RBAC change, additional timetable data mutation, production publication, or deployment.
