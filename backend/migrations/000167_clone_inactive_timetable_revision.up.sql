@@ -261,7 +261,9 @@ GRANT EXECUTE ON FUNCTION public.create_timetable_revision_from_inactive(BIGINT,
 DO $v167_assert$ BEGIN
   IF NOT has_function_privilege('school_runtime','public.create_timetable_revision_from_inactive(bigint,bigint,bigint)','EXECUTE')
      OR has_function_privilege('school_timetable_publisher','public.create_timetable_revision_from_inactive(bigint,bigint,bigint)','EXECUTE')
-     OR (SELECT p.prosecdef AND pg_catalog.pg_get_userbyid(p.proowner)='school_owner'
+     OR (SELECT p.prosecdef
+                  AND pg_catalog.pg_get_userbyid(p.proowner)='school_owner'
+                  AND COALESCE(array_to_string(p.proconfig,','),'') LIKE '%search_path=pg_catalog, public, pg_temp%'
            FROM pg_catalog.pg_proc p
           WHERE p.oid='public.create_timetable_revision_from_inactive(bigint,bigint,bigint)'::regprocedure) IS DISTINCT FROM TRUE
   THEN RAISE EXCEPTION 'V167 timetable revision clone security boundary is invalid'; END IF;
