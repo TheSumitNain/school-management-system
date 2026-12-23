@@ -271,10 +271,30 @@ func (h *TimetableHandler) OperationalWeek(c *gin.Context) {
 	if !ok {
 		return
 	}
+	// Read-only timetable users may only request the school's current
+	// academic year. Hiding the year selector is not an authorization check.
+	permissionsValue, permissionsOK := c.Get(middleware.ContextPermissionsKey)
+	permissions, permissionsTypeOK := permissionsValue.(map[string]struct{})
+	if !permissionsOK || !permissionsTypeOK {
+		c.JSON(http.StatusInternalServerError, gin.H{"status": "error", "message": "Authorization context unavailable"})
+		return
+	}
+	_, canManage := permissions["timetable.manage"]
 	yearID, yearOK := timetableQueryID(c, "academic_year_id")
 	if !yearOK {
 		c.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "academic_year_id is required"})
 		return
+	}
+	if !canManage {
+		currentYear, err := h.service.CurrentYear(c.Request.Context(), actor, school)
+		if err != nil {
+			timetableError(c, err, "Current academic year")
+			return
+		}
+		if currentYear == nil || currentYear.ID != yearID {
+			c.JSON(http.StatusForbidden, gin.H{"status": "error", "code": "timetable_current_year_only", "message": "Only the current academic year's timetable is available"})
+			return
+		}
 	}
 	sectionID := int64(0)
 	if raw := strings.TrimSpace(c.Query("section_id")); raw != "" {
