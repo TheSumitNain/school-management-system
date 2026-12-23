@@ -678,20 +678,9 @@ func (r *AcademicRepository) DeleteTimetableVersion(ctx context.Context, actorID
 		)`, schoolID); err != nil {
 		return fmt.Errorf("lock school timetable writes before deletion: %w", err)
 	}
-	var versionStatus string
-	if err := tx.QueryRow(ctx, `
-		SELECT status FROM public.timetable_versions
-		WHERE id = $1 AND school_id = $2
-		FOR UPDATE
-	`, versionID, schoolID).Scan(&versionStatus); err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return ErrTimetableNotFound
-		}
-		return fmt.Errorf("read timetable version status before deletion: %w", err)
-	}
 	var deleted bool
 	if err := tx.QueryRow(ctx,
-		`SELECT public.delete_school_timetable_version($1, $2, $3)`,
+		`SELECT public.delete_school_timetable_version_with_audit($1, $2, $3)`,
 		actorID, schoolID, versionID,
 	).Scan(&deleted); err != nil {
 		var pgErr *pgconn.PgError
@@ -710,17 +699,6 @@ func (r *AcademicRepository) DeleteTimetableVersion(ctx context.Context, actorID
 	}
 	if !deleted {
 		return ErrTimetableNotFound
-	}
-	action := "school.timetable.version.deleted"
-	if versionStatus == "published" {
-		action = "school.timetable.version.archived"
-	}
-	if _, err := tx.Exec(ctx, `INSERT INTO public.audit_events
-		(actor_principal_id, school_id, action, resource_type, resource_id, outcome, metadata)
-		VALUES ($1, $2, $3, 'timetable_version', $4, 'success',
-		        jsonb_build_object('timetable_version_id', $5::bigint))`,
-		actorID, schoolID, action, fmt.Sprint(versionID), versionID); err != nil {
-		return fmt.Errorf("audit timetable version removal: %w", err)
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("commit timetable version deletion: %w", err)
