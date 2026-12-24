@@ -1,3 +1,14 @@
+## CURRENT STATUS — V173 secure publication content snapshot reader (2026-12-24)
+
+- Added V173 owner-controlled SECURITY DEFINER reader `read_timetable_publication_content_snapshot(school_id, publication_id)`. It returns exactly one publication episode's immutable JSONB snapshot and metadata, verifies SHA-256 before returning, and checks weekday/timing-set/period/allocation array lengths against stored counts.
+- Runtime receives EXECUTE only. Direct snapshot table access remains revoked from PUBLIC/runtime/publisher; publisher does not receive reader EXECUTE. Fixed search_path and SECURITY DEFINER ownership are asserted in migration.
+- V173 down removes only the reader function and grants; V172 immutable publication evidence remains untouched.
+- **NEXT:** implement a typed Go repository loader around the V173 reader and unit-test JSON decoding, hash/shape metadata validation, cross-school mismatch and missing snapshot handling. Then audit every consumer and migrate operational reads to episode snapshot data. Do not expose lifecycle UI or remove V128/V129 restrictions yet.
+- **VALIDATION / SAFETY:** Source-only GitHub commits. No tests, CI, migration rehearsal, local migration, DB mutation, timetable change, API/UI exposure, or deployment. V169–V173 remain unapplied locally; local DB untouched.
+- **COMMITS:** V173 up `e633983d`; down `efa1d128`.
+
+---
+
 ## CURRENT STATUS — V172 immutable publication content snapshots (2026-12-24)
 
 - Added V172 snapshot table keyed by publication episode, with SHA-256 digest and completeness counts. Each snapshot preserves publication metadata, immutable V170 date window, complete version metadata, seven weekdays, timing sets, periods, and allocations with the related teacher, subject, section, and teacher-subject-assignment reference rows.
