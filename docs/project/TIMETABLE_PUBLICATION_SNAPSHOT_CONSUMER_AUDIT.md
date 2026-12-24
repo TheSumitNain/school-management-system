@@ -13,7 +13,7 @@ Dynamic authorization, current account state, staff employment eligibility, and 
 | Consumer | Current source path | Required snapshot fields | Cutover constraint |
 |---|---|---|---|
 | Recurring Weekly Timetable | `listRecurringPublishedTimetableWeek` + `timetable_publication_snapshot_operational_mapper.go` | weekdays, timing_sets, periods, allocations; teacher username and subject/section/class labels | **CUT OVER:** loads selected publication ID through V173, validates typed projection, maps immutable snapshot rows, and queries only live substitution-history indicators. No mutable version-owned period/entry joins remain in this reader. Mapper unit-test source added; tests not run. |
-| Date-scoped operational week / workload | `listOperationalTimetableWeek` in `timetable_operational_resolver.go` | selected episode's weekday/period/allocation content for each school-local date | Resolve each date to a publication ID, not only a version ID. Handle a genuine no-timetable gap without legacy fallback. Workload aggregates immutable allocation facts. |
+| Date-scoped operational week / workload | `listOperationalTimetableWeek` in `timetable_operational_resolver.go` | selected episode's weekday/period/allocation content for each school-local date | **CUT OVER:** each section/date selection retains publication ID; each unique episode is loaded once through V173 and mapped from V172. Version-owned rows no longer join mutable timetable children. Legacy NULL-version rows are queried only before the first published episode; expiry/withdrawal gaps stay empty. Workload consumes this result. Mapper tests not run. |
 | Single substitution target | `resolveOperationalTimetableEntryReference` in `timetable_operational_resolver.go` | exact entry identity and weekday/period/teacher/subject/section tuple from the selected episode | A mutable timetable_entry ID can now represent edited content after Draft transition; lookup must locate the matching snapshot allocation and reject a stale/mismatched entry reference. |
 | Substitution cover list | `ListMyTimetableSubstitutionCovers` in `timetable_substitution_covers.go` | selected episode allocation and period identity for cover date | Existing substitution audit snapshots remain authoritative for the historical cover display; operational validity must be checked against the episode snapshot for the cover date. |
 | Assignment end-date dependency | `academic_assignment_repository.go` lifecycle-aware next-occurrence classifier | snapshot allocation teacher/subject/section/assignment and period/day facts | Must calculate the next occurrence from the episode snapshot, while checking current assignment revocation and eligibility dynamically. |
@@ -32,11 +32,11 @@ Dynamic authorization, current account state, staff employment eligibility, and 
 ## Implementation order
 
 1. Preserve publication ID in every remaining operational selection and selected-publication result path; the recurring reader already selects and loads by publication ID.
-2. Cut over date-scoped operational week and workload, retaining publication ID per section/date and preserving empty gaps.
-3. Cut over substitution target/list and SQL operational predicate.
-4. Cut over assignment dependency and impact preview using immutable snapshot allocation facts.
-5. Audit exports/reports and remaining SQL callsites before V117, V128 or V129 changes.
+1. Date-scoped operational week/workload cutover is complete; preserve its publication-ID and no-fallback rules in subsequent changes.
+2. Cut over substitution target/list and SQL operational predicate.
+3. Cut over assignment dependency and impact preview using immutable snapshot allocation facts.
+4. Audit exports/reports and remaining SQL callsites before V117, V128 or V129 changes.
 
 ## Safety
 
-This document records the source audit and implementation sequence. Only the recurring Weekly Timetable reader is currently snapshot-backed; all other listed consumers remain pending. No tests, CI, migration rehearsal, local migration, database mutation, timetable change, API/UI exposure, or deployment was performed. V169–V173 remain unapplied locally.
+This document records the source audit and implementation sequence. Recurring Weekly Timetable and date-scoped operational week/workload are now snapshot-backed. Substitution target/list, assignment dependency, impact preview, and SQL guard remain pending. No tests, CI, migration rehearsal, local migration, database mutation, timetable change, API/UI exposure, or deployment was performed. V169–V173 remain unapplied locally.
