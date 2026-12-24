@@ -767,6 +767,29 @@ func TestDeletePublishedTimetableVersionWithdrawsAndTombstonesAtomicallyV178Post
 	if err := repo.DeleteTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, version.ID); err != nil {
 		t.Fatalf("delete Published timetable through signed withdrawal + tombstone transaction: %v", err)
 	}
+	// Historical dates before the signed withdrawal still resolve from the
+	// retained publication snapshot. The first date after withdrawal must be
+	// an intentional gap, never a fallback to an older publication.
+	beforeWithdrawal, err := repo.ResolvePublishedTimetableForDate(
+		fixture.ctx, fixture.adminPrincipalID, fixture.schoolID,
+		fixture.academicYearID, sectionID, pastMonday,
+	)
+	if err != nil {
+		t.Fatalf("resolve retained pre-withdrawal timetable date: %v", err)
+	}
+	if beforeWithdrawal == nil || beforeWithdrawal.TimetableVersionID != version.ID {
+		t.Fatalf("pre-withdrawal date resolved %+v; want retained timetable version %d", beforeWithdrawal, version.ID)
+	}
+	afterWithdrawal, err := repo.ResolvePublishedTimetableForDate(
+		fixture.ctx, fixture.adminPrincipalID, fixture.schoolID,
+		fixture.academicYearID, sectionID, futureMonday,
+	)
+	if err != nil {
+		t.Fatalf("resolve post-withdrawal timetable date: %v", err)
+	}
+	if afterWithdrawal != nil {
+		t.Fatalf("post-withdrawal date resolved %+v; want no timetable and no fallback", afterWithdrawal)
+	}
 	var status string
 	var tombstones, publicationRows, lifecycleEvents, deleteAudits int
 	if err := fixture.pool.QueryRow(fixture.ctx, `
