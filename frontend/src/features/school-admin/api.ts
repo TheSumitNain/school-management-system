@@ -670,6 +670,9 @@ export function createTimetableVersion(input: CreateTimetableVersionInput) {
 export function updateTimetableVersion(versionID: number, input: CreateTimetableVersionInput) {
   return api<{ version: TimetableVersion }>("/school/timetable/versions/" + versionID, { method: "PATCH", body: JSON.stringify(input) });
 }
+export function moveTimetableVersionToDraft(versionID: number) {
+  return api<{ lifecycle_event_id: number; message: string }>(`/school/timetable/versions/${versionID}/move-to-draft`, { method: "POST" });
+}
 export function deleteTimetableVersion(versionID: number) {
   return api<{ message: string }>(`/school/timetable/versions/${versionID}`, { method: "DELETE" });
 }
