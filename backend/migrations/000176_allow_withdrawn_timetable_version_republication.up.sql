@@ -14,6 +14,15 @@ BEGIN
           AND guard.prosecdef
           AND guard.prosrc LIKE '%assertion_nonce%'
           AND guard.prosrc LIKE '%expected_lifecycle_head_id%'
+     )
+     OR NOT EXISTS (
+       SELECT 1 FROM pg_catalog.pg_trigger trigger_row
+       JOIN pg_catalog.pg_class relation ON relation.oid=trigger_row.tgrelid
+       JOIN pg_catalog.pg_namespace namespace ON namespace.oid=relation.relnamespace
+        WHERE namespace.nspname='public'
+          AND relation.relname='timetable_versions'
+          AND trigger_row.tgname='trg_ab_v117_published_immutable_versions'
+          AND trigger_row.tgenabled='O' AND NOT trigger_row.tgisinternal
      ) THEN
     RAISE EXCEPTION 'V176 requires V153 signed publication writer and V169–V172 immutable publication evidence';
   END IF;
