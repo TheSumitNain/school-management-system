@@ -62,7 +62,7 @@ BEGIN
   );
   v_updated := replace(
     v_updated,
-    '         ) THEN' || chr(10) || '        RETURN NEW;',
+    '          ) THEN' || chr(10) || '        RETURN NEW;',
     '         ) OR EXISTS (' || chr(10) ||
     '            SELECT 1' || chr(10) ||
     '              FROM public.timetable_publication_lifecycle_events superseding_event' || chr(10) ||
