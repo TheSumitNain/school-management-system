@@ -1,3 +1,13 @@
+## CURRENT STATUS — Teacher workload report snapshot cutover (2026-12-24)
+
+- ListTeacherWorkloadReport no longer aggregates only legacy NULL-version timetable rows. It now loads the current school-local operational week through listOperationalTimetableWeek and aggregates the effective date-scoped snapshot allocations by teacher and weekday.
+- Preserved staff metadata, login/employment status, teacher-only authorization, zero-workload staff rows, scheduled-period counts, distinct sections/subjects, and first/last period values. Expired/withdrawn dates remain empty because the shared operational resolver does not fall back.
+- Added ListTeacherWorkloadReport to the consumer audit. Candidate impact preview now also uses publication-episode IDs for predecessor selection; same-version episodes cannot be mixed.
+- NEXT: finish repository-wide audit for any remaining reports/exports or operational readers that still rely on mutable timetable children. Then proceed to V117 narrow Published-to-Draft authorization design; do not relax V128/V129 until same-version content/history constraints are resolved.
+- VALIDATION / SAFETY: Source-only GitHub changes. No Go tests, SQL tests, CI, migration rehearsal, local migration, DB mutation, timetable change, API/UI exposure, or deployment. V169–V174 remain unapplied locally; local DB untouched.
+- COMMITS: impact predecessor snapshot and episode identity 385e196f / 902db8aa / afa4cf57; assignment/blocker tuple checks afff24b9; episode identity regression tests 663ec865; workload report cutover ae42bf0d; audit f3bb0cc5.
+
+---
 ## CURRENT STATUS — Publication impact preview snapshot cutover (2026-12-24)
 
 - LoadTimetablePublicationImpact now uses publication IDs, not timetable_version_id, as the internal identity for effective predecessor content. This prevents multiple episodes of the same timetable version from mixing in one impact calculation.
