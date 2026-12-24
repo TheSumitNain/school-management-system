@@ -57,9 +57,7 @@ func timetablePublicationWriteError(err error) error {
 		case "40001":
 			return ErrTimetablePublicationConflict
 		case "23505":
-			if pgErr.ConstraintName == "ux_timetable_publications_version_once" ||
-				pgErr.ConstraintName == "ux_timetable_publications_successor" ||
-				pgErr.ConstraintName == "ux_timetable_publications_default_effective_from" ||
+			if pgErr.ConstraintName == "ux_timetable_publications_successor" ||
 				pgErr.ConstraintName == "ux_timetable_publications_section_effective_from" {
 				return ErrTimetablePublicationConflict
 			}
