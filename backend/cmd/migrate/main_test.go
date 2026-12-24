@@ -193,3 +193,42 @@ func TestMigrationStartupRoleEndToEnd(t *testing.T) {
 		t.Errorf("migration startup options = %q, want owner role", got)
 	}
 }
+
+
+func TestV181PublishedGuardRewriteScopesWithdrawalReturnClosure(t *testing.T) {
+	migrationsDir := filepath.Join("..", "..", "migrations")
+	upPath := filepath.Join(migrationsDir, "000181_timetable_superseded_version_draft.up.sql")
+	downPath := filepath.Join(migrationsDir, "000181_timetable_superseded_version_draft.down.sql")
+
+	up, err := os.ReadFile(upPath)
+	if err != nil {
+		t.Fatalf("read V181 up migration: %v", err)
+	}
+	upSQL := string(up)
+	for _, required := range []string{
+		"v_exists_position := position('AND EXISTS' IN v_updated)",
+		"v_guard_tail := substring(v_updated FROM v_exists_position)",
+		"v_guard_tail_updated := regexp_replace(",
+		"v_updated := substring(v_updated FROM 1 FOR v_exists_position - 1) || v_guard_tail_updated",
+		"FROM public.timetable_publication_lifecycle_events withdrawal",
+	} {
+		if !strings.Contains(upSQL, required) {
+			t.Errorf("V181 up migration is missing scoped guard rewrite fragment %q", required)
+		}
+	}
+	if strings.Contains(upSQL, "v_updated := regexp_replace(\n    v_updated,") {
+		t.Error("V181 must not apply the return-closure regex to the entire guard function")
+	}
+
+	down, err := os.ReadFile(downPath)
+	if err != nil {
+		t.Fatalf("read V181 down migration: %v", err)
+	}
+	downSQL := string(down)
+	if !strings.Contains(downSQL, "'AND (' || chr(10) || '           EXISTS ('") {
+		t.Error("V181 down migration must restore the withdrawal EXISTS wrapper")
+	}
+	if !strings.Contains(downSQL, "'AND EXISTS (' || chr(10) || '           SELECT 1'") {
+		t.Error("V181 down migration must reverse the withdrawal EXISTS wrapper")
+	}
+}
