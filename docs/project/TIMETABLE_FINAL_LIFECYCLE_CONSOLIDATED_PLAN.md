@@ -1,3 +1,11 @@
+
+### V178 advisory lock queue audit correction — 2026-12-24
+
+- Corrected the previous lock-order explanation: \`lockSchoolScheduleWriteAndVerifyTimezone\` acquires the school advisory mutex first and the timezone row lock second. Both deletion and publication use this helper.
+- The race test intentionally verifies the PostgreSQL advisory-lock queue chain: the first writer waits behind the session barrier, the second writer is queued behind the first waiter, and the blocking chain reaches the barrier before release. This relies on PostgreSQL reporting queued/soft blockers through \`pg_blocking_pids\`; the actual integration run is still required to confirm behavior on the target PostgreSQL version.
+- The helper failure diagnostic now refers to an advisory-lock queue waiter. This correction does not change production locking behavior.
+- No PostgreSQL test, migration, DB connection or DB mutation was performed.
+
 # SchoolDesk timetable final lifecycle — consolidated implementation plan
 
 ## Current checkpoint — supersedes historical gap lists below (2026-12-24)
