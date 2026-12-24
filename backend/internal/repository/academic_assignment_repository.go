@@ -947,67 +947,156 @@ func (r *AcademicRepository) PreviewTeacherSubjectAssignmentDependencies(
 	if err != nil {
 		return nil, academicWriteError(err)
 	}
-	rows, err := tx.Query(ctx, `SELECT te.id, te.section_id, s.name, c.name,
-		te.subject_id, sub.name, te.day_of_week, te.period_id, p.period_number,
-		p.name, to_char(p.starts_at,'HH24:MI'), to_char(p.ends_at,'HH24:MI'), te.room,
-		EXISTS (SELECT 1 FROM staff_substitutions ss
-			WHERE ss.school_id=te.school_id AND ss.timetable_entry_id=te.id),
-		(SELECT COUNT(*)::int FROM staff_substitutions ss
-			WHERE ss.school_id=te.school_id AND ss.timetable_entry_id=te.id
-			  AND ss.status='active' AND ss.cover_date >= $4::date),
-		te.timetable_version_id, COALESCE(tv.status,'')
-		FROM timetable_entries te
-		LEFT JOIN timetable_versions tv
-		  ON tv.id=te.timetable_version_id
-		 AND tv.school_id=te.school_id
+	yearStart, yearEndExclusive, publications, lifecycleEvents, err := loadTimetablePublicationSnapshot(
+		ctx, tx, schoolID, preview.AcademicYearID, preview.SectionID,
+	)
+	if err != nil { return nil, err }
+
+	lockedRows, err := tx.Query(ctx, `
+		SELECT te.id,te.section_id,te.day_of_week,te.timetable_version_id,COALESCE(tv.status,'')
+		FROM public.timetable_entries te
+		LEFT JOIN public.timetable_versions tv
+		  ON tv.id=te.timetable_version_id AND tv.school_id=te.school_id
 		 AND tv.academic_year_id=te.academic_year_id
-		JOIN sections s ON s.id=te.section_id AND s.school_id=te.school_id AND s.academic_year_id=te.academic_year_id
-		JOIN classes c ON c.id=s.class_id AND c.school_id=s.school_id
-		JOIN subjects sub ON sub.id=te.subject_id AND sub.school_id=te.school_id
-		JOIN timetable_periods p ON p.id=te.period_id AND p.school_id=te.school_id AND p.academic_year_id=te.academic_year_id
-		WHERE te.school_id=$1 AND te.academic_year_id=$2 AND te.teacher_subject_assignment_id=$3
-		ORDER BY te.section_id, te.day_of_week, p.period_number, te.id`,
-		schoolID, preview.AcademicYearID, assignmentID, today)
-	if err != nil {
-		return nil, fmt.Errorf("preview teacher assignment timetable dependencies: %w", err)
-	}
+		WHERE te.school_id=$1 AND te.academic_year_id=$2
+		  AND te.teacher_subject_assignment_id=$3
+		ORDER BY te.section_id,te.day_of_week,te.id
+	`, schoolID, preview.AcademicYearID, assignmentID)
+	if err != nil { return nil, fmt.Errorf("list linked assignment timetable identities: %w", err) }
 	entries := make([]lockedTeacherAssignmentTimetableEntry, 0)
-	for rows.Next() {
-		var item TeacherAssignmentTimetableDependency
+	for lockedRows.Next() {
 		var entry lockedTeacherAssignmentTimetableEntry
-		if err := rows.Scan(&item.ID, &item.SectionID, &item.SectionName, &item.ClassName,
-			&item.SubjectID, &item.SubjectName, &item.DayOfWeek, &item.PeriodID,
-			&item.PeriodNumber, &item.PeriodName, &item.StartsAt, &item.EndsAt, &item.Room,
-			&item.HasSubstitutionHistory, &item.BlockingSubstitutionCount,
-			&item.TimetableVersionID, &entry.VersionStatus); err != nil {
-			rows.Close()
-			return nil, fmt.Errorf("scan teacher assignment timetable dependency: %w", err)
+		if err := lockedRows.Scan(&entry.ID,&entry.SectionID,&entry.DayOfWeek,&entry.TimetableVersionID,&entry.VersionStatus); err != nil {
+			lockedRows.Close()
+			return nil, fmt.Errorf("scan linked assignment timetable identity: %w", err)
 		}
-		entry.ID = item.ID
-		entry.SectionID = item.SectionID
-		entry.DayOfWeek = item.DayOfWeek
-		entry.TimetableVersionID = item.TimetableVersionID
 		entries = append(entries, entry)
-		preview.Dependencies = append(preview.Dependencies, item)
 	}
-	if err := rows.Err(); err != nil {
-		rows.Close()
-		return nil, fmt.Errorf("iterate teacher assignment timetable dependencies: %w", err)
-	}
-	rows.Close()
+	if err := lockedRows.Err(); err != nil { lockedRows.Close(); return nil, fmt.Errorf("iterate linked assignment timetable identities: %w", err) }
+	lockedRows.Close()
 
 	classifications, err := classifyTeacherAssignmentTimetableEntries(
-		ctx, tx, schoolID, preview.AcademicYearID, preview.SectionID, effectiveTo, entries,
+		ctx, tx, schoolID, preview.AcademicYearID, preview.SectionID,
+		assignmentID, preview.TeacherPrincipalID, effectiveTo, entries,
 	)
-	if err != nil {
-		return nil, err
+	if err != nil { return nil, err }
+
+	dependencyByID := make(map[int64]TeacherAssignmentTimetableDependency, len(entries))
+	// Draft and legacy rows are editable/live data. Published rows are populated
+	// separately from their immutable publication snapshots below.
+	liveRows, err := tx.Query(ctx, `
+		SELECT te.id,te.section_id,s.name,c.name,te.subject_id,sub.name,te.day_of_week,
+		       te.period_id,p.period_number,p.name,to_char(p.starts_at,'HH24:MI'),
+		       to_char(p.ends_at,'HH24:MI'),te.room,
+		       EXISTS(SELECT 1 FROM public.staff_substitutions ss WHERE ss.school_id=te.school_id AND ss.timetable_entry_id=te.id),
+		       te.timetable_version_id
+		FROM public.timetable_entries te
+		LEFT JOIN public.timetable_versions tv
+		  ON tv.id=te.timetable_version_id AND tv.school_id=te.school_id
+		 AND tv.academic_year_id=te.academic_year_id
+		JOIN public.sections s ON s.id=te.section_id AND s.school_id=te.school_id AND s.academic_year_id=te.academic_year_id
+		JOIN public.classes c ON c.id=s.class_id AND c.school_id=s.school_id
+		JOIN public.subjects sub ON sub.id=te.subject_id AND sub.school_id=te.school_id
+		JOIN public.timetable_periods p ON p.id=te.period_id AND p.school_id=te.school_id AND p.academic_year_id=te.academic_year_id
+		WHERE te.school_id=$1 AND te.academic_year_id=$2 AND te.teacher_subject_assignment_id=$3
+		  AND (te.timetable_version_id IS NULL OR tv.status='draft')
+		ORDER BY te.section_id,te.day_of_week,p.period_number,te.id
+	`, schoolID, preview.AcademicYearID, assignmentID)
+	if err != nil { return nil, fmt.Errorf("load live draft/legacy assignment dependency display: %w", err) }
+	for liveRows.Next() {
+		var item TeacherAssignmentTimetableDependency
+		if err := liveRows.Scan(&item.ID,&item.SectionID,&item.SectionName,&item.ClassName,&item.SubjectID,&item.SubjectName,
+			&item.DayOfWeek,&item.PeriodID,&item.PeriodNumber,&item.PeriodName,&item.StartsAt,&item.EndsAt,&item.Room,
+			&item.HasSubstitutionHistory,&item.TimetableVersionID); err != nil {
+			liveRows.Close()
+			return nil, fmt.Errorf("scan live draft/legacy assignment dependency: %w", err)
+		}
+		dependencyByID[item.ID] = item
 	}
-	for i := range preview.Dependencies {
-		item := &preview.Dependencies[i]
-		item.DependencyKind = classifications[item.ID]
+	if err := liveRows.Err(); err != nil { liveRows.Close(); return nil, fmt.Errorf("iterate live draft/legacy assignment dependencies: %w", err) }
+	liveRows.Close()
+
+	publicationByID := make(map[int64]TimetablePublication, len(publications))
+	for _, publication := range publications { publicationByID[publication.ID] = publication }
+	latestPublicationByVersion := make(map[int64]TimetablePublication)
+	latestEventByVersion := make(map[int64]int64)
+	for _, event := range lifecycleEvents {
+		if event.EventType != "published" { continue }
+		publication, ok := publicationByID[event.PublicationID]
+		if !ok { return nil, fmt.Errorf("published lifecycle event %d references missing publication %d", event.ID, event.PublicationID) }
+		if event.ID > latestEventByVersion[publication.TimetableVersionID] {
+			latestEventByVersion[publication.TimetableVersionID] = event.ID
+			latestPublicationByVersion[publication.TimetableVersionID] = publication
+		}
+	}
+	loadedPublicationIDs := make(map[int64]struct{})
+	for _, entry := range entries {
+		if entry.TimetableVersionID == nil || entry.VersionStatus != "published" { continue }
+		versionID := *entry.TimetableVersionID
+		publication, ok := latestPublicationByVersion[versionID]
+		if !ok { return nil, fmt.Errorf("published timetable version %d has no immutable publication episode", versionID) }
+		if _, loaded := loadedPublicationIDs[publication.ID]; loaded { continue }
+		content, loadErr := loadTimetablePublicationContentSnapshot(ctx, tx, schoolID, publication.ID)
+		if loadErr != nil { return nil, fmt.Errorf("load assignment dependency publication %d snapshot: %w", publication.ID, loadErr) }
+		projection, decodeErr := decodeTimetablePublicationContentProjection(*content)
+		if decodeErr != nil { return nil, fmt.Errorf("decode assignment dependency publication %d snapshot: %w", publication.ID, decodeErr) }
+		week, mapErr := buildRecurringOperationalTimetableWeek(ctx, tx, *content, projection, preview.SectionID)
+		if mapErr != nil { return nil, fmt.Errorf("map assignment dependency publication %d snapshot: %w", publication.ID, mapErr) }
+		for _, publishedEntry := range week.Entries {
+			if publishedEntry.TeacherSubjectAssignmentID != assignmentID ||
+				publishedEntry.TeacherPrincipalID != preview.TeacherPrincipalID { continue }
+			dependencyByID[publishedEntry.ID] = TeacherAssignmentTimetableDependency{
+				ID: publishedEntry.ID, SectionID: publishedEntry.SectionID,
+				SectionName: publishedEntry.SectionName, ClassName: publishedEntry.ClassName,
+				SubjectID: publishedEntry.SubjectID, SubjectName: publishedEntry.SubjectName,
+				DayOfWeek: publishedEntry.DayOfWeek, PeriodID: publishedEntry.PeriodID,
+				PeriodNumber: publishedEntry.PeriodNumber, PeriodName: publishedEntry.PeriodName,
+				StartsAt: publishedEntry.StartsAt, EndsAt: publishedEntry.EndsAt, Room: publishedEntry.Room,
+				HasSubstitutionHistory: publishedEntry.HasSubstitutionHistory,
+				TimetableVersionID: publishedEntry.TimetableVersionID,
+			}
+		}
+		loadedPublicationIDs[publication.ID] = struct{}{}
+	}
+
+	entryIDs := make([]int64, 0, len(entries))
+	for _, entry := range entries {
+		if _, exists := dependencyByID[entry.ID]; !exists {
+			return nil, fmt.Errorf("assignment dependency entry %d is missing from its live row or immutable publication snapshot", entry.ID)
+		}
+		entryIDs = append(entryIDs, entry.ID)
+	}
+	if len(entryIDs) > 0 {
+		countRows, countErr := tx.Query(ctx, `
+			SELECT timetable_entry_id,COUNT(*)::integer
+			FROM public.staff_substitutions
+			WHERE school_id=$1 AND timetable_entry_id=ANY($2::bigint[])
+			  AND status='active' AND cover_date >= $3::date
+			GROUP BY timetable_entry_id
+		`, schoolID, entryIDs, today)
+		if countErr != nil { return nil, fmt.Errorf("load assignment dependency blocking substitution counts: %w", countErr) }
+		for countRows.Next() {
+			var entryID int64
+			var count int
+			if err := countRows.Scan(&entryID,&count); err != nil {
+				countRows.Close()
+				return nil, fmt.Errorf("scan assignment dependency substitution count: %w", err)
+			}
+			item := dependencyByID[entryID]
+			item.BlockingSubstitutionCount = count
+			dependencyByID[entryID] = item
+		}
+		if err := countRows.Err(); err != nil { countRows.Close(); return nil, fmt.Errorf("iterate assignment dependency substitution counts: %w", err) }
+		countRows.Close()
+	}
+	for _, entry := range entries {
+		item := dependencyByID[entry.ID]
+		item.DependencyKind = classifications[entry.ID]
 		item.RequiresResolution = item.DependencyKind == "legacy"
 		item.BlocksAssignmentEnd = item.DependencyKind == "legacy" || item.DependencyKind == "published_active"
+		preview.Dependencies = append(preview.Dependencies, item)
 	}
+
 	if err := tx.Commit(ctx); err != nil {
 		return nil, fmt.Errorf("commit teacher assignment dependency preview: %w", err)
 	}
