@@ -926,6 +926,68 @@ func (s *timetableDeleteVersionTestService) DeleteTimetableVersion(_ context.Con
 	return nil
 }
 
+type timetableUpdateVersionTestService struct {
+	*timetableListEntriesTestService
+	gotUpdateActor, gotUpdateSchool, gotUpdateVersion int64
+	gotUpdateInput repository.CreateTimetableVersionInput
+}
+
+func (s *timetableUpdateVersionTestService) UpdateVersion(_ context.Context, actor, school, version int64, input repository.CreateTimetableVersionInput) (*repository.TimetableVersion, error) {
+	s.gotUpdateActor, s.gotUpdateSchool, s.gotUpdateVersion, s.gotUpdateInput = actor, school, version, input
+	return &repository.TimetableVersion{ID: version, AcademicYearID: input.AcademicYearID, Name: input.Name, Status: "draft"}, nil
+}
+
+func TestTimetableUpdateVersionUsesAuthenticatedSchoolAndVersion(t *testing.T) {
+	service := &timetableUpdateVersionTestService{timetableListEntriesTestService: &timetableListEntriesTestService{}}
+	handler := NewTimetableHandler(service)
+	ctx, recorder := newTimetableListEntriesTestContext("")
+	ctx.Request = httptest.NewRequest(http.MethodPut, "/school/timetable/versions/501", strings.NewReader(`{"academic_year_id":2027,"scope_type":"school_default","day_scope_type":"all_week","weekday_mask":127,"name":"Updated timetable","start_date":"2027-03-01","end_date":"2027-03-31"}`))
+	ctx.Request.Header.Set("Content-Type", "application/json")
+	ctx.Params = gin.Params{{Key: "versionID", Value: "501"}}
+
+	handler.UpdateVersion(ctx)
+
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d: %s", recorder.Code, http.StatusOK, recorder.Body.String())
+	}
+	if service.gotUpdateActor != 41 || service.gotUpdateSchool != 7 || service.gotUpdateVersion != 501 {
+		t.Fatalf("unexpected update scope: actor=%d school=%d version=%d", service.gotUpdateActor, service.gotUpdateSchool, service.gotUpdateVersion)
+	}
+	if service.gotUpdateInput.AcademicYearID != 2027 || service.gotUpdateInput.Name != "Updated timetable" ||
+		service.gotUpdateInput.StartDate == nil || *service.gotUpdateInput.StartDate != "2027-03-01" ||
+		service.gotUpdateInput.EndDate == nil || *service.gotUpdateInput.EndDate != "2027-03-31" {
+		t.Fatalf("unexpected update payload forwarded to service: %+v", service.gotUpdateInput)
+	}
+}
+
+func TestTimetableUpdateVersionRejectsInvalidIDAndPayloadBeforeService(t *testing.T) {
+	for _, tc := range []struct {
+		name, versionID, body string
+	}{
+		{name: "invalid version ID", versionID: "nope", body: `{"academic_year_id":2027}`},
+		{name: "missing academic year", versionID: "501", body: `{"name":"Updated timetable"}`},
+		{name: "malformed JSON", versionID: "501", body: `{"academic_year_id":`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			service := &timetableUpdateVersionTestService{timetableListEntriesTestService: &timetableListEntriesTestService{}}
+			handler := NewTimetableHandler(service)
+			ctx, recorder := newTimetableListEntriesTestContext("")
+			ctx.Request = httptest.NewRequest(http.MethodPut, "/school/timetable/versions/"+tc.versionID, strings.NewReader(tc.body))
+			ctx.Request.Header.Set("Content-Type", "application/json")
+			ctx.Params = gin.Params{{Key: "versionID", Value: tc.versionID}}
+
+			handler.UpdateVersion(ctx)
+
+			if recorder.Code != http.StatusBadRequest {
+				t.Fatalf("status = %d, want %d: %s", recorder.Code, http.StatusBadRequest, recorder.Body.String())
+			}
+			if service.gotUpdateVersion != 0 {
+				t.Fatal("update service must not run for invalid ID or payload")
+			}
+		})
+	}
+}
+
 func TestTimetableDeleteVersionUsesAuthenticatedSchoolAndVersion(t *testing.T) {
 	service := &timetableDeleteVersionTestService{timetableListEntriesTestService: &timetableListEntriesTestService{}}
 	handler := NewTimetableHandler(service)
