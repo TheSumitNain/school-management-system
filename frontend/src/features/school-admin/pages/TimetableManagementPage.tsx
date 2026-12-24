@@ -579,7 +579,7 @@ export function TimetableManagementPage({ permissions }: Props) {
         const result = await moveTimetableVersionToDraft(version.id);
         // The successful withdrawal response confirms the same record is Draft.
         // Update it locally so a secondary list refresh cannot strand the editor.
-        editableVersion = { ...version, status: "draft", auto_publish: false };
+        editableVersion = { ...version, status: "draft", auto_publish: false, is_currently_published: false };
         setVersions(current => current.map(item => item.id === version.id ? editableVersion : item));
         notifyToast("success", result.message || "Timetable is ready to edit.");
       }
