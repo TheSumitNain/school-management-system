@@ -417,6 +417,28 @@ type TimetablePublicationCandidate struct {
 	Reason          string
 }
 
+// TimetablePublicationOverlapError identifies the immutable publication
+// window that blocks a candidate's effective date. Name is enriched from the
+// publication content snapshot by the impact loader.
+type TimetablePublicationOverlapError struct {
+	PublicationID int64 `json:"publication_id"`
+	TimetableVersionID int64 `json:"timetable_version_id"`
+	TimetableName string `json:"timetable_name"`
+	EffectiveFrom string `json:"effective_from"`
+	ConflictingStartDate string `json:"conflicting_start_date"`
+	ConflictingEndDate string `json:"conflicting_end_date"`
+}
+
+func (e *TimetablePublicationOverlapError) Error() string {
+	if e == nil { return "timetable publication overlaps an active publication" }
+	name := e.TimetableName
+	if name == "" { name = fmt.Sprintf("timetable #%d", e.TimetableVersionID) }
+	return fmt.Sprintf("Cannot publish from %s: %q is already published from %s through %s (inclusive).",
+		e.EffectiveFrom, name, e.ConflictingStartDate, e.ConflictingEndDate)
+}
+
+func (e *TimetablePublicationOverlapError) Unwrap() error { return ErrTimetablePublicationConflict }
+
 // TimetablePublicationAppendPlan is a validated, non-persisted append plan.
 // The caller must still revalidate it under the timezone-row-lock -> school
 // mutex transaction and must never trust a preview plan as a publish token.
@@ -590,7 +612,13 @@ func PrepareTimetablePublicationAppend(
 		if withdrawalDate, withdrawn := withdrawnDates[publication.ID]; withdrawn && !withdrawalDate.After(effectiveFrom) {
 			continue
 		}
-		return nil, fmt.Errorf("new timetable overlaps active publication %d through %s", publication.ID, publication.EndDate)
+		return nil, &TimetablePublicationOverlapError{
+			PublicationID: publication.ID,
+			TimetableVersionID: publication.TimetableVersionID,
+			EffectiveFrom: candidate.EffectiveFrom,
+			ConflictingStartDate: publication.EffectiveFrom,
+			ConflictingEndDate: publication.EndDate,
+		}
 	}
 
 	var sectionSnapshot *int64
