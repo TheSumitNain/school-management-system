@@ -48,11 +48,11 @@ Enforce a single withdrawal event per publication episode. Validate publication/
 
 Do not add a second mutable pointer or drop the append-only guard to repair the existing chain. Keep historical predecessor links as immutable evidence. The new episode/event projection must permit multiple publication episodes for one timetable version and must represent withdrawal boundaries without rewriting old predecessor rows.
 
-The existing unique-successor chain cannot represent a later republish branching from a previously withdrawn episode if it is also expected to retain the original future successor. V169 must explicitly choose and test an episode-aware lineage representation (for example, append-only event sequence per school with predecessor episode references) and migrate old chain rows into it. Do not simply remove `ux_timetable_publication_school_lineage_successor` or `ux_timetable_publications_version_once` without replacing their integrity guarantees.
+A republish does not branch from the old withdrawn publication. It appends a new publication row after the current global/local predecessor, so the existing unique-successor publication lineage remains linear and is retained as compatibility/audit evidence. V169's append-only lifecycle event stream is authoritative for publish/withdraw ordering. V176 removes only the one-publication-per-version and same-date uniqueness constraints; it retains the unique-successor integrity guarantees.
 
 ## Episode-aware lifecycle event stream (selected V169 model)
 
-V169 uses one append-only school-wide lifecycle event stream as the authoritative ordering and concurrency head. The existing V152 publication lineage remains immutable historical evidence for pre-V169 publications; it is not extended after cutover.
+V169 uses one append-only school-wide lifecycle event stream as the authoritative ordering and concurrency head. The V152 publication lineage remains append-only compatibility/audit evidence and continues to receive one new row for each new publication, always linked to the current global predecessor. It is never updated or branched. The V169 lifecycle event stream is authoritative for operational ordering because it also records withdrawals.
 
 Each lifecycle event has:
 - `id BIGINT GENERATED ... PRIMARY KEY`: immutable event identity.
@@ -71,7 +71,7 @@ Integrity rules:
 - Every new publish or withdrawal compares the signed `expected_lifecycle_head_id` to the actual school head while holding the school schedule mutex and school row lock, then appends exactly one event whose predecessor is that head. A mismatch is a serialization conflict; no stale request can branch the stream.
 - The backfill inserts one `published` event per existing publication in the exact order of V152 lineage, preserving publication IDs and effective dates. It must fail if lineage is incomplete, branched, cross-school, or inconsistent. No legacy assertion or nonce is fabricated.
 - V169's resolver reads publication episodes and their lifecycle events. The old lineage is retained read-only for audit/backward traceability, but is no longer the active concurrency head after cutover.
-- New publication events are allowed to reference the previous lifecycle event, not the previous publication row. The legacy `supersedes_publication_id` column is preserved as historical metadata for pre-cutover records; V169 readers must not treat it as the authoritative post-cutover chain.
+- New publication events are allowed to reference the previous lifecycle event, not the previous publication row. The legacy `supersedes_publication_id` column continues to link each new publication to the current academic-year-local predecessor for compatibility; V169 readers use the lifecycle event stream and immutable publication IDs as the authoritative post-cutover chain.
 
 This event stream is the lifecycle head bound by the withdrawal assertion. The expected head is nullable only when a school has no backfilled publication/event history. Event IDs are not treated as timestamps; predecessor links define order.
 
@@ -120,12 +120,12 @@ Deletion must call the same withdrawal semantics before audited tombstoning/remo
 
 ## Coordinated cutover checklist
 
-- [ ] Add withdrawal signing-key assertion format and Go signer/verifier tests.
+- [x] Add withdrawal signing-key assertion format and Go signer/verifier boundary source; execution remains pending.
 - [x] Add the additive append-only event/withdrawal-nonce schema foundation, historical backfill, immutable UPDATE/DELETE/TRUNCATE guards and least-privilege grants. Owner-only insert functions and live writer integration remain pending.
-- [ ] Add episode-aware publication projection and safe backfill from existing global lineage.
-- [ ] Rework publish SQL to check active episode overlap only and allow same-version republish as a new episode.
-- [ ] Rework impact loader, date resolver, Weekly resolver, operational entry resolver and every publication consumer to use lifecycle events.
-- [ ] Rework Auto-publish schedule validation, claim/lease execution and cancellation race handling.
+- [x] Add episode-aware publication projection, historical backfill, immutable configured-window and content snapshots, and secure readers (V169–V174).
+- [x] Rework publish SQL to check immutable active episode overlap and allow same-version republish as a new episode after signed withdrawal (V176).
+- [x] Rework impact loader, date resolver, Weekly resolver, operational entry/workload resolver, assignment dependency preview and substitution membership consumers to use lifecycle snapshots (V171–V174 and Go cutover).
+- [x] Rework Auto-publish lease fencing and withdrawal cancellation race handling in the source transaction boundary (V169).
 - [ ] Replace clone-on-open with same-record edit after Published → Draft; retire V167/V168 clone workflow only in this cutover.
 - [ ] Replace V164 deletion path; preserve substitutions, uncovered periods, signed publication evidence and audit.
 - [ ] Add integration tests for publish → withdraw → no timetable, publish → withdraw → republish same version, historical date resolution, active overlap, worker race, delete, audit preservation and unauthorized calls.
@@ -159,7 +159,7 @@ The V169 source has progressed beyond the original design-only state above:
 - Publisher-login integration source now verifies the new wrapper's assertion boundary and denies direct invocation of the legacy writer.
 - Withdrawal's Go repository method and SQL wrapper are present, but withdrawal remains intentionally unexposed.
 
-**Remaining cutover blockers:** operational database readers still need to load lifecycle events and resolve publication episodes; impact loading must stop treating mutable `timetable_versions.status='published'` as the validity test for every historical publication; V128's one-publication-per-version unique index and V129's duplicate-version check still prevent same-record republishing. These constraints must be replaced together with episode-aware overlap validation and lifecycle resolver integration before API/UI withdrawal is enabled.
+**Original V169 checkpoint — superseded by V170–V176:** the operational readers, impact loader, assignment preview, substitution membership predicate and same-version republish constraints have since been cut over in source. V175 provides the narrow signed Published → Draft guard; V176 enables a new immutable episode after signed withdrawal and active-window overlap checks. Withdrawal remains intentionally unexposed through HTTP/UI until the remaining deletion/UI workflow and validation plan are complete.
 
 **Validation:** source changes only. No tests, migration rehearsal, local migration, local DB mutation, UI/API exposure, or deployment. V169 must remain unapplied until the complete migration chain and integration suite pass in the isolated test database and the user separately approves local application.
 
@@ -167,7 +167,7 @@ The V169 source has progressed beyond the original design-only state above:
 
 V170 now replaces `v135_timetable_entry_is_operational_on_date(...)` with a V169 lifecycle-aware predicate. It verifies event-chain reachability, chooses the latest published episode effective on the requested school date, closes only that episode at its inclusive withdrawal date, and does not restore an earlier publication or legacy baseline after withdrawal/expiry. It deliberately does not treat mutable version status as the authority for historical publication validity. The down migration restores the V154 predicate.
 
-This is only the shared SQL predicate foundation. Go recurring Weekly Timetable and date-scoped publication selectors, impact loading, same-version republish constraints (V128/V129), and API/UI cutover remain pending. V169/V170 have not been applied; no tests or migration rehearsal have been run. No local database has been changed.
+This was the initial V170 checkpoint. Go recurring Weekly Timetable, date-scoped selectors, impact loading and snapshot-backed consumers were subsequently cut over in V171–V174; V176 replaces the remaining same-version republish constraints. HTTP/UI withdrawal remains unexposed. V169–V176 have not been applied locally; tests and migration rehearsal remain pending. No local database has been changed.
 ## V170 immutable publication window contract — 2026-12-24
 
 V170 must not use the mutable timetable version row as the historical source of a publication's configured date window. A timetable can transition Published → Draft and then have its date range edited on the same record; that edit must not rewrite the already-recorded publication episode.
@@ -190,7 +190,7 @@ The Go date resolver, date-scoped timetable entry reader, recurring Weekly Timet
 
 The impact preview appends a non-persisted hypothetical publish event to an in-memory copy of the event chain and uses the same lifecycle resolver as operational reads. Its replacement confirmation reads the predecessor's immutable configured End Date, not the mutable timetable version row.
 
-V171 is additive and has a down migration that restores the V169 lifecycle-event SELECT grants before dropping the reader. No migration has been applied locally. Go tests, SQL tests, and migration rehearsal remain pending. Same-version republish is still blocked by V128/V129 and must not be enabled until all episode constraints and content-history semantics are resolved.
+V171 is additive and has a down migration that restores the V169 lifecycle-event SELECT grants before dropping the reader. Subsequent Go consumer cutovers, V172/V173 snapshots, V174 membership and V176 republish constraints complete the source architecture. No migration has been applied locally. Go tests, SQL tests, and migration rehearsal remain pending.
 
 The teacher-assignment end-date dependency classifier is also wired to the V171 lifecycle snapshot. Its next-weekday check now resolves the publication episode and withdrawal boundary, rather than relying on V152 publication lineage alone. Unit-test fixtures cover lifecycle stream validation for this path; tests have not been executed.
 
