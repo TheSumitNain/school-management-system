@@ -148,6 +148,7 @@ export function TimetableManagementPage({ permissions }: Props) {
   const [timingSets, setTimingSets] = useState<TimetableTimingSet[]>([]);
   const [versionWeekdays, setVersionWeekdays] = useState<TimetableVersionWeekday[]>([]);
   const [versionReadiness, setVersionReadiness] = useState<TimetableVersionReadiness | null>(null);
+  const [versionReadinessByID, setVersionReadinessByID] = useState<Record<number, boolean>>({});
   const [publicationSaving, setPublicationSaving] = useState(false);
   const [publicationError, setPublicationError] = useState("");
   const [publicationSuccess, setPublicationSuccess] = useState("");
@@ -491,6 +492,7 @@ export function TimetableManagementPage({ permissions }: Props) {
       // Do not create hidden revisions when opening Versions. A Published timetable
       // is moved to Draft explicitly on the same record through signed withdrawal.
       setVersions(available);
+      void refreshAllVersionReadiness(available);
       const initial = available.find(version => version.status === "draft")
         ?? available.find(version => version.is_currently_published)
         ?? available[0];
@@ -512,11 +514,27 @@ export function TimetableManagementPage({ permissions }: Props) {
     }
   }
 
+  async function refreshAllVersionReadiness(items: TimetableVersion[]) {
+    const editable = items.filter(item => item.status !== "published");
+    const results = await Promise.all(editable.map(async item => {
+      try {
+        const result = await getTimetableVersionReadiness(yearID, item.id);
+        return [item.id, result.readiness?.is_ready === true] as const;
+      } catch {
+        return [item.id, false] as const;
+      }
+    }));
+    setVersionReadinessByID(Object.fromEntries(results));
+  }
+
   async function refreshVersionReadiness(versionID = selectedVersionID) {
-    try {      const result = await getTimetableVersionReadiness(yearID, versionID);
+    try {
+      const result = await getTimetableVersionReadiness(yearID, versionID);
       setVersionReadiness(result.readiness);
+      setVersionReadinessByID(previous => ({ ...previous, [versionID]: result.readiness?.is_ready === true }));
     } catch {
       setVersionReadiness(null);
+      setVersionReadinessByID(previous => ({ ...previous, [versionID]: false }));
     }
   }
 
@@ -1330,7 +1348,7 @@ export function TimetableManagementPage({ permissions }: Props) {
                 const expanded = selectedVersionID === version.id;
                 return <article key={version.id} className={"timetable-version-list-item" + (expanded ? " is-expanded" : "")}>
                   <div className="timetable-version-list-header">
-                    <span className="timetable-version-list-main"><b>{version.name} {version.status === "draft" ? <span className="timetable-version-draft-badge">Draft</span> : version.status === "published" ? (!expanded && <span className="timetable-version-draft-badge is-published">Published</span>) : <span className="timetable-version-draft-badge">Rev {version.revision_number}</span>}{version.auto_publish && <span className="timetable-version-auto-publish-badge is-on">Auto-publish on</span>}</b><span>{version.start_date && version.end_date ? formatVersionDate(version.start_date) + " – " + formatVersionDate(version.end_date) : "Dates not configured"}</span></span>
+                    <span className="timetable-version-list-main"><b>{version.name} {version.status === "published" ? (!expanded && <span className="timetable-version-draft-badge is-published">Published</span>) : <span className={"timetable-version-draft-badge" + (versionReadinessByID[version.id] ? " is-ready" : "")}>{versionReadinessByID[version.id] ? "Ready to Publish" : "Draft"}</span>}{version.auto_publish && <span className="timetable-version-auto-publish-badge is-on">Auto-publish on</span>}</b><span>{version.start_date && version.end_date ? formatVersionDate(version.start_date) + " – " + formatVersionDate(version.end_date) : "Dates not configured"}</span></span>
                     <div className="timetable-version-card-actions">
                       {version.status === "published" && <button type="button" className="timetable-secondary" onClick={() => { setMoveToDraftError(""); setMoveToDraftTarget(version); }} disabled={moveToDraftSaving || versionSaving || configurationSaving || publicationSaving}>Move to Draft</button>}
                       <button type="button" className="timetable-secondary is-danger" onClick={() => { setDeleteVersionError(""); setDeleteVersionTarget(version); }} disabled={deleteVersionSaving || versionSaving || configurationSaving || publicationSaving} title={version.status === "published" ? "Withdraw this timetable and remove it from the Versions list while retaining its history." : "Remove this timetable from the Versions list while retaining its history."}><Trash2 size={14} aria-hidden="true"/> Delete</button>
