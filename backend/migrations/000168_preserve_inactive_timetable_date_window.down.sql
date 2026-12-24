@@ -1,4 +1,4 @@
--- V168 rollback: restore the V168 rollback restores V167 date-window advancement behavior.
+-- V168 rollback: restore the V167 clone behavior.
 DO $v167_owner_check$ BEGIN
   IF current_user <> 'school_owner' THEN
     RAISE EXCEPTION 'V167 must run as school_owner; current_user=%', current_user;
