@@ -73,3 +73,12 @@ No database migration or local timetable data change is authorized by this docum
 V178 replaces the unsafe V164/V165 physical-delete behavior with a tombstone in the existing archive-backed management exclusion registry. The timetable version, timing sets, weekdays, periods, allocations, publication evidence, substitutions and uncovered-period history remain stored. Tombstoned content writes are blocked by dedicated guards; the operational publication resolver remains independent of the management list filter.
 
 The Go DeleteTimetableVersion path now performs signed Published withdrawal and tombstone insertion in the same publisher transaction under the school schedule mutex. Draft deletion skips withdrawal. The Versions UI no longer disables Delete for the currently Published record. V178 is source-only and unapplied; SQL review and runtime validation remain pending. Its down migration is intentionally forward-only to prevent restoring the destructive legacy delete routine.
+
+
+## V168 compatibility correction — 2026-12-24
+
+The V167/V168 clone-on-inactive workflow is superseded by the approved same-record lifecycle above. V168 now drops `public.create_timetable_revision_from_inactive(BIGINT,BIGINT,BIGINT)` instead of creating or replacing it. This removes the legacy SECURITY DEFINER clone entry point and its `school_runtime` grant before V169–V178 establish the same-record lifecycle, signed withdrawal, republishing and tombstone behavior.
+
+V168 down is intentionally non-restorative: rolling back the migration must not recreate the superseded clone capability. The archive table remains a management-exclusion/tombstone registry, not a user-facing status or clone workflow. This is a forward-only compatibility boundary; do not manually restore the V167 function.
+
+The local `school_management` backup taken on 2026-12-24 was archive-verified and contains `schema_migrations.version=167, dirty=false`. The user explicitly approved applying the pending migrations to this local dummy-data database after the verified backup. No migration has yet been applied. Apply only after the source change is pulled and the migration preflight confirms the expected branch/files/role.
