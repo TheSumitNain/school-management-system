@@ -238,3 +238,8 @@ No tests, CI, SQL rehearsal, migration, local DB mutation or deployment has been
 - Manual Publish and Auto-publish schedule creation share the same impact/planner path. Worker execution rechecks transactionally and uses generic conflict fallback for races after scheduling.
 - NEXT: cover worker-side publication conflict mapping and prepare explicit validation approval checklist. No tests/build/CI/SQL/migrations/DB mutations performed; local DB remains V139.
 
+
+- Auto-publish worker now classifies structured date-window overlap as terminal rather than retryable. If another publication becomes active after schedule creation, the transactional worker recheck fails the schedule with the detailed timetable name and inclusive date window; transient database failures remain retryable.
+- Added worker classification test source for this terminal overlap case. NOT run.
+- NEXT: verify persisted failure/alert surfacing for this terminal reason, then prepare validation approval checklist. No tests/build/CI/SQL/migrations/DB mutations performed; local DB remains V139.
+
