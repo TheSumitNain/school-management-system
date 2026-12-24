@@ -1,3 +1,15 @@
+## CURRENT STATUS — Go publication content snapshot loader (2026-12-24)
+
+- Added typed `TimetablePublicationContentSnapshot` and `loadTimetablePublicationContentSnapshot(...)`, calling only the V173 SECURITY DEFINER reader. No runtime direct SELECT against the protected V172 table.
+- Loader validates school/publication/version identity, 32-byte digest metadata, schema version, immutable configured date window, effective date inclusion, seven weekday rows, and all array counts against reader metadata. The database reader independently recomputes SHA-256 before returning the payload.
+- Child row payloads remain lossless JSON rather than prematurely binding Go structs to every database column; this avoids silently dropping fields as the snapshot schema evolves.
+- Added unit-test source for valid payload, malformed JSON, identity/school mismatch, missing digest, date-window violation, and completeness mismatch. **Tests have not been executed.**
+- **NEXT:** audit and repair V172 capture joins/completeness before operational cutover, then map snapshot payload into operational read models and migrate consumers one by one. V117 transition guard and V128/V129 same-version changes remain blocked until all readers are snapshot-backed.
+- **VALIDATION / SAFETY:** Source-only GitHub commits. No tests, CI, migration rehearsal, local migration, DB mutation, timetable change, API/UI exposure, or deployment. V169–V173 remain unapplied locally; local DB untouched.
+- **COMMITS:** loader `47dfe4d2`; tests `7c87e387`.
+
+---
+
 ## CURRENT STATUS — V173 secure publication content snapshot reader (2026-12-24)
 
 - Added V173 owner-controlled SECURITY DEFINER reader `read_timetable_publication_content_snapshot(school_id, publication_id)`. It returns exactly one publication episode's immutable JSONB snapshot and metadata, verifies SHA-256 before returning, and checks weekday/timing-set/period/allocation array lengths against stored counts.
