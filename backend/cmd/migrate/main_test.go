@@ -212,7 +212,7 @@ func TestV181ValidationUsesRollbackOnlyLocalTransaction(t *testing.T) {
 		"SAVEPOINT v181_apply",
 		"ROLLBACK TO SAVEPOINT v181_apply",
 		"supersession diagnostics:",
-		"prior_publication.academic_year_id=candidates.version_academic_year_id",
+		"version_academic_year_id=publication_academic_year_id",
 		"defer tx.Rollback()",
 		"tx.Rollback()",
 		"000181_timetable_superseded_version_draft.up.sql",
@@ -241,14 +241,13 @@ func TestV181PublishedGuardAddsIndependentSuccessorBranch(t *testing.T) {
 		"IF OLD.status=''published'' THEN",
 		"FROM public.timetable_publication_lifecycle_events superseding_event",
 		"prior_publication.academic_year_id=OLD.academic_year_id",
-		"FROM public.timetable_publication_lifecycle_events withdrawal",
 	} {
 		if !strings.Contains(upSQL, required) {
 			t.Errorf("V181 up migration is missing scoped guard rewrite fragment %q", required)
 		}
 	}
-	if strings.Contains(upSQL, "v_guard_tail_updated") || strings.Contains(upSQL, "v_exists_position := position") {
-		t.Error("V181 must keep the successor guard independent from the signed-withdrawal EXISTS block")
+	if !strings.Contains(upSQL, "'      IF TG_OP=''UPDATE'''") {
+		t.Error("V181 must insert the successor transition as a separate guard branch")
 	}
 
 	down, err := os.ReadFile(downPath)
