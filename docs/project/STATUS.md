@@ -13059,3 +13059,11 @@ Batch 1 follow-through (2026-12-24):
 - COMMITS: test 6dec3dd62f25fba213eaf066e6480e39dd41a8b9; lifecycle plan note cf084474c5b5ca7eed8922ebe5ecef02b2f63ade.
 - VALIDATION: Source-only. Test has not been compiled or run. It requires the isolated, already-migrated PostgreSQL integration test database; no DB connection, migration, role change, local DB mutation, or deployment was performed.
 - NEXT: review/compile the new test and run it only against the approved isolated PostgreSQL integration database with the dedicated publisher login. Do not run migrations against the local school_management database.
+
+
+### V178 lock-order test review correction — 2026-12-24
+
+- Source review caught an invalid assumption in the first test draft: the production lock order takes the timezone row before the school advisory mutex, so the second writer queues behind the first writer on the timezone row; it does not become a second waiter on the advisory mutex.
+- Corrected the deterministic barrier to capture the first writer PID blocked by the held advisory mutex, then capture the second writer PID blocked by the first writer, and verify the complete PostgreSQL lock-wait chain back to the barrier before release. The existing two-advisory-waiters assertion was removed.
+- Added the missing errors import required by the new waiter-PID polling helper.
+- This is source review only. No Go compilation/test, PostgreSQL connection, migration or DB operation was performed.
