@@ -251,3 +251,11 @@ No tests, CI, SQL rehearsal, migration, local DB mutation or deployment has been
 - Validation is gated: after explicit approval, focused Go unit/handler tests first; then targeted repository integration tests on the approved local DB only after backup/preflight; frontend typecheck/build; affected Playwright flows if needed; CI only after local checks and separate approval. No production/deploy.
 - No validation or DB operation has been performed. Local DB remains V139.
 
+
+### Lifecycle surface audit follow-through (2026-12-24)
+
+- Registered routes confirm Published → Draft and audited Delete are exposed; the clone/revision route is absent. Remaining repository-level legacy helper and historical migration artifacts are not exposed by the registered API/frontend workflow.
+- Manual Publish and Auto-publish schedule creation both use the shared impact loader, which returns the typed named inclusive-date overlap. Worker rechecks transactionally and terminal overlap reaches the persistent admin alert via stored `last_error`.
+- Removed remaining user-visible “revision” wording from Weekly Timetable helper copy; main status labels remain Draft / Ready to Publish / Published, with schedule state secondary.
+- Next: consolidated source-level acceptance matrix, then explicit approval for focused validation. No tests/build/CI/SQL/migrations/DB operations have been run; local DB remains V139.
+
