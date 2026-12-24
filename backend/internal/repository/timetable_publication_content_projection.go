@@ -131,12 +131,16 @@ func decodeTimetablePublicationContentProjection(snapshot TimetablePublicationCo
 		result.TimingSets = append(result.TimingSets, TimetablePublicationTimingSetSnapshot{ID: row.ID, Raw: raw})
 	}
 	periodIDs := make(map[int64]struct{}, len(shape.Periods))
+	periodTimingSets := make(map[int64]int64, len(shape.Periods))
+	teachingPeriodsBySet := make(map[int64]int, len(shape.TimingSets))
 	for _, raw := range shape.Periods {
 		var row timetableSnapshotPeriodRow
 		if err := json.Unmarshal(raw, &row); err != nil || row.ID <= 0 || row.TimingSetID <= 0 || row.PeriodNumber <= 0 { return nil, fmt.Errorf("publication snapshot contains an invalid period") }
 		if _, exists := timingSetIDs[row.TimingSetID]; !exists { return nil, fmt.Errorf("publication period %d references missing timing set", row.ID) }
 		if _, exists := periodIDs[row.ID]; exists { return nil, fmt.Errorf("publication snapshot contains duplicate period %d", row.ID) }
 		periodIDs[row.ID] = struct{}{}
+		periodTimingSets[row.ID] = row.TimingSetID
+		if !row.IsBreak { teachingPeriodsBySet[row.TimingSetID]++ }
 		result.Periods = append(result.Periods, TimetablePublicationPeriodSnapshot{ID: row.ID, TimingSetID: row.TimingSetID, PeriodNumber: row.PeriodNumber, IsBreak: row.IsBreak, Raw: raw})
 	}
 	for _, raw := range shape.Allocations {
@@ -151,7 +155,7 @@ func decodeTimetablePublicationContentProjection(snapshot TimetablePublicationCo
 			return nil, fmt.Errorf("publication allocation %d has invalid period snapshot", e.ID)
 		}
 		if _, exists := timingSetIDs[row.Period.TimingSetID]; !exists { return nil, fmt.Errorf("publication allocation %d references missing timing set", e.ID) }
-		if _, exists := periodIDs[e.PeriodID]; !exists { return nil, fmt.Errorf("publication allocation %d references missing period", e.ID) }
+		if _, exists := periodIDs[e.PeriodID]; !exists || periodTimingSets[e.PeriodID] != row.Period.TimingSetID { return nil, fmt.Errorf("publication allocation %d references missing or mismatched period", e.ID) }
 		if row.Section.ID != e.SectionID || row.Section.SchoolID != snapshot.SchoolID || row.Section.AcademicYearID != snapshot.AcademicYearID ||
 			row.Class.ID != row.Section.ClassID || row.Class.SchoolID != snapshot.SchoolID ||
 			row.Subject.ID != e.SubjectID || row.Subject.SchoolID != snapshot.SchoolID ||
@@ -170,6 +174,7 @@ func decodeTimetablePublicationContentProjection(snapshot TimetablePublicationCo
 		if weekday.DayState == "working" {
 			if weekday.TimingSetID == nil { return nil, fmt.Errorf("working weekday %d has no timing set", weekday.ISOWeekday) }
 			if _, exists := timingSetIDs[*weekday.TimingSetID]; !exists { return nil, fmt.Errorf("working weekday %d references missing timing set", weekday.ISOWeekday) }
+			if teachingPeriodsBySet[*weekday.TimingSetID] == 0 { return nil, fmt.Errorf("working weekday %d has no teaching period in its timing set", weekday.ISOWeekday) }
 		}
 	}
 	return result, nil
