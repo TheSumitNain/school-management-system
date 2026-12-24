@@ -12339,3 +12339,12 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **WORKER FINDING:** The existing school-wide advisory lock is shared by publication and deletion paths, while schedules have separate row locks/processing states. Draft transition/delete must acquire the same lock, cancel only safely cancellable scheduled jobs, and reject or serialize a worker that has already claimed processing.
 - **IMPLEMENTATION GATE:** Do not unlock Published editing in the frontend or apply V168. First implement a V169 append-only lifecycle event model, update date and recurring resolvers plus the worker's transactional publication path, then wire backend Draft/Delete actions and only then remove the obsolete V167/V168 clone-on-open frontend flow. Tests must cover withdrawal/no-fallback, same-record republish, worker races, idempotency, authorization and retained substitution history.
 - **SCOPE / SAFETY:** This checkpoint is a source review only. No application code, migration, local database, timetable data, CI workflow or deployment was changed/run in this review batch.
+
+
+## IMPLEMENTATION REVIEW — V164–V168 migration audit (2026-12-24)
+
+- **V164 SAFETY GAP:** The existing delete function disables append-only publication/lineage guards and staff-substitution history guards, then deletes substitution and uncovered-period history. It is not reusable for the approved lifecycle. V169 must replace it and preserve substitution history without disabling its guards.
+- **V165 ARCHIVE GAP:** The archive table/list filter is part of the superseded clone workflow, not a fourth user-facing status. Any tombstone must remain hidden from normal Versions and retain auditable history.
+- **V167/V168 PRODUCT GAP:** Both migrations support cloning inactive Published versions into a separate Draft. V168 retains the original date range on that new record, but still violates the approved same-record Published → Draft workflow. Do not apply V168 independently.
+- **NEXT BATCH:** Design V169 as append-only lifecycle events linked to publication IDs, define how repeated publication of one version is represented without rewriting signed rows, then implement resolvers and worker transaction semantics before backend/frontend actions. Explicitly replace or retire the V164/V165/V167/V168 paths only after their dependencies are mapped.
+- **SCOPE / SAFETY:** This was a source audit and documentation checkpoint only. No application code, migration, local DB, timetable data, CI or deployment was changed/run.
