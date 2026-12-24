@@ -1,3 +1,13 @@
+## CURRENT STATUS — Fail-closed timetable mutation handler coverage (2026-12-24)
+
+- Continued the API contract audit without repeating the existing Update/Delete success-path, malformed-input, or Published → Draft tests.
+- Added one table-driven handler test proving Update and Delete return HTTP 503 when the injected service does not implement the required mutation capability. This locks in fail-closed behavior instead of silently reporting success or attempting an unsupported operation.
+- No production handler behavior changed; test source only.
+- NEXT: finish route-permission and frontend error-surface source audit, then prepare the focused validation approval gate. No tests/build/CI/SQL/migrations/DB operations without explicit approval.
+- VALIDATION / SAFETY: tests are not executed; no Go tests, frontend build/typecheck, Playwright, CI, SQL rehearsal, local migration, DB mutation, timetable data change, or deployment. Local DB remains V139; V168 and V169–V178 unapplied locally.
+
+---
+
 ## CURRENT STATUS — Timetable Update API handler contract coverage (2026-12-24)
 
 - Source audit found no focused handler test for the same-record Draft settings update endpoint. Added a narrow test service wrapper and tests for authenticated actor/school/version forwarding plus Start Date, End Date, and name payload forwarding.
