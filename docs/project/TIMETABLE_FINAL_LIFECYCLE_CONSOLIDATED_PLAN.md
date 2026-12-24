@@ -223,3 +223,12 @@ No tests, CI, SQL rehearsal, migration, local DB mutation or deployment has been
 
 
 - Published-delete integration-test source now resolves a date before the signed withdrawal and requires the retained publication to remain effective, then resolves a date after withdrawal and requires nil/no fallback through the actual repository resolver. This complements pure lifecycle-resolver tests. NOT run.
+
+### Named date-range conflict response (2026-12-24)
+
+- The append planner returns a typed overlap conflict with blocking publication/version identity, candidate effective date, and inclusive conflicting date window.
+- The impact loader resolves the conflicting timetable name from the immutable publication content snapshot.
+- HTTP 409 response code `timetable_publication_overlap` includes a clear message and structured conflict object; Manual Publish and Auto-publish scheduling share the same impact path.
+- Unit-test source asserts typed details and compatibility with the existing conflict sentinel. Tests NOT run.
+- NEXT: API contract test + frontend error-code handling review, then approved validation gate. No tests/build/CI/SQL/migrations/DB mutations performed; local DB remains V139.
+
