@@ -364,6 +364,8 @@ func (h *TimetableHandler) OperationalWeek(c *gin.Context) {
 	}
 	result, err := service.OperationalWeek(timetableOperationContext(c), actor, school, yearID, sectionID, "")
 	if err != nil {
+		// Keep the driver/repository cause in server logs; the client response remains generic.
+		log.Printf("[timetable] OperationalWeek failed: school_id=%d actor_id=%d academic_year_id=%d section_id=%d err=%v", school, actor, yearID, sectionID, err)
 		timetableError(c, err, "Operational timetable")
 		return
 	}
@@ -495,6 +497,8 @@ func (h *TimetableHandler) MoveVersionToDraft(c *gin.Context) {
 	}
 	eventID, err := service.MoveVersionToDraft(timetableOperationContext(c), actor, schoolID, versionID)
 	if err != nil {
+		// Log the SQLSTATE/repository cause without exposing signing material to clients.
+		log.Printf("[timetable] MoveVersionToDraft failed: school_id=%d actor_id=%d version_id=%d err=%v", schoolID, actor, versionID, err)
 		timetableError(c, err, "Published timetable")
 		return
 	}
