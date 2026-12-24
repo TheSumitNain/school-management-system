@@ -1,3 +1,14 @@
+## CURRENT STATUS — Timetable Update API handler contract coverage (2026-12-24)
+
+- Source audit found no focused handler test for the same-record Draft settings update endpoint. Added a narrow test service wrapper and tests for authenticated actor/school/version forwarding plus Start Date, End Date, and name payload forwarding.
+- Added rejection coverage for malformed version IDs, missing academic-year IDs, and malformed JSON; each case asserts the update service is not invoked.
+- Reviewed repository update path: it validates canonical inclusive Start/End dates and name/scope bounds, serializes the update under the school timetable write lock, and delegates state protection to the audited database draft-update function. This is source inspection only; database guard behavior is not runtime-verified.
+- No duplicate tests were added for Delete or Published → Draft; those handler tests were already present/added in the preceding batch.
+- NEXT: continue source-only review of UI/API contract boundaries and identify only genuinely uncovered risks; then request approval for the focused validation gate. No tests/build/CI/SQL/migrations/DB operations without explicit approval.
+- VALIDATION / SAFETY: no Go tests, frontend build/typecheck, Playwright, CI, SQL rehearsal, local migration, DB mutation, timetable data change, or deployment. Local DB remains V139; V168 and V169–V178 unapplied locally.
+
+---
+
 ## CURRENT STATUS — Delete API handler contract coverage (2026-12-24)
 
 - Source preflight found that Published → Draft handler tests already cover authenticated actor/school/version forwarding and invalid version IDs, while the new audited Delete handler had no equivalent focused handler contract test.
