@@ -6,7 +6,7 @@ Status: source audit and plan only. No migration, tests, CI, local DB, timetable
 
 ## 1. Verified repository checkpoint
 
-- Branch HEAD at audit time: `4c44e6669522c54d4cdd89a2e57f13b2285fb41a`.
+- Branch HEAD at the prior V169–V176 audit: `4c44e6669522c54d4cdd89a2e57f13b2285fb41a`. Subsequent source-only progress is tracked in the implementation section below.
 - Local database checkpoint previously recorded: migration V139, clean. V167 onward are not applied locally.
 - V167/V168 migration files exist and implement the superseded inactive-publication clone workflow.
 - V169–V176 migration files already exist in this branch. Their migration/source contracts, function signatures, trigger ordering, grants/search_path, rollback boundaries and snapshot consumer cutover have substantial static audits in:
@@ -171,3 +171,23 @@ The deletion chain is more specific than the initial summary:
 - The Move to Draft confirmation now explains the future-cover cancellation and history preservation.
 - Added stale/replayed withdrawal SQLSTATE 55000 conflict mapping and a unit test.
 - V177 has not been applied or runtime-tested. The migration chain remains unapplied locally.
+
+
+## Implementation progress — safe deletion batch (2026-12-24)
+
+Source added on the current branch:
+- V178 adds `removal_action` / `removal_reason` to the existing archive registry and replaces physical deletion with an audited tombstone. The existing list filter hides both archived and deleted records without changing the operational publication resolver.
+- Tombstone write guards cover timetable version metadata, timing sets, weekdays, periods and entries. Historical rows remain intact and post-delete writes are rejected.
+- V178 serializes schedule cancellation with the school mutex, disables Auto-publish and appends one deletion audit event. The down migration refuses rollback to the legacy destructive routine.
+- Go deletion now uses the signed withdrawal helper inside the same publisher transaction for Published records, then tombstones. Draft records tombstone directly. The transaction is shared with the Move to Draft implementation.
+- Versions UI now permits Delete for the currently Published timetable and explains withdrawal/history retention with the selected name and configured date range.
+- Added a focused integration-test source for Draft tombstone retention, hidden list state, blocked content edits and idempotent repeat deletion.
+
+Still pending:
+- Static review of V178 SQL syntax/privileges/trigger order and complete Go-to-SQL role contract.
+- Integration coverage for Published delete, future/past substitution handling, uncovered-period retention, schedule cancellation and worker races.
+- Complete Batch C: consistent Draft / Ready to Publish / Published labels and edit affordances, preserving the same record.
+- Complete Batch D: full inclusive-window overlap checks and operational no-fallback / worker race acceptance.
+- Focused Go tests, frontend typecheck/build and Playwright, then ordered migration rehearsal and local validation only after explicit approval.
+
+No tests, CI, SQL rehearsal, migration, local DB mutation or deployment has been performed for this batch.
