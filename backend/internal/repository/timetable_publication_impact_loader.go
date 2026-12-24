@@ -179,53 +179,11 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 	candidate.Reason = reason
 
 
-	var unpublishedLedgerEntry bool
-	if err := r.db.QueryRow(ctx, `
-		SELECT EXISTS (
-			SELECT 1
-			FROM public.timetable_publications publication
-			JOIN public.timetable_versions version
-			  ON version.id=publication.timetable_version_id
-			 AND version.school_id=publication.school_id
-			 AND version.academic_year_id=publication.academic_year_id
-			WHERE publication.school_id=$1
-			  AND version.status <> 'published'
-		)`, schoolID).Scan(&unpublishedLedgerEntry); err != nil {
-		return nil, fmt.Errorf("verify publication ledger version states: %w", err)
-	}
-	if unpublishedLedgerEntry {
-		return nil, fmt.Errorf("publication ledger contains a version that is not published")
+	publications, lifecycleEvents, err := loadTimetablePublicationLifecycleSnapshot(ctx, r.db, schoolID)
+	if err != nil {
+		return nil, fmt.Errorf("load timetable publication impact lifecycle: %w", err)
 	}
 
-	publicationRows, err := r.db.Query(ctx, `
-		SELECT publication.id,publication.school_id,publication.academic_year_id,
-		       publication.scope_type,publication.section_id,publication.day_scope_type,
-		       publication.weekday_mask,publication.priority,publication.timetable_version_id,
-		       to_char(publication.effective_from,'YYYY-MM-DD'),
-		       COALESCE(to_char(version.end_date,'YYYY-MM-DD'),''),publication.supersedes_publication_id,
-		       lineage.predecessor_publication_id
-		FROM public.timetable_publications publication
-		JOIN public.timetable_versions version
-		  ON version.id=publication.timetable_version_id
-		 AND version.school_id=publication.school_id
-		 AND version.academic_year_id=publication.academic_year_id
-		JOIN public.timetable_publication_school_lineage lineage
-		  ON lineage.publication_id=publication.id AND lineage.school_id=publication.school_id
-		WHERE publication.school_id=$1
-		ORDER BY lineage.effective_from,lineage.publication_id`,
-		schoolID)
-	if err != nil {
-		return nil, fmt.Errorf("load timetable publication impact ledger: %w", err)
-	}
-	publications := make([]TimetablePublication, 0)
-	for publicationRows.Next() {
-		var item TimetablePublication
-		if err := publicationRows.Scan(
-			&item.ID, &item.SchoolID, &item.AcademicYearID, &item.ScopeType,
-			&item.SectionID, &item.DayScopeType, &item.WeekdayMask, &item.Priority,
-			&item.TimetableVersionID, &item.EffectiveFrom, &item.EndDate, &item.SupersedesPublicationID, &item.GlobalPredecessorPublicationID,
-		); err != nil {
-			publicationRows.Close()
 			return nil, fmt.Errorf("scan timetable publication impact ledger: %w", err)
 		}
 		publications = append(publications, item)
@@ -281,12 +239,41 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 	}
 
 	existingPublications := append([]TimetablePublication(nil), publications...)
+	existingLifecycleEvents := append([]TimetablePublicationLifecycleEvent(nil), lifecycleEvents...)
 
 	// Use a non-persisted sentinel identity only for hypothetical resolution.
 	// It cannot collide with a real identity sequence value.
 	hypothetical := plan.Publication
 	hypothetical.ID = int64(1<<63 - 1)
 	publications = append(publications, hypothetical)
+
+	// Extend the in-memory lifecycle chain with the hypothetical publication.
+	// This event is never persisted; it lets the impact preview use exactly the
+	// same episode resolver as operational reads.
+	var lifecyclePredecessor *int64
+	if len(lifecycleEvents) > 0 {
+		predecessors := make(map[int64]struct{}, len(lifecycleEvents))
+		for _, event := range lifecycleEvents {
+			if event.PredecessorEventID != nil {
+				predecessors[*event.PredecessorEventID] = struct{}{}
+			}
+		}
+		var tipID int64
+		for _, event := range lifecycleEvents {
+			if _, hasSuccessor := predecessors[event.ID]; !hasSuccessor {
+				if tipID != 0 { return nil, fmt.Errorf("timetable publication lifecycle has multiple tips") }
+				tipID = event.ID
+			}
+		}
+		if tipID == 0 { return nil, fmt.Errorf("timetable publication lifecycle has no tip") }
+		lifecyclePredecessor = &tipID
+	}
+	hypotheticalEvent := TimetablePublicationLifecycleEvent{
+		ID: int64(1<<63 - 2), SchoolID: schoolID, EventType: "published",
+		PublicationID: hypothetical.ID, PredecessorEventID: lifecyclePredecessor,
+		EffectiveSchoolDate: hypothetical.EffectiveFrom,
+	}
+	lifecycleEvents = append(lifecycleEvents, hypotheticalEvent)
 
 	sectionRows, err := r.db.Query(ctx, `
 		SELECT id FROM public.sections
@@ -332,22 +319,22 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 		previousBySection := make(map[int64]int64, len(sectionIDs))
 		changedSections := make(map[int64]bool, len(sectionIDs))
 		for _, sectionID := range sectionIDs {
-			selected, resolveErr := ResolveTimetablePublicationForDate(
-				publications, schoolID, academicYearID, sectionID, date, yearStart, yearEnd,
+			selected, resolveErr := ResolveTimetablePublicationForDateFromLifecycle(
+				publications, lifecycleEvents, schoolID, academicYearID, sectionID, date, yearStart, yearEnd,
 			)
 			if resolveErr != nil {
 				return nil, fmt.Errorf("resolve candidate timetable for section %d on %s: %w", sectionID, date, resolveErr)
 			}
-			previous, previousErr := ResolveTimetablePublicationForDate(
-				existingPublications, schoolID, academicYearID, sectionID, date, yearStart, yearEnd,
+			previous, previousErr := ResolveTimetablePublicationForDateFromLifecycle(
+				existingPublications, existingLifecycleEvents, schoolID, academicYearID, sectionID, date, yearStart, yearEnd,
 			)
 			if previousErr != nil {
 				return nil, fmt.Errorf("resolve existing timetable for section %d on %s: %w", sectionID, date, previousErr)
 			}
 			if selected == nil {
-				currentExpired, expiredErr := timetablePublicationExistsForDate(publications, schoolID, academicYearID, sectionID, date)
+				currentExpired, expiredErr := timetableLifecycleHasPublishedEpisodeOnOrBefore(lifecycleEvents, schoolID, date)
 				if expiredErr != nil { return nil, expiredErr }
-				previousExpired, previousExpiredErr := timetablePublicationExistsForDate(existingPublications, schoolID, academicYearID, sectionID, date)
+				previousExpired, previousExpiredErr := timetableLifecycleHasPublishedEpisodeOnOrBefore(existingLifecycleEvents, schoolID, date)
 				if previousExpiredErr != nil { return nil, previousExpiredErr }
 				if currentExpired { bySection[sectionID] = -1 } else { bySection[sectionID] = 0 }
 				if previous != nil {
@@ -372,7 +359,7 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 				previousBySection[sectionID] = previous.TimetableVersionID
 				selectedVersionIDs[previous.TimetableVersionID] = struct{}{}
 			} else {
-				previousExpired, previousExpiredErr := timetablePublicationExistsForDate(existingPublications, schoolID, academicYearID, sectionID, date)
+				previousExpired, previousExpiredErr := timetableLifecycleHasPublishedEpisodeOnOrBefore(existingLifecycleEvents, schoolID, date)
 				if previousExpiredErr != nil { return nil, previousExpiredErr }
 				if previousExpired { previousBySection[sectionID] = -1 } else { previousBySection[sectionID] = 0 }
 			}
