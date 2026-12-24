@@ -62,9 +62,9 @@ BEGIN
   IF EXISTS (
     SELECT 1 FROM public.timetable_version_archives archive
      WHERE archive.timetable_version_id=ANY(ARRAY[v_old_version_id,v_new_version_id]::BIGINT[])
-       AND archive.removal_action='deleted'
+       
   ) THEN
-    RAISE EXCEPTION 'deleted timetable is retained for history and cannot be changed'
+    RAISE EXCEPTION 'archived or deleted timetable is retained for history and cannot be changed'
       USING ERRCODE='55000';
   END IF;
 
