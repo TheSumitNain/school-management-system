@@ -1,3 +1,14 @@
+## CURRENT STATUS — Frontend production validation (2026-12-24)
+
+- User ran frontend validation on Node v22.19.0 / npm 10.9.0.
+- `npm run typecheck` PASS: centralized design-token check passed and TypeScript project build completed without errors.
+- `npm run build` PASS: design-token check and TypeScript build passed; Vite v7.3.7 transformed 1,706 modules and completed the production build in 6.42s.
+- These results establish frontend typecheck and production bundling only. Browser/manual lifecycle flows, Playwright, CI, PostgreSQL integration tests and migration rehearsal remain unverified.
+- Backend package tests already recorded below remain PASS; do not rerun them. Local DB remains V139; V168–V178 remain unapplied. No SQL, migration, DB mutation, timetable data change or deployment was performed.
+- NEXT: continue with the next non-duplicative timetable lifecycle validation item from the consolidated plan. Browser/manual acceptance is still pending; DB-backed validation requires separate explicit approval.
+
+---
+
 ## CURRENT STATUS — Focused backend package validation (2026-12-24)
 
 - User-approved local Go validation completed on the current branch: `go test ./internal/services ./internal/handlers` and `go test ./internal/repository` all returned `ok`.
