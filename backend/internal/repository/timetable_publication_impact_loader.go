@@ -487,8 +487,13 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 	// effective entries that would be detached by the hypothetical append.
 	impactDates := make([]string, 0)
 	impactEntryIDs := make([]int64, 0)
+	impactSectionIDs := make([]int64, 0)
+	impactAssignmentIDs := make([]int64, 0)
+	impactSubjectIDs := make([]int64, 0)
+	impactTeacherIDs := make([]int64, 0)
 	futureImpactDates := make([]string, 0)
 	futureImpactEntryIDs := make([]int64, 0)
+	futureImpactSectionIDs := make([]int64, 0)
 	for _, date := range affectedDates {
 		effectiveEntries, filterErr := effectiveTimetableEntriesForPublicationEpisodeDate(snapshot.Entries, selectedPublicationByDate[date], date)
 		if filterErr != nil { return nil, filterErr }
@@ -499,6 +504,10 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 			if entry.TimetableVersionID == nil || *entry.TimetableVersionID != candidate.VersionID { continue }
 			impactDates = append(impactDates, date)
 			impactEntryIDs = append(impactEntryIDs, entry.ID)
+			impactSectionIDs = append(impactSectionIDs, entry.SectionID)
+			impactAssignmentIDs = append(impactAssignmentIDs, entry.TeacherSubjectAssignmentID)
+			impactSubjectIDs = append(impactSubjectIDs, entry.SubjectID)
+			impactTeacherIDs = append(impactTeacherIDs, entry.TeacherPrincipalID)
 		}
 		previousEntries, previousErr := effectiveTimetableEntriesForPublicationEpisodeDate(snapshot.Entries, previousPublicationByDate[date], date)
 		if previousErr != nil { return nil, previousErr }
@@ -508,6 +517,7 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 			if date >= schoolToday {
 				futureImpactDates = append(futureImpactDates, date)
 				futureImpactEntryIDs = append(futureImpactEntryIDs, oldEntry.ID)
+				futureImpactSectionIDs = append(futureImpactSectionIDs, oldEntry.SectionID)
 			}
 		}
 	}
@@ -516,26 +526,26 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 	// no entries. Keep the shared guard open for either kind of impact.
 	if len(impactEntryIDs) > 0 || len(futureImpactEntryIDs) > 0 {
 		assignmentRows, queryErr := r.db.Query(ctx, `
-			SELECT impact.cover_date::text,impact.timetable_entry_id,te.section_id
-			FROM unnest($2::text[],$3::bigint[]) AS impact(cover_date,timetable_entry_id)
-			JOIN public.timetable_entries te
-			  ON te.id=impact.timetable_entry_id AND te.school_id=$1
+			SELECT impact.cover_date::text,impact.timetable_entry_id,impact.section_id
+			FROM unnest($2::text[],$3::bigint[],$4::bigint[],$5::bigint[],$6::bigint[],$7::bigint[])
+			  AS impact(cover_date,timetable_entry_id,section_id,assignment_id,subject_id,teacher_principal_id)
 			LEFT JOIN public.teacher_subject_assignments a
-			  ON a.id=te.teacher_subject_assignment_id AND a.school_id=te.school_id
-			 AND a.academic_year_id=te.academic_year_id AND a.section_id=te.section_id
-			 AND a.subject_id=te.subject_id AND a.teacher_principal_id=te.teacher_principal_id
+			  ON a.id=impact.assignment_id AND a.school_id=$1
+			 AND a.academic_year_id=$8 AND a.section_id=impact.section_id
+			 AND a.subject_id=impact.subject_id AND a.teacher_principal_id=impact.teacher_principal_id
 			 AND a.revoked_at IS NULL AND a.effective_from<=impact.cover_date::date
 			 AND (a.effective_to IS NULL OR a.effective_to>=impact.cover_date::date)
 			LEFT JOIN public.staff_profiles sp
-			  ON sp.principal_id=te.teacher_principal_id AND sp.school_id=te.school_id
+			  ON sp.principal_id=impact.teacher_principal_id AND sp.school_id=$1
 			LEFT JOIN public.users u
-			  ON u.principal_id=te.teacher_principal_id AND u.school_id=te.school_id
+			  ON u.principal_id=impact.teacher_principal_id AND u.school_id=$1
 			WHERE a.id IS NULL OR sp.principal_id IS NULL
 			   OR sp.employment_status<>'active'
 			   OR (sp.employment_end_date IS NOT NULL AND sp.employment_end_date<impact.cover_date::date)
 			   OR u.status IS DISTINCT FROM 'active'
 			ORDER BY impact.cover_date,impact.timetable_entry_id`,
-			schoolID, impactDates, impactEntryIDs)
+			schoolID, impactDates, impactEntryIDs, impactSectionIDs, impactAssignmentIDs,
+			impactSubjectIDs, impactTeacherIDs, academicYearID)
 		if queryErr != nil {
 			return nil, fmt.Errorf("validate effective teacher assignments for publication impact: %w", queryErr)
 		}
@@ -564,17 +574,15 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 			{name: "open_uncovered_period", table: "staff_substitution_uncovered_periods", status: "open"},
 		} {
 			query := fmt.Sprintf(`
-				SELECT impact.cover_date::text,impact.timetable_entry_id,te.section_id,record.id
-				FROM unnest($2::date[],$3::bigint[]) AS impact(cover_date,timetable_entry_id)
-				JOIN public.timetable_entries te
-				  ON te.id=impact.timetable_entry_id AND te.school_id=$1
+				SELECT impact.cover_date::text,impact.timetable_entry_id,impact.section_id,record.id
+				FROM unnest($2::date[],$3::bigint[],$4::bigint[]) AS impact(cover_date,timetable_entry_id,section_id)
 				JOIN public.%s record
 				  ON record.school_id=$1
 				 AND record.timetable_entry_id=impact.timetable_entry_id
 				 AND record.cover_date=impact.cover_date::date
-				 AND record.status=$4
+				 AND record.status=$5
 				ORDER BY impact.cover_date,impact.timetable_entry_id,record.id`, kind.table)
-			rows, blockerErr := r.db.Query(ctx, query, schoolID, futureImpactDates, futureImpactEntryIDs, kind.status)
+			rows, blockerErr := r.db.Query(ctx, query, schoolID, futureImpactDates, futureImpactEntryIDs, futureImpactSectionIDs, kind.status)
 			if blockerErr != nil {
 				return nil, fmt.Errorf("load %s publication blockers: %w", kind.name, blockerErr)
 			}
