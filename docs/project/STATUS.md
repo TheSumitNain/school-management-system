@@ -1,3 +1,14 @@
+## CURRENT STATUS — Batch D source acceptance follow-through (2026-12-24)
+
+- Hardened the V178 worker/delete integration-test source to retain the complete claimed schedule row and invoke the real `processClaimedTimetablePublicationSchedule` entrypoint after deletion wins. The expected behavior is terminal stale-lease cancellation: no retry/failure and no publication. This complements the existing lease-token invalidation assertions. Test NOT run.
+- Added resolver unit-test source for inclusive configured publication windows: a successor effective on the predecessor's inclusive End Date is rejected as overlap; the next calendar day is accepted.
+- Reconciled stale `PrepareTimetablePublicationAppend` test call sites with the current lifecycle-aware function contract by supplying the lifecycle-event stream (or nil for an empty ledger). This is source alignment only; compile/test status is unknown until approved validation.
+- Static review reconfirmed that withdrawal-aware resolution returns no timetable on and after the withdrawal effective date, never restores the prior publication; configured End Date expiry also returns no timetable. Existing tests cover both resolver paths.
+- NEXT: continue Batch D with full-window overlap and actual published-withdrawal operational integration coverage; then review API/UI behavior against the no-fallback empty state. No migration/test/CI/DB action without explicit approval.
+- VALIDATION / SAFETY: source-only GitHub edits. No Go tests, frontend build/typecheck, Playwright, CI, SQL rehearsal, local migration, DB mutation, timetable data change, or deployment. Local DB remains at V139; V168 and V169–V178 unapplied locally.
+
+---
+
 ## CURRENT STATUS — V178 safe deletion/tombstone source implementation (2026-12-24)
 
 - Added V178 up migration replacing the V164/V165 physical-delete path with an audited tombstone. Draft timetable records and child configuration remain in place; publication evidence, substitution rows and uncovered-period history are not deleted. The archive registry now distinguishes internal `archived` from `deleted` removal actions without exposing either as a user-facing status.
