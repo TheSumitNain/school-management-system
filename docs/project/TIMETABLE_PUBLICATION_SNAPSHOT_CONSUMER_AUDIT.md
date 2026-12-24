@@ -18,7 +18,7 @@ Dynamic authorization, current account state, staff employment eligibility, and 
 | Substitution cover list | `ListMyTimetableSubstitutionCovers` in `timetable_substitution_covers.go` | selected episode allocation and period identity for cover date | **CUT OVER:** retains immutable substitution audit display fields, but validates each candidate cover against the exact publication snapshot allocation, original teacher, period ID, and cover weekday before pagination. It no longer relies on the mutable-row SQL operational predicate. |
 | Assignment end-date dependency | `academic_assignment_repository.go` lifecycle-aware next-occurrence classifier | snapshot allocation teacher/subject/section/assignment and period/day facts | Must calculate the next occurrence from the episode snapshot, while checking current assignment revocation and eligibility dynamically. |
 | Publication impact preview | `timetable_publication_impact_loader.go` | predecessor episode's immutable end date and immutable allocation/period facts | Candidate remains hypothetical/non-persisted; compare against predecessor snapshot, not mutable version children. |
-| SQL substitution guard | `v135_timetable_entry_is_operational_on_date` and dependent V60/V127 guards | publication ID + snapshot allocation membership | SQL guard must use a SECURITY DEFINER snapshot-backed predicate before withdrawal/re-publish is exposed. |
+| SQL substitution guard | V174 `v135_timetable_entry_is_operational_on_date` plus V127 trigger | publication ID + snapshot allocation membership | **CUT OVER IN SOURCE:** V174 replaces the established predicate body with an owner-controlled episode resolver and exact immutable snapshot allocation membership. V127 continues through the unchanged function signature. V60 still validates live staff/assignment eligibility and captures immutable substitution display fields. V174 has not been migrated or rehearsed locally. |
 
 ## Identity and API contract
 
@@ -33,10 +33,10 @@ Dynamic authorization, current account state, staff employment eligibility, and 
 
 1. Preserve publication ID in every remaining operational selection and selected-publication result path; the recurring reader already selects and loads by publication ID.
 1. Date-scoped operational week/workload cutover is complete; preserve its publication-ID and no-fallback rules in subsequent changes.
-2. Replace the SQL operational predicate and dependent V60/V127 guards with publication-ID/snapshot-allocation membership checks.
-3. Cut over assignment dependency and impact preview using immutable snapshot allocation facts.
+2. V174 SQL predicate source is complete; audit remaining SQL consumers/guards and rehearse V169–V174 together before any local migration approval.
+3. Cut over assignment dependency and publication impact preview using immutable snapshot allocation facts.
 4. Audit exports/reports and remaining SQL callsites before V117, V128 or V129 changes.
 
 ## Safety
 
-This document records the source audit and implementation sequence. Recurring Weekly Timetable, date-scoped operational week/workload, single substitution target, and substitution cover-list validation are snapshot-backed. Assignment dependency, impact preview, and SQL operational predicate remain pending. No tests, CI, migration rehearsal, local migration, database mutation, timetable change, API/UI exposure, or deployment was performed. V169–V173 remain unapplied locally.
+This document records the source audit and implementation sequence. Recurring Weekly Timetable, date-scoped operational week/workload, single substitution target, substitution cover-list validation, and the V174 SQL operational predicate are implemented in source. Assignment dependency and publication impact preview remain pending. No tests, CI, migration rehearsal, local migration, database mutation, timetable change, API/UI exposure, or deployment was performed. V169–V173 remain unapplied locally.
