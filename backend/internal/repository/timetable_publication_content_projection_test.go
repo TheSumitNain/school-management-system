@@ -13,12 +13,12 @@ func projectionFixture() TimetablePublicationContentSnapshot {
 		"version": map[string]any{"id": 12, "school_id": 4, "academic_year_id": 8},
 		"weekdays": []any{
 			map[string]any{"iso_weekday": 1, "day_state": "working", "timing_set_id": 31},
-			map[string]any{"iso_weekday": 2, "day_state": "off", "timing_set_id": nil},
-			map[string]any{"iso_weekday": 3, "day_state": "off", "timing_set_id": nil},
-			map[string]any{"iso_weekday": 4, "day_state": "off", "timing_set_id": nil},
-			map[string]any{"iso_weekday": 5, "day_state": "off", "timing_set_id": nil},
-			map[string]any{"iso_weekday": 6, "day_state": "off", "timing_set_id": nil},
-			map[string]any{"iso_weekday": 7, "day_state": "off", "timing_set_id": nil},
+			map[string]any{"iso_weekday": 2, "day_state": "non_working", "timing_set_id": nil},
+			map[string]any{"iso_weekday": 3, "day_state": "non_working", "timing_set_id": nil},
+			map[string]any{"iso_weekday": 4, "day_state": "non_working", "timing_set_id": nil},
+			map[string]any{"iso_weekday": 5, "day_state": "non_working", "timing_set_id": nil},
+			map[string]any{"iso_weekday": 6, "day_state": "non_working", "timing_set_id": nil},
+			map[string]any{"iso_weekday": 7, "day_state": "non_working", "timing_set_id": nil},
 		},
 		"timing_sets": []any{map[string]any{"id": 31}},
 		"periods": []any{map[string]any{"id": 41, "timing_set_id": 31, "period_number": 1, "is_break": false}},
@@ -47,6 +47,9 @@ func TestDecodeTimetablePublicationContentProjection(t *testing.T) {
 	}
 	if projection.Allocations[0].PeriodID != 41 || projection.Allocations[0].TeacherPrincipalID != 81 {
 		t.Fatalf("unexpected allocation projection: %+v", projection.Allocations[0])
+	}
+	if projection.Weekdays[6].DayState != "off" || string(projection.Weekdays[6].Raw) == "" {
+		t.Fatalf("non-working Sunday was not normalized while preserving its source row: %+v", projection.Weekdays[6])
 	}
 }
 
