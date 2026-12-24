@@ -490,18 +490,33 @@ CREATE OR REPLACE FUNCTION public.assert_timetable_publication_schedule_lease(
   p_timetable_version_id BIGINT
 )
 RETURNS BOOLEAN
-LANGUAGE SQL
+LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path=pg_catalog,public
 AS $v169_assert_schedule_lease$
-  SELECT EXISTS (
-    SELECT 1 FROM public.timetable_publication_schedules schedule
-     WHERE schedule.id=p_schedule_id
-       AND schedule.lease_token=p_lease_token
-       AND schedule.school_id=p_school_id
-       AND schedule.timetable_version_id=p_timetable_version_id
-       AND schedule.status='processing'
-  )
+DECLARE
+  v_valid BOOLEAN := FALSE;
+BEGIN
+  IF p_schedule_id IS NULL OR p_schedule_id<=0 OR p_lease_token IS NULL
+     OR p_school_id IS NULL OR p_school_id<=0
+     OR p_timetable_version_id IS NULL OR p_timetable_version_id<=0 THEN
+    RETURN FALSE;
+  END IF;
+
+  -- FOR UPDATE is intentional: the row lock is retained until the publication
+  -- transaction commits. Withdrawal uses the same school mutex, then updates
+  -- these rows. Whichever operation acquires the mutex first wins cleanly.
+  SELECT TRUE INTO v_valid
+    FROM public.timetable_publication_schedules schedule
+   WHERE schedule.id=p_schedule_id
+     AND schedule.lease_token=p_lease_token
+     AND schedule.school_id=p_school_id
+     AND schedule.timetable_version_id=p_timetable_version_id
+     AND schedule.status='processing'
+     AND schedule.lease_expires_at>statement_timestamp()
+   FOR UPDATE;
+  RETURN COALESCE(v_valid,FALSE);
+END;
 $v169_assert_schedule_lease$;
 
 ALTER FUNCTION public.assert_timetable_publication_schedule_lease(BIGINT,UUID,BIGINT,BIGINT) OWNER TO school_owner;
