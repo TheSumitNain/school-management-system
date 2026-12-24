@@ -31,10 +31,6 @@ type timetableVersionManagementService interface {
 	CreateVersion(context.Context, int64, int64, repository.CreateTimetableVersionInput) (*repository.TimetableVersion, error)
 }
 
-type timetableVersionCloneService interface {
-	CreateRevisionFromInactive(context.Context, int64, int64, int64) (*repository.TimetableVersion, error)
-}
-
 type timetableVersionDeleteService interface {
 	DeleteTimetableVersion(context.Context, int64, int64, int64) error
 }
@@ -473,27 +469,6 @@ func (h *TimetableHandler) CreateVersion(c *gin.Context) {
 	c.JSON(http.StatusCreated, gin.H{"status":"success","version":item})
 }
 
-
-func (h *TimetableHandler) CreateRevisionFromInactive(c *gin.Context) {
-	actor, schoolID, ok := h.ready(c)
-	if !ok { return }
-	sourceVersionID, valid := timetablePathID(c, "versionID")
-	if !valid {
-		c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid timetable version ID"})
-		return
-	}
-	service, supported := h.service.(timetableVersionCloneService)
-	if !supported {
-		c.JSON(http.StatusServiceUnavailable, gin.H{"status":"error","message":"Timetable revision copying is unavailable"})
-		return
-	}
-	item, err := service.CreateRevisionFromInactive(timetableOperationContext(c), actor, schoolID, sourceVersionID)
-	if err != nil {
-		timetableError(c, err, "Timetable revision")
-		return
-	}
-	c.JSON(http.StatusCreated, gin.H{"status":"success","version":item,"message":"Inactive timetable copied to a new editable draft. The original is archived."})
-}
 
 func (h *TimetableHandler) MoveVersionToDraft(c *gin.Context) {
 	actor, schoolID, ok := h.ready(c)
