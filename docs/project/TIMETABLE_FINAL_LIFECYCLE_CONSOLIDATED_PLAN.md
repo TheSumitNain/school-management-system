@@ -1,5 +1,18 @@
 # SchoolDesk timetable final lifecycle — consolidated implementation plan
 
+## Current checkpoint — supersedes historical gap lists below (2026-12-24)
+
+The original Sections 2, 5 and 6 and the early Batch 1/Batch C/Batch D “Remaining” bullets below are historical planning snapshots, not the current implementation status. They must not be read as current open gaps. The current source checkpoint is:
+
+- Published → Draft route/service/UI, same-record edit flow, and safe Draft/Published tombstone deletion are implemented in source.
+- V177 future-substitution cancellation and V178 safe tombstone/worker lease cancellation are implemented in source.
+- Three main UI statuses and Published Edit → Move to Draft flow are implemented in source.
+- Full inclusive-window conflict detection, named HTTP 409 details, worker terminal handling, persistent failure alert visibility, and no-fallback resolver coverage are implemented in source/test files.
+- The active source acceptance matrix is at the end of this document. Every runtime validation status remains pending; no tests/build/CI/SQL/migrations/local DB operations have been run.
+- Remaining work before runtime validation: finish non-mutating source/fixture preflight, then obtain explicit approval for the focused validation gate. Local DB remains V139; V168 and V169–V178 remain unapplied.
+
+---
+
 Date: 2026-12-24
 Branch: `feature/academic-assignment-lifecycle`
 Status: source audit and plan only. No migration, tests, CI, local DB, timetable data, or deployment changed.
