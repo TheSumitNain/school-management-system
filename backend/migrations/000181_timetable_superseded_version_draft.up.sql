@@ -235,7 +235,26 @@ DO $v181_assert$
 DECLARE
   v_trigger_ok BOOLEAN;
   v_function_ok BOOLEAN;
+  v_guard_ok BOOLEAN;
+  v_withdraw_assertion_ok BOOLEAN;
 BEGIN
+  SELECT p.prosecdef
+         AND pg_catalog.pg_get_userbyid(p.proowner)='school_owner'
+         AND COALESCE(array_to_string(p.proconfig,','),'') LIKE '%search_path=pg_catalog, public, pg_temp%'
+         AND pg_catalog.pg_get_functiondef(p.oid) LIKE '%superseding_event%'
+         AND pg_catalog.pg_get_functiondef(p.oid) LIKE '%GREATEST%'
+    INTO v_guard_ok
+    FROM pg_catalog.pg_proc p
+   WHERE p.oid='public.guard_v117_published_timetable_content()'::regprocedure;
+
+  SELECT p.prosecdef
+         AND pg_catalog.pg_get_userbyid(p.proowner)='school_owner'
+         AND COALESCE(array_to_string(p.proconfig,','),'') LIKE '%search_path=pg_catalog, public%'
+         AND pg_catalog.pg_get_functiondef(p.oid) LIKE '%p_effective_school_date<>GREATEST%'
+    INTO v_withdraw_assertion_ok
+    FROM pg_catalog.pg_proc p
+   WHERE p.oid='public.consume_timetable_publication_withdrawal_assertion(text,bytea,bytea,timestamp with time zone,bytea,bigint,bigint,bigint,bigint,date,text,bigint)'::regprocedure;
+
   SELECT t.tgenabled='O'
     INTO v_trigger_ok
     FROM pg_catalog.pg_trigger t
@@ -252,6 +271,8 @@ BEGIN
 
   IF v_trigger_ok IS DISTINCT FROM TRUE
      OR v_function_ok IS DISTINCT FROM TRUE
+     OR v_guard_ok IS DISTINCT FROM TRUE
+     OR v_withdraw_assertion_ok IS DISTINCT FROM TRUE
      OR has_function_privilege('school_runtime','public.draft_superseded_timetable_version()','EXECUTE')
      OR has_function_privilege('school_timetable_publisher','public.draft_superseded_timetable_version()','EXECUTE')
      OR EXISTS (
