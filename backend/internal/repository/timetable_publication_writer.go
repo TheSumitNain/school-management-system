@@ -104,12 +104,8 @@ func (r *AcademicRepository) PublishTimetableVersion(
 		}
 		var leaseValid bool
 		if err := tx.QueryRow(ctx, `
-			SELECT EXISTS (
-				SELECT 1 FROM public.timetable_publication_schedules
-				WHERE id=$1 AND school_id=$2 AND timetable_version_id=$3
-				  AND status='processing' AND lease_token=$4::uuid
-			)
-		`, lease.ScheduleID, schoolID, versionID, lease.LeaseToken).Scan(&leaseValid); err != nil {
+			SELECT public.assert_timetable_publication_schedule_lease($1,$2::uuid,$3,$4)
+		`, lease.ScheduleID, lease.LeaseToken, schoolID, versionID).Scan(&leaseValid); err != nil {
 			return nil, fmt.Errorf("verify scheduled timetable publication lease: %w", err)
 		}
 		if !leaseValid {
