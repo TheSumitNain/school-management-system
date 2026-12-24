@@ -130,23 +130,17 @@ func listRecurringPublishedTimetableWeek(
 	}
 	var academicYearExists bool
 	if err := queryer.QueryRow(ctx, `
-		SELECT EXISTS (
-			SELECT 1 FROM public.academic_years
-			WHERE id=$1 AND school_id=$2
-		)
+		SELECT EXISTS (SELECT 1 FROM public.academic_years WHERE id=$1 AND school_id=$2)
 	`, academicYearID, schoolID).Scan(&academicYearExists); err != nil {
 		return nil, fmt.Errorf("verify recurring timetable academic year: %w", err)
 	}
 	if !academicYearExists {
 		return nil, ErrTimetableNotFound
 	}
-	var sectionExists bool
 	if sectionFilter > 0 {
+		var sectionExists bool
 		if err := queryer.QueryRow(ctx, `
-			SELECT EXISTS (
-				SELECT 1 FROM public.sections
-				WHERE id=$1 AND school_id=$2 AND academic_year_id=$3
-			)
+			SELECT EXISTS (SELECT 1 FROM public.sections WHERE id=$1 AND school_id=$2 AND academic_year_id=$3)
 		`, sectionFilter, schoolID, academicYearID).Scan(&sectionExists); err != nil {
 			return nil, fmt.Errorf("verify recurring timetable section: %w", err)
 		}
@@ -165,82 +159,16 @@ func listRecurringPublishedTimetableWeek(
 	if selected == nil {
 		return result, nil
 	}
+	snapshot, err := loadTimetablePublicationContentSnapshot(ctx, queryer, schoolID, selected.ID)
+	if err != nil {
+		return nil, fmt.Errorf("load recurring timetable publication content: %w", err)
+	}
+	projection, err := decodeTimetablePublicationContentProjection(*snapshot)
+	if err != nil {
+		return nil, fmt.Errorf("decode recurring timetable publication content: %w", err)
+	}
 	result.HasPublishedTimetable = true
-
-	periodRows, err := queryer.Query(ctx, `
-		SELECT DISTINCT p.id,p.school_id,p.academic_year_id,p.period_number,p.name,
-		       to_char(p.starts_at,'HH24:MI'),to_char(p.ends_at,'HH24:MI'),
-		       p.is_break,p.timing_set_id,$3::bigint,vwd.iso_weekday,
-		       ''::text,p.created_at,p.updated_at
-		FROM public.timetable_version_weekdays vwd
-		JOIN public.timetable_timing_sets ts
-		  ON ts.id=vwd.timing_set_id AND ts.school_id=vwd.school_id
-		 AND ts.academic_year_id=vwd.academic_year_id
-		 AND ts.timetable_version_id=vwd.timetable_version_id
-		JOIN public.timetable_periods p
-		  ON p.timing_set_id=ts.id AND p.school_id=ts.school_id
-		 AND p.academic_year_id=ts.academic_year_id
-		WHERE vwd.school_id=$1 AND vwd.academic_year_id=$2
-		  AND vwd.timetable_version_id=$3 AND vwd.day_state='working'
-		ORDER BY vwd.iso_weekday,p.period_number,p.id
-	`, schoolID, academicYearID, selected.TimetableVersionID)
-	if err != nil {
-		return nil, fmt.Errorf("list recurring published timetable periods: %w", err)
-	}
-	for periodRows.Next() {
-		var item OperationalTimetablePeriod
-		if err := periodRows.Scan(
-			&item.ID,&item.SchoolID,&item.AcademicYearID,&item.PeriodNumber,&item.Name,
-			&item.StartsAt,&item.EndsAt,&item.IsBreak,&item.TimingSetID,&item.TimetableVersionID,
-			&item.DayOfWeek,&item.EffectiveDate,&item.CreatedAt,&item.UpdatedAt,
-		); err != nil {
-			periodRows.Close()
-			return nil, fmt.Errorf("scan recurring published timetable period: %w", err)
-		}
-		result.Periods = append(result.Periods, item)
-	}
-	if err := periodRows.Err(); err != nil {
-		periodRows.Close()
-		return nil, fmt.Errorf("iterate recurring published timetable periods: %w", err)
-	}
-	periodRows.Close()
-
-	entryRows, err := queryer.Query(ctx, `
-		SELECT `+timetableEntryColumns+`,
-		       te.timetable_version_id,''::text
-		FROM public.timetable_entries te
-		JOIN public.sections s ON s.id=te.section_id AND s.school_id=te.school_id AND s.academic_year_id=te.academic_year_id
-		JOIN public.classes c ON c.id=s.class_id AND c.school_id=s.school_id
-		JOIN public.subjects sub ON sub.id=te.subject_id AND sub.school_id=te.school_id
-		JOIN public.users u ON u.principal_id=te.teacher_principal_id AND u.school_id=te.school_id
-		JOIN public.timetable_periods p ON p.id=te.period_id AND p.school_id=te.school_id AND p.academic_year_id=te.academic_year_id
-		WHERE te.school_id=$1 AND te.academic_year_id=$2
-		  AND te.timetable_version_id=$3 AND ($4=0 OR te.section_id=$4)
-		ORDER BY te.day_of_week,p.period_number,s.display_order,s.name
-	`, schoolID, academicYearID, selected.TimetableVersionID, sectionFilter)
-	if err != nil {
-		return nil, fmt.Errorf("list recurring published timetable entries: %w", err)
-	}
-	for entryRows.Next() {
-		var item OperationalTimetableEntry
-		if err := entryRows.Scan(
-			&item.ID,&item.SchoolID,&item.AcademicYearID,&item.SectionID,&item.SectionName,&item.ClassName,
-			&item.SubjectID,&item.SubjectName,&item.TeacherPrincipalID,&item.TeacherUsername,&item.TeacherSubjectAssignmentID,
-			&item.PeriodID,&item.PeriodNumber,&item.PeriodName,&item.StartsAt,&item.EndsAt,&item.DayOfWeek,&item.Room,
-			&item.HasSubstitutionHistory,&item.CreatedByPrincipalID,&item.UpdatedByPrincipalID,&item.CreatedAt,&item.UpdatedAt,
-			&item.TimetableVersionID,&item.EffectiveDate,
-		); err != nil {
-			entryRows.Close()
-			return nil, fmt.Errorf("scan recurring published timetable entry: %w", err)
-		}
-		result.Entries = append(result.Entries, item)
-	}
-	if err := entryRows.Err(); err != nil {
-		entryRows.Close()
-		return nil, fmt.Errorf("iterate recurring published timetable entries: %w", err)
-	}
-	entryRows.Close()
-	return result, nil
+	return buildRecurringOperationalTimetableWeek(ctx, queryer, *snapshot, projection, sectionFilter)
 }
 
 // listOperationalTimetableWeek resolves every section/day independently for
