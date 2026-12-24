@@ -168,3 +168,12 @@ The V169 source has progressed beyond the original design-only state above:
 V170 now replaces `v135_timetable_entry_is_operational_on_date(...)` with a V169 lifecycle-aware predicate. It verifies event-chain reachability, chooses the latest published episode effective on the requested school date, closes only that episode at its inclusive withdrawal date, and does not restore an earlier publication or legacy baseline after withdrawal/expiry. It deliberately does not treat mutable version status as the authority for historical publication validity. The down migration restores the V154 predicate.
 
 This is only the shared SQL predicate foundation. Go recurring Weekly Timetable and date-scoped publication selectors, impact loading, same-version republish constraints (V128/V129), and API/UI cutover remain pending. V169/V170 have not been applied; no tests or migration rehearsal have been run. No local database has been changed.
+## V170 immutable publication window contract — 2026-12-24
+
+V170 must not use the mutable timetable version row as the historical source of a publication's configured date window. A timetable can transition Published → Draft and then have its date range edited on the same record; that edit must not rewrite the already-recorded publication episode.
+
+V170 therefore creates owner-only append-only `timetable_publication_configured_windows` rows keyed by publication ID. Existing publication windows are backfilled from the version's configured Start Date and End Date and migration aborts unless the backfill count exactly matches the immutable publication ledger and every publication effective date is within its snapshotted range. Future publication inserts snapshot the dates through an AFTER INSERT trigger. UPDATE, DELETE, and TRUNCATE are rejected; runtime and publisher roles receive no direct table privileges.
+
+The V170 operational predicate resolves expiry from the snapshot's inclusive configured End Date. The snapshot remains unchanged when the same timetable version later returns to Draft and its editable date range changes. Down migration removes the snapshot table only after restoring the V154 predicate.
+
+V169/V170 remain unapplied pending the full Go consumer/impact-loader cutover and isolated migration/integration validation. No local DB changes are authorized by this source-only work.
