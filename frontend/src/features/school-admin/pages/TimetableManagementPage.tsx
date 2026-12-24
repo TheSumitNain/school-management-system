@@ -7,7 +7,7 @@ import { Select } from "../../../shared/components/Select";
 import { DatePicker } from "../../../shared/components/DatePicker";
 import {
   getSchoolAcademicYears, getCurrentTimetableYear, getSchoolSections, getTeacherSubjectAssignments, getMyTimetableSubstitutionCovers,
-  getOperationalTimetableWeek, getTimetableVersions, createTimetableVersion, updateTimetableVersion, deleteTimetableVersion, createTimetableRevisionFromInactive, getTimetableTimingSets, createTimetableTimingSet, getTimetableVersionWeekdays, getTimetableVersionReadiness, getTimetableVersionPeriods, saveTimetableTimingSetPeriod, updateTimetableTimingSetPeriod, getTimetableVersionEntries, saveTimetableVersionEntry, updateTimetableVersionEntry, deleteTimetableVersionEntry, deleteTimetableTimingSetPeriod, setTimetableVersionWeekdays, saveTimetablePeriod, updateTimetablePeriod, reorderTimetablePeriod, reorderTimetableTimingSetPeriod, createTimetableEntry, updateTimetableEntry, deleteTimetableEntry, publishTimetableVersion, scheduleTimetableVersionPublication, getTimetablePublicationAlerts, acknowledgeTimetablePublicationAlert, getTimetableVersionPublicationSchedules,
+  getOperationalTimetableWeek, getTimetableVersions, createTimetableVersion, updateTimetableVersion, deleteTimetableVersion, moveTimetableVersionToDraft, getTimetableTimingSets, createTimetableTimingSet, getTimetableVersionWeekdays, getTimetableVersionReadiness, getTimetableVersionPeriods, saveTimetableTimingSetPeriod, updateTimetableTimingSetPeriod, getTimetableVersionEntries, saveTimetableVersionEntry, updateTimetableVersionEntry, deleteTimetableVersionEntry, deleteTimetableTimingSetPeriod, setTimetableVersionWeekdays, saveTimetablePeriod, updateTimetablePeriod, reorderTimetablePeriod, reorderTimetableTimingSetPeriod, createTimetableEntry, updateTimetableEntry, deleteTimetableEntry, publishTimetableVersion, scheduleTimetableVersionPublication, getTimetablePublicationAlerts, acknowledgeTimetablePublicationAlert, getTimetableVersionPublicationSchedules,
   type StudentAcademicYear, type StudentSection, type TeacherSubjectAssignment,
   type TimetablePeriod, type TimetableEntry, type OperationalTimetableWeek, type TimetableVersion, type TimetableTimingSet, type TimetableVersionWeekday, type TimetableVersionReadiness, type TimetablePublicationAlert, type TimetablePublicationSchedule, type StaffSubstitution,
 } from "../api";
@@ -140,6 +140,9 @@ export function TimetableManagementPage({ permissions }: Props) {
   const [deleteVersionTarget, setDeleteVersionTarget] = useState<TimetableVersion | null>(null);
   const [deleteVersionSaving, setDeleteVersionSaving] = useState(false);
   const [deleteVersionError, setDeleteVersionError] = useState("");
+  const [moveToDraftTarget, setMoveToDraftTarget] = useState<TimetableVersion | null>(null);
+  const [moveToDraftSaving, setMoveToDraftSaving] = useState(false);
+  const [moveToDraftError, setMoveToDraftError] = useState("");
   const [editingVersionID, setEditingVersionID] = useState<number | null>(null);
   const [selectedVersionID, setSelectedVersionID] = useState(0);
   const [timingSets, setTimingSets] = useState<TimetableTimingSet[]>([]);
@@ -485,32 +488,9 @@ export function TimetableManagementPage({ permissions }: Props) {
       let result = await getTimetableVersions(yearID);
       let available = result.versions ?? [];
 
-      // Prepare every superseded publication as an ordinary editable Draft
-      // before presenting the Versions list. The server operation is
-      // transactional and archives each source only after its revision exists.
-      const inactive = available.filter(version =>
-        version.status === "published" && !version.is_currently_published
-      );
-      const preparationErrors: string[] = [];
-      for (const version of inactive) {
-        try {
-          const prepared = await createTimetableRevisionFromInactive(version.id);
-          if (prepared.version.status !== "draft" || prepared.version.id === version.id) {
-            throw new Error("The editable timetable could not be prepared.");
-          }
-        } catch (reason) {
-          preparationErrors.push(`${version.name}: ${errorText(reason)}`);
-        }
-      }
-
-      if (inactive.length) {
-        result = await getTimetableVersions(yearID);
-        available = result.versions ?? [];
-      }
+      // Do not create hidden revisions when opening Versions. A Published timetable
+      // is moved to Draft explicitly on the same record through signed withdrawal.
       setVersions(available);
-      if (preparationErrors.length) {
-        setVersionError(`Some inactive timetables could not be made editable: ${preparationErrors.join("; ")}`);
-      }
       const initial = available.find(version => version.status === "draft")
         ?? available.find(version => version.is_currently_published)
         ?? available[0];
@@ -570,6 +550,28 @@ export function TimetableManagementPage({ permissions }: Props) {
     }
   }
 
+
+  async function confirmMoveTimetableToDraft() {
+    if (!moveToDraftTarget || moveToDraftSaving) return;
+    setMoveToDraftSaving(true);
+    setMoveToDraftError("");
+    try {
+      const result = await moveTimetableVersionToDraft(moveToDraftTarget.id);
+      const versionsResult = await getTimetableVersions(yearID);
+      const refreshed = versionsResult.versions ?? [];
+      setVersions(refreshed);
+      setMoveToDraftTarget(null);
+      notifyToast("success", result.message || "Timetable moved to Draft.");
+      const updated = refreshed.find(item => item.id === moveToDraftTarget.id);
+      if (updated) await loadVersionConfiguration(updated);
+    } catch (reason) {
+      const message = errorText(reason);
+      setMoveToDraftError(message);
+      notifyToast("error", message);
+    } finally {
+      setMoveToDraftSaving(false);
+    }
+  }
 
   async function confirmDeleteTimetableVersion() {
     if (!deleteVersionTarget || deleteVersionSaving) return;
@@ -1330,6 +1332,7 @@ export function TimetableManagementPage({ permissions }: Props) {
                   <div className="timetable-version-list-header">
                     <span className="timetable-version-list-main"><b>{version.name} {version.status === "draft" ? <span className="timetable-version-draft-badge">Draft</span> : version.status === "published" ? (!expanded && <span className="timetable-version-draft-badge is-published">Published</span>) : <span className="timetable-version-draft-badge">Rev {version.revision_number}</span>}{version.auto_publish && <span className="timetable-version-auto-publish-badge is-on">Auto-publish on</span>}</b><span>{version.start_date && version.end_date ? formatVersionDate(version.start_date) + " – " + formatVersionDate(version.end_date) : "Dates not configured"}</span></span>
                     <div className="timetable-version-card-actions">
+                      {version.status === "published" && <button type="button" className="timetable-secondary" onClick={() => { setMoveToDraftError(""); setMoveToDraftTarget(version); }} disabled={moveToDraftSaving || versionSaving || configurationSaving || publicationSaving}>Move to Draft</button>}
                       <button type="button" className="timetable-secondary is-danger" onClick={() => { setDeleteVersionError(""); setDeleteVersionTarget(version); }} disabled={deleteVersionSaving || versionSaving || configurationSaving || publicationSaving || (version.status === "published" && version.is_currently_published)} title={version.status === "published" && version.is_currently_published ? "This timetable is currently published. Publish another timetable before removing it." : version.status === "published" ? "Remove this inactive timetable from the list; publication history is retained." : "Delete this draft timetable and its linked records."}><Trash2 size={14} aria-hidden="true"/> Delete</button>
                       <button type="button" className="timetable-secondary"
                         disabled={versionSaving || configurationSaving || version.status !== "draft"}
@@ -1505,6 +1508,14 @@ export function TimetableManagementPage({ permissions }: Props) {
           <p className="timetable-modal-summary">{deleteVersionTarget?.status === "published" ? "This inactive published timetable will be hidden from this list. Its signed publication history and timetable content will be retained. Its pending schedules and alerts will be removed." : "This draft and its periods, allocations, linked substitution test records, schedules and alerts will be permanently deleted. Any newer revision that references this draft will be detached and kept."} This cannot be undone.</p>
           {deleteVersionError && <p className="timetable-modal-error" role="alert">{deleteVersionError}</p>}
           <div className="app-modal-actions"><button type="button" className="app-modal-cancel" onClick={() => setDeleteVersionTarget(null)} disabled={deleteVersionSaving}>Cancel</button><button type="button" className="app-modal-confirm is-danger" onClick={() => void confirmDeleteTimetableVersion()} disabled={deleteVersionSaving || !deleteVersionTarget}>{deleteVersionSaving ? "Deleting…" : "Delete timetable"}</button></div>
+        </div>
+      </Modal>
+      <Modal className="timetable-modal timetable-publication-confirm-dialog" open={Boolean(moveToDraftTarget)} title="Move timetable to Draft?" description={moveToDraftTarget ? `Withdraw “${moveToDraftTarget.name}” from its published date range?` : undefined} onClose={() => { if (!moveToDraftSaving) { setMoveToDraftTarget(null); setMoveToDraftError(""); } }} closeDisabled={moveToDraftSaving}>
+        <div className="timetable-publication-replacement">
+          <section><b>{moveToDraftTarget?.name}</b><p>{moveToDraftTarget?.start_date && moveToDraftTarget?.end_date ? `${formatVersionDate(moveToDraftTarget.start_date)} – ${formatVersionDate(moveToDraftTarget.end_date)}` : "Date range not configured"}</p></section>
+          <p className="timetable-modal-summary">This timetable will stop applying immediately. Its periods, weekdays, allocations, date range and publication history will be preserved. You can edit this same timetable and publish it again later. No other timetable will automatically fill these dates.</p>
+          {moveToDraftError && <p className="timetable-modal-error" role="alert">{moveToDraftError}</p>}
+          <div className="app-modal-actions"><button type="button" className="app-modal-cancel" onClick={() => setMoveToDraftTarget(null)} disabled={moveToDraftSaving}>Cancel</button><button type="button" className="app-modal-confirm" onClick={() => void confirmMoveTimetableToDraft()} disabled={moveToDraftSaving || !moveToDraftTarget}>{moveToDraftSaving ? "Moving…" : "Move to Draft"}</button></div>
         </div>
       </Modal>
       <Modal className="timetable-modal timetable-publication-confirm-dialog" open={publicationConfirmOpen} title="Publish timetable?" description="One published timetable applies to all classes and sections." onClose={() => { if (!publicationSaving) setPublicationConfirmOpen(false); }} closeDisabled={publicationSaving}>
