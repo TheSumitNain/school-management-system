@@ -1,3 +1,14 @@
+## CURRENT STATUS — V172 allocation snapshot integrity audit (2026-12-24)
+
+- Audited V26 allocation constraints: teacher, subject, section/year, period, and exact teacher-subject-assignment references are non-null and protected by same-school composite foreign keys. The V172 INNER JOINs for these rows therefore cannot silently drop a valid allocation under the declared schema.
+- Added the related class row through the section's same-school class FK so historical class/section headings have immutable display data too.
+- Added a hard assertion that the number of allocation objects serialized into JSONB exactly equals the source timetable-entry count. Snapshot capture now aborts instead of recording a mismatched completeness count.
+- **NEXT:** map snapshot JSON into immutable operational read models and audit all consumer callsites before changing live resolution. Keep V117 and V128/V129 blocked until the full cutover.
+- **VALIDATION / SAFETY:** Source-only GitHub changes. No tests, CI, migration rehearsal, local migration, DB mutation, timetable change, API/UI exposure, or deployment. V169–V173 remain unapplied locally; local DB untouched.
+- **COMMIT:** V172 allocation completeness/class capture `cb6fd05f`.
+
+---
+
 ## CURRENT STATUS — Go publication content snapshot loader (2026-12-24)
 
 - Added typed `TimetablePublicationContentSnapshot` and `loadTimetablePublicationContentSnapshot(...)`, calling only the V173 SECURITY DEFINER reader. No runtime direct SELECT against the protected V172 table.
