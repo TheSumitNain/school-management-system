@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -203,7 +204,7 @@ type lockedTeacherAssignmentTimetableEntry struct {
 func classifyTeacherAssignmentTimetableEntries(
 	ctx context.Context,
 	tx pgx.Tx,
-	schoolID, yearID, sectionID int64,
+	schoolID, yearID, sectionID, assignmentID, teacherID int64,
 	effectiveTo time.Time,
 	entries []lockedTeacherAssignmentTimetableEntry,
 ) (map[int64]string, error) {
@@ -265,10 +266,6 @@ func classifyTeacherAssignmentTimetableEntries(
 		}
 	}
 
-	publicationVersions := make(map[int64]struct{}, len(publications))
-	for _, publication := range publications {
-		publicationVersions[publication.TimetableVersionID] = struct{}{}
-	}
 	for _, entry := range entries {
 		if entry.TimetableVersionID == nil {
 			_, inYear, occurrenceErr := nextTimetableEntryOccurrenceAfter(
@@ -291,23 +288,77 @@ func classifyTeacherAssignmentTimetableEntries(
 			classifications[entry.ID] = "draft"
 			continue
 		case "published":
-			if _, exists := publicationVersions[versionID]; !exists {
-				return nil, fmt.Errorf("published timetable version %d is missing its publication ledger record", versionID)
-			}
+			// A published version can have more than one immutable episode.
+			// Find this exact entry in each episode snapshot, then ask which
+			// publication ID wins on its snapshot weekday after assignment end.
 		default:
 			return nil, fmt.Errorf("linked timetable entry %d references an invalid timetable version state", entry.ID)
 		}
-		active, occurrence, classifyErr := timetableEntryVersionIsSelectedAfterAssignmentEnd(
-			publications, lifecycleEvents, schoolID, yearID, entry.SectionID, versionID,
-			endDate, yearStart, yearEndExclusive, entry.DayOfWeek,
-		)
-		if classifyErr != nil {
-			return nil, fmt.Errorf("classify linked timetable entry %d after assignment end: %w", entry.ID, classifyErr)
+
+		foundEntrySnapshot := false
+		foundMatchingAssignment := false
+		active := false
+		onlyOutOfYear := true
+		for _, publication := range publications {
+			if publication.TimetableVersionID != versionID {
+				continue
+			}
+			content, loadErr := loadTimetablePublicationContentSnapshot(ctx, tx, schoolID, publication.ID)
+			if loadErr != nil {
+				return nil, fmt.Errorf("load assignment dependency publication %d snapshot: %w", publication.ID, loadErr)
+			}
+			projection, decodeErr := decodeTimetablePublicationContentProjection(*content)
+			if decodeErr != nil {
+				return nil, fmt.Errorf("decode assignment dependency publication %d snapshot: %w", publication.ID, decodeErr)
+			}
+			for _, allocation := range projection.Allocations {
+				if allocation.ID != entry.ID {
+					continue
+				}
+				foundEntrySnapshot = true
+				var detail timetableSnapshotAllocationDetail
+				if err := json.Unmarshal(allocation.Raw, &detail); err != nil {
+					return nil, fmt.Errorf("decode assignment dependency allocation %d: %w", entry.ID, err)
+				}
+				if detail.Entry.SectionID != sectionID ||
+					detail.Entry.TeacherSubjectAssignmentID != assignmentID ||
+					detail.Entry.TeacherPrincipalID != teacherID {
+					continue
+				}
+				foundMatchingAssignment = true
+				occurrence, inYear, occurrenceErr := nextTimetableEntryOccurrenceAfter(
+					endDate, yearEndExclusive, detail.Entry.DayOfWeek,
+				)
+				if occurrenceErr != nil {
+					return nil, fmt.Errorf("resolve snapshot occurrence for timetable entry %d: %w", entry.ID, occurrenceErr)
+				}
+				if !inYear {
+					continue
+				}
+				onlyOutOfYear = false
+				selected, resolveErr := ResolveTimetablePublicationForDateFromLifecycle(
+					publications, lifecycleEvents, schoolID, yearID, sectionID,
+					occurrence, yearStart, yearEndExclusive,
+				)
+				if resolveErr != nil {
+					return nil, fmt.Errorf("resolve publication episode for timetable entry %d: %w", entry.ID, resolveErr)
+				}
+				if selected != nil && selected.ID == publication.ID {
+					active = true
+					break
+				}
+			}
+			if active {
+				break
+			}
 		}
-		if occurrence == "" {
-			classifications[entry.ID] = "out_of_year"
-		} else if active {
+		if !foundEntrySnapshot {
+			return nil, fmt.Errorf("published timetable entry %d is missing from every immutable publication snapshot", entry.ID)
+		}
+		if active {
 			classifications[entry.ID] = "published_active"
+		} else if foundMatchingAssignment && onlyOutOfYear {
+			classifications[entry.ID] = "out_of_year"
 		} else {
 			classifications[entry.ID] = "published_superseded"
 		}
@@ -382,7 +433,7 @@ func (r *AcademicRepository) EndTeacherSubjectAssignmentWithResolutions(
 
 
 	classifications, err := classifyTeacherAssignmentTimetableEntries(
-		ctx, tx, schoolID, yearID, sectionID, effectiveTo, liveEntries,
+		ctx, tx, schoolID, yearID, sectionID, assignmentID, teacherID, effectiveTo, liveEntries,
 	)
 	if err != nil {
 		return nil, err
