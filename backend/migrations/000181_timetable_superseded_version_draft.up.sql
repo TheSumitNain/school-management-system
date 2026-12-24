@@ -57,6 +57,9 @@ DO $v181_published_guard$
 DECLARE
   v_definition TEXT;
   v_updated TEXT;
+  v_exists_position INTEGER;
+  v_guard_tail TEXT;
+  v_guard_tail_updated TEXT;
 BEGIN
   v_definition := regexp_replace(
     replace(
