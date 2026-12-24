@@ -62,8 +62,8 @@ BEGIN
   );
   v_updated := replace(
     v_updated,
-    '          ) THEN' || chr(10) || '         RETURN NEW;',
-    '          ) OR EXISTS (' || chr(10) ||
+    '         ) THEN' || chr(10) || '        RETURN NEW;',
+    '         ) OR EXISTS (' || chr(10) ||
     '            SELECT 1' || chr(10) ||
     '              FROM public.timetable_publication_lifecycle_events superseding_event' || chr(10) ||
     '              JOIN public.timetable_publication_lifecycle_events prior_publish_event' || chr(10) ||
@@ -79,7 +79,7 @@ BEGIN
     '               AND prior_publication.timetable_version_id=OLD.id' || chr(10) ||
     '               AND prior_publication.academic_year_id=OLD.academic_year_id' || chr(10) ||
     '               AND superseding_event.publication_id<>prior_publication.id' || chr(10) ||
-    '          ) ) THEN' || chr(10) || '         RETURN NEW;'
+    '         ) ) THEN' || chr(10) || '        RETURN NEW;'
   );
   IF v_updated=v_definition
      OR position('p_effective_school_date=(withdrawal.recorded_at AT TIME ZONE school.timezone)::DATE' IN v_updated)>0
