@@ -162,3 +162,12 @@ The deletion chain is more specific than the initial summary:
 - Target behavior for a Published → Draft transition: in the same school-write-serialized transaction, cancel only active substitutions whose `cover_date >= effective_school_date`, set the existing cancellation actor/time fields, and append one `staff.substitution.cancelled` audit event per row. Preserve past substitution rows/status as historical evidence. Preserve all uncovered-period rows unchanged; do not invent a resolved/cancelled status for them.
 - The operational resolver already closes the withdrawn publication episode from its withdrawal school date and does not fall back to an older publication. The new cancellation must align staff-facing substitution lists with that operational boundary.
 - Add regression coverage for future active covers cancelled, past covers retained, uncovered-period records retained, retry/idempotency, and concurrent substitution-write vs withdrawal.
+
+
+## Batch 1 follow-through: withdrawal/substitution consistency
+
+- Added `backend/migrations/000177_cancel_future_substitutions_on_timetable_withdrawal.up.sql` and matching down migration. A trigger on the signed append-only withdrawal event cancels only active covers on/after the withdrawal's school-local effective date and writes per-cover audit events.
+- Past substitution rows remain untouched; uncovered-period history is never deleted or rewritten.
+- The Move to Draft confirmation now explains the future-cover cancellation and history preservation.
+- Added stale/replayed withdrawal SQLSTATE 55000 conflict mapping and a unit test.
+- V177 has not been applied or runtime-tested. The migration chain remains unapplied locally.
