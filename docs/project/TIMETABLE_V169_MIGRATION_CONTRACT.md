@@ -177,3 +177,17 @@ V170 therefore creates owner-only append-only `timetable_publication_configured_
 The V170 operational predicate resolves expiry from the snapshot's inclusive configured End Date. The snapshot remains unchanged when the same timetable version later returns to Draft and its editable date range changes. Down migration removes the snapshot table only after restoring the V154 predicate.
 
 V169/V170 remain unapplied pending the full Go consumer/impact-loader cutover and isolated migration/integration validation. No local DB changes are authorized by this source-only work.
+
+## V170 immutable configured windows and V171 read boundary
+
+V170 stores each publication's configured Start Date and End Date in the separate owner-only append-only `timetable_publication_configured_windows` table. The AFTER INSERT snapshot trigger captures the version's configured window at publication time; UPDATE, DELETE and TRUNCATE are rejected. The operational End Date is therefore not rewritten when the same timetable version later moves from Published to Draft and its editable date range changes.
+
+V171 exposes the read model through `read_timetable_publication_lifecycle_snapshot(school_id)`, a fixed-search-path `SECURITY DEFINER` function owned by `school_owner`. The function returns the publication episode, V170 configured End Date snapshot, V152 predecessor metadata, and all V169 lifecycle events in one database statement. It fails closed when a publication is missing either its immutable window or its published lifecycle event.
+
+After V171, runtime and publisher roles have no direct SELECT on the V169 lifecycle event table; runtime receives EXECUTE only on the validated reader. The V170 configured-window table remains owner-only. The Go loader consumes this function and deduplicates publication rows while retaining every lifecycle event.
+
+The Go date resolver, date-scoped timetable entry reader, recurring Weekly Timetable resolver, operational week/workload resolver, and publication impact preview now use the lifecycle event stream. A date before the first published episode may still use the legacy baseline; after a publication has taken effect, withdrawal or configured expiry produces an empty timetable and never restores the legacy baseline. Recurring Weekly Timetable selects the latest published episode only when it has not been withdrawn.
+
+The impact preview appends a non-persisted hypothetical publish event to an in-memory copy of the event chain and uses the same lifecycle resolver as operational reads. Its replacement confirmation reads the predecessor's immutable configured End Date, not the mutable timetable version row.
+
+V171 is additive and has a down migration that restores the V169 lifecycle-event SELECT grants before dropping the reader. No migration has been applied locally. Go tests, SQL tests, and migration rehearsal remain pending. Same-version republish is still blocked by V128/V129 and must not be enabled until all episode constraints and content-history semantics are resolved.
