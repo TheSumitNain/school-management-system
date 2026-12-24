@@ -138,6 +138,10 @@ func (r *AcademicRepository) publishClaimedTimetableVersion(
 		}
 	}()
 
+	// Carry the claimed lease into the publication transaction. The writer
+	// revalidates it only after acquiring the school schedule mutex, so a
+	// withdrawal that invalidates this lease wins or loses atomically.
+	publishCtx = withTimetablePublicationScheduleLease(publishCtx, schedule.ID, schedule.LeaseToken)
 	publication, publishErr := r.PublishTimetableVersion(
 		publishCtx, schedule.ActorPrincipalID, schedule.SchoolID, schedule.TimetableVersionID,
 		PublishTimetableVersionInput{EffectiveFrom: schedule.EffectiveFrom, Reason: schedule.Reason},
@@ -153,7 +157,8 @@ func (r *AcademicRepository) publishClaimedTimetableVersion(
 }
 
 func isTerminalScheduledTimetablePublicationError(err error) bool {
-	return errors.Is(err, ErrTimetablePublicationBlocked) ||
+	return errors.Is(err, ErrTimetablePublicationScheduleLeaseLost) ||
+		errors.Is(err, ErrTimetablePublicationBlocked) ||
 		errors.Is(err, ErrTimetablePublicationAuthorization) ||
 		errors.Is(err, ErrTimetableAccessDenied) ||
 		errors.Is(err, ErrInvalidTimetableInput) ||
