@@ -4,7 +4,7 @@ Date: 2026-12-24
 
 ## Rule
 
-The V173 reader and Go content-snapshot loader are foundations only. No consumer is considered snapshot-backed until it derives the historical timetable facts (allocation tuple, period clock facts, weekday/timing-set configuration, and display labels) from the selected publication episode's V172 payload. A lifecycle resolver returning a version ID is not sufficient.
+The V173 reader and Go content-snapshot loader are foundations. The recurring Weekly Timetable has now been cut over: it selects a publication episode, loads that exact episode's V172 snapshot, and derives weekday/timing-set/period/allocation facts and display labels from the immutable payload. Other consumers remain pending. A lifecycle resolver returning a version ID is not sufficient.
 
 Dynamic authorization, current account state, staff employment eligibility, and current substitution history remain live checks where policy requires them. They must not replace immutable historical schedule facts.
 
@@ -12,7 +12,7 @@ Dynamic authorization, current account state, staff employment eligibility, and 
 
 | Consumer | Current source path | Required snapshot fields | Cutover constraint |
 |---|---|---|---|
-| Recurring Weekly Timetable | `listRecurringPublishedTimetableWeek` in `timetable_operational_resolver.go` | weekdays, timing_sets, periods, allocations; teacher username and subject/section/class labels | Must not query mutable version-owned periods/entries after selecting an episode. Preserve teacher-only filtering and dynamic substitution-history indicator. |
+| Recurring Weekly Timetable | `listRecurringPublishedTimetableWeek` + `timetable_publication_snapshot_operational_mapper.go` | weekdays, timing_sets, periods, allocations; teacher username and subject/section/class labels | **CUT OVER:** loads selected publication ID through V173, validates typed projection, maps immutable snapshot rows, and queries only live substitution-history indicators. No mutable version-owned period/entry joins remain in this reader. Mapper unit-test source added; tests not run. |
 | Date-scoped operational week / workload | `listOperationalTimetableWeek` in `timetable_operational_resolver.go` | selected episode's weekday/period/allocation content for each school-local date | Resolve each date to a publication ID, not only a version ID. Handle a genuine no-timetable gap without legacy fallback. Workload aggregates immutable allocation facts. |
 | Single substitution target | `resolveOperationalTimetableEntryReference` in `timetable_operational_resolver.go` | exact entry identity and weekday/period/teacher/subject/section tuple from the selected episode | A mutable timetable_entry ID can now represent edited content after Draft transition; lookup must locate the matching snapshot allocation and reject a stale/mismatched entry reference. |
 | Substitution cover list | `ListMyTimetableSubstitutionCovers` in `timetable_substitution_covers.go` | selected episode allocation and period identity for cover date | Existing substitution audit snapshots remain authoritative for the historical cover display; operational validity must be checked against the episode snapshot for the cover date. |
@@ -31,14 +31,12 @@ Dynamic authorization, current account state, staff employment eligibility, and 
 
 ## Implementation order
 
-1. Add publication ID to every operational selection and selected-publication result path.
-2. Build typed snapshot projection helpers for weekday, timing-set, period, allocation and display fields; test malformed and cross-linked payloads.
-3. Cut over recurring Weekly Timetable first, preserving output fields and teacher filtering.
-4. Cut over date-scoped operational week and workload.
-5. Cut over substitution target/list and SQL operational predicate.
-6. Cut over assignment dependency and impact preview.
-7. Audit exports/reports and remaining SQL callsites before V117, V128 or V129 changes.
+1. Preserve publication ID in every remaining operational selection and selected-publication result path; the recurring reader already selects and loads by publication ID.
+2. Cut over date-scoped operational week and workload, retaining publication ID per section/date and preserving empty gaps.
+3. Cut over substitution target/list and SQL operational predicate.
+4. Cut over assignment dependency and impact preview using immutable snapshot allocation facts.
+5. Audit exports/reports and remaining SQL callsites before V117, V128 or V129 changes.
 
 ## Safety
 
-This document records a source audit and implementation sequence. It does not claim that any operational consumer is already snapshot-backed. No tests, CI, migration rehearsal, local migration, database mutation, timetable change, API/UI exposure, or deployment was performed. V169–V173 remain unapplied locally.
+This document records the source audit and implementation sequence. Only the recurring Weekly Timetable reader is currently snapshot-backed; all other listed consumers remain pending. No tests, CI, migration rehearsal, local migration, database mutation, timetable change, API/UI exposure, or deployment was performed. V169–V173 remain unapplied locally.
