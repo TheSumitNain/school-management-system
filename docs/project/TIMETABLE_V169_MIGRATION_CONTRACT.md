@@ -91,6 +91,19 @@ The expected lifecycle head serializes the school-wide append; it does not have 
 
 The private verifier alone does not perform withdrawal. It does not append lifecycle events, change version status, cancel pending/processing Auto-publish jobs, refresh alerts, or update the operational resolver. Those actions must be performed atomically by the future wrapper under the established timezone-row then school-schedule-mutex lock order.
 
+## Auto-publish lease fencing
+
+A worker claim is not authorization to publish by itself. The worker carries both schedule ID and lease UUID into the dedicated publisher transaction. After acquiring the existing timezone-row lock followed by the school schedule advisory mutex, the Go writer calls the owner-controlled `assert_timetable_publication_schedule_lease(schedule_id, lease_token, school_id, version_id)` function. The publisher role receives EXECUTE on this function only; it receives no direct schedule-table access.
+
+The withdrawal wrapper, while holding the same school schedule mutex, calls the owner-only `cancel_timetable_publication_schedules_for_withdrawal(actor, school, version)` function. It cancels both `scheduled` and `processing` rows, clears their lease token and expiry, and writes an audit event for each cancellation. It must run in the same transaction as the withdrawal event and Draft transition.
+
+This mutex establishes a deterministic race outcome:
+- If the worker obtains the mutex first and its lease is still processing, publication commits first; the later withdrawal then withdraws that publication.
+- If withdrawal obtains the mutex first, it cancels/invalidate the processing lease; the worker subsequently obtains the mutex, fails lease validation, and must not publish.
+- A worker that observes an invalidated lease treats it as an expected terminal cancellation; it must not retry or overwrite the cancelled schedule.
+
+Heartbeat renewal alone is not the fence. The schedule lease must be revalidated inside the publication transaction after the mutex is acquired.
+
 ## Atomic withdrawal transaction
 
 The owner-controlled withdrawal function must:
