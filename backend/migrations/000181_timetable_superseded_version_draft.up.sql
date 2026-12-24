@@ -1,0 +1,199 @@
+-- V181: superseded publication versions become editable drafts, and future-dated
+-- current publications can be withdrawn before their effective date.
+DO $v181_owner_check$
+BEGIN
+  IF current_user <> 'school_owner' THEN
+    RAISE EXCEPTION 'V181 must run as school_owner; current_user=%',current_user;
+  END IF;
+END;
+$v181_owner_check$;
+
+-- A signed withdrawal takes effect on the later of today and the publication's
+-- own effective date. This lets an administrator edit a future-scheduled
+-- publication without inventing an earlier lifecycle date.
+DO $v181_withdraw_assertion$
+DECLARE
+  v_definition TEXT;
+  v_updated TEXT;
+BEGIN
+  v_definition := pg_catalog.pg_get_functiondef(
+    'public.consume_timetable_publication_withdrawal_assertion(text,bytea,bytea,timestamp with time zone,bytea,bigint,bigint,bigint,bigint,date,text,bigint)'::regprocedure
+  );
+  v_updated := replace(
+    v_definition,
+    'OR p_effective_school_date<>(statement_timestamp() AT TIME ZONE v_school_timezone)::DATE THEN',
+    'THEN'
+  );
+  v_updated := replace(
+    v_updated,
+    'IF NOT FOUND OR p_effective_school_date<v_publication_effective_from THEN',
+    'IF NOT FOUND OR p_effective_school_date<>GREATEST((statement_timestamp() AT TIME ZONE v_school_timezone)::DATE,v_publication_effective_from) THEN'
+  );
+  IF v_updated = v_definition
+     OR position('p_effective_school_date<>(statement_timestamp() AT TIME ZONE v_school_timezone)::DATE' IN v_updated)>0
+     OR position('p_effective_school_date<v_publication_effective_from' IN v_updated)>0 THEN
+    RAISE EXCEPTION 'V181 could not safely update the withdrawal assertion date rule';
+  END IF;
+  EXECUTE v_updated;
+END;
+$v181_withdraw_assertion$;
+
+-- Once a newer publication is appended, its immediate published predecessor
+-- remains immutable historical evidence but its editable version record is
+-- transitioned to Draft. A withdrawn predecessor is already Draft and is not
+-- touched. The trigger runs in the publication transaction.
+CREATE FUNCTION public.draft_superseded_timetable_version()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path=pg_catalog,public
+AS $v181_superseded$
+DECLARE
+  v_previous_version_id BIGINT;
+  v_previous_publication_id BIGINT;
+  v_previous_status TEXT;
+  v_new_version_id BIGINT;
+BEGIN
+  IF NEW.event_type<>'published' OR NEW.predecessor_event_id IS NULL THEN
+    RETURN NEW;
+  END IF;
+
+  SELECT previous_publication.timetable_version_id,
+         previous_publication.id,
+         previous_version.status
+    INTO v_previous_version_id,v_previous_publication_id,v_previous_status
+    FROM public.timetable_publication_lifecycle_events previous_event
+    JOIN public.timetable_publications previous_publication
+      ON previous_publication.id=previous_event.publication_id
+     AND previous_publication.school_id=previous_event.school_id
+    JOIN public.timetable_versions previous_version
+      ON previous_version.id=previous_publication.timetable_version_id
+     AND previous_version.school_id=previous_publication.school_id
+   WHERE previous_event.id=NEW.predecessor_event_id
+     AND previous_event.school_id=NEW.school_id
+     AND previous_event.event_type='published'
+   FOR UPDATE OF previous_version;
+
+  SELECT publication.timetable_version_id
+    INTO v_new_version_id
+    FROM public.timetable_publications publication
+   WHERE publication.id=NEW.publication_id
+     AND publication.school_id=NEW.school_id;
+
+  IF v_previous_version_id IS NOT NULL
+     AND v_previous_version_id<>v_new_version_id
+     AND v_previous_status='published' THEN
+    UPDATE public.timetable_versions
+       SET status='draft',
+           auto_publish=FALSE,
+           updated_by_principal_id=NEW.actor_principal_id,
+           updated_at=statement_timestamp()
+     WHERE id=v_previous_version_id
+       AND school_id=NEW.school_id
+       AND status='published';
+
+    IF FOUND THEN
+      INSERT INTO public.audit_events(
+        actor_principal_id,school_id,action,resource_type,resource_id,outcome,metadata
+      ) VALUES (
+        NEW.actor_principal_id,NEW.school_id,'school.timetable.version.superseded',
+        'timetable_version',v_previous_version_id::TEXT,'success',
+        jsonb_build_object(
+          'superseded_publication_id',v_previous_publication_id,
+          'superseded_by_publication_id',NEW.publication_id,
+          'superseded_by_timetable_version_id',v_new_version_id,
+          'historical_publication_preserved',TRUE
+        )
+      );
+    END IF;
+  END IF;
+
+  RETURN NEW;
+END;
+$v181_superseded$;
+
+ALTER FUNCTION public.draft_superseded_timetable_version() OWNER TO school_owner;
+ALTER FUNCTION public.draft_superseded_timetable_version() SECURITY DEFINER;
+ALTER FUNCTION public.draft_superseded_timetable_version() SET search_path=pg_catalog,public;
+REVOKE ALL ON FUNCTION public.draft_superseded_timetable_version() FROM PUBLIC,school_runtime,school_timetable_publisher;
+
+CREATE TRIGGER trg_draft_superseded_timetable_version
+AFTER INSERT ON public.timetable_publication_lifecycle_events
+FOR EACH ROW EXECUTE FUNCTION public.draft_superseded_timetable_version();
+
+-- Bring existing records into the same state. The publication and lifecycle
+-- rows are not changed or deleted; only the superseded editable version state
+-- is updated.
+WITH superseded AS (
+  UPDATE public.timetable_versions version
+     SET status='draft',
+         auto_publish=FALSE,
+         updated_at=statement_timestamp()
+    FROM public.timetable_publications publication
+    JOIN public.timetable_publication_lifecycle_events published_event
+      ON published_event.publication_id=publication.id
+     AND published_event.school_id=publication.school_id
+     AND published_event.event_type='published'
+    JOIN public.timetable_publication_lifecycle_events successor_event
+      ON successor_event.predecessor_event_id=published_event.id
+     AND successor_event.school_id=published_event.school_id
+     AND successor_event.event_type='published'
+   WHERE version.id=publication.timetable_version_id
+     AND version.school_id=publication.school_id
+     AND version.status='published'
+  RETURNING version.id,version.school_id
+)
+INSERT INTO public.audit_events(
+  actor_principal_id,school_id,action,resource_type,resource_id,outcome,metadata
+)
+SELECT publication.published_by_principal_id,
+       superseded.school_id,
+       'school.timetable.version.superseded',
+       'timetable_version',
+       superseded.id::TEXT,
+       'success',
+       jsonb_build_object(
+         'reason','V181_existing_superseded_publication_backfill',
+         'historical_publication_preserved',TRUE
+       )
+  FROM superseded
+  JOIN public.timetable_publications publication
+    ON publication.timetable_version_id=superseded.id
+   AND publication.school_id=superseded.school_id
+ WHERE publication.published_by_principal_id IS NOT NULL;
+
+DO $v181_assert$
+DECLARE
+  v_trigger_ok BOOLEAN;
+  v_function_ok BOOLEAN;
+BEGIN
+  SELECT t.tgenabled='O'
+    INTO v_trigger_ok
+    FROM pg_catalog.pg_trigger t
+   WHERE t.tgrelid='public.timetable_publication_lifecycle_events'::regclass
+     AND t.tgname='trg_draft_superseded_timetable_version'
+     AND NOT t.tgisinternal;
+
+  SELECT p.prosecdef
+         AND pg_catalog.pg_get_userbyid(p.proowner)='school_owner'
+         AND COALESCE(array_to_string(p.proconfig,','),'') LIKE '%search_path=pg_catalog, public%'
+    INTO v_function_ok
+    FROM pg_catalog.pg_proc p
+   WHERE p.oid='public.draft_superseded_timetable_version()'::regprocedure;
+
+  IF v_trigger_ok IS DISTINCT FROM TRUE
+     OR v_function_ok IS DISTINCT FROM TRUE
+     OR has_function_privilege('school_runtime','public.draft_superseded_timetable_version()','EXECUTE')
+     OR has_function_privilege('school_timetable_publisher','public.draft_superseded_timetable_version()','EXECUTE')
+     OR EXISTS (
+       SELECT 1
+         FROM pg_catalog.pg_proc p,
+              LATERAL pg_catalog.aclexplode(COALESCE(p.proacl,pg_catalog.acldefault('f',p.proowner))) acl
+        WHERE p.oid='public.draft_superseded_timetable_version()'::regprocedure
+          AND acl.grantee=0
+          AND acl.privilege_type='EXECUTE'
+     ) THEN
+    RAISE EXCEPTION 'V181 superseded timetable lifecycle security boundary is invalid';
+  END IF;
+END;
+$v181_assert$;
