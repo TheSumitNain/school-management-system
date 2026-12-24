@@ -71,33 +71,33 @@ BEGIN
     'AND withdrawal.effective_school_date=(withdrawal.recorded_at AT TIME ZONE school.timezone)::DATE'
   );
   v_successor_branch :=
-    '     IF TG_OP='' UPDATE'' ' || chr(10) ||
-    '        AND NEW.status='' draft'' ' || chr(10) ||
-    '        AND NEW.auto_publish IS FALSE' || chr(10) ||
-    '        AND NEW.updated_by_principal_id IS NOT NULL' || chr(10) ||
-    '        AND NEW.updated_at IS NOT NULL' || chr(10) ||
-    '        AND (to_jsonb(NEW)-ARRAY['' status'' ,'' auto_publish'' ,'' updated_by_principal_id'' ,'' updated_at'' ]::TEXT[])' || chr(10) ||
-    '            IS NOT DISTINCT FROM' || chr(10) ||
-    '            (to_jsonb(OLD)-ARRAY['' status'' ,'' auto_publish'' ,'' updated_by_principal_id'' ,'' updated_at'' ]::TEXT[])' || chr(10) ||
-    '        AND EXISTS (' || chr(10) ||
-    '          SELECT 1' || chr(10) ||
-    '            FROM public.timetable_publication_lifecycle_events superseding_event' || chr(10) ||
-    '            JOIN public.timetable_publication_lifecycle_events prior_publish_event' || chr(10) ||
-    '              ON prior_publish_event.id=superseding_event.predecessor_event_id' || chr(10) ||
-    '             AND prior_publish_event.school_id=superseding_event.school_id' || chr(10) ||
-    '            JOIN public.timetable_publications prior_publication' || chr(10) ||
-    '              ON prior_publication.id=prior_publish_event.publication_id' || chr(10) ||
-    '             AND prior_publication.school_id=prior_publish_event.school_id' || chr(10) ||
-    '           WHERE superseding_event.school_id=OLD.school_id' || chr(10) ||
-    '             AND superseding_event.event_type='' published'' ' || chr(10) ||
-    '             AND superseding_event.actor_principal_id=NEW.updated_by_principal_id' || chr(10) ||
-    '             AND prior_publish_event.event_type='' published'' ' || chr(10) ||
-    '             AND prior_publication.timetable_version_id=OLD.id' || chr(10) ||
-    '             AND prior_publication.academic_year_id=OLD.academic_year_id' || chr(10) ||
-    '             AND superseding_event.publication_id<>prior_publication.id' || chr(10) ||
-    '        ) THEN' || chr(10) ||
-    '       RETURN NEW;' || chr(10) ||
-    '     END IF;';
+    '      IF TG_OP=''UPDATE''' || chr(10) ||
+    '         AND NEW.status=''draft''' || chr(10) ||
+    '         AND NEW.auto_publish IS FALSE' || chr(10) ||
+    '         AND NEW.updated_by_principal_id IS NOT NULL' || chr(10) ||
+    '         AND NEW.updated_at IS NOT NULL' || chr(10) ||
+    '         AND (to_jsonb(NEW)-ARRAY[''status'',''auto_publish'',''updated_by_principal_id'',''updated_at'']::TEXT[])' || chr(10) ||
+    '             IS NOT DISTINCT FROM' || chr(10) ||
+    '             (to_jsonb(OLD)-ARRAY[''status'',''auto_publish'',''updated_by_principal_id'',''updated_at'']::TEXT[])' || chr(10) ||
+    '         AND EXISTS (' || chr(10) ||
+    '           SELECT 1' || chr(10) ||
+    '             FROM public.timetable_publication_lifecycle_events superseding_event' || chr(10) ||
+    '             JOIN public.timetable_publication_lifecycle_events prior_publish_event' || chr(10) ||
+    '               ON prior_publish_event.id=superseding_event.predecessor_event_id' || chr(10) ||
+    '              AND prior_publish_event.school_id=superseding_event.school_id' || chr(10) ||
+    '             JOIN public.timetable_publications prior_publication' || chr(10) ||
+    '               ON prior_publication.id=prior_publish_event.publication_id' || chr(10) ||
+    '              AND prior_publication.school_id=prior_publish_event.school_id' || chr(10) ||
+    '            WHERE superseding_event.school_id=OLD.school_id' || chr(10) ||
+    '              AND superseding_event.event_type=''published''' || chr(10) ||
+    '              AND superseding_event.actor_principal_id=NEW.updated_by_principal_id' || chr(10) ||
+    '              AND prior_publish_event.event_type=''published''' || chr(10) ||
+    '              AND prior_publication.timetable_version_id=OLD.id' || chr(10) ||
+    '              AND prior_publication.academic_year_id=OLD.academic_year_id' || chr(10) ||
+    '              AND superseding_event.publication_id<>prior_publication.id' || chr(10) ||
+    '         ) THEN' || chr(10) ||
+    '        RETURN NEW;' || chr(10) ||
+    '      END IF;';
   v_updated := replace(v_updated,v_successor_branch,'');
   IF v_updated=v_definition
      OR position('superseding_event' IN v_updated)>0
