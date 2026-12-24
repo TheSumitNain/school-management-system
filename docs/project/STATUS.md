@@ -1,3 +1,15 @@
+## CURRENT STATUS — Final operational reader audit: date endpoint and assignment preview (2026-12-24)
+
+- ListPublishedTimetableEntriesForDate now resolves the exact lifecycle publication ID, loads its V173/V172 content snapshot, and maps only the requested section/day. It no longer joins mutable timetable entries, periods, subjects, teachers, or sections for published operational data.
+- Removed the unused legacy loadTimetablePublicationLedger helper, which still depended on mutable version status and V152 lineage.
+- PreviewTeacherSubjectAssignmentDependencies now loads linked row identities separately, classifies with the snapshot-backed assignment classifier, displays published dependencies from the latest immutable episode snapshot, and displays only draft/legacy dependencies from live rows. Blocking substitution counts use the V174 snapshot-backed SQL predicate.
+- Repository audit also checked substitution candidate resolution: its target is already validated through resolveOperationalTimetableEntryReference, and busy timetable/cover rows use V135 (now V174) snapshot membership. Substitution cover list and impact preview were already cut over in prior batches.
+- Updated the consumer audit. The remaining source review is limited to API/report callsites and export paths; timetable version management reads remain intentionally live because they are the editable Draft workspace, not operational schedule reads.
+- NEXT: inspect API/service callsites and any exports for alternate direct reads; then prepare the narrowly scoped V117 Published-to-Draft trigger authorization. V128/V129 same-version republish remains blocked until all content snapshot and publication episode constraints are proven.
+- VALIDATION / SAFETY: Source-only GitHub changes. No Go tests, SQL tests, CI, migration rehearsal, local migration, DB mutation, timetable change, API/UI exposure, or deployment. V169–V174 remain unapplied locally; local DB untouched.
+- COMMITS: date-scoped published endpoint 21f7ab89; remove obsolete ledger loader b2c44974; assignment preview snapshot cutover 65a91ae0; count/order fix 30c472dd; audit 729ba53e.
+
+---
 ## CURRENT STATUS — Teacher workload report snapshot cutover (2026-12-24)
 
 - ListTeacherWorkloadReport no longer aggregates only legacy NULL-version timetable rows. It now loads the current school-local operational week through listOperationalTimetableWeek and aggregates the effective date-scoped snapshot allocations by teacher and weekday.
