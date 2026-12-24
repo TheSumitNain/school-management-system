@@ -12466,3 +12466,12 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **NOT WIRED:** The owner-only withdrawal transaction does not yet exist, so no code calls the cancellation helper or appends a withdrawal event. The normal publish path still appends only to the legacy publication ledger; V169 event append/backfill is not yet the operational source of truth. Do not enable Published→Draft or apply V169 locally.
 - **VALIDATION:** Source-level changes only. Go tests, PostgreSQL integration tests, migration execution and CI were not run.
 - **NEXT:** implement the owner-only withdrawal wrapper that calls the private HMAC verifier, cancels schedules under this mutex fence, appends the withdrawal lifecycle event, transitions the same version to Draft, writes audit evidence and refreshes the resolver atomically. Then implement the matching V169 publish-event append before resolver cutover.
+
+## V169 AUTO-PUBLISH LEASE FENCE HARDENING (2026-12-24)
+
+- Tightened `assert_timetable_publication_schedule_lease(...)`: it now requires an unexpired `processing` lease and takes `FOR UPDATE` on the schedule row. That row lock is retained through the publication transaction. Together with the school schedule mutex, this makes worker-vs-withdrawal ordering deterministic even if a worker claimed the job before withdrawal began.
+- Extended the PostgreSQL worker lease integration test to verify the current lease is accepted and a mismatched lease token is rejected while the schedule mutex is held.
+- The V169 migration already asserts the lease verifier's owner, SECURITY DEFINER/search_path and publisher-only EXECUTE boundary; the down migration drops it.
+- **COMMITS:** lease row-lock/expiry hardening `325969543f33c71aeb71dd46446901b551d61f8e`; integration coverage `96870502b82ab15228c0aceaf59e9d9a0579d3c1`.
+- **VALIDATION:** Source edits only; no Go test, PostgreSQL integration test, migration execution or CI run. Do not apply V169 locally.
+- **NEXT:** implement the owner-controlled atomic withdrawal wrapper and lifecycle append, then route the Go repository withdrawal method through the dedicated publisher transaction. Publish-event append must be coordinated before resolver cutover.
