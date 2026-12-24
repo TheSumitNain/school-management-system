@@ -12448,3 +12448,10 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **NOT WIRED:** No public withdrawal wrapper, lifecycle event append, version status transition, resolver refresh, worker cancellation, or frontend action exists yet. Existing publish writer is not switched to V169 events. No local database change.
 - **VALIDATION:** SQL migration and PostgreSQL integration tests were not run. Go tests/CI/deployment were not run. This is source-level implementation only and remains unapproved for local migration.
 - **NEXT:** implement the owner-only lifecycle append function and signed withdrawal wrapper transaction, then integrate the Go repository writer under the existing timezone-row → school-schedule-mutex lock order. Coordinate publish append in the same migration cutover before resolver/UI changes.
+
+## AUTO-PUBLISH WITHDRAWAL RACE AUDIT (2026-12-24)
+
+- Audited `timetable_publication_schedule_worker.go` and V140–V142. The worker claims a schedule, then publishes using the ordinary `PublishTimetableVersion` path; its lease heartbeat runs every 30 seconds. V142 cancellation only transitions `scheduled` rows, not `processing` rows. Therefore the existing lease alone is not a sufficient fence against a worker that has already claimed a row but has not yet entered the publish transaction.
+- Before enabling Published→Draft, V169 must add a scheduled-publication execution fence: the worker must present schedule ID + lease token to an owner-controlled publication wrapper, and that wrapper must lock/revalidate the still-processing lease under the same school schedule mutex before appending publication. Withdrawal must atomically cancel scheduled jobs and invalidate processing leases while holding that same mutex. This closes the claim-before-lock race; a heartbeat timeout alone is not sufficient.
+- No worker code or schedule state was changed in this audit. This is a required dependency for the upcoming withdrawal transaction, not a reason to change existing Auto-publish behaviour yet.
+- **COMMIT:** contract verifier details `2813fab2d43c1a67dffd19d823de8b8c32e65b25`.
