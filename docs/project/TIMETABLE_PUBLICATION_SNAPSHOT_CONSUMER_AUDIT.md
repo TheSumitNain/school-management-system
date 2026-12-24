@@ -40,3 +40,22 @@ Dynamic authorization, current account state, staff employment eligibility, and 
 ## Safety
 
 This document records the source audit and implementation sequence. All identified Go operational consumers and the V174 SQL operational predicate now use immutable publication snapshots in source. Candidate impact preview remains hypothetical and uses live Draft candidate data plus immutable predecessor snapshots. V175 narrows withdrawal authorization; V176 allows a previously withdrawn version to append a new immutable episode after the current global predecessor, provided its latest episode has signed withdrawal evidence and no active publication window overlaps. No tests, CI, migration rehearsal, local migration, database mutation, timetable change, API/UI exposure, or deployment was performed. V169–V173 remain unapplied locally.
+
+
+## Handler/service and adjacent substitution-path verification (2026-12-24)
+
+A follow-up static pass inspected the timetable HTTP handler/service, the current Weekly Timetable page callsite, the legacy timetable repository reader, and the staff-substitution/uncovered-period repositories.
+
+- The current Weekly Timetable page calls `getOperationalTimetableWeek`; its comment explicitly keeps Weekly Timetable periods and allocations on the operational-week path. The HTTP route is `GET /school/timetable/operational-week`, guarded by `timetable.read` and current-academic-year middleware.
+- The date-scoped route is backed by `ListPublishedTimetableEntriesForDate`, which resolves the selected lifecycle episode and loads its immutable V173/V172 snapshot in a repeatable-read, read-only transaction.
+- The legacy `ListTimetableEntries` and lesson-options query explicitly filter `timetable_version_id IS NULL`. They are not a fallback for a published episode and must not be presented as the current Weekly Timetable. The older `WorkloadReport` service delegates to the operational workload implementation; the separate operational workload route also uses the same date-scoped resolver.
+- Version-management reads intentionally query mutable version-owned rows for the selected version workspace. Version entry/period writes lock the version and require `status='draft'`; published operational consumers do not use these live child rows.
+- Operational week legacy-baseline queries are explicitly restricted to selected publication ID/version ID zero and NULL-version rows. Positive version IDs are served only from immutable publication snapshots.
+- Publication impact preview reads the hypothetical candidate Draft from live rows, reads predecessor episodes from V173/V172 snapshots by publication ID, and keeps legacy NULL-version rows separate as the pre-first-publication baseline.
+- Assignment dependency preview separates live NULL-version/Draft rows from Published rows. Published display facts are reconstructed from immutable snapshots; blocking substitution counts call the V174 operational-membership predicate.
+- Staff substitution creation and uncovered-period recording resolve the requested lesson through `resolveOperationalTimetableEntryReference` before writing. Substitution cover-list candidates are checked against the exact selected publication snapshot; the existing V127 write guards continue through the unchanged V135/V174 predicate signature. Substitution history list/display paths retain their stored audit snapshots rather than reconstructing historical lesson details from mutable timetable children.
+- No timetable CSV/export endpoint was found in the reviewed timetable handler/service. The legacy entries API remains a NULL-version compatibility reader and should be treated separately from operational Weekly Timetable reads.
+
+This pass found no new published-operational reader that reconstructs published schedule facts from mutable timetable child rows in the inspected handler/service and adjacent substitution paths. It does not claim a repository-wide exhaustive search of every Go package or generated client. Continue the remaining repository-wide callsite inventory before any lifecycle API/UI exposure.
+
+**Validation:** source inspection only. No Go tests, SQL tests, CI, migration rehearsal, local migration, DB mutation, timetable change, API/UI exposure, or deployment.
