@@ -1,3 +1,18 @@
+## CURRENT STATUS — V178 safe deletion/tombstone source implementation (2026-12-24)
+
+- Added V178 up migration replacing the V164/V165 physical-delete path with an audited tombstone. Draft timetable records and child configuration remain in place; publication evidence, substitution rows and uncovered-period history are not deleted. The archive registry now distinguishes internal `archived` from `deleted` removal actions without exposing either as a user-facing status.
+- Added a tombstone guard for timetable versions, timing sets, weekdays, periods and allocations. A deleted record is excluded from the normal Versions list by the existing archive-backed reader and its content cannot be edited or removed afterwards.
+- V178 tombstone function cancels queued/claimed Auto-publish work under the school timetable mutex, disables Auto-publish, writes one deletion audit event and retains schedule/history evidence. Its down migration deliberately fails closed rather than restoring the unsafe physical-delete routine.
+- Refactored the Go withdrawal writer into a caller-owned transaction helper. Published deletion now signs and appends the V169 withdrawal (including V177 future-cover cancellation) and inserts the V178 tombstone in one transaction under the same school mutex. Draft deletion uses the same tombstone path without a withdrawal.
+- Updated the Versions Delete action: currently Published timetables are no longer blocked; the confirmation shows the name/date range and explains immediate withdrawal and retention of timetable, publication, substitution and uncovered-period history.
+- Added an integration-test source for Draft tombstone retention, list exclusion, post-delete write rejection and idempotent retry. It has NOT been run.
+- DOCS: this status supersedes older statements that safe deletion is wholly unimplemented. V169–V176 static audits are complete and must not be repeated.
+- NEXT: review V178 SQL privileges/trigger ordering and Go transaction call contracts; add missing Published-delete + substitution-history integration coverage; then continue remaining Batch C status/edit affordances and Batch D full-window overlap/worker race acceptance. Do not apply migrations or run tests/CI without explicit approval.
+- VALIDATION / SAFETY: source-only GitHub edits. No Go tests, frontend build/typecheck, Playwright, CI, SQL rehearsal, local migration, DB mutation, timetable data change, or deployment. Local DB remains at V139; V168 and V169–V178 are unapplied.
+- SOURCE COMMITS: V178 up f13cf441 / 1712406a; forward-only down f6b95910; shared withdrawal transaction 466a2678; atomic delete repository 5848ffc4; published delete UI 92271c07; tombstone integration test 2e4f7066.
+
+---
+
 ## CURRENT STATUS — V169–V176 migration chain static review (2026-12-24)
 
 - Static source review confirmed V130's signed publisher wrapper delegates to the private unverified writer and contains no duplicate-version check of its own; V176 replaces the only duplicate check in V153.
