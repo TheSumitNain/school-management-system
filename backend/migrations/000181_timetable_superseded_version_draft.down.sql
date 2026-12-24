@@ -60,7 +60,7 @@ BEGIN
     'AND EXISTS (' || chr(10) || '           SELECT 1' || chr(10) || '             FROM public.timetable_publication_lifecycle_events withdrawal'
   );
   v_superseded_clause :=
-    ' OR EXISTS (' || chr(10) ||
+    '         ) OR EXISTS (' || chr(10) ||
     '            SELECT 1' || chr(10) ||
     '              FROM public.timetable_publication_lifecycle_events superseding_event' || chr(10) ||
     '              JOIN public.timetable_publication_lifecycle_events prior_publish_event' || chr(10) ||
@@ -77,7 +77,11 @@ BEGIN
     '               AND prior_publication.academic_year_id=OLD.academic_year_id' || chr(10) ||
     '               AND superseding_event.publication_id<>prior_publication.id' || chr(10) ||
     '         )';
-  v_updated := replace(v_updated, v_superseded_clause || ' ) THEN', ' THEN');
+  v_updated := replace(
+    v_updated,
+    v_superseded_clause || ' ) THEN' || chr(10) || '        RETURN NEW;',
+    '          ) THEN' || chr(10) || '        RETURN NEW;'
+  );
   IF v_updated=v_definition
      OR position('superseding_event' IN v_updated)>0
      OR position('withdrawal.effective_school_date=GREATEST' IN v_updated)>0 THEN
