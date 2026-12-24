@@ -577,14 +577,10 @@ export function TimetableManagementPage({ permissions }: Props) {
         // Editing the currently published record withdraws that publication
         // atomically before opening the editor. No confirmation step or clone.
         const result = await moveTimetableVersionToDraft(version.id);
-        const versionsResult = await getTimetableVersions(yearID);
-        const refreshed = versionsResult.versions ?? [];
-        setVersions(refreshed);
-        const updated = refreshed.find(item => item.id === version.id);
-        if (!updated || updated.status !== "draft") {
-          throw new Error("The timetable was withdrawn, but its editable Draft state could not be confirmed. Refresh Versions and try again.");
-        }
-        editableVersion = updated;
+        // The successful withdrawal response confirms the same record is Draft.
+        // Update it locally so a secondary list refresh cannot strand the editor.
+        editableVersion = { ...version, status: "draft", auto_publish: false };
+        setVersions(current => current.map(item => item.id === version.id ? editableVersion : item));
         notifyToast("success", result.message || "Timetable is ready to edit.");
       }
       const calendar = await getTimetableVersionWeekdays(yearID, editableVersion.id);
