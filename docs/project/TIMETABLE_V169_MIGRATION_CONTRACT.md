@@ -50,6 +50,31 @@ Do not add a second mutable pointer or drop the append-only guard to repair the 
 
 The existing unique-successor chain cannot represent a later republish branching from a previously withdrawn episode if it is also expected to retain the original future successor. V169 must explicitly choose and test an episode-aware lineage representation (for example, append-only event sequence per school with predecessor episode references) and migrate old chain rows into it. Do not simply remove `ux_timetable_publication_school_lineage_successor` or `ux_timetable_publications_version_once` without replacing their integrity guarantees.
 
+## Episode-aware lifecycle event stream (selected V169 model)
+
+V169 uses one append-only school-wide lifecycle event stream as the authoritative ordering and concurrency head. The existing V152 publication lineage remains immutable historical evidence for pre-V169 publications; it is not extended after cutover.
+
+Each lifecycle event has:
+- `id BIGINT GENERATED ... PRIMARY KEY`: immutable event identity.
+- `school_id`: event ownership.
+- `event_type`: `published` or `withdrawn`.
+- `publication_id`: the immutable publication episode referenced by this event.
+- `predecessor_event_id`: prior lifecycle event in the same school, nullable only for the first backfilled event.
+- `effective_school_date`: date boundary used by operational resolution.
+- `actor_principal_id`, `reason`, `recorded_at`.
+- `assertion_key_id`, `assertion_issued_at`, `assertion_nonce` for signed events; legacy backfill events are explicitly marked as migration provenance and have no fabricated assertion.
+
+Integrity rules:
+- Composite FK `(predecessor_event_id, school_id)` references the same-school event; unique partial index on `(school_id, predecessor_event_id)` prevents forks; one root per school.
+- Unique partial index on `publication_id` for `event_type='published'` and another for `event_type='withdrawn'` enforce one publish event and at most one withdrawal event per episode.
+- A publication row may be referenced by a new publish event only once. Republishing the same timetable version inserts a new immutable publication row and therefore a new episode ID.
+- Every new publish or withdrawal compares the signed `expected_lifecycle_head_id` to the actual school head while holding the school schedule mutex and school row lock, then appends exactly one event whose predecessor is that head. A mismatch is a serialization conflict; no stale request can branch the stream.
+- The backfill inserts one `published` event per existing publication in the exact order of V152 lineage, preserving publication IDs and effective dates. It must fail if lineage is incomplete, branched, cross-school, or inconsistent. No legacy assertion or nonce is fabricated.
+- V169's resolver reads publication episodes and their lifecycle events. The old lineage is retained read-only for audit/backward traceability, but is no longer the active concurrency head after cutover.
+- New publication events are allowed to reference the previous lifecycle event, not the previous publication row. The legacy `supersedes_publication_id` column is preserved as historical metadata for pre-cutover records; V169 readers must not treat it as the authoritative post-cutover chain.
+
+This event stream is the lifecycle head bound by the withdrawal assertion. The expected head is nullable only when a school has no backfilled publication/event history. Event IDs are not treated as timestamps; predecessor links define order.
+
 ## Atomic withdrawal transaction
 
 The owner-controlled withdrawal function must:
