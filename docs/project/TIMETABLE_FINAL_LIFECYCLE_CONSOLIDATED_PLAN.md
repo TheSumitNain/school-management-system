@@ -1,0 +1,127 @@
+# SchoolDesk timetable final lifecycle — consolidated implementation plan
+
+Date: 2026-12-24
+Branch: `feature/academic-assignment-lifecycle`
+Status: source audit and plan only. No migration, tests, CI, local DB, timetable data, or deployment changed.
+
+## 1. Verified repository checkpoint
+
+- Branch HEAD at audit time: `4c44e6669522c54d4cdd89a2e57f13b2285fb41a`.
+- Local database checkpoint previously recorded: migration V139, clean. V167 onward are not applied locally.
+- V167/V168 migration files exist and implement the superseded inactive-publication clone workflow.
+- V169–V176 migration files already exist in this branch. Their migration/source contracts, function signatures, trigger ordering, grants/search_path, rollback boundaries and snapshot consumer cutover have substantial static audits in:
+  - `TIMETABLE_LIFECYCLE_DECISION.md`
+  - `TIMETABLE_V169_V176_SOURCE_AUDIT.md`
+  - `TIMETABLE_V169_V176_VALIDATION_PLAN.md`
+  - `TIMETABLE_PUBLICATION_SNAPSHOT_CONSUMER_AUDIT.md`
+- Do not repeat those completed static checks. Do not apply V168 independently. Do not run tests, CI, SQL rehearsal or migration without the separate validation approval already specified in project docs.
+
+## 2. Confirmed current gaps against the final product contract
+
+### Frontend — confirmed gaps
+
+File: `frontend/src/features/school-admin/pages/TimetableManagementPage.tsx`
+
+1. `openVersionManager()` automatically finds superseded Published versions and calls `createTimetableRevisionFromInactive()` for each. This silently creates a second Draft and archives the source. This is the old clone workflow and must be removed.
+2. Published versions cannot be edited: settings and content controls are disabled unless `status === 'draft'`.
+3. No Published → Draft action is rendered.
+4. Delete is disabled for the currently effective Published timetable. The final contract requires deletion after atomic withdrawal.
+5. Published content remains immutable at the database guard except for the narrow signed withdrawal transition prepared by V175. The frontend must invoke that transition before enabling editing.
+6. UI labels still expose lifecycle concepts that do not match the three-status contract, including Published/inactive/auto-publish scheduled/processing presentation. Derive exactly Draft, Ready to Publish, Published for the main timetable status; schedule details may be secondary explanatory text, not a fourth timetable status.
+7. The Weekly Timetable already uses the operational-week endpoint and has a no-published-timetable empty state. Preserve that read-only snapshot-backed path; do not reintroduce mutable version-child reads or legacy fallback.
+
+### Backend/API — confirmed gaps
+
+Files: `backend/cmd/api/main.go`, `backend/internal/handlers/timetable_handler.go`, `backend/internal/services/timetable_service.go`, `backend/internal/repository/timetable_version_repository.go`
+
+1. Routes expose `POST /school/timetable/versions/:versionID/revisions`; handler response explicitly says a new Draft was copied and original archived. Remove this route/service/client path from the product workflow after verifying no other caller depends on it. Keep historical migration objects only where forward compatibility requires them.
+2. There is no Published → Draft HTTP route/handler/service operation in the registered timetable routes. V169 signed withdrawal writer and V175 narrow database guard are not yet wired to a user-facing transition endpoint.
+3. Delete route/handler/service already exist, but repository calls `delete_school_timetable_version_with_audit`. The lifecycle decision audit explicitly identifies the V164 deletion function as unsafe: it temporarily disables append-only/history guards and deletes substitution/uncovered-period history. It must not be reused.
+4. The UI currently blocks deleting the currently Published timetable. The final delete contract needs one atomic withdrawal + schedule cancellation + audited tombstone/removal operation.
+5. Schedule cancellation endpoint exists. Draft transition/delete must cancel pending schedules transactionally and serialize against a worker already in `processing`; a stale worker lease must not publish after withdrawal/deletion.
+6. Publish handler exists and currently takes `effective_from` and `reason`. Preserve the inclusive configured Start/End range validation and signed publication path. Ensure publish and auto-publish use the same active-window conflict rule and return a clear conflicting timetable/date range.
+7. Version content writers currently require Draft status. Keep this invariant: transition Published → Draft first, then allow ordinary Draft writes. Do not weaken child-row immutability triggers.
+
+### Database/lifecycle — confirmed status
+
+- V169–V176 source provides append-only signed lifecycle events/withdrawal nonce, immutable configured windows and content snapshots, lifecycle readers, snapshot-backed operational membership, narrow signed Published → Draft authorization, and same-version new publication episodes after signed withdrawal.
+- V175 is a narrowly scoped trigger exception, not by itself a complete HTTP/service workflow.
+- V176 permits a new immutable publication episode for the same version after signed withdrawal; it does not create a withdrawal endpoint or safe delete/tombstone workflow.
+- V172 intentionally protects populated immutable snapshots from rollback. V169 also protects signed lifecycle evidence. Never bypass these guards to force rollback.
+- The current source audit's validation plan correctly says deletion remains blocked from exposure until a safe audited tombstone/removal path is implemented. The existing route/UI must therefore be treated as legacy behavior, not as proof that final deletion is complete.
+
+## 3. Target architecture and invariants
+
+1. One user-facing timetable record remains the same record through Draft → Ready to Publish → Published → Draft → Published. A republish appends a new immutable publication episode; it never edits/reuses prior signed publication rows or snapshots.
+2. Published → Draft, delete, and auto-publish cancellation run under the school timetable write mutex and in one transaction. They update the version state, consume signed withdrawal assertion, append lifecycle/audit evidence, cancel pending schedule state, and invalidate any operational cache/resolver state atomically.
+3. A worker already holding a processing lease is serialized with withdrawal/delete. Define deterministic winner semantics: if publication commits first, withdrawal then withdraws that new episode; if withdrawal/delete commits first, the stale worker cannot publish.
+4. Draft ranges may overlap. Published configured windows may not overlap. Check the full inclusive window, not just effective_from, at manual publish, schedule creation, and worker execution.
+5. Resolve a date only from the single Published episode whose immutable configured window contains that school-local date and whose lifecycle has not withdrawn it by that date. No previous-version fallback and no legacy NULL-version fallback after publication history exists.
+6. Historical Draft dates remain editable even when a later window is Published. Manual Publish effective date must be inside the candidate's configured inclusive Start/End range.
+7. Delete removes the record from normal Versions management through an audited tombstone/soft-delete where physical deletion would break publication, audit, substitution or FK history. Never delete substitution/uncovered-period rows or signed publication evidence.
+8. Main timetable statuses only: Draft, Ready to Publish, Published. Readiness is computed; it is not a fourth persisted lifecycle state. Auto-publish schedule state is secondary schedule metadata.
+
+## 4. Consolidated implementation batches
+
+### Batch A — finish source/API contract audit (no mutation)
+
+- Reuse the completed V169–V176 migration and operational snapshot audits; do not repeat them.
+- Inventory every frontend API client call and all backend references to clone, archive, delete function, publish, schedule worker and lifecycle writer.
+- Trace the current V164 delete function and every trigger/FK it bypasses; design the replacement tombstone so substitution/uncovered history, publication snapshots, lineage, signatures and audit rows remain intact.
+- Trace the exact signed withdrawal assertion input generation/authorization path from existing Go writer to HTTP actor identity; confirm replay/idempotency and current lifecycle-head handling.
+- Check all status DTOs and list filters so tombstoned records disappear from the management list without changing historical operational resolution.
+- Record findings and exact changed files before coding.
+
+### Batch B — backend lifecycle service and safe deletion
+
+- Add one service operation for Published → Draft that calls the signed V169 withdrawal wrapper; verify V175 narrow guard and V176 episode model; append audit event; cancel scheduled/processing publication safely; preserve version content and date range.
+- Add atomic delete operation: if Published, perform signed withdrawal first; cancel schedules; then audited tombstone. Draft delete uses same tombstone without withdrawal. Never call the unsafe V164 delete function.
+- Implement concurrency/idempotency behavior for duplicate clicks, request retries, stale lifecycle heads, schedule worker races and concurrent edits/publishes.
+- Remove clone endpoint from active API and service path once no internal dependency remains.
+- Map overlap conflicts to actionable 409 responses with conflicting timetable name and configured dates.
+- Keep all child writes Draft-only and authorization school-scoped.
+
+### Batch C — frontend Versions lifecycle
+
+- Remove automatic clone-on-open behavior and clone API usage.
+- Show same record and same dates/content throughout lifecycle.
+- Expose Edit settings, periods, weekdays, allocations, Delete for all three statuses; for Published, first require Move to Draft.
+- Add Move to Draft confirmation; after success refresh list/configuration and show Draft. Preserve schedule and content details except cancelled Auto-publish.
+- Allow delete for Published; confirmation includes timetable name/date range and explains publication withdrawal/history retention.
+- Derive the three main statuses exactly. Ready to Publish means editable and readiness checks pass; Draft means editable but not ready/not applied; Published means effective within its date window.
+- Do not show technical copy/original/revision/inactive/Already Published terms.
+- Keep existing compact weekly grid and field validation behavior; no unnecessary extra user steps.
+
+### Batch D — publication and operational read model
+
+- Manual Publish and Auto-publish both validate the entire configured inclusive date window against all active Published windows.
+- Schedule creation and worker execution both recheck overlap and version status under the same serialization boundary.
+- Ensure withdrawing/deleting March leaves March empty while February remains available only within February's own configured window.
+- Ensure Weekly Timetable and date-scoped operational week use the existing immutable snapshot resolver; a no-publication date stays empty.
+- Ensure same-version republish appends a new episode and new snapshot; old publication snapshots and substitution audit remain unchanged.
+
+### Batch E — validation, migration and release gate
+
+- First execute the exact focused Go tests already listed in `TIMETABLE_V169_V176_VALIDATION_PLAN.md`; do not invent a new test command or repeat any completed test.
+- Add tests only for uncovered gaps: transition endpoint/auth, safe tombstone, schedule cancellation/worker races, all-status edit affordances, no fallback, overlapping Draft allowed, full-window Published conflict, same-version republish and substitution-history preservation.
+- Run repository/package/backend tests only after focused tests pass. Run frontend typecheck/build and targeted Playwright flows after UI implementation. CI only if needed by actual failures or release gate.
+- Rehearse the complete ordered migration chain from the actual local migration checkpoint with verified backup and explicit approval. Do not apply V168 alone; do not mutate the active local DB during rehearsal. Preserve V172/V169 rollback stops.
+- After rehearsal and approval, apply the full required forward chain once, verify migration version/dirty state and DB invariants, then perform the approved local manual test matrix.
+- Update STATUS/PENDING/DONE only with verified outcomes. No production/deployment without separate approval.
+
+## 5. Required end-to-end acceptance matrix
+
+- Published March → Move to Draft → March immediately empty → edit same record → republish same record as a new episode.
+- Published March → Delete → March empty; record hidden from Versions; signed publication and audit evidence retained.
+- February remains manageable and resolves only within its own configured dates after March was published.
+- Published date-range edits require Draft transition; republish checks full new window.
+- Overlapping Drafts allowed; overlapping Published windows rejected with name and date range.
+- Auto-publish scheduled → Draft/Delete cancels schedule; worker-first and withdrawal-first races both leave a single valid outcome.
+- No timetable on a date never falls back to another timetable or legacy rows.
+- Repeated clicks/retries, page refresh, backend restart and concurrent requests do not create duplicate active episodes or partial states.
+- Allocations, substitution history and uncovered-period history remain intact after Draft transition and deletion.
+- Unauthorized/cross-school actor, replayed nonce and stale lifecycle head are rejected.
+
+## 6. Explicitly not done
+
+No Go/SQL tests, frontend build/Playwright, CI, SQL rehearsal, migration, local DB mutation, timetable data mutation, new lifecycle API/UI exposure or deployment was performed during this audit. V167–V176 remain unapplied locally. This document is a plan, not a validation pass.
