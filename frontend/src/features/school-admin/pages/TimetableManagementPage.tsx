@@ -1184,7 +1184,7 @@ export function TimetableManagementPage({ permissions }: Props) {
         : timetableLoading ? <div className="timetable-state" role="status" aria-live="polite"><span className="timetable-spinner" aria-hidden="true"/>Loading timetable…</div>
         : !selectedYear ? <div className="timetable-state" role="status"><b>No academic year available</b><span>Create an academic year before setting up a timetable.</span></div>
         : publishedOperationalView ? <div className="timetable-operational-week timetable-version-page">
-          {canManage && <p className="timetable-note">Recurring weekly timetable. Published content is read-only; use Versions to create and publish a revision.</p>}
+          {canManage && <p className="timetable-note">Recurring weekly timetable. Published content is read-only; use Versions to create and publish a timetable.</p>}
           {(() => {
             const publishedWeek = operationalWeek!;
             const gridDays = visibleWeekdays
