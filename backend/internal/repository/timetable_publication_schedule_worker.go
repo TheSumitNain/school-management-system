@@ -162,7 +162,9 @@ func (r *AcademicRepository) publishClaimedTimetableVersion(
 }
 
 func isTerminalScheduledTimetablePublicationError(err error) bool {
-	return errors.Is(err, ErrTimetablePublicationScheduleLeaseLost) ||
+	var overlap *TimetablePublicationOverlapError
+	return errors.As(err, &overlap) ||
+		errors.Is(err, ErrTimetablePublicationScheduleLeaseLost) ||
 		errors.Is(err, ErrTimetablePublicationBlocked) ||
 		errors.Is(err, ErrTimetablePublicationAuthorization) ||
 		errors.Is(err, ErrTimetableAccessDenied) ||
