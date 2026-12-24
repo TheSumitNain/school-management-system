@@ -60,10 +60,10 @@ BEGIN
     'AND EXISTS (' || chr(10) || '           SELECT 1' || chr(10) || '             FROM public.timetable_publication_lifecycle_events withdrawal',
     'AND (' || chr(10) || '           EXISTS (' || chr(10) || '             SELECT 1' || chr(10) || '             FROM public.timetable_publication_lifecycle_events withdrawal'
   );
-  v_updated := replace(
+  v_updated := regexp_replace(
     v_updated,
-    '          ) THEN' || chr(10) || '        RETURN NEW;',
-    '         ) OR EXISTS (' || chr(10) ||
+    E'\\)[[:space:]]+THEN[[:space:]]+RETURN NEW;',
+    ' ) OR EXISTS (' || chr(10) ||
     '            SELECT 1' || chr(10) ||
     '              FROM public.timetable_publication_lifecycle_events superseding_event' || chr(10) ||
     '              JOIN public.timetable_publication_lifecycle_events prior_publish_event' || chr(10) ||
