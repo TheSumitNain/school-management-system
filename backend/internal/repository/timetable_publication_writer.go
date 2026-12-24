@@ -192,22 +192,8 @@ func (r *AcademicRepository) withdrawTimetablePublicationInTx(
  if err!=nil{return 0,err}
  var publicationID int64
  if err:=tx.QueryRow(ctx,`
-  SELECT publication.id
-    FROM public.timetable_publications publication
-    JOIN public.timetable_versions version
-      ON version.id=publication.timetable_version_id AND version.school_id=publication.school_id
-    JOIN public.timetable_publication_lifecycle_events published
-      ON published.school_id=publication.school_id AND published.publication_id=publication.id
-     AND published.event_type='published'
-   WHERE publication.school_id=$1 AND publication.timetable_version_id=$2
-     AND version.status='published'
-     AND NOT EXISTS (
-       SELECT 1 FROM public.timetable_publication_lifecycle_events withdrawn
-        WHERE withdrawn.school_id=publication.school_id
-          AND withdrawn.publication_id=publication.id AND withdrawn.event_type='withdrawn'
-     )
-   ORDER BY publication.id DESC LIMIT 1
-   FOR UPDATE OF publication,version
+  SELECT publication_id
+    FROM public.lock_timetable_publication_for_withdrawal($1,$2)
  `,schoolID,versionID).Scan(&publicationID);err!=nil{
   if errors.Is(err,pgx.ErrNoRows){return 0,ErrTimetableNotFound}
   return 0,fmt.Errorf("load Published timetable episode for withdrawal: %w",err)
