@@ -1,7 +1,5 @@
--- V169 foundation: create an immutable, episode-aware school lifecycle stream.
--- This migration is additive only. Publish/withdraw writers and readers are
--- intentionally switched in a later coordinated cutover; no live action calls
--- these tables yet.
+-- V169 creates the immutable school lifecycle stream and publisher-only
+-- atomic publish/withdraw wrappers. Operational resolver cutover remains later.
 DO $v169_preflight$
 BEGIN
   IF current_user <> 'school_owner' THEN
@@ -248,6 +246,19 @@ GRANT SELECT ON TABLE public.timetable_publication_lifecycle_events TO school_ru
 
 DO $v169_assert$
 BEGIN
+  IF NOT EXISTS (
+       SELECT 1 FROM pg_catalog.pg_proc p
+        WHERE p.oid='public.publish_timetable_version_with_lifecycle(bigint,bigint,bigint,bigint,date,text,bigint,text,bytea,bytea,timestamp with time zone,bytea)'::regprocedure
+          AND p.prosecdef
+          AND pg_catalog.pg_get_userbyid(p.proowner)='school_owner'
+          AND COALESCE(array_to_string(p.proconfig,','),'') LIKE '%search_path=pg_catalog, public%'
+     )
+     OR NOT has_function_privilege('school_timetable_publisher',
+       'public.publish_timetable_version_with_lifecycle(bigint,bigint,bigint,bigint,date,text,bigint,text,bytea,bytea,timestamp with time zone,bytea)','EXECUTE')
+     OR has_function_privilege('school_runtime',
+       'public.publish_timetable_version_with_lifecycle(bigint,bigint,bigint,bigint,date,text,bigint,text,bytea,bytea,timestamp with time zone,bytea)','EXECUTE') THEN
+    RAISE EXCEPTION 'V169 signed publish lifecycle wrapper security boundary is invalid';
+  END IF;
   IF NOT EXISTS (
        SELECT 1 FROM pg_catalog.pg_proc p
         WHERE p.oid='public.withdraw_timetable_publication(text,bytea,bytea,timestamp with time zone,bytea,bigint,bigint,bigint,bigint,date,text,bigint)'::regprocedure
@@ -769,6 +780,80 @@ ALTER FUNCTION public.withdraw_timetable_publication(TEXT,BYTEA,BYTEA,TIMESTAMPT
 REVOKE ALL ON FUNCTION public.withdraw_timetable_publication(TEXT,BYTEA,BYTEA,TIMESTAMPTZ,BYTEA,BIGINT,BIGINT,BIGINT,BIGINT,DATE,TEXT,BIGINT)
   FROM PUBLIC,school_runtime,school_timetable_publisher;
 GRANT EXECUTE ON FUNCTION public.withdraw_timetable_publication(TEXT,BYTEA,BYTEA,TIMESTAMPTZ,BYTEA,BIGINT,BIGINT,BIGINT,BIGINT,DATE,TEXT,BIGINT)
+  TO school_timetable_publisher;
+
+-- Publish through the established signed V129 writer, then append the
+-- corresponding lifecycle event before the surrounding transaction can commit.
+-- The school mutex held by the caller serializes the lifecycle predecessor.
+CREATE OR REPLACE FUNCTION public.publish_timetable_version_with_lifecycle(
+  p_actor_principal_id BIGINT,
+  p_school_id BIGINT,
+  p_academic_year_id BIGINT,
+  p_timetable_version_id BIGINT,
+  p_effective_from DATE,
+  p_reason TEXT,
+  p_expected_predecessor_publication_id BIGINT,
+  p_key_id TEXT,
+  p_key BYTEA,
+  p_signature BYTEA,
+  p_issued_at TIMESTAMPTZ,
+  p_nonce BYTEA
+)
+RETURNS SETOF public.timetable_publications
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path=pg_catalog,public
+AS $v169_publish_lifecycle$
+DECLARE
+  v_publication public.timetable_publications%ROWTYPE;
+  v_head_id BIGINT;
+BEGIN
+  SELECT * INTO v_publication
+    FROM public.publish_timetable_version(
+      p_actor_principal_id,p_school_id,p_academic_year_id,p_timetable_version_id,
+      p_effective_from,p_reason,p_expected_predecessor_publication_id,
+      p_key_id,p_key,p_signature,p_issued_at,p_nonce
+    );
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'timetable publication writer returned no publication'
+      USING ERRCODE='55000';
+  END IF;
+
+  SELECT event.id INTO v_head_id
+    FROM public.timetable_publication_lifecycle_events event
+   WHERE event.school_id=p_school_id
+     AND NOT EXISTS (
+       SELECT 1 FROM public.timetable_publication_lifecycle_events successor
+        WHERE successor.school_id=event.school_id
+          AND successor.predecessor_event_id=event.id
+     )
+   FOR UPDATE;
+
+  INSERT INTO public.timetable_publication_lifecycle_events(
+    school_id,event_type,publication_id,predecessor_event_id,
+    effective_school_date,actor_principal_id,reason,recorded_at,provenance,
+    assertion_key_id,assertion_issued_at,assertion_nonce
+  ) VALUES (
+    p_school_id,'published',v_publication.id,v_head_id,
+    v_publication.effective_from,p_actor_principal_id,btrim(v_publication.reason),
+    COALESCE(v_publication.published_at,statement_timestamp()),'signed',
+    p_key_id,p_issued_at,p_nonce
+  );
+
+  RETURN NEXT v_publication;
+  RETURN;
+END;
+$v169_publish_lifecycle$;
+
+ALTER FUNCTION public.publish_timetable_version_with_lifecycle(BIGINT,BIGINT,BIGINT,BIGINT,DATE,TEXT,BIGINT,TEXT,BYTEA,BYTEA,TIMESTAMPTZ,BYTEA)
+  OWNER TO school_owner;
+ALTER FUNCTION public.publish_timetable_version_with_lifecycle(BIGINT,BIGINT,BIGINT,BIGINT,DATE,TEXT,BIGINT,TEXT,BYTEA,BYTEA,TIMESTAMPTZ,BYTEA)
+  SECURITY DEFINER;
+ALTER FUNCTION public.publish_timetable_version_with_lifecycle(BIGINT,BIGINT,BIGINT,BIGINT,DATE,TEXT,BIGINT,TEXT,BYTEA,BYTEA,TIMESTAMPTZ,BYTEA)
+  SET search_path=pg_catalog,public;
+REVOKE ALL ON FUNCTION public.publish_timetable_version_with_lifecycle(BIGINT,BIGINT,BIGINT,BIGINT,DATE,TEXT,BIGINT,TEXT,BYTEA,BYTEA,TIMESTAMPTZ,BYTEA)
+  FROM PUBLIC,school_runtime,school_timetable_publisher;
+GRANT EXECUTE ON FUNCTION public.publish_timetable_version_with_lifecycle(BIGINT,BIGINT,BIGINT,BIGINT,DATE,TEXT,BIGINT,TEXT,BYTEA,BYTEA,TIMESTAMPTZ,BYTEA)
   TO school_timetable_publisher;
 
 CREATE OR REPLACE FUNCTION public.reject_timetable_publication_lifecycle_mutation()
