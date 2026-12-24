@@ -75,6 +75,22 @@ Integrity rules:
 
 This event stream is the lifecycle head bound by the withdrawal assertion. The expected head is nullable only when a school has no backfilled publication/event history. Event IDs are not treated as timestamps; predecessor links define order.
 
+## SQL withdrawal assertion verifier
+
+The additive V169 migration defines `consume_timetable_publication_withdrawal_assertion(...)` as a private `SECURITY DEFINER` helper owned by `school_owner`. It is not granted to either application role. A future public withdrawal wrapper must invoke it in the same transaction that appends the withdrawal event and changes the timetable version status.
+
+The verifier reconstructs the exact Go canonical payload:
+- Domain `SMS-TIMETABLE-WITHDRAW-AUTH-V1`, operation `withdraw_timetable_publication`, permission `timetable.manage`.
+- Actor, school, timetable version, publication episode, current school-local effective date and normalized reason.
+- Nullable expected lifecycle head marker, Unix-second issue time and lowercase 64-character nonce hex.
+- UTF-8 byte lengths, not character counts.
+
+It verifies the registered key fingerprint and active/verify-only rotation window, HMAC-SHA256 signature (all 32 bytes compared), 2-minute past / 30-second future freshness, exact second precision, active actor in the school, school schedule advisory mutex, publication/version/school binding, current school-local date, expected school-wide event head, and that the target episode has a publish event but no withdrawal event. It inserts the one-time nonce only after all checks pass. Nonce uniqueness and transaction rollback provide replay protection.
+
+The expected lifecycle head serializes the school-wide append; it does not have to be the target publication's own publish event. This deliberately allows an older/superseded Published episode to be moved back to Draft while retaining its historical effective dates. A withdrawal event is appended at today's school-local date, so past-date resolution remains historically accurate.
+
+The private verifier alone does not perform withdrawal. It does not append lifecycle events, change version status, cancel pending/processing Auto-publish jobs, refresh alerts, or update the operational resolver. Those actions must be performed atomically by the future wrapper under the established timezone-row then school-schedule-mutex lock order.
+
 ## Atomic withdrawal transaction
 
 The owner-controlled withdrawal function must:
