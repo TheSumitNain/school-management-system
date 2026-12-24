@@ -492,7 +492,7 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 	futureImpactDates := make([]string, 0)
 	futureImpactEntryIDs := make([]int64, 0)
 	for _, date := range affectedDates {
-		effectiveEntries, filterErr := effectiveTimetableEntriesForPublicationDate(snapshot.Entries, selectedByDate[date], date)
+		effectiveEntries, filterErr := effectiveTimetableEntriesForPublicationEpisodeDate(snapshot.Entries, selectedPublicationByDate[date], entryIDsByPublication, date)
 		if filterErr != nil { return nil, filterErr }
 		afterIDsBySection := make(map[int64]map[int64]struct{})
 		for _, entry := range effectiveEntries {
@@ -502,7 +502,7 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 			impactDates = append(impactDates, date)
 			impactEntryIDs = append(impactEntryIDs, entry.ID)
 		}
-		previousEntries, previousErr := effectiveTimetableEntriesForPublicationDate(snapshot.Entries, previousByDate[date], date)
+		previousEntries, previousErr := effectiveTimetableEntriesForPublicationEpisodeDate(snapshot.Entries, previousPublicationByDate[date], entryIDsByPublication, date)
 		if previousErr != nil { return nil, previousErr }
 		for _, oldEntry := range previousEntries {
 			if !changedByDate[date][oldEntry.SectionID] { continue }
