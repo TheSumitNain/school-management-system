@@ -316,6 +316,9 @@ ALTER FUNCTION public.publish_timetable_version_unverified(BIGINT,BIGINT,BIGINT,
 ALTER FUNCTION public.publish_timetable_version_unverified(BIGINT,BIGINT,BIGINT,BIGINT,DATE,TEXT,BIGINT) SET search_path=pg_catalog,public,pg_temp;
 REVOKE ALL ON FUNCTION public.publish_timetable_version_unverified(BIGINT,BIGINT,BIGINT,BIGINT,DATE,TEXT,BIGINT) FROM PUBLIC,school_runtime,school_timetable_publisher;
 
+COMMENT ON FUNCTION public.publish_timetable_version_unverified(BIGINT,BIGINT,BIGINT,BIGINT,DATE,TEXT,BIGINT) IS
+'Internal append implementation invoked only by the V130 signed assertion wrapper. Allows a new immutable episode after signed withdrawal, validates active overlap against immutable publication windows, and appends after the current school-wide lineage tip.';
+
 DO $v176_assert$
 BEGIN
   IF to_regclass('public.ux_timetable_publications_version_once') IS NOT NULL
