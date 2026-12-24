@@ -162,3 +162,9 @@ The V169 source has progressed beyond the original design-only state above:
 **Remaining cutover blockers:** operational database readers still need to load lifecycle events and resolve publication episodes; impact loading must stop treating mutable `timetable_versions.status='published'` as the validity test for every historical publication; V128's one-publication-per-version unique index and V129's duplicate-version check still prevent same-record republishing. These constraints must be replaced together with episode-aware overlap validation and lifecycle resolver integration before API/UI withdrawal is enabled.
 
 **Validation:** source changes only. No tests, migration rehearsal, local migration, local DB mutation, UI/API exposure, or deployment. V169 must remain unapplied until the complete migration chain and integration suite pass in the isolated test database and the user separately approves local application.
+
+## V170 operational resolver migration delta — 2026-12-24
+
+V170 now replaces `v135_timetable_entry_is_operational_on_date(...)` with a V169 lifecycle-aware predicate. It verifies event-chain reachability, chooses the latest published episode effective on the requested school date, closes only that episode at its inclusive withdrawal date, and does not restore an earlier publication or legacy baseline after withdrawal/expiry. It deliberately does not treat mutable version status as the authority for historical publication validity. The down migration restores the V154 predicate.
+
+This is only the shared SQL predicate foundation. Go recurring Weekly Timetable and date-scoped publication selectors, impact loading, same-version republish constraints (V128/V129), and API/UI cutover remain pending. V169/V170 have not been applied; no tests or migration rehearsal have been run. No local database has been changed.
