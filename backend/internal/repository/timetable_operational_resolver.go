@@ -322,9 +322,11 @@ func listOperationalTimetableWeek(
 			)
 			if err != nil { return nil, err }
 			versionID := int64(0)
-			if len(events) > 0 {
-				// A lifecycle stream exists, so nil means a real no-timetable
-				// gap/expiry/withdrawal. Never restore the legacy baseline.
+			hasPublishedEpisode, episodeErr := timetableLifecycleHasPublishedEpisodeOnOrBefore(events, schoolID, dateText)
+			if episodeErr != nil { return nil, episodeErr }
+			if hasPublishedEpisode {
+				// A published episode existed by this date, so nil means a real
+				// expiry/withdrawal gap. Never restore the legacy baseline.
 				versionID = -1
 			}
 			if selected != nil {
