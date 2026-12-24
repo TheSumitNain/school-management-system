@@ -154,9 +154,29 @@ BEGIN
   END IF;
 
   -- Fence queued and claimed Auto-publish work under the same school mutex.
-  v_cancelled:=public.cancel_timetable_publication_schedules_for_withdrawal(
-    p_actor_principal_id,p_school_id,p_timetable_version_id
-  );
+  WITH cancelled AS (
+    UPDATE public.timetable_publication_schedules schedule
+       SET status='cancelled',lease_token=NULL,lease_expires_at=NULL,
+           completed_at=statement_timestamp(),updated_at=statement_timestamp(),
+           last_error=NULL
+     WHERE schedule.school_id=p_school_id
+       AND schedule.timetable_version_id=p_timetable_version_id
+       AND schedule.status IN ('scheduled','processing')
+    RETURNING schedule.id,schedule.effective_from
+  )
+  INSERT INTO public.audit_events(
+    actor_principal_id,school_id,action,resource_type,resource_id,outcome,metadata
+  )
+  SELECT p_actor_principal_id,p_school_id,
+         'school.timetable.publication.schedule_cancelled_by_deletion',
+         'timetable_publication_schedule',cancelled.id::TEXT,'success',
+         jsonb_build_object(
+           'timetable_version_id',p_timetable_version_id,
+           'effective_from',cancelled.effective_from,
+           'cancellation_mode','school_mutex_fenced'
+         )
+    FROM cancelled;
+  GET DIAGNOSTICS v_cancelled = ROW_COUNT;
 
   UPDATE public.timetable_versions
      SET auto_publish=FALSE,updated_by_principal_id=p_actor_principal_id,
