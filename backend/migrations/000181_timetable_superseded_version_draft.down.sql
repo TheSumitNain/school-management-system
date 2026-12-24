@@ -18,8 +18,12 @@ DECLARE
   v_definition TEXT;
   v_updated TEXT;
 BEGIN
-  v_definition := pg_catalog.pg_get_functiondef(
-    'public.consume_timetable_publication_withdrawal_assertion(text,bytea,bytea,timestamp with time zone,bytea,bigint,bigint,bigint,bigint,date,text,bigint)'::regprocedure
+  v_definition := replace(
+    pg_catalog.pg_get_functiondef(
+      'public.consume_timetable_publication_withdrawal_assertion(text,bytea,bytea,timestamp with time zone,bytea,bigint,bigint,bigint,bigint,date,text,bigint)'::regprocedure
+    ),
+    chr(13)||chr(10),
+    chr(10)
   );
   v_updated := replace(
     v_definition,
@@ -46,8 +50,12 @@ DECLARE
   v_updated TEXT;
   v_superseded_clause TEXT;
 BEGIN
-  v_definition := pg_catalog.pg_get_functiondef(
-    'public.guard_v117_published_timetable_content()'::regprocedure
+  v_definition := replace(
+    pg_catalog.pg_get_functiondef(
+      'public.guard_v117_published_timetable_content()'::regprocedure
+    ),
+    chr(13)||chr(10),
+    chr(10)
   );
   v_updated := replace(
     v_definition,
