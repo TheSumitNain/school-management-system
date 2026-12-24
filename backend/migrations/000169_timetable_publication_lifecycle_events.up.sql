@@ -865,39 +865,7 @@ REVOKE ALL ON FUNCTION public.publish_timetable_version(BIGINT,BIGINT,BIGINT,BIG
 GRANT EXECUTE ON FUNCTION public.publish_timetable_version_with_lifecycle(BIGINT,BIGINT,BIGINT,BIGINT,DATE,TEXT,BIGINT,TEXT,BYTEA,BYTEA,TIMESTAMPTZ,BYTEA)
   TO school_timetable_publisher;
 
-CREATE OR REPLACE FUNCTION public.reject_timetable_publication_lifecycle_mutation()
-RETURNS TRIGGER
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path=pg_catalog,public
-AS $v169_append_only$
-BEGIN
-  RAISE EXCEPTION 'timetable publication lifecycle evidence is append-only'
-    USING ERRCODE='55000';
-END;
-$v169_append_only$;
 
-ALTER FUNCTION public.reject_timetable_publication_lifecycle_mutation() OWNER TO school_owner;
-ALTER FUNCTION public.reject_timetable_publication_lifecycle_mutation() SECURITY DEFINER;
-ALTER FUNCTION public.reject_timetable_publication_lifecycle_mutation() SET search_path=pg_catalog,public;
-REVOKE ALL ON FUNCTION public.reject_timetable_publication_lifecycle_mutation() FROM PUBLIC,school_runtime,school_timetable_publisher;
-
-CREATE TRIGGER trg_guard_timetable_publication_lifecycle_append_only
-BEFORE UPDATE OR DELETE ON public.timetable_publication_lifecycle_events
-FOR EACH ROW EXECUTE FUNCTION public.reject_timetable_publication_lifecycle_mutation();
-CREATE TRIGGER trg_guard_timetable_publication_withdrawal_nonce_append_only
-BEFORE UPDATE OR DELETE ON public.timetable_publication_withdrawal_assertion_nonces
-FOR EACH ROW EXECUTE FUNCTION public.reject_timetable_publication_lifecycle_mutation();
-CREATE TRIGGER trg_guard_timetable_publication_lifecycle_truncate
-BEFORE TRUNCATE ON public.timetable_publication_lifecycle_events
-FOR EACH STATEMENT EXECUTE FUNCTION public.reject_timetable_publication_lifecycle_mutation();
-CREATE TRIGGER trg_guard_timetable_publication_withdrawal_nonce_truncate
-BEFORE TRUNCATE ON public.timetable_publication_withdrawal_assertion_nonces
-FOR EACH STATEMENT EXECUTE FUNCTION public.reject_timetable_publication_lifecycle_mutation();
-
-REVOKE ALL ON TABLE public.timetable_publication_lifecycle_events FROM PUBLIC,school_runtime,school_timetable_publisher;
-REVOKE ALL ON TABLE public.timetable_publication_withdrawal_assertion_nonces FROM PUBLIC,school_runtime,school_timetable_publisher;
-GRANT SELECT ON TABLE public.timetable_publication_lifecycle_events TO school_runtime,school_timetable_publisher;
 
 DO $v169_assert$
 BEGIN
