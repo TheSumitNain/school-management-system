@@ -1,3 +1,12 @@
+## CURRENT STATUS — Consolidated source acceptance matrix (2026-12-24)
+
+- Added a scenario-by-scenario source acceptance matrix to the consolidated timetable lifecycle plan, covering same-record withdrawal/edit/republish, Draft/Published tombstone deletion, Auto-publish worker fencing, substitution-history retention, full inclusive date overlap, manual date bounds, terminal Auto-publish conflict alerts, no-fallback resolution, three-status UI, and named conflict API.
+- Every matrix row is explicitly marked source-implemented/source-reviewed with runtime validation pending. Integration fixture schema/compile verification, Go tests, frontend build/typecheck and browser flows remain unverified.
+- NEXT: wait for explicit approval to run the focused validation gate; source review can continue without touching the local database. No tests/build/CI/SQL/migrations/DB operations without approval.
+- VALIDATION / SAFETY: no Go tests, frontend build/typecheck, Playwright, CI, SQL rehearsal, local migration, DB mutation, timetable data change, or deployment. Local DB remains V139; V168 and V169–V178 unapplied locally.
+
+---
+
 ## CURRENT STATUS — Lifecycle surface audit follow-through (2026-12-24)
 
 - Audited registered timetable routes, handler error mapping, repository schedule creation, Versions UI, and Weekly Timetable empty-state copy against the approved three-status/same-record contract.
