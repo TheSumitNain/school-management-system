@@ -62,3 +62,34 @@ func TestLifecycleResolverRejectsForksAndOrphanWithdrawals(t *testing.T) {
 		if _,err:=ResolveTimetablePublicationForDateFromLifecycle([]TimetablePublication{p},tc.events,1,7,22,"2026-06-01","2026-04-01","2027-04-01");err==nil{t.Fatal("expected fail-closed lifecycle validation")}
 	})}
 }
+
+func TestTimetableLifecycleHasPublishedEpisodeOnOrBefore(t *testing.T) {
+	one := int64(1)
+	events := []TimetablePublicationLifecycleEvent{
+		lifecycleEvent(1, 1, "published", 10, nil, "2026-04-01"),
+		lifecycleEvent(2, 1, "withdrawn", 10, &one, "2026-08-15"),
+	}
+	cases := []struct {
+		name string
+		date string
+		want bool
+	}{
+		{name: "before first publication keeps legacy baseline", date: "2026-03-31", want: false},
+		{name: "publication effective date closes legacy baseline", date: "2026-04-01", want: true},
+		{name: "withdrawal does not restore legacy baseline", date: "2026-08-15", want: true},
+		{name: "later date remains after publication history", date: "2026-09-01", want: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := timetableLifecycleHasPublishedEpisodeOnOrBefore(events, 1, tc.date)
+			if err != nil { t.Fatal(err) }
+			if got != tc.want { t.Fatalf("got %v, want %v", got, tc.want) }
+		})
+	}
+	if _, err := timetableLifecycleHasPublishedEpisodeOnOrBefore(events, 2, "2026-09-01"); err == nil {
+		t.Fatal("expected cross-school lifecycle event to fail closed")
+	}
+	if _, err := timetableLifecycleHasPublishedEpisodeOnOrBefore(events, 1, "not-a-date"); err == nil {
+		t.Fatal("expected invalid date to fail")
+	}
+}
