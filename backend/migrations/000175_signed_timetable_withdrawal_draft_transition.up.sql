@@ -77,7 +77,6 @@ BEGIN
               AND withdrawal.assertion_issued_at IS NOT NULL
               AND withdrawal.assertion_nonce IS NOT NULL
               AND withdrawal.actor_principal_id=NEW.updated_by_principal_id
-              AND withdrawal.recorded_at=NEW.updated_at
               AND withdrawal.effective_school_date=(withdrawal.recorded_at AT TIME ZONE school.timezone)::DATE
               AND publication.timetable_version_id=OLD.id
               AND publication.academic_year_id=OLD.academic_year_id
