@@ -1,6 +1,7 @@
 package repository
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -1061,5 +1062,168 @@ func TestV178DraftTombstoneUsesDedicatedPublisherLoginPostgresIntegration(t *tes
 	}
 	if tombstones != 1 || auditEvents != 1 {
 		t.Fatalf("dedicated-publisher deletion tombstones=%d audit_events=%d; want 1 each", tombstones, auditEvents)
+	}
+}
+
+
+// Exercise both queue orders against the real worker and delete paths. A
+// session-level advisory lock is the deterministic barrier: PostgreSQL confirms
+// the first writer is waiting behind this backend before the second is started.
+func TestV178DeleteAndClaimedWorkerSerializeBothLockOrdersPostgresIntegration(t *testing.T) {
+	for _, order := range []string{"delete-first", "worker-first"} {
+		t.Run(order, func(t *testing.T) {
+			fixture := newStaffLeaveIntegrationFixture(t)
+			ctx, cancel := context.WithTimeout(context.WithoutCancel(fixture.ctx), 60*time.Second)
+			defer cancel()
+
+			var today, yearEnd string
+			if err := fixture.pool.QueryRow(ctx, `
+				SELECT (statement_timestamp() AT TIME ZONE timezone)::date::text,
+				       ((statement_timestamp() AT TIME ZONE timezone)::date + INTERVAL '1 year' - INTERVAL '1 day')::date::text
+				FROM public.schools WHERE id=$1
+			`, fixture.schoolID).Scan(&today, &yearEnd); err != nil {
+				t.Fatalf("load school-local worker window: %v", err)
+			}
+			if _, err := fixture.pool.Exec(ctx, `
+				UPDATE public.academic_years SET starts_on=$2::date, ends_on=$3::date
+				WHERE id=$1 AND school_id=$4
+			`, fixture.academicYearID, today, yearEnd, fixture.schoolID); err != nil {
+				t.Fatalf("align disposable academic year with worker date: %v", err)
+			}
+
+			versionID := createAutoPublishVersionForScheduleIntegration(t, fixture,
+				"V178 worker/delete "+order, today, yearEnd)
+			repo := newTimetablePublicationIntegrationRepository(t, ctx, fixture.pool)
+			var scheduleID int64
+			if err := fixture.pool.QueryRow(ctx, `
+				SELECT id FROM public.timetable_publication_schedules
+				WHERE school_id=$1 AND timetable_version_id=$2 AND status='scheduled'
+				ORDER BY id DESC LIMIT 1
+			`, fixture.schoolID, versionID).Scan(&scheduleID); err != nil {
+				t.Fatalf("load Auto-publish schedule: %v", err)
+			}
+			claimed, err := scanTimetablePublicationSchedule(fixture.pool.QueryRow(ctx, `
+				SELECT `+timetablePublicationScheduleColumns+`
+				FROM public.claim_due_timetable_publication_schedules(1)
+				WHERE id=$1
+			`, scheduleID))
+			if err != nil {
+				t.Fatalf("claim Auto-publish worker lease: %v", err)
+			}
+			if claimed.LeaseToken == "" || claimed.Status != "processing" {
+				t.Fatalf("worker claim is not active: %+v", claimed)
+			}
+
+			var mutexKey int64
+			if err := fixture.pool.QueryRow(ctx,
+				"SELECT hashtextextended('school-schedule-write:' || $1::bigint::text,0)",
+				fixture.schoolID,
+			).Scan(&mutexKey); err != nil {
+				t.Fatalf("compute school schedule mutex key: %v", err)
+			}
+			barrier, err := fixture.pool.Acquire(ctx)
+			if err != nil {
+				t.Fatalf("acquire advisory barrier connection: %v", err)
+			}
+			defer barrier.Release()
+			if _, err := barrier.Exec(ctx, "SELECT pg_advisory_lock($1)", mutexKey); err != nil {
+				t.Fatalf("hold school schedule mutex barrier: %v", err)
+			}
+			barrierHeld := true
+			defer func() {
+				if barrierHeld {
+					_, _ = barrier.Exec(context.Background(), "SELECT pg_advisory_unlock($1)", mutexKey)
+				}
+			}()
+			var barrierPID int32
+			if err := barrier.QueryRow(ctx, "SELECT pg_backend_pid()").Scan(&barrierPID); err != nil {
+				t.Fatalf("read barrier backend pid: %v", err)
+			}
+
+			workerResult := make(chan error, 1)
+			deleteResult := make(chan error, 1)
+			startWorker := func() {
+				go func() {
+					workerResult <- repo.processClaimedTimetablePublicationSchedule(ctx, *claimed)
+				}()
+			}
+			startDelete := func() {
+				go func() {
+					deleteResult <- repo.DeleteTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, versionID)
+				}()
+			}
+
+			if order == "delete-first" {
+				startDelete()
+				waitForPublicationLockWaitBlockedBy(t, ctx, fixture.pool,
+					"%pg_advisory_xact_lock%", "advisory", barrierPID, deleteResult)
+				startWorker()
+			} else {
+				startWorker()
+				waitForPublicationLockWaitBlockedBy(t, ctx, fixture.pool,
+					"%pg_advisory_xact_lock%", "advisory", barrierPID, workerResult)
+				startDelete()
+			}
+			waitForSchoolScheduleMutexWaiters(t, ctx, fixture.pool, fixture.schoolID, 2)
+
+			if _, err := barrier.Exec(ctx, "SELECT pg_advisory_unlock($1)", mutexKey); err != nil {
+				t.Fatalf("release school schedule mutex barrier: %v", err)
+			}
+			barrierHeld = false
+
+			var workerErr, deleteErr error
+			for received := 0; received < 2; received++ {
+				select {
+				case workerErr = <-workerResult:
+				case deleteErr = <-deleteResult:
+				case <-ctx.Done():
+					t.Fatalf("timed out collecting %s outcomes: %v", order, ctx.Err())
+				}
+			}
+			if deleteErr != nil {
+				t.Fatalf("delete failed in %s lock order: %v", order, deleteErr)
+			}
+			if order == "delete-first" && workerErr != nil {
+				t.Fatalf("worker after delete-first should observe cancelled lease and exit cleanly: %v", workerErr)
+			}
+			if order == "worker-first" && workerErr != nil &&
+				!strings.Contains(workerErr.Error(), "lease was lost before completion") {
+				t.Fatalf("worker-first returned unexpected completion result: %v", workerErr)
+			}
+
+			var publicationCount, tombstoneCount, publishedEvents, withdrawnEvents int
+			var scheduleStatus string
+			if err := fixture.pool.QueryRow(ctx, `
+				SELECT
+					(SELECT count(*) FROM public.timetable_publications
+					 WHERE school_id=$1 AND timetable_version_id=$2),
+					(SELECT count(*) FROM public.timetable_version_archives
+					 WHERE school_id=$1 AND timetable_version_id=$2 AND removal_action='deleted'),
+					(SELECT count(*) FROM public.timetable_publication_lifecycle_events e
+					 JOIN public.timetable_publications p ON p.id=e.publication_id AND p.school_id=e.school_id
+					 WHERE e.school_id=$1 AND p.timetable_version_id=$2 AND e.event_type='published'),
+					(SELECT count(*) FROM public.timetable_publication_lifecycle_events e
+					 JOIN public.timetable_publications p ON p.id=e.publication_id AND p.school_id=e.school_id
+					 WHERE e.school_id=$1 AND p.timetable_version_id=$2 AND e.event_type='withdrawn'),
+					(SELECT status FROM public.timetable_publication_schedules WHERE id=$3 AND school_id=$1)
+			`, fixture.schoolID, versionID, scheduleID).Scan(
+				&publicationCount, &tombstoneCount, &publishedEvents, &withdrawnEvents, &scheduleStatus,
+			); err != nil {
+				t.Fatalf("inspect serialized worker/delete outcome: %v", err)
+			}
+			if tombstoneCount != 1 {
+				t.Fatalf("%s order tombstone count=%d; want exactly one", order, tombstoneCount)
+			}
+			if order == "delete-first" {
+				if publicationCount != 0 || publishedEvents != 0 || withdrawnEvents != 0 || scheduleStatus != "cancelled" {
+					t.Fatalf("delete-first outcome publication=%d published=%d withdrawn=%d schedule=%q; want no publication and cancelled schedule",
+						publicationCount, publishedEvents, withdrawnEvents, scheduleStatus)
+				}
+			} else if publicationCount != 1 || publishedEvents != 1 || withdrawnEvents != 1 ||
+				(scheduleStatus != "completed" && scheduleStatus != "cancelled") {
+				t.Fatalf("worker-first outcome publication=%d published=%d withdrawn=%d schedule=%q; want one withdrawn publication and terminal schedule",
+					publicationCount, publishedEvents, withdrawnEvents, scheduleStatus)
+			}
+		})
 	}
 }
