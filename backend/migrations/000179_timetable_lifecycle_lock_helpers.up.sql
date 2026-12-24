@@ -125,10 +125,17 @@ BEGIN
           'public.lock_timetable_version_for_lifecycle(bigint,bigint)','EXECUTE')
      OR has_function_privilege('school_runtime',
           'public.lock_timetable_publication_for_withdrawal(bigint,bigint)','EXECUTE')
-     OR has_function_privilege('PUBLIC',
-          'public.lock_timetable_version_for_lifecycle(bigint,bigint)','EXECUTE')
-     OR has_function_privilege('PUBLIC',
-          'public.lock_timetable_publication_for_withdrawal(bigint,bigint)','EXECUTE') THEN
+     OR EXISTS (
+       SELECT 1
+         FROM pg_catalog.pg_proc p,
+              LATERAL pg_catalog.aclexplode(COALESCE(p.proacl,pg_catalog.acldefault('f',p.proowner))) acl
+        WHERE p.oid IN (
+          'public.lock_timetable_version_for_lifecycle(bigint,bigint)'::regprocedure,
+          'public.lock_timetable_publication_for_withdrawal(bigint,bigint)'::regprocedure
+        )
+          AND acl.grantee=0
+          AND acl.privilege_type='EXECUTE'
+     ) THEN
     RAISE EXCEPTION 'V179 timetable lifecycle lock security boundary is invalid';
   END IF;
 END;
