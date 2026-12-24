@@ -78,6 +78,18 @@ func TestTimetablePublisherLoginCanOnlyInvokePublicationWrapperPostgresIntegrati
 		t.Fatalf("publisher wrapper invocation error=%v, want assertion rejection SQLSTATE PZ001 (not permission denied)", err)
 	}
 
+	// Direct access to the legacy writer is revoked so publication cannot
+	// bypass the lifecycle event append.
+	_, err = pool.Exec(ctx, `
+		SELECT * FROM public.publish_timetable_version(
+			NULL::bigint,NULL::bigint,NULL::bigint,NULL::bigint,NULL::date,NULL::text,
+			NULL::bigint,NULL::text,NULL::bytea,NULL::bytea,NULL::timestamptz,NULL::bytea
+		)
+	`)
+	if !errors.As(err, &pgErr) || pgErr.Code != "42501" {
+		t.Fatalf("direct legacy publish writer invocation error=%v, want permission denied SQLSTATE 42501", err)
+	}
+
 	// The publisher must not bypass the wrapper by calling the internal
 	// assertion/nonce-consumption helper directly.
 	_, err = pool.Exec(ctx, `
