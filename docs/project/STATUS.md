@@ -1,3 +1,14 @@
+## CURRENT STATUS — V180 publisher lifecycle-head permission fix (2026-12-24)
+
+- User confirmed local V179 is applied and clean (179 | false). Both V179 helpers passed the live ACL audit: owner school_owner, SECURITY DEFINER, fixed search_path=pg_catalog, public, publisher EXECUTE only; runtime/PUBLIC EXECUTE false. Publisher still has no direct SELECT/UPDATE on timetable_versions.
+- API retest exposed the next publisher-role ACL gap: signed withdrawal/deletion directly queried timetable_publication_lifecycle_events to read the current chain head, producing SQLSTATE 42501. Added V180 read_timetable_publication_lifecycle_head(BIGINT), a narrow SECURITY DEFINER reader owned by school_owner, fixed search_path, publisher-only EXECUTE, and ACL assertions. Updated the withdrawal repository path to call the helper; no direct table grants.
+- V180 source/migrations are committed on feature/academic-assignment-lifecycle: source e121a974, migration up 42b7c650, migration down 78e489eb. Migration has not yet been applied or executed; Go tests/build and API retest remain pending.
+- User API logs also confirm GET /school/timetable/operational-week?academic_year_id=1 still returns 500. The pasted output contains only Gin access logs, not the underlying repository/PostgreSQL error. Do not guess or change its read permissions until the actual error is captured.
+- Do not repeat Delete/Move to Draft against version 13 or other records until V180 is applied and a deliberately selected disposable test record is confirmed. No production/deploy action; operational DB is approved for migrations only, not concurrency integration tests.
+
+---
+
+
 ## CURRENT STATUS — V179 publisher lifecycle lock permission fix (2026-12-24)
 
 - User-confirmed local V178 privilege audit: `school_owner` has SELECT/UPDATE on `timetable_versions`; `school_runtime` and `school_timetable_publisher` have neither. This is the intended restricted-role boundary, so no table-wide grant was added.
