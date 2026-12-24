@@ -452,7 +452,6 @@ export function TimetableManagementPage({ permissions }: Props) {
       setTimingSets(setsResult.timing_sets ?? []);
       setVersionWeekdays(weekdaysResult.weekdays ?? []);
       setVersionReadiness(readinessResult.readiness);
-      setVersionReadinessByID(previous => ({ ...previous, [version.id]: readinessResult.readiness?.is_ready === true }));
       setPublicationSchedules(schedulesResult.schedules ?? []);
       setVersionPeriods(periodsResult.periods ?? []);
       setVersionPeriodDrafts({});
@@ -466,7 +465,6 @@ export function TimetableManagementPage({ permissions }: Props) {
       setTimingSets([]);
       setVersionWeekdays([]);
       setVersionReadiness(null);
-      setVersionReadinessByID(previous => ({ ...previous, [version.id]: false }));
       setPublicationSchedules([]);
       setVersionPeriods([]);
       setVersionPeriodDrafts({});
@@ -488,10 +486,9 @@ export function TimetableManagementPage({ permissions }: Props) {
       let result = await getTimetableVersions(yearID);
       let available = result.versions ?? [];
 
-      // Opening Versions is read-only. A Published timetable moves to Draft
-      // explicitly on the same record through signed withdrawal.
+      // Opening Versions is read-only. Selecting Edit settings on a Published
+      // record silently withdraws it and opens the same record as Draft.
       setVersions(available);
-      void refreshAllVersionReadiness(available);
       const initial = available.find(version => version.status === "draft")
         ?? available.find(version => version.is_currently_published)
         ?? available[0];
@@ -513,27 +510,12 @@ export function TimetableManagementPage({ permissions }: Props) {
     }
   }
 
-  async function refreshAllVersionReadiness(items: TimetableVersion[]) {
-    const editable = items.filter(item => item.status !== "published");
-    const results = await Promise.all(editable.map(async item => {
-      try {
-        const result = await getTimetableVersionReadiness(yearID, item.id);
-        return [item.id, result.readiness?.is_ready === true] as const;
-      } catch {
-        return [item.id, false] as const;
-      }
-    }));
-    setVersionReadinessByID(Object.fromEntries(results));
-  }
-
   async function refreshVersionReadiness(versionID = selectedVersionID) {
     try {
       const result = await getTimetableVersionReadiness(yearID, versionID);
       setVersionReadiness(result.readiness);
-      setVersionReadinessByID(previous => ({ ...previous, [versionID]: result.readiness?.is_ready === true }));
     } catch {
       setVersionReadiness(null);
-      setVersionReadinessByID(previous => ({ ...previous, [versionID]: false }));
     }
   }
 
