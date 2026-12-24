@@ -12,6 +12,16 @@ BEGIN
     RAISE EXCEPTION 'V170 requires V169 lifecycle events and publication tables';
   END IF;
   IF EXISTS (
+    SELECT 1 FROM public.timetable_publications publication
+    JOIN public.timetable_versions version
+      ON version.id=publication.timetable_version_id
+     AND version.school_id=publication.school_id
+     AND version.academic_year_id=publication.academic_year_id
+    WHERE publication.start_date IS NULL OR publication.end_date IS NULL
+  ) THEN
+    RAISE EXCEPTION 'V170 blocked: existing published timetable has no complete configured date window';
+  END IF;
+  IF EXISTS (
     SELECT 1 FROM public.timetable_publication_lifecycle_events event
     LEFT JOIN public.timetable_publications publication
       ON publication.id=event.publication_id AND publication.school_id=event.school_id
@@ -21,6 +31,71 @@ BEGIN
   END IF;
 END;
 $v170_preflight$;
+
+-- Snapshot the configured timetable window onto each immutable publication.
+-- The timetable version itself becomes editable after Published -> Draft, so
+-- operational history must never read its subsequently edited dates.
+ALTER TABLE public.timetable_publications
+  ADD COLUMN configured_start_date DATE,
+  ADD COLUMN configured_end_date DATE;
+
+UPDATE public.timetable_publications publication
+   SET configured_start_date=version.start_date,
+       configured_end_date=version.end_date
+  FROM public.timetable_versions version
+ WHERE version.id=publication.timetable_version_id
+   AND version.school_id=publication.school_id
+   AND version.academic_year_id=publication.academic_year_id;
+
+ALTER TABLE public.timetable_publications
+  ALTER COLUMN configured_start_date SET NOT NULL,
+  ALTER COLUMN configured_end_date SET NOT NULL,
+  ADD CONSTRAINT ck_timetable_publication_configured_window
+    CHECK (configured_start_date<=effective_from
+       AND effective_from<=configured_end_date);
+
+CREATE OR REPLACE FUNCTION public.snapshot_timetable_publication_configured_window()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path=pg_catalog,public,pg_temp
+AS $v170_snapshot$
+DECLARE
+  v_start DATE;
+  v_end DATE;
+BEGIN
+  SELECT version.start_date,version.end_date
+    INTO v_start,v_end
+    FROM public.timetable_versions version
+   WHERE version.id=NEW.timetable_version_id
+     AND version.school_id=NEW.school_id
+     AND version.academic_year_id=NEW.academic_year_id;
+  IF NOT FOUND OR v_start IS NULL OR v_end IS NULL THEN
+    RAISE EXCEPTION 'published timetable must have a configured Start Date and End Date'
+      USING ERRCODE='23514';
+  END IF;
+  IF NEW.configured_start_date IS NOT NULL OR NEW.configured_end_date IS NOT NULL THEN
+    RAISE EXCEPTION 'configured publication dates are database-snapshotted'
+      USING ERRCODE='55000';
+  END IF;
+  IF NEW.effective_from<v_start OR NEW.effective_from>v_end THEN
+    RAISE EXCEPTION 'publication effective date is outside configured timetable window'
+      USING ERRCODE='23514';
+  END IF;
+  NEW.configured_start_date:=v_start;
+  NEW.configured_end_date:=v_end;
+  RETURN NEW;
+END;
+$v170_snapshot$;
+
+ALTER FUNCTION public.snapshot_timetable_publication_configured_window() OWNER TO school_owner;
+ALTER FUNCTION public.snapshot_timetable_publication_configured_window() SECURITY DEFINER;
+ALTER FUNCTION public.snapshot_timetable_publication_configured_window() SET search_path=pg_catalog,public,pg_temp;
+REVOKE ALL ON FUNCTION public.snapshot_timetable_publication_configured_window() FROM PUBLIC,school_runtime,school_timetable_publisher;
+
+CREATE TRIGGER trg_snapshot_timetable_publication_configured_window
+BEFORE INSERT ON public.timetable_publications
+FOR EACH ROW EXECUTE FUNCTION public.snapshot_timetable_publication_configured_window();
 
 CREATE OR REPLACE FUNCTION public.v135_timetable_entry_is_operational_on_date(
   p_school_id BIGINT,
@@ -159,9 +234,9 @@ BEGIN
          OR publication.section_id IS NOT NULL
          OR publication.day_scope_type<>'all_week'
          OR publication.weekday_mask<>127
-         OR version.start_date IS NULL OR version.end_date IS NULL
-         OR publication.effective_from<version.start_date
-         OR publication.effective_from>version.end_date)
+         OR publication.configured_start_date IS NULL OR publication.configured_end_date IS NULL
+         OR publication.configured_start_date>publication.effective_from
+         OR publication.effective_from>publication.configured_end_date)
   ) THEN
     RAISE EXCEPTION 'school-wide timetable publication ledger contains an invalid scope or configured date window'
       USING ERRCODE='23514';
@@ -175,7 +250,7 @@ BEGIN
   -- date. A withdrawal closes only that episode; it never restores an older
   -- publication. A later republished episode naturally wins.
   SELECT publication.id,publication.timetable_version_id,
-         publication.academic_year_id,version.end_date
+         publication.academic_year_id,publication.configured_end_date
     INTO v_selected_publication_id,v_selected_version_id,
          v_selected_academic_year_id,v_selected_end_date
     FROM public.timetable_publication_lifecycle_events event
