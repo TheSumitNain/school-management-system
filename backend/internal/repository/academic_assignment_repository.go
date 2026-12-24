@@ -315,19 +315,18 @@ func classifyTeacherAssignmentTimetableEntries(
 				if allocation.ID != entry.ID {
 					continue
 				}
+				dayOfWeek, found, matches, inspectErr := inspectTimetablePublicationAssignmentAllocation(
+					allocation, entry.ID, sectionID, assignmentID, teacherID,
+				)
+				if inspectErr != nil {
+					return nil, fmt.Errorf("inspect assignment dependency allocation %d: %w", entry.ID, inspectErr)
+				}
+				if !found { continue }
 				foundEntrySnapshot = true
-				var detail timetableSnapshotAllocationDetail
-				if err := json.Unmarshal(allocation.Raw, &detail); err != nil {
-					return nil, fmt.Errorf("decode assignment dependency allocation %d: %w", entry.ID, err)
-				}
-				if detail.Entry.SectionID != sectionID ||
-					detail.Entry.TeacherSubjectAssignmentID != assignmentID ||
-					detail.Entry.TeacherPrincipalID != teacherID {
-					continue
-				}
+				if !matches { continue }
 				foundMatchingAssignment = true
 				occurrence, inYear, occurrenceErr := nextTimetableEntryOccurrenceAfter(
-					endDate, yearEndExclusive, detail.Entry.DayOfWeek,
+					endDate, yearEndExclusive, dayOfWeek,
 				)
 				if occurrenceErr != nil {
 					return nil, fmt.Errorf("resolve snapshot occurrence for timetable entry %d: %w", entry.ID, occurrenceErr)
