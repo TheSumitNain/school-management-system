@@ -122,13 +122,13 @@ func main() {
 		}
 
 		migrateVersion, migrateDirty, migrateErr := m.Version()
-		fmt.Fprintf(os.Stdout, "Migration connection: database=%s current_user=%s session_user=%s server=%s schema=%s search_path=%s role=%s\\n",
+		fmt.Fprintf(os.Stdout, "Migration connection: database=%s current_user=%s session_user=%s server=%s schema=%s search_path=%s role=%s\n",
 			databaseName, currentUser, sessionUser, serverAddress, schemaName, searchPath, activeRole)
-		fmt.Fprintf(os.Stdout, "public.schema_migrations: version=%d dirty=%t\\n", tableVersion, tableDirty)
+		fmt.Fprintf(os.Stdout, "public.schema_migrations: version=%d dirty=%t\n", tableVersion, tableDirty)
 		if migrateErr != nil {
-			fmt.Fprintf(os.Stdout, "golang-migrate Version(): error=%v\\n", migrateErr)
+			fmt.Fprintf(os.Stdout, "golang-migrate Version(): error=%v\n", migrateErr)
 		} else {
-			fmt.Fprintf(os.Stdout, "golang-migrate Version(): version=%d dirty=%t\\n", migrateVersion, migrateDirty)
+			fmt.Fprintf(os.Stdout, "golang-migrate Version(): version=%d dirty=%t\n", migrateVersion, migrateDirty)
 		}
 		return
 	}
