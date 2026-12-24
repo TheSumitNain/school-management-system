@@ -917,17 +917,26 @@ func TestV178DeleteFencesClaimedAutoPublishWorker(t *testing.T) {
 	`, fixture.schoolID, versionID).Scan(&scheduleID); err != nil {
 		t.Fatalf("load Auto-publish schedule: %v", err)
 	}
-	var leaseToken string
-	if err := fixture.pool.QueryRow(fixture.ctx, `
-		SELECT lease_token::text FROM public.claim_due_timetable_publication_schedules(1)
+	claimed, err := scanTimetablePublicationSchedule(fixture.pool.QueryRow(fixture.ctx, `
+		SELECT `+timetablePublicationScheduleColumns+`
+		FROM public.claim_due_timetable_publication_schedules(1)
 		WHERE id=$1
-	`, scheduleID).Scan(&leaseToken); err != nil {
+	`, scheduleID))
+	if err != nil {
 		t.Fatalf("claim Auto-publish worker lease before deletion: %v", err)
 	}
-	if leaseToken == "" { t.Fatal("worker claim returned an empty lease token") }
+	if claimed.LeaseToken == "" || claimed.Status != "processing" {
+		t.Fatalf("worker claim is not active: %+v", claimed)
+	}
 
 	if err := repo.DeleteTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, versionID); err != nil {
 		t.Fatalf("delete Draft while worker lease is claimed: %v", err)
+	}
+	// Exercise the real worker processing entrypoint after deletion wins the
+	// mutex. The stale claim must be treated as terminal cancellation, not
+	// retried, failed, or published.
+	if err := repo.processClaimedTimetablePublicationSchedule(fixture.ctx, *claimed); err != nil {
+		t.Fatalf("process stale claimed schedule after deletion: %v", err)
 	}
 	var status string
 	var leaseAfter *string
@@ -943,7 +952,7 @@ func TestV178DeleteFencesClaimedAutoPublishWorker(t *testing.T) {
 	var leaseStillValid bool
 	if err := fixture.pool.QueryRow(fixture.ctx, `
 		SELECT public.assert_timetable_publication_schedule_lease($1,$2::uuid,$3,$4)
-	`, scheduleID, leaseToken, fixture.schoolID, versionID).Scan(&leaseStillValid); err != nil {
+	`, scheduleID, claimed.LeaseToken, fixture.schoolID, versionID).Scan(&leaseStillValid); err != nil {
 		t.Fatalf("assert stale worker lease after deletion: %v", err)
 	}
 	if leaseStillValid { t.Fatal("deleted timetable's stale worker lease remained valid") }
