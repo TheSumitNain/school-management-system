@@ -157,21 +157,6 @@ BEGIN
     RAISE EXCEPTION 'school-wide timetable publication chain changed; reload impact preview'
       USING ERRCODE='40001';
   END IF;
-  IF v_global_tip_id IS NOT NULL AND NOT EXISTS (
-    SELECT 1
-      FROM public.timetable_publication_lifecycle_events head
-     WHERE head.school_id=p_school_id
-       AND head.publication_id=v_global_tip_id
-       AND head.event_type IN ('published','withdrawn')
-       AND NOT EXISTS (
-         SELECT 1 FROM public.timetable_publication_lifecycle_events successor
-          WHERE successor.school_id=head.school_id
-            AND successor.predecessor_event_id=head.id
-       )
-  ) THEN
-    RAISE EXCEPTION 'school-wide publication lifecycle head does not match the publication chain tip'
-      USING ERRCODE='40001';
-  END IF;
   IF v_global_tip_date IS NOT NULL AND p_effective_from<v_global_tip_date THEN
     RAISE EXCEPTION 'publication effective date cannot precede the current school-wide publication chain tip'
       USING ERRCODE='40001';
@@ -234,12 +219,15 @@ BEGIN
        AND nonce.publication_id=withdrawn.publication_id
        AND nonce.expected_lifecycle_head_id IS NOT DISTINCT FROM withdrawn.predecessor_event_id
        AND nonce.consumed_at IS NOT NULL
-     WHERE prior.id=v_global_tip_id
-       AND prior.school_id=p_school_id
+     WHERE prior.school_id=p_school_id
        AND prior.timetable_version_id=p_timetable_version_id
-       AND withdrawn.effective_school_date<=p_effective_from
+       AND prior.id=(
+         SELECT max(latest_prior.id) FROM public.timetable_publications latest_prior
+          WHERE latest_prior.school_id=p_school_id
+            AND latest_prior.timetable_version_id=p_timetable_version_id
+       )
   ) THEN
-    RAISE EXCEPTION 'a previously published timetable version can be republished only after its latest episode is withdrawn at the school-wide chain tip'
+    RAISE EXCEPTION 'a previously published timetable version can be republished only after its latest episode has a signed withdrawal assertion'
       USING ERRCODE='23505';
   END IF;
 
