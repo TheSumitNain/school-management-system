@@ -991,3 +991,74 @@ func TestV178DeleteFencesClaimedAutoPublishWorker(t *testing.T) {
 		t.Fatalf("post-delete publication rows=%d tombstones=%d; want 0 and 1", publicationCount, tombstoneCount)
 	}
 }
+
+
+// This gated case exercises the V178 delete writer through a separately
+// authenticated publisher pool. It must never silently fall back to fixture.pool.
+func TestV178DraftTombstoneUsesDedicatedPublisherLoginPostgresIntegration(t *testing.T) {
+	if os.Getenv("RUN_POSTGRES_INTEGRATION_TESTS") != "1" {
+		t.Skip("set RUN_POSTGRES_INTEGRATION_TESTS=1 to run PostgreSQL integration tests")
+	}
+	if strings.TrimSpace(os.Getenv("TIMETABLE_PUBLISHER_DB_USER")) != "school_timetable_publisher" ||
+		os.Getenv("TIMETABLE_PUBLISHER_DB_PASSWORD") == "" {
+		t.Skip("set dedicated school_timetable_publisher credentials to verify V178 delete boundary")
+	}
+	if databaseName := envOrDefault("DB_NAME", "school_management_test"); databaseName != "school_management_test" {
+		t.Fatalf("unsafe publisher integration database %q; expected school_management_test", databaseName)
+	}
+
+	fixture := newStaffLeaveIntegrationFixture(t)
+	repo := newTimetablePublicationIntegrationRepository(t, fixture.ctx, fixture.pool)
+	if repo.publicationDB == nil {
+		t.Fatal("V178 delete repository has no dedicated publisher connection")
+	}
+	var publisherSessionUser string
+	if err := repo.publicationDB.QueryRow(fixture.ctx, "SELECT session_user").Scan(&publisherSessionUser); err != nil {
+		t.Fatalf("inspect V178 delete publisher session: %v", err)
+	}
+	if publisherSessionUser != "school_timetable_publisher" {
+		t.Fatalf("V178 delete publisher session_user=%q; want dedicated school_timetable_publisher login", publisherSessionUser)
+	}
+	var runtimeSessionUser string
+	if err := fixture.pool.QueryRow(fixture.ctx, "SELECT session_user").Scan(&runtimeSessionUser); err != nil {
+		t.Fatalf("inspect V178 delete runtime fixture session: %v", err)
+	}
+	if runtimeSessionUser == publisherSessionUser {
+		t.Fatalf("runtime fixture and publisher share session identity %q", runtimeSessionUser)
+	}
+
+	var startDate, endDate string
+	if err := fixture.pool.QueryRow(fixture.ctx, `
+		SELECT starts_on::text, ends_on::text
+		FROM public.academic_years WHERE id=$1 AND school_id=$2
+	`, fixture.academicYearID, fixture.schoolID).Scan(&startDate, &endDate); err != nil {
+		t.Fatalf("load academic-year date window for V178 publisher test: %v", err)
+	}
+	version, err := NewAcademicRepository(fixture.pool).CreateTimetableVersion(
+		fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
+			AcademicYearID: fixture.academicYearID, ScopeType: "school_default",
+			DayScopeType: "all_week", WeekdayMask: 127, Name: "V178 dedicated publisher delete",
+			StartDate: &startDate, EndDate: &endDate,
+		},
+	)
+	if err != nil {
+		t.Fatalf("create Draft through runtime repository: %v", err)
+	}
+	if err := repo.DeleteTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, version.ID); err != nil {
+		t.Fatalf("tombstone Draft through dedicated publisher login: %v", err)
+	}
+	var tombstones, auditEvents int
+	if err := fixture.pool.QueryRow(fixture.ctx, `
+		SELECT
+			(SELECT count(*) FROM public.timetable_version_archives
+			 WHERE school_id=$1 AND timetable_version_id=$2 AND removal_action='deleted'),
+			(SELECT count(*) FROM public.audit_events
+			 WHERE school_id=$1 AND action='school.timetable.version.deleted'
+			   AND resource_type='timetable_version' AND resource_id=$2::text)
+	`, fixture.schoolID, version.ID).Scan(&tombstones, &auditEvents); err != nil {
+		t.Fatalf("verify V178 dedicated-publisher tombstone: %v", err)
+	}
+	if tombstones != 1 || auditEvents != 1 {
+		t.Fatalf("dedicated-publisher deletion tombstones=%d audit_events=%d; want 1 each", tombstones, auditEvents)
+	}
+}
