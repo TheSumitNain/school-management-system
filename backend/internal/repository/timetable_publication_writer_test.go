@@ -162,6 +162,24 @@ func TestNewAcademicRepositoryWithPublicationSecurityCopiesSigningKey(t *testing
 }
 
 
+
+func TestTimetablePublicationScheduleLeaseContext(t *testing.T) {
+	ctx := context.Background()
+	if _, ok := timetablePublicationScheduleLeaseFromContext(ctx); ok {
+		t.Fatal("ordinary manual publication context unexpectedly contains a worker lease")
+	}
+
+	ctx = withTimetablePublicationScheduleLease(ctx, 41, "a1b2c3d4-e5f6-4789-9012-3456789abcde")
+	lease, ok := timetablePublicationScheduleLeaseFromContext(ctx)
+	if !ok {
+		t.Fatal("worker publication context lost its schedule lease")
+	}
+	if lease.ScheduleID != 41 || lease.LeaseToken != "a1b2c3d4-e5f6-4789-9012-3456789abcde" {
+		t.Fatalf("lease context = %+v, want schedule 41 and original lease token", lease)
+	}
+}
+
+
 func TestTimetablePublicationConfiguredDateRangeIsInclusive(t *testing.T) {
 	start, end := "2026-12-01", "2026-12-31"
 	for _, date := range []string{"2026-12-01", "2026-12-15", "2026-12-31"} {
