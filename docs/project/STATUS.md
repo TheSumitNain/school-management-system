@@ -12475,3 +12475,4 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **COMMITS:** lease row-lock/expiry hardening `325969543f33c71aeb71dd46446901b551d61f8e`; integration coverage `96870502b82ab15228c0aceaf59e9d9a0579d3c1`.
 - **VALIDATION:** Source edits only; no Go test, PostgreSQL integration test, migration execution or CI run. Do not apply V169 locally.
 - **NEXT:** implement the owner-controlled atomic withdrawal wrapper and lifecycle append, then route the Go repository withdrawal method through the dedicated publisher transaction. Publish-event append must be coordinated before resolver cutover.
+- V169 preflight now explicitly requires V140 schedules, audit events, users and schools tables before creating the lease-fencing functions (`1e99e64e80726cc2b25b5e58cc91621fd90c2a36`).
