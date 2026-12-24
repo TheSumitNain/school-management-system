@@ -231,7 +231,7 @@ func TestV181PublishedGuardRewriteScopesWithdrawalReturnClosure(t *testing.T) {
 	if !strings.Contains(downSQL, "'AND (' || chr(10) || '           EXISTS ('") {
 		t.Error("V181 down migration must restore the withdrawal EXISTS wrapper")
 	}
-	if !strings.Contains(downSQL, "'AND EXISTS (' || chr(10) || '           SELECT 1'") {
+	if !strings.Contains(downSQL, "'AND EXISTS (' || chr(10) || '            SELECT 1'") {
 		t.Error("V181 down migration must reverse the withdrawal EXISTS wrapper")
 	}
 }
