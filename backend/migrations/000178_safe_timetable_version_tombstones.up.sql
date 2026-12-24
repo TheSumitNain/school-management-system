@@ -249,15 +249,38 @@ REVOKE ALL ON FUNCTION public.delete_school_timetable_version_with_audit(BIGINT,
 GRANT EXECUTE ON FUNCTION public.delete_school_timetable_version_with_audit(BIGINT,BIGINT,BIGINT) TO school_runtime,school_timetable_publisher;
 
 DO $v178_assert$
+DECLARE
+  v_guard_ok BOOLEAN;
+  v_delete_ok BOOLEAN;
+  v_audit_ok BOOLEAN;
 BEGIN
-  IF NOT (SELECT p.prosecdef AND pg_catalog.pg_get_userbyid(p.proowner)='school_owner'
-            FROM pg_catalog.pg_proc p
-           WHERE p.oid='public.delete_school_timetable_version_with_audit(bigint,bigint,bigint)'::regprocedure)
+  SELECT p.prosecdef AND pg_catalog.pg_get_userbyid(p.proowner)='school_owner'
+         AND COALESCE(array_to_string(p.proconfig,','),'') LIKE '%search_path=pg_catalog, public%'
+    INTO v_guard_ok FROM pg_catalog.pg_proc p
+   WHERE p.oid='public.guard_tombstoned_timetable_content()'::regprocedure;
+  SELECT p.prosecdef AND pg_catalog.pg_get_userbyid(p.proowner)='school_owner'
+         AND COALESCE(array_to_string(p.proconfig,','),'') LIKE '%search_path=pg_catalog, public%'
+    INTO v_delete_ok FROM pg_catalog.pg_proc p
+   WHERE p.oid='public.delete_school_timetable_version(bigint,bigint,bigint)'::regprocedure;
+  SELECT p.prosecdef AND pg_catalog.pg_get_userbyid(p.proowner)='school_owner'
+         AND COALESCE(array_to_string(p.proconfig,','),'') LIKE '%search_path=pg_catalog, public%'
+    INTO v_audit_ok FROM pg_catalog.pg_proc p
+   WHERE p.oid='public.delete_school_timetable_version_with_audit(bigint,bigint,bigint)'::regprocedure;
+
+  IF v_guard_ok IS DISTINCT FROM TRUE OR v_delete_ok IS DISTINCT FROM TRUE OR v_audit_ok IS DISTINCT FROM TRUE
      OR NOT has_function_privilege('school_runtime','public.delete_school_timetable_version_with_audit(bigint,bigint,bigint)','EXECUTE')
      OR NOT has_function_privilege('school_timetable_publisher','public.delete_school_timetable_version_with_audit(bigint,bigint,bigint)','EXECUTE')
-     OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_trigger
-                     WHERE tgrelid='public.timetable_entries'::regclass
-                       AND tgname='trg_zz_v178_tombstone_guard' AND NOT tgisinternal) THEN
+     OR has_function_privilege('school_timetable_publisher','public.delete_school_timetable_version(bigint,bigint,bigint)','EXECUTE')
+     OR has_function_privilege('school_runtime','public.guard_tombstoned_timetable_content()','EXECUTE')
+     OR has_function_privilege('school_timetable_publisher','public.guard_tombstoned_timetable_content()','EXECUTE')
+     OR (SELECT count(*) FROM pg_catalog.pg_trigger
+          WHERE tgname='trg_zz_v178_tombstone_guard'
+            AND tgrelid IN ('public.timetable_versions'::regclass,
+                            'public.timetable_timing_sets'::regclass,
+                            'public.timetable_version_weekdays'::regclass,
+                            'public.timetable_periods'::regclass,
+                            'public.timetable_entries'::regclass)
+            AND NOT tgisinternal)<>5 THEN
     RAISE EXCEPTION 'V178 tombstone security boundary is invalid';
   END IF;
 END;
