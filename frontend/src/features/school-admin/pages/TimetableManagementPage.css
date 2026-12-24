@@ -1565,6 +1565,7 @@
 .timetable-version-page .timetable-version-list-main>b{display:flex;align-items:center;gap:var(--space-2)}
 .timetable-version-page .timetable-version-draft-badge{display:inline-flex;align-items:center;padding:3px 8px;border-radius:var(--radius-full);background:var(--color-warning-soft);color:var(--color-warning);font-size:var(--font-size-xs);font-weight:var(--font-weight-semibold);line-height:var(--line-height-normal)}
 .timetable-version-page .timetable-version-draft-badge.is-published{background:var(--color-success-soft);color:var(--color-success)}
+.timetable-version-page .timetable-version-draft-badge.is-ready{background:var(--color-info-soft);color:var(--color-info)}
 .timetable-version-page .timetable-version-card-actions{display:flex;align-items:center;justify-content:flex-end;gap:var(--space-2);padding:0;flex:0 0 auto}
 .timetable-version-page .timetable-version-card-actions button{min-height:var(--control-height-sm)}
 .timetable-version-page .timetable-version-expand-toggle{display:inline-flex;align-items:center;justify-content:center;width:var(--control-height-sm);height:var(--control-height-sm);padding:0;border:var(--border-width-thin) solid var(--color-border);border-radius:var(--radius-md);background:var(--color-surface);color:var(--color-text-muted);cursor:pointer}
