@@ -19,8 +19,11 @@ BEGIN
   END IF;
   IF EXISTS (
     SELECT 1 FROM public.timetable_publication_content_snapshots snapshot
-     WHERE jsonb_typeof(snapshot.content_snapshot->'allocations') IS DISTINCT FROM 'array'
-        OR jsonb_array_length(snapshot.content_snapshot->'allocations')<>snapshot.allocation_count
+     WHERE CASE
+       WHEN jsonb_typeof(snapshot.content_snapshot->'allocations')='array'
+         THEN jsonb_array_length(snapshot.content_snapshot->'allocations')<>snapshot.allocation_count
+       ELSE TRUE
+     END
   ) THEN
     RAISE EXCEPTION 'V174 found incomplete publication allocation snapshot metadata';
   END IF;
@@ -220,8 +223,11 @@ BEGIN
   IF NOT FOUND THEN
     RAISE EXCEPTION 'selected timetable publication % has no content snapshot',v_publication_id USING ERRCODE='23514';
   END IF;
-  IF jsonb_typeof(v_snapshot->'allocations') IS DISTINCT FROM 'array'
-     OR jsonb_array_length(v_snapshot->'allocations')<>v_snapshot_allocation_count
+  IF CASE
+       WHEN jsonb_typeof(v_snapshot->'allocations')='array'
+         THEN jsonb_array_length(v_snapshot->'allocations')<>v_snapshot_allocation_count
+       ELSE TRUE
+     END
      OR v_snapshot_digest IS DISTINCT FROM public.digest(convert_to(v_snapshot::TEXT,'UTF8'),'sha256') THEN
     RAISE EXCEPTION 'selected timetable publication % has corrupt content snapshot evidence',v_publication_id USING ERRCODE='23514';
   END IF;
