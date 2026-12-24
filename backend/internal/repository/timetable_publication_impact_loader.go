@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"sort"
 	"time"
@@ -237,12 +238,17 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 		current.TimetableVersionID = priorPublication.TimetableVersionID
 		current.EffectiveFrom = priorPublication.EffectiveFrom
 		current.EndDate = priorPublication.EndDate
-		if err := r.db.QueryRow(ctx, `
-			SELECT name FROM public.timetable_versions
-			WHERE id=$1 AND school_id=$2 AND academic_year_id=$3
-		`, priorPublication.TimetableVersionID, schoolID, priorPublication.AcademicYearID).Scan(&current.Name); err != nil {
-			return nil, fmt.Errorf("load current timetable name for replacement confirmation: %w", err)
+		priorContent, contentErr := loadTimetablePublicationContentSnapshot(ctx, r.db, schoolID, priorPublication.ID)
+		if contentErr != nil {
+			return nil, fmt.Errorf("load predecessor timetable name snapshot: %w", contentErr)
 		}
+		var priorVersionSnapshot struct {
+			Version struct { Name string `json:"name"` } `json:"version"`
+		}
+		if err := json.Unmarshal(priorContent.Content, &priorVersionSnapshot); err != nil {
+			return nil, fmt.Errorf("decode predecessor timetable name snapshot: %w", err)
+		}
+		current.Name = priorVersionSnapshot.Version.Name
 		// The previous timetable remains the current schedule through its
 		// inclusive End Date. A successor that starts the following day is a
 		// direct replacement even though the configured date windows do not overlap.
@@ -623,13 +629,13 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 	affectedTeacherSet := make(map[int64]struct{})
 	affectedRoomSet := make(map[string]struct{})
 	for _, date := range affectedDates {
-		for sectionID, selectedVersionID := range selectedByDate[date] {
-			if selectedVersionID == candidate.VersionID {
+		for sectionID, selectedPublicationID := range selectedPublicationByDate[date] {
+			if selectedPublicationID == candidatePublicationID {
 				affectedSectionSet[sectionID] = struct{}{}
 			}
 		}
-		effectiveEntries, filterErr := effectiveTimetableEntriesForPublicationDate(
-			snapshot.Entries, selectedByDate[date], date,
+		effectiveEntries, filterErr := effectiveTimetableEntriesForPublicationEpisodeDate(
+			snapshot.Entries, selectedPublicationByDate[date], entryIDsByPublication, date,
 		)
 		if filterErr != nil {
 			return nil, filterErr
