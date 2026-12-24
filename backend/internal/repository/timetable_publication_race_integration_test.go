@@ -276,3 +276,39 @@ func waitForSchoolScheduleMutexWaiters(t *testing.T, ctx context.Context, observ
 		time.Sleep(10 * time.Millisecond)
 	}
 }
+
+
+func waitForBackendPIDBlockedBy(t *testing.T, ctx context.Context, observer interface {
+	QueryRow(context.Context, string, ...any) pgx.Row
+}, blockerPID int32, result <-chan error) int32 {
+	t.Helper()
+	deadline := time.Now().Add(15 * time.Second)
+	for {
+		var waiterPID int32
+		err := observer.QueryRow(ctx, `
+			SELECT a.pid
+			FROM pg_catalog.pg_stat_activity a
+			WHERE a.datname=current_database()
+			  AND a.pid<>pg_backend_pid()
+			  AND a.wait_event_type='Lock'
+			  AND $1 = ANY(pg_catalog.pg_blocking_pids(a.pid))
+			ORDER BY a.query_start
+			LIMIT 1
+		`, blockerPID).Scan(&waiterPID)
+		if err == nil {
+			return waiterPID
+		}
+		if !errors.Is(err, pgx.ErrNoRows) {
+			t.Fatalf("inspect PostgreSQL waiter blocked by backend pid %d: %v", blockerPID, err)
+		}
+		select {
+		case operationErr := <-result:
+			t.Fatalf("operation exited before joining lock wait behind backend pid %d: %v", blockerPID, operationErr)
+		default:
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("timed out waiting for PostgreSQL backend blocked by pid %d", blockerPID)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
