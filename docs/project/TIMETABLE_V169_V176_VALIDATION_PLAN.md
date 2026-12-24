@@ -63,7 +63,7 @@ At each step capture migration version/dirty state, SQL output, function owner/s
 - Republish: same version creates a new publication ID and new immutable snapshots only after signed withdrawal; same-day successor requires predecessor withdrawal on/before that date; active overlapping later windows reject; global predecessor chain remains linear.
 - Substitution: current/future substitution and uncovered-period history remain present after withdrawal and later republish; operational membership follows the selected episode; no child-history deletion occurs.
 - Authorization and concurrency: unauthorized actor, cross-school IDs, replayed nonce, stale expected lifecycle head, duplicate request, and worker lease races fail safely and leave no partial writes.
-- Delete workflow: remains blocked from API/UI exposure until the reviewed audited tombstone/removal path reuses withdrawal semantics and preserves all substitution/uncovered history. This is not implemented by V169–V176 alone.
+- Delete workflow: V178 source now supplies a history-preserving tombstone and Go performs Published withdrawal plus tombstone in one publisher transaction. This is source-only and not yet runtime-validated. The existing draft-delete physical deletion path is replaced only after V178 is applied.
 
 ## 5. Rollback rehearsal expectations
 
@@ -72,3 +72,19 @@ Reverse order only. V176 down must refuse if multiple episodes/version or duplic
 ## 6. Explicitly not authorized by this plan
 
 No Go/SQL tests, CI, migration rehearsal, local migration, database mutation, timetable data change, HTTP/UI withdrawal exposure, deletion workflow exposure, or deployment is authorized by this document. Obtain separate explicit approval before execution.
+
+## 7. V178 tombstone validation (not run)
+
+Focused integration test source:
+`TestTimetableVersionDeleteCreatesHistoryPreservingTombstoneV178PostgresIntegration`
+
+Required additional cases before local validation:
+- Published → Delete appends signed withdrawal and tombstone in one transaction; failure at either step leaves both unchanged.
+- V177 cancels future active substitutions while preserving past covers and all uncovered-period rows.
+- V169 cancellation fences queued/claimed Auto-publish work; worker-first and delete-first races cannot leave a stale publication.
+- Tombstoned metadata, timing sets, weekdays, periods and allocations reject insert/update/delete; normal Versions list hides the record; historical date resolver still serves pre-withdrawal dates and remains empty after withdrawal.
+- Repeated delete does not append duplicate tombstone audit evidence.
+- Publisher role can execute only the intended audited tombstone wrapper; direct helper/function boundaries remain least-privilege.
+- V178 down is expected to refuse rollback; do not force it or restore the legacy physical-delete function.
+
+V178 has not been applied, and the test has not been executed.
