@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"fmt"
+	"sort"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -371,6 +372,20 @@ func listOperationalTimetableWeek(
 	}
 	if err := entryRows.Err(); err != nil { entryRows.Close(); return nil, fmt.Errorf("iterate legacy operational timetable entries: %w", err) }
 	entryRows.Close()
+	sort.SliceStable(result.Periods, func(i, j int) bool {
+		a, b := result.Periods[i], result.Periods[j]
+		if a.EffectiveDate != b.EffectiveDate { return a.EffectiveDate < b.EffectiveDate }
+		if a.DayOfWeek != b.DayOfWeek { return a.DayOfWeek < b.DayOfWeek }
+		if a.PeriodNumber != b.PeriodNumber { return a.PeriodNumber < b.PeriodNumber }
+		return a.ID < b.ID
+	})
+	sort.SliceStable(result.Entries, func(i, j int) bool {
+		a, b := result.Entries[i], result.Entries[j]
+		if a.EffectiveDate != b.EffectiveDate { return a.EffectiveDate < b.EffectiveDate }
+		if a.PeriodNumber != b.PeriodNumber { return a.PeriodNumber < b.PeriodNumber }
+		if a.SectionName != b.SectionName { return a.SectionName < b.SectionName }
+		return a.ID < b.ID
+	})
 	return result, nil
 }
 
