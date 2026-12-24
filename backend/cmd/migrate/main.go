@@ -165,14 +165,34 @@ func main() {
 		if strings.TrimSpace(os.Getenv("DB_MIGRATION_ROLE")) != "school_owner" {
 			log.Fatal("-recover-v181-dirty requires DB_MIGRATION_ROLE=school_owner")
 		}
+		// Compare the migration driver's view with a direct SQL read in the
+		// same process before any recovery decision. This is diagnostic only:
+		// a mismatch always refuses recovery and never changes the marker.
+		verifyDB, openErr := sql.Open("postgres", dbURL.String())
+		if openErr != nil {
+			log.Fatal("Could not open V181 recovery verification connection: ", openErr)
+		}
+		defer verifyDB.Close()
+
+		var databaseName, currentUser, sessionUser, serverAddress, schemaName, searchPath string
+		var directVersion int64
+		var directDirty bool
+		directErr := verifyDB.QueryRow("SELECT current_database(), current_user, session_user, COALESCE(inet_server_addr()::text, 'local-socket'), current_schema(), current_setting('search_path'), version, dirty FROM public.schema_migrations").Scan(&databaseName, &currentUser, &sessionUser, &serverAddress, &schemaName, &searchPath, &directVersion, &directDirty)
+		if directErr != nil {
+			log.Fatal("Could not read direct V181 recovery state: ", directErr)
+		}
+
 		version, dirty, versionErr := m.Version()
 		if versionErr != nil {
 			log.Fatal("Could not inspect migration state: ", versionErr)
 		}
+		fmt.Fprintf(os.Stdout, "V181 recovery state: database=%s current_user=%s session_user=%s server=%s schema=%s search_path=%s direct_sql=%d/%t golang_migrate=%d/%t\\n", databaseName, currentUser, sessionUser, serverAddress, schemaName, searchPath, directVersion, directDirty, version, dirty)
+		if directVersion != version || directDirty != dirty {
+			log.Fatal("V181 recovery refused: direct SQL and golang-migrate report different states; no changes made")
+		}
 		if version != 181 || !dirty {
 			log.Fatalf("V181 recovery refused: expected version=181 dirty=true, found version=%d dirty=%t", version, dirty)
 		}
-		verifyDB, openErr := sql.Open("postgres", dbURL.String())
 		if openErr != nil {
 			log.Fatal("Could not open V181 recovery verification connection: ", openErr)
 		}
