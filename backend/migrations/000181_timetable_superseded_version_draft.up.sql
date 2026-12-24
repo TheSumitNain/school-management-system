@@ -82,7 +82,7 @@ BEGIN
   -- rewriting nested EXISTS closures inside the withdrawal predicate.
   v_updated := replace(
     v_updated,
-    '    IF OLD.status=''published'' THEN',
+    'IF OLD.status=''published'' THEN',
     '    IF OLD.status=''published'' THEN' || chr(10) ||
     '      IF TG_OP=''UPDATE''' || chr(10) ||
     '         AND NEW.status=''draft''' || chr(10) ||
