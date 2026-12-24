@@ -122,12 +122,16 @@ func validateV181Transaction(cfg config.Config, dbURL *url.URL, m *migrate.Migra
 			         version.id AS version_id,
 			         version.school_id,
 			         version.academic_year_id AS version_academic_year_id,
+			         version.auto_publish AS old_auto_publish,
+			         version.updated_by_principal_id AS old_updated_by,
 			         successor_event.actor_principal_id,
 			         publication.id AS superseded_publication_id,
 			         publication.academic_year_id AS publication_academic_year_id,
 			         published_event.id AS published_event_id,
 			         successor_event.id AS successor_event_id,
-			         successor_event.predecessor_event_id
+			         successor_event.predecessor_event_id,
+			         successor_event.publication_id AS successor_publication_id,
+			         successor_publication.timetable_version_id AS successor_version_id
 			    FROM public.timetable_versions version
 			    JOIN public.timetable_publications publication
 			      ON publication.timetable_version_id=version.id
@@ -150,28 +154,15 @@ func validateV181Transaction(cfg config.Config, dbURL *url.URL, m *migrate.Migra
 			SELECT version_id,school_id,version_academic_year_id,
 			       superseded_publication_id,publication_academic_year_id,
 			       published_event_id,successor_event_id,predecessor_event_id,
-			       actor_principal_id,
-			       (version_academic_year_id=publication_academic_year_id) AS academic_year_matches
+			       actor_principal_id,successor_publication_id,successor_version_id,
+			       (version_academic_year_id=publication_academic_year_id) AS academic_year_matches,
+			       (actor_principal_id IS NOT NULL) AS actor_present,
+			       (successor_publication_id<>superseded_publication_id) AS distinct_publication,
+			       (successor_version_id<>version_id) AS distinct_version,
+			       old_auto_publish,old_updated_by
 			  FROM candidates
-			 WHERE version_academic_year_id<>publication_academic_year_id
-			    OR NOT EXISTS (
-			      SELECT 1
-			        FROM public.timetable_publication_lifecycle_events superseding_event
-			        JOIN public.timetable_publication_lifecycle_events prior_publish_event
-			          ON prior_publish_event.id=superseding_event.predecessor_event_id
-			         AND prior_publish_event.school_id=superseding_event.school_id
-			        JOIN public.timetable_publications prior_publication
-			          ON prior_publication.id=prior_publish_event.publication_id
-			         AND prior_publication.school_id=prior_publish_event.school_id
-			       WHERE superseding_event.id=candidates.successor_event_id
-			         AND superseding_event.event_type='published'
-			         AND prior_publish_event.event_type='published'
-			         AND prior_publication.timetable_version_id=candidates.version_id
-			         AND prior_publication.academic_year_id=candidates.version_academic_year_id
-			         AND superseding_event.actor_principal_id=candidates.actor_principal_id
-			    )
 			 ORDER BY version_id
-			 LIMIT 20
+			 LIMIT 50
 		`)
 		if diagnosticErr != nil {
 			return fmt.Errorf("V181 SQL failed inside rollback-only transaction (%v); supersession diagnostics also failed: %w", err, diagnosticErr)
@@ -179,20 +170,22 @@ func validateV181Transaction(cfg config.Config, dbURL *url.URL, m *migrate.Migra
 		defer rows.Close()
 		var details []string
 		for rows.Next() {
-			var versionID, schoolID, versionAY, publicationID, publicationAY, publishedEventID, successorEventID, actorID int64
+			var versionID, schoolID, versionAY, publicationID, publicationAY, publishedEventID, successorEventID, actorID, successorPublicationID, successorVersionID int64
 			var predecessorEventID sql.NullInt64
-			var ayMatches bool
-			if scanErr := rows.Scan(&versionID,&schoolID,&versionAY,&publicationID,&publicationAY,&publishedEventID,&successorEventID,&predecessorEventID,&actorID,&ayMatches); scanErr != nil {
+			var ayMatches, actorPresent, distinctPublication, distinctVersion bool
+			var oldAutoPublish sql.NullBool
+			var oldUpdatedBy sql.NullInt64
+			if scanErr := rows.Scan(&versionID,&schoolID,&versionAY,&publicationID,&publicationAY,&publishedEventID,&successorEventID,&predecessorEventID,&actorID,&successorPublicationID,&successorVersionID,&ayMatches,&actorPresent,&distinctPublication,&distinctVersion,&oldAutoPublish,&oldUpdatedBy); scanErr != nil {
 				return fmt.Errorf("V181 SQL failed (%v); read supersession diagnostic row: %w", err, scanErr)
 			}
-			details = append(details, fmt.Sprintf("version=%d school=%d version_ay=%d publication=%d publication_ay=%d publish_event=%d successor_event=%d predecessor_event=%v actor=%d academic_year_matches=%t",
-				versionID,schoolID,versionAY,publicationID,publicationAY,publishedEventID,successorEventID,predecessorEventID,actorID,ayMatches))
+			details = append(details, fmt.Sprintf("version=%d school=%d version_ay=%d publication=%d publication_ay=%d publish_event=%d successor_event=%d predecessor_event=%v actor=%d successor_publication=%d successor_version=%d academic_year_matches=%t actor_present=%t distinct_publication=%t distinct_version=%t old_auto_publish=%v old_updated_by=%v",
+				versionID,schoolID,versionAY,publicationID,publicationAY,publishedEventID,successorEventID,predecessorEventID,actorID,successorPublicationID,successorVersionID,ayMatches,actorPresent,distinctPublication,distinctVersion,oldAutoPublish,oldUpdatedBy))
 		}
 		if rowsErr := rows.Err(); rowsErr != nil {
 			return fmt.Errorf("V181 SQL failed (%v); read supersession diagnostic rows: %w", err, rowsErr)
 		}
 		if len(details)==0 {
-			details=append(details,"no candidate row failed the current successor predicate; inspect other timetable_versions BEFORE UPDATE triggers")
+			details=append(details,"no Published version has a direct published successor in the existing lifecycle chain; inspect other timetable_versions BEFORE UPDATE triggers")
 		}
 		return fmt.Errorf("V181 SQL failed inside rollback-only transaction (database changes rolled back): %w; supersession diagnostics: %s",err,strings.Join(details,"; "))
 	}
