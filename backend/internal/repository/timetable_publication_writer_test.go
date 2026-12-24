@@ -81,6 +81,17 @@ func TestTimetablePublicationAuthorizationSQLStateHasDedicatedMapping(t *testing
 	}
 }
 
+func TestTimetablePublicationWithdrawalStaleStateMapsToConflict(t *testing.T) {
+	for _, code := range []string{"40001", "55000"} {
+		err := timetablePublicationWithdrawalWriteError(fmt.Errorf("withdraw timetable publication: %w", &pgconn.PgError{
+			Code: code, Message: "only a currently Published timetable can be moved to Draft",
+		}))
+		if !errors.Is(err, ErrTimetablePublicationConflict) {
+			t.Errorf("SQLSTATE %s mapped to %v, want ErrTimetablePublicationConflict", code, err)
+		}
+	}
+}
+
 func TestTimetablePublicationUnrelatedSQLStatesKeepExistingMappings(t *testing.T) {
 	tests := []struct {
 		name string
