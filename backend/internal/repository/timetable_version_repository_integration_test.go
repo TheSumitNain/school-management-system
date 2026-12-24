@@ -786,3 +786,68 @@ func TestDeletePublishedTimetableVersionArchivesInactiveAndProtectsCurrentPostgr
 	if err:=fixture.pool.QueryRow(fixture.ctx,`SELECT (SELECT count(*) FROM public.timetable_publications WHERE school_id=$1 AND id=ANY($2::bigint[])),(SELECT count(*) FROM public.timetable_version_archives WHERE school_id=$1 AND timetable_version_id=$3)`,fixture.schoolID,[]int64{firstPublicationID,latestPublicationID},first.ID).Scan(&pubs,&archives);err!=nil{t.Fatalf("verify publication history: %v",err)}
 	if pubs!=2||archives!=1{t.Fatalf("publication history changed: publications=%d archives=%d",pubs,archives)}
 }
+
+
+func TestTimetableVersionDeleteCreatesHistoryPreservingTombstoneV178PostgresIntegration(t *testing.T) {
+	fixture := newStaffLeaveIntegrationFixture(t)
+	repo := NewAcademicRepositoryWithPublicationSecurity(
+		fixture.pool, fixture.pool, "v178-integration-test", []byte(strings.Repeat("k", 32)),
+	)
+	version, err := repo.CreateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
+		AcademicYearID: fixture.academicYearID, ScopeType: "school_default", DayScopeType: "all_week",
+		WeekdayMask: 127, Priority: 0, Name: "History-preserving deletion",
+		StartDate: timetableVersionTestDate("2026-01-01"), EndDate: timetableVersionTestDate("2026-12-31"),
+	})
+	if err != nil { t.Fatalf("create tombstone test timetable: %v", err) }
+	timingSet, err := repo.CreateTimetableTimingSet(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID,
+		fixture.academicYearID, version.ID, "Regular", 1)
+	if err != nil { t.Fatalf("create tombstone test timing set: %v", err) }
+	period, err := repo.SaveTimetableTimingSetPeriod(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID,
+		0, fixture.academicYearID, version.ID, timingSet.ID, 1, "Period 1", "09:00", "09:40", false)
+	if err != nil { t.Fatalf("create tombstone test period: %v", err) }
+
+	if err := repo.DeleteTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, version.ID); err != nil {
+		t.Fatalf("delete timetable through V178 tombstone path: %v", err)
+	}
+
+	var versionCount, timingSetCount, periodCount, tombstoneCount int
+	if err := fixture.pool.QueryRow(fixture.ctx, `
+		SELECT
+			(SELECT count(*) FROM public.timetable_versions WHERE school_id=$1 AND id=$2),
+			(SELECT count(*) FROM public.timetable_timing_sets WHERE school_id=$1 AND timetable_version_id=$2),
+			(SELECT count(*) FROM public.timetable_periods WHERE school_id=$1 AND id=$3),
+			(SELECT count(*) FROM public.timetable_version_archives
+			  WHERE school_id=$1 AND timetable_version_id=$2 AND removal_action='deleted')
+	`, fixture.schoolID, version.ID, period.ID).Scan(&versionCount, &timingSetCount, &periodCount, &tombstoneCount); err != nil {
+		t.Fatalf("verify retained timetable rows and tombstone: %v", err)
+	}
+	if versionCount != 1 || timingSetCount != 1 || periodCount != 1 || tombstoneCount != 1 {
+		t.Fatalf("tombstone preservation counts version=%d timing_sets=%d periods=%d tombstones=%d; want 1 each",
+			versionCount, timingSetCount, periodCount, tombstoneCount)
+	}
+	listed, err := repo.ListTimetableVersions(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, fixture.academicYearID)
+	if err != nil { t.Fatalf("list versions after tombstone: %v", err) }
+	for _, item := range listed {
+		if item.ID == version.ID { t.Fatal("tombstoned timetable remained in the normal Versions list") }
+	}
+
+	if _, err := fixture.pool.Exec(fixture.ctx,
+		`UPDATE public.timetable_periods SET name='Changed after deletion' WHERE id=$1`, period.ID); err == nil ||
+		!strings.Contains(strings.ToLower(err.Error()), "deleted timetable") {
+		t.Fatalf("tombstoned period mutation error=%v, want tombstone guard rejection", err)
+	}
+
+	// A repeated request is idempotent and does not create a second deletion audit.
+	if err := repo.DeleteTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, version.ID); err != nil {
+		t.Fatalf("repeat tombstone delete: %v", err)
+	}
+	var deletionAuditCount int
+	if err := fixture.pool.QueryRow(fixture.ctx, `
+		SELECT count(*) FROM public.audit_events
+		 WHERE school_id=$1 AND action='school.timetable.version.deleted'
+		   AND resource_type='timetable_version' AND resource_id=$2
+	`, fixture.schoolID, fmt.Sprint(version.ID)).Scan(&deletionAuditCount); err != nil {
+		t.Fatalf("count deletion audit events: %v", err)
+	}
+	if deletionAuditCount != 1 { t.Fatalf("deletion audit count=%d, want 1", deletionAuditCount) }
+}
