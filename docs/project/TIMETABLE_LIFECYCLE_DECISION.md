@@ -57,3 +57,12 @@ This is a cross-layer lifecycle change, not a UI-only unlock. Implement database
 Required regression cases include: Published → Draft withdraws immediately; Published → Draft → edit → re-publish same version; Published → Delete withdraws immediately; a date with no Published timetable remains empty; previous date windows remain editable despite later Published windows; overlapping Drafts are allowed; overlapping Published windows are rejected; schedule cancellation/worker races are safe; substitution history survives; repeated requests are idempotent; unauthorized users cannot mutate lifecycle; page refresh and backend restart preserve the state.
 
 No database migration or local timetable data change is authorized by this document. Migrations must be backed up and explicitly approved before applying to the local `school_management` database.
+
+
+## Migration review findings — V164–V168 (2026-12-24)
+
+- **V164 DELETE IS NOT REUSABLE:** Its SECURITY DEFINER deletion function temporarily disables the append-only publication/lineage guards and the staff-substitution history guards, then deletes substitution and uncovered-period rows alongside timetable entries. V169 must replace this behavior; do not call this function for the approved lifecycle and do not preserve its trigger-disable strategy.
+- **V165 ARCHIVE MODEL IS NOT THE PRODUCT MODEL:** It introduced `timetable_version_archives` and an archive-backed list filter, plus the published-content trigger exception for clearing `source_version_id`. This is an implementation detail of the superseded clone workflow, not a user-facing state. Any retained tombstone must be audited, must preserve history and must not appear as a fourth status.
+- **V167/V168 CLONE FLOW IS SUPERSEDED:** These migrations implement copying inactive Published versions into new Draft records. V168 keeps the source date window on the clone, but still creates a second record. The approved behavior is to transition and edit the same record; do not apply V168 independently or keep clone-on-open as the user workflow.
+- **V169 COMPATIBILITY REQUIREMENT:** Review and replace the V164 delete function and V165/V167/V168 helper functions/triggers deliberately. Do not simply drop old guards or remove old archive rows: preserve signed publication records and substitution history, and provide an explicit forward migration with a safe rollback boundary.
+- **SCOPE:** Source review only. No migration, application code, local database or timetable data was changed.
