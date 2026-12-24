@@ -800,3 +800,78 @@ func TestTimetableVersionDeleteCreatesHistoryPreservingTombstoneV178PostgresInte
 	}
 	if deletionAuditCount != 1 { t.Fatalf("deletion audit count=%d, want 1", deletionAuditCount) }
 }
+
+// A worker may already hold a processing lease when a user deletes its Draft.
+// The school schedule mutex and tombstone transaction must fence that lease so
+// the stale worker cannot publish after deletion commits.
+func TestV178DeleteFencesClaimedAutoPublishWorker(t *testing.T) {
+	fixture := newStaffLeaveIntegrationFixture(t)
+	var today, yearEnd string
+	if err := fixture.pool.QueryRow(fixture.ctx, `
+		SELECT (statement_timestamp() AT TIME ZONE timezone)::date::text,
+		       ((statement_timestamp() AT TIME ZONE timezone)::date + INTERVAL '1 year' - INTERVAL '1 day')::date::text
+		FROM public.schools WHERE id=$1
+	`, fixture.schoolID).Scan(&today, &yearEnd); err != nil {
+		t.Fatalf("load school-local worker window: %v", err)
+	}
+	if _, err := fixture.pool.Exec(fixture.ctx, `
+		UPDATE public.academic_years SET starts_on=$2::date, ends_on=$3::date
+		WHERE id=$1 AND school_id=$4
+	`, fixture.academicYearID, today, yearEnd, fixture.schoolID); err != nil {
+		t.Fatalf("align disposable academic year with worker date: %v", err)
+	}
+	versionID := createAutoPublishVersionForScheduleIntegration(t, fixture,
+		"V178 delete worker fence", today, yearEnd)
+	repo := NewAcademicRepositoryWithPublicationSecurity(
+		fixture.pool, fixture.pool, "v178-worker-fence-test", []byte(strings.Repeat("w", 32)),
+	)
+	var scheduleID int64
+	if err := fixture.pool.QueryRow(fixture.ctx, `
+		SELECT id FROM public.timetable_publication_schedules
+		WHERE school_id=$1 AND timetable_version_id=$2 AND status='scheduled'
+		ORDER BY id DESC LIMIT 1
+	`, fixture.schoolID, versionID).Scan(&scheduleID); err != nil {
+		t.Fatalf("load Auto-publish schedule: %v", err)
+	}
+	var leaseToken string
+	if err := fixture.pool.QueryRow(fixture.ctx, `
+		SELECT lease_token::text FROM public.claim_due_timetable_publication_schedules(1)
+		WHERE id=$1
+	`, scheduleID).Scan(&leaseToken); err != nil {
+		t.Fatalf("claim Auto-publish worker lease before deletion: %v", err)
+	}
+	if leaseToken == "" { t.Fatal("worker claim returned an empty lease token") }
+
+	if err := repo.DeleteTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, versionID); err != nil {
+		t.Fatalf("delete Draft while worker lease is claimed: %v", err)
+	}
+	var status string
+	var leaseAfter *string
+	if err := fixture.pool.QueryRow(fixture.ctx, `
+		SELECT status,lease_token::text FROM public.timetable_publication_schedules
+		WHERE id=$1 AND school_id=$2
+	`, scheduleID, fixture.schoolID).Scan(&status, &leaseAfter); err != nil {
+		t.Fatalf("read worker lease after tombstone: %v", err)
+	}
+	if status != "cancelled" || leaseAfter != nil {
+		t.Fatalf("claimed worker lease after deletion status=%q token=%v; want cancelled and NULL", status, leaseAfter)
+	}
+	var leaseStillValid bool
+	if err := fixture.pool.QueryRow(fixture.ctx, `
+		SELECT public.assert_timetable_publication_schedule_lease($1,$2::uuid,$3,$4)
+	`, scheduleID, leaseToken, fixture.schoolID, versionID).Scan(&leaseStillValid); err != nil {
+		t.Fatalf("assert stale worker lease after deletion: %v", err)
+	}
+	if leaseStillValid { t.Fatal("deleted timetable's stale worker lease remained valid") }
+	var publicationCount, tombstoneCount int
+	if err := fixture.pool.QueryRow(fixture.ctx, `
+		SELECT
+		  (SELECT count(*) FROM public.timetable_publications WHERE school_id=$1 AND timetable_version_id=$2),
+		  (SELECT count(*) FROM public.timetable_version_archives WHERE school_id=$1 AND timetable_version_id=$2 AND removal_action='deleted')
+	`, fixture.schoolID, versionID).Scan(&publicationCount, &tombstoneCount); err != nil {
+		t.Fatalf("verify worker did not publish and timetable was tombstoned: %v", err)
+	}
+	if publicationCount != 0 || tombstoneCount != 1 {
+		t.Fatalf("post-delete publication rows=%d tombstones=%d; want 0 and 1", publicationCount, tombstoneCount)
+	}
+}
