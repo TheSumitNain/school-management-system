@@ -212,7 +212,7 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 	existingPublications := append([]TimetablePublication(nil), publications...)
 	existingLifecycleEvents := append([]TimetablePublicationLifecycleEvent(nil), lifecycleEvents...)
 
-	plan, err := PrepareTimetablePublicationAppend(publications, candidate, yearStart, yearEnd)
+	plan, err := PrepareTimetablePublicationAppend(publications, lifecycleEvents, candidate, yearStart, yearEnd)
 	if err != nil {
 		return nil, err
 	}
