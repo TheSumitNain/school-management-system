@@ -542,7 +542,7 @@ func TestTimetableVersionAutoPublishRequiresPublicationReadinessPostgresIntegrat
 }
 
 
-func TestDeleteTimetableVersionRemovesOnlySelectedVersionPostgresIntegration(t *testing.T) {
+func TestDeleteTimetableVersionTombstonesOnlySelectedVersionPostgresIntegration(t *testing.T) {
 	fixture := newStaffLeaveIntegrationFixture(t)
 	repo := newTimetablePublicationIntegrationRepository(t, fixture.ctx, fixture.pool)
 	startDate := timetableVersionTestDate(fixture.fixtureDate(3, 1))
