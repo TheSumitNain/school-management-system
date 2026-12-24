@@ -1,3 +1,14 @@
+## CURRENT STATUS — V169 event-stream episode resolver foundation (2026-12-24)
+
+- Added a separate pure-Go resolver over the V169 school-wide predecessor event stream. It selects publication episodes by configured effective date, supports multiple immutable publication rows for the same timetable version, and applies inclusive withdrawal boundaries without falling back to a prior timetable.
+- Added fail-closed validation for event identity, school ownership, duplicate publish/withdraw events, orphan withdrawals, invalid dates, multiple roots, forks, disconnected chains, unknown event types, and withdrawal dates before the publication episode.
+- Added tests for same-version republish, a no-timetable gap after withdrawal, inclusive withdrawal date, latest-view no-fallback behavior, and malformed lifecycle streams.
+- **NOT YET WIRED:** This is resolver foundation and unit-test source only. Database loaders and operational API readers still need to fetch lifecycle events and call this resolver. Legacy V152 lineage and V129 duplicate-version checks remain active; no migration/index cutover has occurred.
+- **VALIDATION / SAFETY:** Tests not run. No migration rehearsal, local migration, database mutation, API/UI exposure, or deployment. V169 remains unapplied.
+- **COMMITS:** Resolver `dbb684ce`; tests `1d2cacc1`; withdrawal-date validation `4fd51d0d`.
+
+---
+
 ## CURRENT STATUS — V169 signed publish lifecycle append (2026-12-24)
 
 - **PUBLISH CUT-IN:** Added publisher-only `public.publish_timetable_version_with_lifecycle(...)`. It invokes the established V130-signed V129 publisher inside the same transaction, then appends the matching signed `published` lifecycle event with the current school lifecycle head as predecessor.
