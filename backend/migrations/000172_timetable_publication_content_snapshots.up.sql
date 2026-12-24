@@ -58,10 +58,10 @@ BEGIN
   WHERE timetable_version_id=v.id AND school_id=p.school_id AND academic_year_id=p.academic_year_id;
  SELECT count(*)::INTEGER INTO n_sets FROM public.timetable_timing_sets
   WHERE timetable_version_id=v.id AND school_id=p.school_id AND academic_year_id=p.academic_year_id;
- SELECT count(*)::INTEGER INTO n_periods FROM public.timetable_periods period
-  JOIN public.timetable_timing_sets timing_set ON timing_set.id=period.timing_set_id
-   AND timing_set.school_id=period.school_id AND timing_set.academic_year_id=period.academic_year_id
-  WHERE timing_set.timetable_version_id=v.id AND period.school_id=p.school_id AND period.academic_year_id=p.academic_year_id;
+ SELECT count(*)::INTEGER INTO n_periods FROM public.timetable_periods tp
+  JOIN public.timetable_timing_sets timing_set ON timing_set.id=tp.timing_set_id
+   AND timing_set.school_id=tp.school_id AND timing_set.academic_year_id=tp.academic_year_id
+  WHERE timing_set.timetable_version_id=v.id AND tp.school_id=p.school_id AND tp.academic_year_id=p.academic_year_id;
  SELECT count(*)::INTEGER INTO n_entries FROM public.timetable_entries
   WHERE timetable_version_id=v.id AND school_id=p.school_id AND academic_year_id=p.academic_year_id;
 
