@@ -485,9 +485,9 @@ func (r *AcademicRepository) ListOperationalTimetableWeek(
 }
 
 // ListOperationalTeacherWorkloadReport aggregates only the effective timetable
-// selected for each school-local day in the requested week. Draft and
-// superseded version rows are excluded by the shared operational resolver;
-// legacy rows remain visible only on days without a selected publication.
+// selected for each school-local day in the requested week. Published facts come
+// from immutable episode snapshots; legacy rows remain visible only before the
+// first publication episode, never in a withdrawal/expiry gap.
 func (r *AcademicRepository) ListOperationalTeacherWorkloadReport(
 	ctx context.Context,
 	actorID, schoolID, academicYearID int64,
