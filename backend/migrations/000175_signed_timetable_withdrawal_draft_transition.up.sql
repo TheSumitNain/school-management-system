@@ -56,6 +56,10 @@ BEGIN
              JOIN public.timetable_publications publication
                ON publication.id=withdrawal.publication_id
               AND publication.school_id=withdrawal.school_id
+             JOIN public.timetable_publication_lifecycle_events published_episode
+               ON published_episode.publication_id=withdrawal.publication_id
+              AND published_episode.school_id=withdrawal.school_id
+              AND published_episode.event_type='published'
              JOIN public.timetable_publication_withdrawal_assertion_nonces nonce
                ON nonce.nonce=withdrawal.assertion_nonce
               AND nonce.key_id=withdrawal.assertion_key_id
@@ -77,6 +81,7 @@ BEGIN
               AND withdrawal.effective_school_date=(withdrawal.recorded_at AT TIME ZONE school.timezone)::DATE
               AND publication.timetable_version_id=OLD.id
               AND publication.academic_year_id=OLD.academic_year_id
+              AND withdrawal.id>published_episode.id
               AND NOT EXISTS (
                 SELECT 1 FROM public.timetable_publication_lifecycle_events successor
                  WHERE successor.school_id=withdrawal.school_id
