@@ -187,7 +187,7 @@ func main() {
 			log.Fatal("Could not inspect migration state: ", versionErr)
 		}
 		fmt.Fprintf(os.Stdout, "V181 recovery state: database=%s current_user=%s session_user=%s server=%s schema=%s search_path=%s direct_sql=%d/%t golang_migrate=%d/%t\n", databaseName, currentUser, sessionUser, serverAddress, schemaName, searchPath, directVersion, directDirty, version, dirty)
-		if directVersion != version || directDirty != dirty {
+		if directVersion != int64(version) || directDirty != dirty {
 			log.Fatal("V181 recovery refused: direct SQL and golang-migrate report different states; no changes made")
 		}
 		if version != 181 || !dirty {
