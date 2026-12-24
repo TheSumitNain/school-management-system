@@ -11,16 +11,10 @@
 
 ---
 
+### Historical V180 checkpoint
 
-## CURRENT STATUS — V179 publisher lifecycle lock permission fix (2026-12-24)
+The V180 permission-fix checkpoint below this heading was superseded by the V181 checkpoint above. User subsequently confirmed V180 applied clean (`180 | false`) and the Operational Week endpoint returned HTTP 200 after the weekday snapshot decoder correction. Retained older lifecycle notes are historical records, not current pending instructions.
 
-- User-confirmed local V178 privilege audit: `school_owner` has SELECT/UPDATE on `timetable_versions`; `school_runtime` and `school_timetable_publisher` have neither. This is the intended restricted-role boundary, so no table-wide grant was added.
-- Fixed the source-level cause of the reported Delete 500: `DeleteTimetableVersion` previously issued a direct publisher-role `SELECT ... FOR UPDATE` against `timetable_versions`. It now calls a V179 owner-controlled SECURITY DEFINER lock helper.
-- Fixed the same permission boundary in Published → Draft: the signed withdrawal flow previously joined/locked `timetable_versions` directly on the publisher connection. It now calls a second narrow SECURITY DEFINER helper that locks the publication/version rows and returns only the publication ID. Both locks remain transaction-scoped; signed withdrawal, same-record Draft transition, deletion tombstone and audit history remain atomic.
-- Added V179 up/down migrations with fixed search_path, `school_owner` ownership, publisher-only EXECUTE grants, runtime/PUBLIC revocations and ACL assertions. No direct SELECT/UPDATE table grants were added.
-- Source commits on `feature/academic-assignment-lifecycle`: `dfbb52bc`, `ec5d3aff`, `a77bde19`, `dedd6f48`, `3e9c759f`.
-- **Not yet validated:** V179 has not been applied or executed against PostgreSQL; Go tests/build and API manual retest have not been run. The reported `operational-week` 500 is separate and remains unresolved because its underlying PostgreSQL error line was not supplied; do not claim all three 500s are fixed.
-- NEXT: user pulls the branch, applies exactly one pending migration on the already-approved local operational DB, then restarts API and verifies Move to Draft/Delete against deliberately chosen test records. Do not repeat Delete/Move to Draft before V179 is applied. Capture the underlying repository/SQL error for `operational-week` if it still fails. Never use operational DB for concurrency integration tests; do not create/migrate the isolated test DB without separate approval. No production/deploy action.
 
 ---
 
