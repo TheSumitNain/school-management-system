@@ -28,6 +28,15 @@ BEGIN
   END IF;
   IF EXISTS (
     SELECT 1 FROM public.timetable_publications publication
+     WHERE publication.scope_type<>'school_default'
+        OR publication.section_id IS NOT NULL
+        OR publication.day_scope_type<>'all_week'
+        OR publication.weekday_mask<>127
+  ) THEN
+    RAISE EXCEPTION 'V176 requires all historical publication episodes to use school-default All Week scope';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM public.timetable_publications publication
     LEFT JOIN public.timetable_publication_content_snapshots snapshot
       ON snapshot.publication_id=publication.id AND snapshot.school_id=publication.school_id
     WHERE snapshot.publication_id IS NULL
