@@ -1,3 +1,15 @@
+## CURRENT STATUS — Date-scoped operational week/workload snapshot cutover (2026-12-24)
+
+- Date-scoped operational selections now retain both publication_id and timetable_version_id for each section/local-date pair. Each unique selected publication episode is loaded once through the V173 reader and mapped from its immutable V172 snapshot.
+- Published periods and allocations now come from snapshot content; date-scoped reads no longer join version-owned timetable periods, weekdays, timing sets, or entries back to mutable child rows.
+- Legacy NULL-version baseline rows are queried only before the first published episode. A post-publication expiry/withdrawal gap remains empty and cannot fall back to legacy rows.
+- Preserved per-date response fields, section/day matching, ordering, and live substitution-history indicators. Teacher workload continues aggregating the date-scoped operational result.
+- Updated the consumer audit to mark recurring Weekly Timetable and date-scoped week/workload as snapshot-backed. **No tests have been executed.**
+- NEXT: cut over single substitution target and substitution cover-list validation to the exact publication snapshot allocation. Then replace the SQL operational predicate before enabling Published-to-Draft lifecycle actions.
+- VALIDATION / SAFETY: Source-only GitHub changes. No Go tests, CI, migration rehearsal, local migration, DB mutation, timetable change, API/UI exposure, or deployment. V169–V173 remain unapplied locally; local DB untouched.
+- COMMITS: date-scoped resolver 407d9808; result ordering e1df55c9; semantics comment e8c355d8; consumer audit d0abcb06.
+
+---
 ## CURRENT STATUS — Recurring Weekly Timetable snapshot cutover (2026-12-24)
 
 - Replaced recurring Weekly Timetable's mutable version-child queries with the selected publication episode's V173/V172 snapshot path. It now loads by publication_id, validates the typed projection, and maps immutable weekday/timing-set/period/allocation facts plus teacher, subject, section, and class labels into the existing response DTOs.
