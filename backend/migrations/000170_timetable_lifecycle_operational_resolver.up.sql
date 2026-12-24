@@ -99,6 +99,51 @@ BEGIN
     END IF;
   END IF;
 
+  -- V169 backfills every immutable publication into the event stream.
+  -- Refuse partial cutover: an omitted publication would otherwise disappear
+  -- silently from operational resolution.
+  IF EXISTS (
+    SELECT 1
+      FROM public.timetable_publications publication
+      LEFT JOIN public.timetable_publication_lifecycle_events published
+        ON published.publication_id=publication.id
+       AND published.school_id=publication.school_id
+       AND published.event_type='published'
+     WHERE publication.school_id=p_school_id
+       AND published.id IS NULL
+  ) THEN
+    RAISE EXCEPTION 'timetable publication lifecycle is missing a published event'
+      USING ERRCODE='23514';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+      FROM public.timetable_publication_lifecycle_events event
+      JOIN public.timetable_publications publication
+        ON publication.id=event.publication_id AND publication.school_id=event.school_id
+     WHERE event.school_id=p_school_id
+       AND event.event_type='published'
+       AND event.effective_school_date IS DISTINCT FROM publication.effective_from
+  ) THEN
+    RAISE EXCEPTION 'published lifecycle date differs from immutable publication effective date'
+      USING ERRCODE='23514';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+      FROM public.timetable_publication_lifecycle_events withdrawn
+      JOIN public.timetable_publication_lifecycle_events published
+        ON published.publication_id=withdrawn.publication_id
+       AND published.school_id=withdrawn.school_id
+       AND published.event_type='published'
+     WHERE withdrawn.school_id=p_school_id
+       AND withdrawn.event_type='withdrawn'
+       AND withdrawn.effective_school_date<published.effective_school_date
+  ) THEN
+    RAISE EXCEPTION 'withdrawal lifecycle date predates its publication episode'
+      USING ERRCODE='23514';
+  END IF;
+
   -- Every immutable publication must retain its configured school-wide scope
   -- and date window. Version status is deliberately not used: a withdrawn
   -- episode can be Draft while its historical event remains valid.
