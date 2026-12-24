@@ -146,7 +146,6 @@ export function TimetableManagementPage({ permissions }: Props) {
   const [timingSets, setTimingSets] = useState<TimetableTimingSet[]>([]);
   const [versionWeekdays, setVersionWeekdays] = useState<TimetableVersionWeekday[]>([]);
   const [versionReadiness, setVersionReadiness] = useState<TimetableVersionReadiness | null>(null);
-  const [versionReadinessByID, setVersionReadinessByID] = useState<Record<number, boolean>>({});
   const [publicationSaving, setPublicationSaving] = useState(false);
   const [publicationError, setPublicationError] = useState("");
   const [publicationSuccess, setPublicationSuccess] = useState("");
