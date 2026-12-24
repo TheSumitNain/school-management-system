@@ -1,8 +1,8 @@
 package main
 
 import (
-	"flag"
 	"database/sql"
+	"flag"
 	"fmt"
 	"log"
 	"net"
@@ -131,16 +131,30 @@ func main() {
 			log.Fatal("-recover-v181-dirty requires DB_MIGRATION_ROLE=school_owner")
 		}
 		version, dirty, versionErr := m.Version()
-		if versionErr != nil { log.Fatal("Could not inspect migration state: ", versionErr) }
-		if version != 181 || !dirty { log.Fatalf("V181 recovery refused: expected version=181 dirty=true, found version=%d dirty=%t", version, dirty) }
+		if versionErr != nil {
+			log.Fatal("Could not inspect migration state: ", versionErr)
+		}
+		if version != 181 || !dirty {
+			log.Fatalf("V181 recovery refused: expected version=181 dirty=true, found version=%d dirty=%t", version, dirty)
+		}
 		verifyDB, openErr := sql.Open("postgres", dbURL.String())
-		if openErr != nil { log.Fatal("Could not open V181 recovery verification connection: ", openErr) }
+		if openErr != nil {
+			log.Fatal("Could not open V181 recovery verification connection: ", openErr)
+		}
 		defer verifyDB.Close()
 		var safe bool
-		verifyErr := verifyDB.QueryRow(`SELECT current_database()='school_management' AND current_user='school_owner' AND to_regprocedure('public.draft_superseded_timetable_version()') IS NULL AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_trigger WHERE tgname='trg_draft_superseded_timetable_version' AND NOT tgisinternal) AND position('superseding_event' IN pg_catalog.pg_get_functiondef('public.guard_v117_published_timetable_content()'::regprocedure))=0 AND position('withdrawal.effective_school_date=GREATEST' IN pg_catalog.pg_get_functiondef('public.guard_v117_published_timetable_content()'::regprocedure))=0 AND position('p_effective_school_date<>GREATEST' IN pg_catalog.pg_get_functiondef('public.consume_timetable_publication_withdrawal_assertion(text,bytea,bytea,timestamp with time zone,bytea,bigint,bigint,bigint,bigint,date,text,bigint)'::regprocedure))=0`).Scan(&safe)
-		if verifyErr != nil { log.Fatal("Could not verify V181 rollback state: ", verifyErr) }
-		if !safe { log.Fatal("V181 recovery refused: database does not match the verified pre-V181 catalog state") }
-		if forceErr := m.Force(180); forceErr != nil { log.Fatal("Could not reset verified V181 dirty marker to version 180: ", forceErr) }
+		verifyErr := verifyDB.QueryRow(`
+			SELECT current_database()='school_management' AND current_user='school_owner' AND to_regprocedure('public.draft_superseded_timetable_version()') IS NULL AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_trigger WHERE tgname='trg_draft_superseded_timetable_version' AND NOT tgisinternal) AND position('superseding_event' IN pg_catalog.pg_get_functiondef('public.guard_v117_published_timetable_content()'::regprocedure))=0 AND position('withdrawal.effective_school_date=GREATEST' IN pg_catalog.pg_get_functiondef('public.guard_v117_published_timetable_content()'::regprocedure))=0 AND position('p_effective_school_date<>GREATEST' IN pg_catalog.pg_get_functiondef('public.consume_timetable_publication_withdrawal_assertion(text,bytea,bytea,timestamp with time zone,bytea,bigint,bigint,bigint,bigint,date,text,bigint)'::regprocedure))=0
+		`).Scan(&safe)
+		if verifyErr != nil {
+			log.Fatal("Could not verify V181 rollback state: ", verifyErr)
+		}
+		if !safe {
+			log.Fatal("V181 recovery refused: database does not match the verified pre-V181 catalog state")
+		}
+		if forceErr := m.Force(180); forceErr != nil {
+			log.Fatal("Could not reset verified V181 dirty marker to version 180: ", forceErr)
+		}
 		fmt.Fprintln(os.Stdout, "Verified local V181 changes are absent; dirty marker reset to version 180. No migration SQL was executed.")
 		return
 	}
