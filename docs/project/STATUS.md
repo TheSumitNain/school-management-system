@@ -11,7 +11,7 @@
 - Batch C progress: Versions cards now derive only Draft / Ready to Publish / Published from readiness, remove technical Rev labels, and route Published Edit settings through the Move to Draft confirmation before opening the settings editor. The Published badge remains visible when expanded.
 - NEXT: add Published-delete substitution-history and Auto-publish worker-race integration coverage; finish consistent Edit affordances for weekdays/periods/allocations; then complete Batch D full-window overlap and operational no-fallback acceptance. V178 SQL/Go boundaries have received static source review only. Do not apply migrations or run tests/CI without explicit approval.
 - VALIDATION / SAFETY: source-only GitHub edits. No Go tests, frontend build/typecheck, Playwright, CI, SQL rehearsal, local migration, DB mutation, timetable data change, or deployment. Local DB remains at V139; V168 and V169–V178 are unapplied.
-- SOURCE COMMITS: V178 up f13cf441 / 1712406a / 943cd764 / 214e5679 / 8d06e807; forward-only down f6b95910; shared withdrawal transaction 466a2678; atomic delete repository 5848ffc4; published delete UI 92271c07; tombstone integration test 2e4f7066; updated deletion tests 9251398c / ba32cced / 0a3a4ce0; status/edit UI 8758a18a / ab8bc8db / 66672ecb / 90c163bb / 0019e271 / 27101b6f.
+- SOURCE COMMITS: V178 up f13cf441 / 1712406a / 943cd764 / 214e5679 / 8d06e807; forward-only down f6b95910; shared withdrawal transaction 466a2678; atomic delete repository 5848ffc4; published delete UI 92271c07; tombstone integration test 2e4f7066; updated deletion tests 9251398c / ba32cced / 0a3a4ce0 / 18918359; status/edit UI 8758a18a / ab8bc8db / 66672ecb / 90c163bb / 0019e271 / 27101b6f.
 
 ---
 
