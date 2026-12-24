@@ -82,6 +82,7 @@ func TestTimetablePublicationWithdrawalAssertionRejectsInvalidInputs(t *testing.
 		{"invalid key id", func(a *TimetablePublicationWithdrawalAssertion) { a.KeyID = "bad key" }},
 		{"zero nonce", func(a *TimetablePublicationWithdrawalAssertion) { a.Nonce = [32]byte{} }},
 		{"zero timestamp", func(a *TimetablePublicationWithdrawalAssertion) { a.IssuedAt = time.Time{} }},
+		{"fractional timestamp", func(a *TimetablePublicationWithdrawalAssertion) { a.IssuedAt = a.IssuedAt.Add(500 * time.Millisecond) }},
 		{"invalid lifecycle head", func(a *TimetablePublicationWithdrawalAssertion) { zero := int64(0); a.ExpectedLifecycleHeadID = &zero }},
 	}
 	for _, tc := range cases {
