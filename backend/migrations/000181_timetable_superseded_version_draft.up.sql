@@ -77,53 +77,45 @@ BEGIN
     'AND withdrawal.effective_school_date=(withdrawal.recorded_at AT TIME ZONE school.timezone)::DATE',
     'AND withdrawal.effective_school_date=GREATEST((withdrawal.recorded_at AT TIME ZONE school.timezone)::DATE,publication.effective_from)'
   );
-  -- Scope the return-branch rewrite to the withdrawal EXISTS block. The
-  -- guard function has an earlier ") THEN RETURN NEW" branch; rewriting the
-  -- whole function would corrupt that unrelated branch.
-  v_exists_position := position('AND EXISTS' IN v_updated);
-  IF v_exists_position=0
-     OR position(
-       'FROM public.timetable_publication_lifecycle_events withdrawal'
-       IN substring(v_updated FROM v_exists_position)
-     )=0 THEN
-    RAISE EXCEPTION 'V181 could not locate the withdrawal EXISTS block in the published guard';
-  END IF;
-
-  v_updated := overlay(
-    v_updated PLACING
-      'AND (' || chr(10) || '           EXISTS'
-    FROM v_exists_position FOR length('AND EXISTS')
+  -- Add a separate, narrowly-scoped successor transition branch before
+  -- the signed-withdrawal branch. Keeping the two proofs independent avoids
+  -- rewriting nested EXISTS closures inside the withdrawal predicate.
+  v_updated := replace(
+    v_updated,
+    '    IF OLD.status=''published'' THEN',
+    '    IF OLD.status=''published'' THEN' || chr(10) ||
+    '      IF TG_OP=''UPDATE''' || chr(10) ||
+    '         AND NEW.status=''draft''' || chr(10) ||
+    '         AND NEW.auto_publish IS FALSE' || chr(10) ||
+    '         AND NEW.updated_by_principal_id IS NOT NULL' || chr(10) ||
+    '         AND NEW.updated_at IS NOT NULL' || chr(10) ||
+    '         AND (to_jsonb(NEW)-ARRAY[''status'',''auto_publish'',''updated_by_principal_id'',''updated_at'']::TEXT[])' || chr(10) ||
+    '             IS NOT DISTINCT FROM' || chr(10) ||
+    '             (to_jsonb(OLD)-ARRAY[''status'',''auto_publish'',''updated_by_principal_id'',''updated_at'']::TEXT[])' || chr(10) ||
+    '         AND EXISTS (' || chr(10) ||
+    '           SELECT 1' || chr(10) ||
+    '             FROM public.timetable_publication_lifecycle_events superseding_event' || chr(10) ||
+    '             JOIN public.timetable_publication_lifecycle_events prior_publish_event' || chr(10) ||
+    '               ON prior_publish_event.id=superseding_event.predecessor_event_id' || chr(10) ||
+    '              AND prior_publish_event.school_id=superseding_event.school_id' || chr(10) ||
+    '             JOIN public.timetable_publications prior_publication' || chr(10) ||
+    '               ON prior_publication.id=prior_publish_event.publication_id' || chr(10) ||
+    '              AND prior_publication.school_id=prior_publish_event.school_id' || chr(10) ||
+    '            WHERE superseding_event.school_id=OLD.school_id' || chr(10) ||
+    '              AND superseding_event.event_type=''published''' || chr(10) ||
+    '              AND superseding_event.actor_principal_id=NEW.updated_by_principal_id' || chr(10) ||
+    '              AND prior_publish_event.event_type=''published''' || chr(10) ||
+    '              AND prior_publication.timetable_version_id=OLD.id' || chr(10) ||
+    '              AND prior_publication.academic_year_id=OLD.academic_year_id' || chr(10) ||
+    '              AND superseding_event.publication_id<>prior_publication.id' || chr(10) ||
+    '         ) THEN' || chr(10) ||
+    '        RETURN NEW;' || chr(10) ||
+    '      END IF;'
   );
-  v_guard_tail := substring(v_updated FROM v_exists_position);
-  v_guard_tail_updated := regexp_replace(
-    v_guard_tail,
-    E'\\)[[:space:]]+THEN[[:space:]]+RETURN NEW;',
-    ' ) OR EXISTS (' || chr(10) ||
-    '            SELECT 1' || chr(10) ||
-    '              FROM public.timetable_publication_lifecycle_events superseding_event' || chr(10) ||
-    '              JOIN public.timetable_publication_lifecycle_events prior_publish_event' || chr(10) ||
-    '                ON prior_publish_event.id=superseding_event.predecessor_event_id' || chr(10) ||
-    '               AND prior_publish_event.school_id=superseding_event.school_id' || chr(10) ||
-    '              JOIN public.timetable_publications prior_publication' || chr(10) ||
-    '                ON prior_publication.id=prior_publish_event.publication_id' || chr(10) ||
-    '               AND prior_publication.school_id=prior_publish_event.school_id' || chr(10) ||
-    '             WHERE superseding_event.school_id=OLD.school_id' || chr(10) ||
-    '               AND superseding_event.event_type=''published''' || chr(10) ||
-    '               AND superseding_event.actor_principal_id=NEW.updated_by_principal_id' || chr(10) ||
-    '               AND prior_publish_event.event_type=''published''' || chr(10) ||
-    '               AND prior_publication.timetable_version_id=OLD.id' || chr(10) ||
-    '               AND prior_publication.academic_year_id=OLD.academic_year_id' || chr(10) ||
-    '               AND superseding_event.publication_id<>prior_publication.id' || chr(10) ||
-    '         ) ) THEN' || chr(10) || '        RETURN NEW;'
-  );
-  IF v_guard_tail_updated=v_guard_tail THEN
-    RAISE EXCEPTION 'V181 could not locate the withdrawal guard return closure';
-  END IF;
-  v_updated := substring(v_updated FROM 1 FOR v_exists_position - 1) || v_guard_tail_updated;
   IF v_updated=v_definition
-     OR position('p_effective_school_date=(withdrawal.recorded_at AT TIME ZONE school.timezone)::DATE' IN v_updated)>0
-     OR position('superseding_event' IN v_updated)=0 THEN
-    RAISE EXCEPTION 'V181 could not safely extend the published timetable immutability guard';
+     OR position('superseding_event' IN v_updated)=0
+     OR position('AND (' || chr(10) || '           EXISTS' IN v_updated)>0 THEN
+    RAISE EXCEPTION 'V181 could not safely add the independent published-successor guard branch';
   END IF;
   EXECUTE v_updated;
 END;
