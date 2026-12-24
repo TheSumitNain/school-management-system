@@ -1,3 +1,15 @@
+## CURRENT STATUS — Lifecycle surface audit follow-through (2026-12-24)
+
+- Audited registered timetable routes, handler error mapping, repository schedule creation, Versions UI, and Weekly Timetable empty-state copy against the approved three-status/same-record contract.
+- Confirmed Published → Draft and Delete routes are registered; clone/revision route is absent. The remaining repository-level legacy revision helper and historical migration artifacts are not exposed by the registered API or frontend workflow.
+- Confirmed the structured overlap error is returned by the shared impact loader used by both manual Publish and Auto-publish schedule creation. The worker rechecks transactionally; terminal overlap details flow into the durable failure alert through stored `last_error`.
+- Removed the last user-visible “revision” wording from the Weekly Timetable helper text (“create and publish a timetable”) and aligned the related source comment with same-record lifecycle language.
+- UI scan found only internal variable names/comments using “original” (teacher/source comparison), not user-facing Copy/Original/Inactive/Already Published lifecycle labels. Main list statuses remain Draft / Ready to Publish / Published; schedule state is secondary metadata.
+- NEXT: prepare one consolidated source-level acceptance matrix against the approved scenarios, then await explicit approval for focused validation. No tests/build/CI/SQL/migrations/DB operations without approval.
+- VALIDATION / SAFETY: source-only GitHub changes. No Go tests, frontend build/typecheck, Playwright, CI, SQL rehearsal, local migration, DB mutation, timetable data change, or deployment. Local DB remains V139; V168 and V169–V178 unapplied locally.
+
+---
+
 ## CURRENT STATUS — Auto-publish failure alert and validation gate (2026-12-24)
 
 - Reviewed V156 persistent failure alerts: failed schedules become durable `auto_publish_failed` admin alerts, and alert text includes the schedule's stored `last_error`. The terminal overlap reason therefore reaches the admin alert with the blocking timetable name and inclusive date window; no alert schema change is needed.
