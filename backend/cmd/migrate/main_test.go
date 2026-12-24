@@ -207,6 +207,9 @@ func TestV181PublishedGuardRewriteScopesWithdrawalReturnClosure(t *testing.T) {
 	upSQL := string(up)
 	for _, required := range []string{
 		"v_exists_position := position('AND EXISTS' IN v_updated)",
+		"v_exists_position INTEGER",
+		"v_guard_tail TEXT",
+		"v_guard_tail_updated TEXT",
 		"v_guard_tail := substring(v_updated FROM v_exists_position)",
 		"v_guard_tail_updated := regexp_replace(",
 		"v_updated := substring(v_updated FROM 1 FOR v_exists_position - 1) || v_guard_tail_updated",
