@@ -493,6 +493,73 @@ func loadTimetablePublicationLedger(
 	return publications, nil
 }
 
+// loadTimetablePublicationLifecycleSnapshot reads publications, immutable date
+// windows, and the complete V169 event stream through the V171 owner-controlled
+// function. Runtime never queries the protected snapshot/event tables directly.
+func loadTimetablePublicationLifecycleSnapshot(
+	ctx context.Context,
+	queryer timetablePublicationQueryer,
+	schoolID int64,
+) ([]TimetablePublication, []TimetablePublicationLifecycleEvent, error) {
+	if queryer == nil || schoolID <= 0 {
+		return nil, nil, ErrInvalidTimetableInput
+	}
+	rows, err := queryer.Query(ctx, `
+		SELECT event_id,event_school_id,event_type,publication_id,predecessor_event_id,
+		       to_char(event_effective_school_date,'YYYY-MM-DD'),
+		       publication_school_id,academic_year_id,scope_type,section_id,day_scope_type,
+		       weekday_mask,priority,timetable_version_id,
+		       to_char(publication_effective_from,'YYYY-MM-DD'),
+		       to_char(configured_end_date,'YYYY-MM-DD'),
+		       supersedes_publication_id,predecessor_publication_id
+		FROM public.read_timetable_publication_lifecycle_snapshot($1)
+		ORDER BY event_id
+	`, schoolID)
+	if err != nil {
+		return nil, nil, fmt.Errorf("read timetable publication lifecycle snapshot: %w", err)
+	}
+	defer rows.Close()
+
+	publications := make([]TimetablePublication, 0)
+	events := make([]TimetablePublicationLifecycleEvent, 0)
+	publicationIndexes := make(map[int64]int)
+	for rows.Next() {
+		var event TimetablePublicationLifecycleEvent
+		var publication TimetablePublication
+		if err := rows.Scan(
+			&event.ID,&event.SchoolID,&event.EventType,&event.PublicationID,&event.PredecessorEventID,
+			&event.EffectiveSchoolDate,
+			&publication.SchoolID,&publication.AcademicYearID,&publication.ScopeType,&publication.SectionID,
+			&publication.DayScopeType,&publication.WeekdayMask,&publication.Priority,
+			&publication.TimetableVersionID,&publication.EffectiveFrom,&publication.EndDate,
+			&publication.SupersedesPublicationID,&publication.GlobalPredecessorPublicationID,
+		); err != nil {
+			return nil, nil, fmt.Errorf("scan timetable publication lifecycle snapshot: %w", err)
+		}
+		publication.ID = event.PublicationID
+		if publication.SchoolID != schoolID || event.SchoolID != schoolID {
+			return nil, nil, fmt.Errorf("timetable publication lifecycle snapshot crossed school boundary")
+		}
+		if index, exists := publicationIndexes[publication.ID]; exists {
+			existing := publications[index]
+			if existing.AcademicYearID != publication.AcademicYearID ||
+				existing.TimetableVersionID != publication.TimetableVersionID ||
+				existing.EffectiveFrom != publication.EffectiveFrom ||
+				existing.EndDate != publication.EndDate {
+				return nil, nil, fmt.Errorf("publication %d has inconsistent lifecycle snapshot rows", publication.ID)
+			}
+		} else {
+			publicationIndexes[publication.ID] = len(publications)
+			publications = append(publications, publication)
+		}
+		events = append(events, event)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, nil, fmt.Errorf("iterate timetable publication lifecycle snapshot: %w", err)
+	}
+	return publications, events, nil
+}
+
 // loadTimetablePublicationSnapshot reads the academic-year bounds, validates
 // the section and every publication version state, then loads the complete
 // append-only ledger. The caller owns the transaction/authorization boundary.
