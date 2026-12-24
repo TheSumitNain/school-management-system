@@ -48,8 +48,10 @@ func resolveOperationalTimetableEntryReference(
 		return nil, ErrInvalidTimetableInput
 	}
 
+	// Read only the stable academic-year scope first. A published entry's
+	// mutable child row is not trusted for its historical allocation tuple.
 	var item operationalTimetableEntryReference
-	var versionID *int64
+	var currentVersionID *int64
 	err = queryer.QueryRow(ctx, `
 		SELECT te.id,te.academic_year_id,te.section_id,te.subject_id,
 		       te.teacher_principal_id,te.teacher_subject_assignment_id,
@@ -59,29 +61,64 @@ func resolveOperationalTimetableEntryReference(
 	`, timetableEntryID, schoolID).Scan(
 		&item.ID, &item.AcademicYearID, &item.SectionID, &item.SubjectID,
 		&item.TeacherPrincipalID, &item.TeacherSubjectAssignmentID,
-		&item.PeriodID, &item.DayOfWeek, &item.Room, &versionID,
+		&item.PeriodID, &item.DayOfWeek, &item.Room, &currentVersionID,
 	)
-	if err != nil {
+	if err != nil { return nil, timetableWriteError(err) }
+
+	var yearStart, yearEndExclusive string
+	if err := queryer.QueryRow(ctx, `
+		SELECT to_char(starts_on,'YYYY-MM-DD'),to_char(ends_on + 1,'YYYY-MM-DD')
+		FROM public.academic_years WHERE id=$1 AND school_id=$2
+	`, item.AcademicYearID, schoolID).Scan(&yearStart, &yearEndExclusive); err != nil {
 		return nil, timetableWriteError(err)
 	}
-	item.TimetableVersionID = versionID
+	var resolverSectionID int64
+	if err := queryer.QueryRow(ctx, `
+		SELECT id FROM public.sections
+		WHERE school_id=$1 AND academic_year_id=$2 ORDER BY id LIMIT 1
+	`, schoolID, item.AcademicYearID).Scan(&resolverSectionID); err != nil {
+		return nil, timetableWriteError(err)
+	}
+	publications, events, err := loadTimetablePublicationLifecycleSnapshot(ctx, queryer, schoolID)
+	if err != nil { return nil, err }
+	selected, err := ResolveTimetablePublicationForDateFromLifecycle(
+		publications, events, schoolID, item.AcademicYearID, resolverSectionID,
+		schoolLocalDate, yearStart, yearEndExclusive,
+	)
+	if err != nil { return nil, err }
 
 	isoWeekday := (int(parsedDate.Weekday())+6)%7 + 1
-	if item.DayOfWeek != isoWeekday {
+	if selected != nil {
+		snapshot, loadErr := loadTimetablePublicationContentSnapshot(ctx, queryer, schoolID, selected.ID)
+		if loadErr != nil { return nil, fmt.Errorf("load substitution target publication snapshot: %w", loadErr) }
+		projection, decodeErr := decodeTimetablePublicationContentProjection(*snapshot)
+		if decodeErr != nil { return nil, fmt.Errorf("decode substitution target publication snapshot: %w", decodeErr) }
+		for _, allocation := range projection.Allocations {
+			if allocation.ID != timetableEntryID { continue }
+			var detail timetableSnapshotAllocationDetail
+			if err := json.Unmarshal(allocation.Raw, &detail); err != nil {
+				return nil, fmt.Errorf("decode substitution target allocation snapshot: %w", err)
+			}
+			if detail.Entry.DayOfWeek != isoWeekday { return nil, ErrTimetableNotFound }
+			versionID := snapshot.TimetableVersionID
+			return &operationalTimetableEntryReference{
+				ID: detail.Entry.ID, AcademicYearID: detail.Entry.AcademicYearID,
+				SectionID: detail.Entry.SectionID, SubjectID: detail.Entry.SubjectID,
+				TeacherPrincipalID: detail.Entry.TeacherPrincipalID,
+				TeacherSubjectAssignmentID: detail.Entry.TeacherSubjectAssignmentID,
+				PeriodID: detail.Entry.PeriodID, DayOfWeek: detail.Entry.DayOfWeek,
+				Room: detail.Entry.Room, TimetableVersionID: &versionID,
+			}, nil
+		}
 		return nil, ErrTimetableNotFound
 	}
-	// Use the same owner-controlled, fail-closed SQL resolver as the V127
-	// substitution guard. The restricted runtime deliberately has no direct
-	// SELECT access to sections or the full publication ledger.
-	var operational bool
-	if err := queryer.QueryRow(ctx, `
-		SELECT public.v135_timetable_entry_is_operational_on_date($1,$2,$3::date)
-	`, schoolID, timetableEntryID, schoolLocalDate).Scan(&operational); err != nil {
-		return nil, fmt.Errorf("resolve operational timetable entry date: %w", err)
-	}
-	if !operational {
+
+	hasPublishedEpisode, err := timetableLifecycleHasPublishedEpisodeOnOrBefore(events, schoolID, schoolLocalDate)
+	if err != nil { return nil, err }
+	if hasPublishedEpisode || currentVersionID != nil || item.DayOfWeek != isoWeekday {
 		return nil, ErrTimetableNotFound
 	}
+	item.TimetableVersionID = nil
 	return &item, nil
 }
 
