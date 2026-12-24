@@ -213,6 +213,8 @@ No tests, CI, SQL rehearsal, migration, local DB mutation or deployment has been
 - Migration assertions now require runtime denial of both functions and publisher denial of the internal helper, while requiring publisher execution of the wrapper.
 - Static source review only. PostgreSQL migration execution and role-login integration validation remain pending.
 
+- The current V178 PostgreSQL integration fixture passes the same pool as both `db` and `publicationDB`; it therefore does not prove the separate publisher login/role contract. The claimed-worker test proves stale-lease fencing after claim-then-delete in sequence, but not both orderings of a live concurrent worker/delete race. Preserve these as open integration-validation cases; do not mark them accepted from source inspection.
+
 ### V178 follow-through static review (2026-12-24)
 
 - The tombstone guard now blocks writes to any archive-hidden timetable, including pre-existing `archived` rows, not only newly `deleted` rows.
