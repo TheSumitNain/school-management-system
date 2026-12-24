@@ -200,9 +200,17 @@ func (r *AcademicRepository) withdrawTimetablePublicationInTx(
  }
  var effectiveDate string
  if err:=tx.QueryRow(ctx,`
-  SELECT (statement_timestamp() AT TIME ZONE timezone)::date::text
-    FROM public.schools WHERE id=$1
- `,schoolID).Scan(&effectiveDate);err!=nil{return 0,timetableWriteError(err)}
+  SELECT GREATEST(
+           (statement_timestamp() AT TIME ZONE school.timezone)::date,
+           publication.effective_from
+         )::text
+    FROM public.schools school
+    JOIN public.timetable_publications publication
+      ON publication.school_id=school.id
+   WHERE school.id=$1
+     AND publication.id=$2
+     AND publication.timetable_version_id=$3
+ `,schoolID,publicationID,versionID).Scan(&effectiveDate);err!=nil{return 0,timetableWriteError(err)}
  var expectedHeadID *int64
  var headID int64
  headErr:=tx.QueryRow(ctx,`
