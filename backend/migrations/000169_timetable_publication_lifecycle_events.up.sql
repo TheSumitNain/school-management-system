@@ -203,8 +203,6 @@ DECLARE
   v_signature_matches BOOLEAN := TRUE;
   v_byte_index INTEGER;
   v_actual_head_id BIGINT;
-  v_actual_head_publication_id BIGINT;
-  v_actual_head_type TEXT;
   v_publication_effective_from DATE;
   v_lock_key BIGINT;
   v_database_oid OID;
@@ -372,8 +370,8 @@ COMMENT ON TABLE public.timetable_publication_withdrawal_assertion_nonces IS
   END IF;
 
   -- The expected head is the current event with no successor, not MAX(id).
-  SELECT event.id,event.publication_id,event.event_type
-    INTO v_actual_head_id,v_actual_head_publication_id,v_actual_head_type
+  SELECT event.id
+    INTO v_actual_head_id
     FROM public.timetable_publication_lifecycle_events event
    WHERE event.school_id=p_school_id
      AND NOT EXISTS (
