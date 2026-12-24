@@ -702,12 +702,6 @@ func TestDeletePublishedTimetableVersionWithdrawsAndTombstonesAtomicallyV178Post
 		if teacherID == fixture.staffPrincipalID { originalAssignmentID = id }
 	}
 	if err := txFixture.Commit(fixture.ctx); err != nil { t.Fatalf("commit substitution history fixture: %v", err) }
-	mondayUpdates := make([]TimetableVersionWeekdayUpdate, 0, 7)
-	for day := 1; day <= 7; day++ {
-		if day == 1 { setID := timingSet.ID; mondayUpdates = append(mondayUpdates, TimetableVersionWeekdayUpdate{ISOWeekday: day, DayState: "working", TimingSetID: &setID})
-		} else { mondayUpdates = append(mondayUpdates, TimetableVersionWeekdayUpdate{ISOWeekday: day, DayState: "non_working"}) }
-	}
-	if _, err := repo.SetTimetableVersionWeekdays(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, fixture.academicYearID, version.ID, mondayUpdates); err != nil { t.Fatalf("set Monday schedule for history: %v", err) }
 	entry, err := repo.SaveTimetableVersionEntry(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, 0, fixture.academicYearID, version.ID, sectionID, originalAssignmentID, period.ID, 1, nil)
 	if err != nil { t.Fatalf("create published-delete history lesson: %v", err) }
 	tx, err := fixture.pool.Begin(fixture.ctx)
