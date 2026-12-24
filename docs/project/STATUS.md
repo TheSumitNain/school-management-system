@@ -13097,3 +13097,12 @@ Batch 1 follow-through (2026-12-24):
 - **COMMIT:** V169 SQL repair `ccabf009355128d33e495eabebd77c8a4fceb58d`.
 - **DO NOT:** rerun migrations, use `migrate force`, manually clear dirty state, or drop objects until the repaired migration is pulled and separately reviewed/validated.
 - **NEXT:** pull the repair, inspect the complete V169 up/down pair and runner behavior, then plan a controlled dirty-version recovery to 168 followed by one V169 attempt only after validation. The verified backup remains the recovery point. No production/deployment action.
+
+
+## Guarded local V169 dirty-marker recovery command (2026-12-24)
+
+- Added `-recover-v169-dirty` to `backend/cmd/migrate`. It is deliberately restricted to `DB_NAME=school_management`, local loopback host, port `5432`, and `DB_MIGRATION_ROLE=school_owner`.
+- The command reads migration state first and refuses unless it is exactly `version=169, dirty=true`; only then it calls golang-migrate `Force(168)`. It executes no migration SQL. It refuses combination with `-steps`.
+- This is intended only after the user-pulled V169 SQL repair and the already-completed read-only catalog audit showing no V169 objects. After running it, independently verify `168 / false`, then apply exactly one migration with `-steps 1`.
+- Source added in commit `fc235e43fadc4a02702e1988bd5466739374b0a4`. Not yet pulled or executed by the user; no database state changed by this code edit.
+- Next: pull this helper, run only the guarded recovery command, verify `168 / false`, then run one V169 migration attempt. If V169 fails again, stop and inspect before any further recovery.
