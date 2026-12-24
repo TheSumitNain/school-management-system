@@ -56,6 +56,7 @@ func main() {
 	steps := flag.Int("steps", 0, "apply at most this many migrations; zero applies all pending migrations")
 	recoverV169Dirty := flag.Bool("recover-v169-dirty", false, "reset only the verified local V169 dirty marker to version 168")
 	recoverV181Dirty := flag.Bool("recover-v181-dirty", false, "reset only the verified local V181 dirty marker to version 180 when V181 changes are absent")
+	diagnoseMigrationState := flag.Bool("diagnose-migration-state", false, "compare golang-migrate state with the migration connection state without modifying the database")
 	flag.Parse()
 	if *steps < 0 {
 		log.Fatal("-steps must be zero or a positive integer")
@@ -97,6 +98,40 @@ func main() {
 			log.Println("Migration database close error:", databaseErr)
 		}
 	}()
+
+	if *diagnoseMigrationState {
+		db, openErr := sql.Open("postgres", dbURL.String())
+		if openErr != nil {
+			log.Fatal("Could not open migration diagnostic connection: ", openErr)
+		}
+		defer db.Close()
+
+		var databaseName, currentUser, sessionUser, serverAddress, schemaName, searchPath, activeRole string
+		var tableVersion int64
+		var tableDirty bool
+		queryErr := db.QueryRow(`
+			SELECT current_database(), current_user, session_user,
+			       COALESCE(inet_server_addr()::text, 'local-socket'),
+			       current_schema(), current_setting('search_path'),
+			       current_setting('role'),
+			       version, dirty
+			  FROM public.schema_migrations
+		`).Scan(&databaseName, &currentUser, &sessionUser, &serverAddress, &schemaName, &searchPath, &activeRole, &tableVersion, &tableDirty)
+		if queryErr != nil {
+			log.Fatal("Could not query migration diagnostic state: ", queryErr)
+		}
+
+		migrateVersion, migrateDirty, migrateErr := m.Version()
+		fmt.Fprintf(os.Stdout, "Migration connection: database=%s current_user=%s session_user=%s server=%s schema=%s search_path=%s role=%s\\n",
+			databaseName, currentUser, sessionUser, serverAddress, schemaName, searchPath, activeRole)
+		fmt.Fprintf(os.Stdout, "public.schema_migrations: version=%d dirty=%t\\n", tableVersion, tableDirty)
+		if migrateErr != nil {
+			fmt.Fprintf(os.Stdout, "golang-migrate Version(): error=%v\\n", migrateErr)
+		} else {
+			fmt.Fprintf(os.Stdout, "golang-migrate Version(): version=%d dirty=%t\\n", migrateVersion, migrateDirty)
+		}
+		return
+	}
 
 	if *recoverV169Dirty {
 		host := strings.ToLower(strings.TrimSpace(cfg.DBHost))
