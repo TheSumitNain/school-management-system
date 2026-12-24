@@ -194,3 +194,14 @@ V171 is additive and has a down migration that restores the V169 lifecycle-event
 
 The teacher-assignment end-date dependency classifier is also wired to the V171 lifecycle snapshot. Its next-weekday check now resolves the publication episode and withdrawal boundary, rather than relying on V152 publication lineage alone. Unit-test fixtures cover lifecycle stream validation for this path; tests have not been executed.
 
+
+## V174 snapshot-backed SQL operational membership
+
+V174 replaces the body of the established `v135_timetable_entry_is_operational_on_date(school_id, entry_id, date)` function without changing its signature or caller grants. The V127 trigger continues to call this shared predicate, so both substitution and uncovered-period writes inherit the new episode membership rule.
+
+- A private owner-controlled resolver selects the latest lifecycle publication episode for the requested school, academic year, and date. It validates the event-chain root/reachability/fork boundary, publication backfill, immutable configured window, and inclusive withdrawal date. An expired or withdrawn winner returns no episode; it never falls back to an earlier episode.
+- The public-facing predicate then checks the exact entry ID, school, academic year, and ISO weekday inside that selected episode's immutable V172 allocation JSON. It does not compare the mutable entry's current `timetable_version_id`, teacher, section, subject, period, or weekday to decide historical membership.
+- The current entry row is used only to establish the school/academic-year scope and to identify the pre-publication legacy baseline. Legacy NULL-version entries are operational only before the first published lifecycle event.
+- The selected snapshot's JSON allocation count and SHA-256 digest are rechecked inside the SECURITY DEFINER boundary. Missing or corrupt snapshot evidence fails closed.
+- V174 keeps the established V135 predicate owner and grants, revokes direct runtime access to the private resolver, and asserts fixed search_path/SECURITY DEFINER ownership. Its down migration restores the V170 resolver body before dropping the V174 helper.
+- V174 depends on V169 lifecycle events, V170 configured windows, V172 content snapshots, and V173 snapshot reader. It is source-only until migrations are rehearsed in dependency order; do not apply locally without explicit approval.
