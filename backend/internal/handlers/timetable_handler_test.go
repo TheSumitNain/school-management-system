@@ -941,7 +941,7 @@ func TestTimetableUpdateVersionUsesAuthenticatedSchoolAndVersion(t *testing.T) {
 	service := &timetableUpdateVersionTestService{timetableListEntriesTestService: &timetableListEntriesTestService{}}
 	handler := NewTimetableHandler(service)
 	ctx, recorder := newTimetableListEntriesTestContext("")
-	ctx.Request = httptest.NewRequest(http.MethodPut, "/school/timetable/versions/501", strings.NewReader(`{"academic_year_id":2027,"scope_type":"school_default","day_scope_type":"all_week","weekday_mask":127,"name":"Updated timetable","start_date":"2027-03-01","end_date":"2027-03-31"}`))
+	ctx.Request = httptest.NewRequest(http.MethodPatch, "/school/timetable/versions/501", strings.NewReader(`{"academic_year_id":2027,"scope_type":"school_default","day_scope_type":"all_week","weekday_mask":127,"name":"Updated timetable","start_date":"2027-03-01","end_date":"2027-03-31"}`))
 	ctx.Request.Header.Set("Content-Type", "application/json")
 	ctx.Params = gin.Params{{Key: "versionID", Value: "501"}}
 
@@ -972,7 +972,7 @@ func TestTimetableUpdateVersionRejectsInvalidIDAndPayloadBeforeService(t *testin
 			service := &timetableUpdateVersionTestService{timetableListEntriesTestService: &timetableListEntriesTestService{}}
 			handler := NewTimetableHandler(service)
 			ctx, recorder := newTimetableListEntriesTestContext("")
-			ctx.Request = httptest.NewRequest(http.MethodPut, "/school/timetable/versions/"+tc.versionID, strings.NewReader(tc.body))
+			ctx.Request = httptest.NewRequest(http.MethodPatch, "/school/timetable/versions/"+tc.versionID, strings.NewReader(tc.body))
 			ctx.Request.Header.Set("Content-Type", "application/json")
 			ctx.Params = gin.Params{{Key: "versionID", Value: tc.versionID}}
 
