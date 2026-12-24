@@ -471,15 +471,45 @@ func PrepareTimetablePublicationAppend(
 	}
 
 	withdrawnDates := make(map[int64]time.Time)
+	publishedEventIDs := make(map[int64]int64)
+	withdrawalEventIDs := make(map[int64]int64)
+	successorEventIDs := make(map[int64]struct{})
+	eventCount := 0
 	for _, event := range lifecycleEvents {
-		if event.SchoolID != candidate.SchoolID || event.EventType != "withdrawn" { continue }
-		if event.PublicationID <= 0 { return nil, fmt.Errorf("withdrawal event contains an invalid publication identity") }
-		withdrawalDate, parseErr := parseTimetablePublicationDate(event.EffectiveSchoolDate)
-		if parseErr != nil { return nil, fmt.Errorf("withdrawal event contains an invalid effective date") }
-		if _, exists := withdrawnDates[event.PublicationID]; exists {
-			return nil, fmt.Errorf("publication %d contains duplicate withdrawal events", event.PublicationID)
+		if event.SchoolID != candidate.SchoolID { continue }
+		eventCount++
+		if event.ID <= 0 || event.PublicationID <= 0 {
+			return nil, fmt.Errorf("publication lifecycle event contains an invalid identity")
 		}
-		withdrawnDates[event.PublicationID] = withdrawalDate
+		if event.PredecessorEventID != nil { successorEventIDs[*event.PredecessorEventID] = struct{}{} }
+		switch event.EventType {
+		case "published":
+			if _, exists := publishedEventIDs[event.PublicationID]; exists {
+				return nil, fmt.Errorf("publication %d contains duplicate published events", event.PublicationID)
+			}
+			publishedEventIDs[event.PublicationID] = event.ID
+		case "withdrawn":
+			withdrawalDate, parseErr := parseTimetablePublicationDate(event.EffectiveSchoolDate)
+			if parseErr != nil { return nil, fmt.Errorf("withdrawal event contains an invalid effective date") }
+			if _, exists := withdrawnDates[event.PublicationID]; exists {
+				return nil, fmt.Errorf("publication %d contains duplicate withdrawal events", event.PublicationID)
+			}
+			withdrawnDates[event.PublicationID] = withdrawalDate
+			withdrawalEventIDs[event.PublicationID] = event.ID
+		default:
+			return nil, fmt.Errorf("publication lifecycle contains an unknown event type")
+		}
+	}
+	headEventID := int64(0)
+	headCount := 0
+	for _, event := range lifecycleEvents {
+		if event.SchoolID != candidate.SchoolID { continue }
+		if _, hasSuccessor := successorEventIDs[event.ID]; hasSuccessor { continue }
+		headEventID = event.ID
+		headCount++
+	}
+	if (eventCount == 0 && len(publications) > 0) || (eventCount > 0 && headCount != 1) {
+		return nil, fmt.Errorf("publication lifecycle chain has no unique head")
 	}
 
 	chain := make([]TimetablePublication, 0, len(publications))
@@ -538,11 +568,18 @@ func PrepareTimetablePublicationAppend(
 		globalPredecessorID = &id
 	}
 
+	if globalPredecessorID != nil {
+		if withdrawalEventID, withdrawn := withdrawalEventIDs[*globalPredecessorID]; withdrawn {
+			if withdrawalEventID != headEventID { return nil, ErrTimetablePublicationConflict }
+		} else if publishedEventIDs[*globalPredecessorID] != headEventID {
+			return nil, ErrTimetablePublicationConflict
+		}
+	}
 	if candidatePreviousPublicationID > 0 {
 		if globalPredecessorID == nil || *globalPredecessorID != candidatePreviousPublicationID {
 			return nil, ErrTimetablePublicationConflict
 		}
-		if _, withdrawn := withdrawnDates[candidatePreviousPublicationID]; !withdrawn {
+		if withdrawalEventIDs[candidatePreviousPublicationID] != headEventID {
 			return nil, ErrTimetablePublicationConflict
 		}
 	}
