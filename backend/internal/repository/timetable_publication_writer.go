@@ -11,6 +11,24 @@ import (
 
 var ErrTimetablePublisherUnavailable = errors.New("timetable publisher database connection is not configured")
 var ErrTimetablePublicationDateOutsideConfiguredRange = errors.New("publication effective date is outside the timetable configured Start Date–End Date range")
+var ErrTimetablePublicationScheduleLeaseLost = errors.New("scheduled timetable publication lease was cancelled or superseded")
+
+type timetablePublicationScheduleLeaseContextKey struct{}
+
+type timetablePublicationScheduleLease struct {
+	ScheduleID int64
+	LeaseToken string
+}
+
+func withTimetablePublicationScheduleLease(ctx context.Context, scheduleID int64, leaseToken string) context.Context {
+	return context.WithValue(ctx, timetablePublicationScheduleLeaseContextKey{},
+		timetablePublicationScheduleLease{ScheduleID: scheduleID, LeaseToken: leaseToken})
+}
+
+func timetablePublicationScheduleLeaseFromContext(ctx context.Context) (timetablePublicationScheduleLease, bool) {
+	lease, ok := ctx.Value(timetablePublicationScheduleLeaseContextKey{}).(timetablePublicationScheduleLease)
+	return lease, ok
+}
 
 
 func validateTimetablePublicationConfiguredDateRange(startDate, endDate *string, effectiveFrom string) error {
@@ -79,6 +97,24 @@ func (r *AcademicRepository) PublishTimetableVersion(
 	}
 	if err := lockSchoolScheduleWriteAndVerifyTimezone(ctx, tx, schoolID, timezone); err != nil {
 		return nil, err
+	}
+	if lease, scheduled := timetablePublicationScheduleLeaseFromContext(ctx); scheduled {
+		if lease.ScheduleID <= 0 || lease.LeaseToken == "" {
+			return nil, ErrTimetablePublicationScheduleLeaseLost
+		}
+		var leaseValid bool
+		if err := tx.QueryRow(ctx, `
+			SELECT EXISTS (
+				SELECT 1 FROM public.timetable_publication_schedules
+				WHERE id=$1 AND school_id=$2 AND timetable_version_id=$3
+				  AND status='processing' AND lease_token=$4::uuid
+			)
+		`, lease.ScheduleID, schoolID, versionID, lease.LeaseToken).Scan(&leaseValid); err != nil {
+			return nil, fmt.Errorf("verify scheduled timetable publication lease: %w", err)
+		}
+		if !leaseValid {
+			return nil, ErrTimetablePublicationScheduleLeaseLost
+		}
 	}
 
 	var academicYearID int64
