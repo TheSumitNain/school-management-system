@@ -319,3 +319,13 @@ No tests, CI, SQL rehearsal, migration, local DB mutation or deployment has been
 - The test creates a Draft through the fixture/runtime repository, verifies the separate publisher pool's `session_user` is exactly `school_timetable_publisher` and differs from the fixture session identity, then performs V178 deletion and checks the tombstone plus one audit event.
 - Existing `newTimetablePublicationIntegrationRepository` already selects the dedicated publisher pool when both publisher credentials are configured; without them it intentionally falls back to the fixture pool for legacy integration coverage. The new gated test prevents that fallback from being mistaken for publisher-role proof.
 - This is source-only: no Go test, DB connection, migration, role change, or local database operation was run. The two-sided live worker/delete lock-order race remains an open implementation/validation gap; the existing claimed-lease test only proves stale-worker rejection after deletion wins.
+
+
+### V178 worker/delete lock-order test design audit — 2026-12-24
+
+- Reviewed the production lock paths: both DeleteTimetableVersion and the worker's real processClaimedTimetablePublicationSchedule → PublishTimetableVersion acquire the same school advisory transaction mutex before timetable row locks.
+- Existing PostgreSQL race helpers can observe a specific backend blocked by a known advisory-lock holder (waitForPublicationLockWaitBlockedBy) and count school-mutex waiters. This supports a deterministic test barrier: hold the session-level school mutex, queue exactly one operation, wait until PostgreSQL reports it blocked by the barrier PID, then queue the second operation and wait until both are in the lock queue before releasing.
+- The two required assertions are distinct:
+  - Delete-first: tombstone + schedule cancellation commit first; the queued worker must observe the invalidated lease and create no publication.
+  - Worker-first: the worker may append one publication before deletion; deletion must then withdraw that episode and tombstone the same version atomically. A worker completion attempt racing with deletion may report the expected lost-completion-lease result after deletion cancels the schedule; it must not leave an active publication.
+- No production hook, trigger, sleep-based race, role creation, DB mutation or migration is needed for the proposed test. The lock-order tests remain unimplemented and unrun; this audit is not runtime acceptance.
