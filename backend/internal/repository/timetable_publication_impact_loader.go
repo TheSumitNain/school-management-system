@@ -627,7 +627,7 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 			}
 		}
 		effectiveEntries, filterErr := effectiveTimetableEntriesForPublicationEpisodeDate(
-			snapshot.Entries, selectedPublicationByDate[date], entryIDsByPublication, date,
+			snapshot.Entries, selectedPublicationByDate[date], date,
 		)
 		if filterErr != nil {
 			return nil, filterErr
