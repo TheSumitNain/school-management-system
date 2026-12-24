@@ -14,8 +14,12 @@ BEGIN
   IF to_regclass('public.timetable_publications') IS NULL
      OR to_regclass('public.timetable_publication_school_lineage') IS NULL
      OR to_regclass('public.timetable_publication_signing_keys') IS NULL
-     OR to_regclass('public.timetable_publication_assertion_nonces') IS NULL THEN
-    RAISE EXCEPTION 'V169 requires the V130/V152 publication ledger, signing-key registry and nonce ledger';
+     OR to_regclass('public.timetable_publication_assertion_nonces') IS NULL
+     OR to_regclass('public.timetable_publication_schedules') IS NULL
+     OR to_regclass('public.audit_events') IS NULL
+     OR to_regclass('public.users') IS NULL
+     OR to_regclass('public.schools') IS NULL THEN
+    RAISE EXCEPTION 'V169 requires the V130/V140/V152 publication ledger, schedules, audit, school and user tables';
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname='school_runtime')
      OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname='school_timetable_publisher') THEN
