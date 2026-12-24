@@ -356,6 +356,31 @@ func TestTimetableErrorExplainsSpecificSlotConflict(t *testing.T) {
 }
 
 
+func TestTimetablePublicationOverlapReturnsNamedInclusiveDateRange(t *testing.T) {
+	ctx, recorder := newTimetableListEntriesTestContext("")
+	err := &repository.TimetablePublicationOverlapError{
+		PublicationID: 91,
+		TimetableVersionID: 42,
+		TimetableName: "March timetable",
+		EffectiveFrom: "2027-03-31",
+		ConflictingStartDate: "2027-03-01",
+		ConflictingEndDate: "2027-03-31",
+	}
+	timetableError(ctx, err, "Timetable publication")
+	if recorder.Code != http.StatusConflict {
+		t.Fatalf("status=%d body=%s; want HTTP 409", recorder.Code, recorder.Body.String())
+	}
+	body := recorder.Body.String()
+	for _, expected := range []string{
+		"timetable_publication_overlap", "March timetable", "2027-03-31",
+		"2027-03-01", "conflicting_start_date", "conflicting_end_date",
+	} {
+		if !strings.Contains(body, expected) {
+			t.Fatalf("overlap response omits %q: %s", expected, body)
+		}
+	}
+}
+
 func TestTimetableHistoryProtectedDeletionReturnsConflict(t *testing.T) {
 	ctx, recorder := newTimetableListEntriesTestContext("")
 	timetableError(ctx, repository.ErrTimetableHistoryProtected, "Timetable entry")
