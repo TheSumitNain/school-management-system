@@ -48,6 +48,9 @@ DROP INDEX IF EXISTS public.ux_timetable_publications_version_once;
 DROP INDEX IF EXISTS public.ux_timetable_publications_default_effective_from;
 DROP INDEX IF EXISTS public.ux_timetable_publication_school_lineage_school_date;
 
+CREATE INDEX ix_timetable_publications_version_episodes
+  ON public.timetable_publications(school_id,timetable_version_id,id DESC);
+
 CREATE OR REPLACE FUNCTION public.publish_timetable_version_unverified(
   p_actor_principal_id BIGINT,
   p_school_id BIGINT,
@@ -296,6 +299,9 @@ BEGIN
 END;
 $v153_publish$;
 
+COMMENT ON INDEX public.ix_timetable_publications_version_episodes IS
+'Non-unique lookup index for multiple immutable publication episodes belonging to the same timetable version.';
+
 ALTER FUNCTION public.publish_timetable_version_unverified(BIGINT,BIGINT,BIGINT,BIGINT,DATE,TEXT,BIGINT) OWNER TO school_owner;
 ALTER FUNCTION public.publish_timetable_version_unverified(BIGINT,BIGINT,BIGINT,BIGINT,DATE,TEXT,BIGINT) SECURITY DEFINER;
 ALTER FUNCTION public.publish_timetable_version_unverified(BIGINT,BIGINT,BIGINT,BIGINT,DATE,TEXT,BIGINT) SET search_path=pg_catalog,public,pg_temp;
@@ -306,6 +312,7 @@ BEGIN
   IF to_regclass('public.ux_timetable_publications_version_once') IS NOT NULL
      OR to_regclass('public.ux_timetable_publications_default_effective_from') IS NOT NULL
      OR to_regclass('public.ux_timetable_publication_school_lineage_school_date') IS NOT NULL
+     OR to_regclass('public.ix_timetable_publications_version_episodes') IS NULL
      OR NOT EXISTS (
        SELECT 1 FROM pg_catalog.pg_proc proc
         WHERE proc.oid='public.publish_timetable_version_unverified(bigint,bigint,bigint,bigint,date,text,bigint)'::regprocedure
