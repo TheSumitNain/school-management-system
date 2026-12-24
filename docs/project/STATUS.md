@@ -1,3 +1,13 @@
+## CURRENT STATUS — Batch D withdrawal resolver acceptance (2026-12-24)
+
+- Extended the Published-delete integration-test source to call the repository's real `ResolvePublishedTimetableForDate` after signed withdrawal + tombstone: a date before withdrawal must still resolve the retained publication snapshot; a date after withdrawal must return nil, with no fallback. This also exercises the resolver while the timetable content is tombstoned from normal editing. NOT run.
+- The claimed Auto-publish deletion test now calls the actual worker processing entrypoint with the previously claimed schedule after deletion commits; the lease-loss path must exit cleanly without publishing. NOT run.
+- Resolver unit coverage now includes the inclusive configured End Date overlap boundary and next-day acceptance. All resolver test call sites now supply the current lifecycle-event argument.
+- NEXT: continue full-window conflict/API response review, including exact conflicting timetable name and configured date interval, then prepare the separately approved validation plan. No tests/CI/SQL/migrations/DB changes without approval.
+- VALIDATION / SAFETY: source-only. No Go tests, frontend build/typecheck, Playwright, CI, SQL rehearsal, local migration, DB mutation, timetable data change, or deployment. Local DB remains V139; V168 and V169–V178 are unapplied locally.
+
+---
+
 ## CURRENT STATUS — Batch D source acceptance follow-through (2026-12-24)
 
 - Hardened the V178 worker/delete integration-test source to retain the complete claimed schedule row and invoke the real `processClaimedTimetablePublicationSchedule` entrypoint after deletion wins. The expected behavior is terminal stale-lease cancellation: no retry/failure and no publication. This complements the existing lease-token invalidation assertions. Test NOT run.
