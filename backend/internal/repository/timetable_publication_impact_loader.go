@@ -69,7 +69,6 @@ type TimetablePublicationImpactSnapshot struct {
 func effectiveTimetableEntriesForPublicationEpisodeDate(
 	entries []TimetableEntry,
 	selectedPublicationBySection map[int64]int64,
-	entryIDsByPublication map[int64]map[int64]struct{},
 	date string,
 ) ([]TimetableEntry, error) {
 	parsed, err := parseTimetablePublicationDate(date)
@@ -81,13 +80,9 @@ func effectiveTimetableEntriesForPublicationEpisodeDate(
 		if entry.DayOfWeek != weekday { continue }
 		publicationID, ok := selectedPublicationBySection[entry.SectionID]
 		if !ok || publicationID < 0 { continue }
-		if publicationID == 0 {
-			if entry.TimetableVersionID == nil { effective = append(effective, entry) }
-			continue
-		}
-		if _, belongs := entryIDsByPublication[publicationID][entry.ID]; belongs {
-			effective = append(effective, entry)
-		}
+		if entry.publicationEpisodeID != publicationID { continue }
+		if publicationID == 0 && entry.TimetableVersionID != nil { continue }
+		effective = append(effective, entry)
 	}
 	return effective, nil
 }
@@ -406,8 +401,6 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 	// Candidate content is still a mutable Draft and is intentionally read
 	// live for this hypothetical preview. Existing published content is loaded
 	// only from its exact immutable publication episode snapshot.
-	entryIDsByPublication := make(map[int64]map[int64]struct{})
-	entryIDsByPublication[candidatePublicationID] = make(map[int64]struct{})
 	candidateRows, err := r.db.Query(ctx, `
 		SELECT `+timetableEntryColumns+`,te.timetable_version_id
 		FROM public.timetable_entries te
@@ -434,7 +427,7 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 		}
 		item.TimetableVersionID = &entryVersionID
 		snapshot.Entries = append(snapshot.Entries, item)
-		entryIDsByPublication[candidatePublicationID][item.ID] = struct{}{}
+		item.publicationEpisodeID = candidatePublicationID
 	}
 	if err := candidateRows.Err(); err != nil { candidateRows.Close(); return nil, fmt.Errorf("iterate candidate timetable entries: %w", err) }
 	candidateRows.Close()
@@ -449,16 +442,15 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 		if decodeErr != nil { return nil, fmt.Errorf("decode predecessor publication %d content snapshot: %w", publicationID, decodeErr) }
 		week, mapErr := buildRecurringOperationalTimetableWeek(ctx, r.db, *content, projection, 0)
 		if mapErr != nil { return nil, fmt.Errorf("map predecessor publication %d content snapshot: %w", publicationID, mapErr) }
-		entryIDsByPublication[publicationID] = make(map[int64]struct{}, len(projection.Allocations))
-		for _, allocation := range projection.Allocations {
-			entryIDsByPublication[publicationID][allocation.ID] = struct{}{}
+		for _, item := range week.Entries {
+			entry := item.TimetableEntry
+			entry.publicationEpisodeID = publicationID
+			snapshot.Entries = append(snapshot.Entries, entry)
 		}
-		for _, item := range week.Entries { snapshot.Entries = append(snapshot.Entries, item.TimetableEntry) }
 	}
 
 	// Legacy timetable entries are relevant only before the first published
 	// episode. Their IDs are grouped under publication ID zero.
-	entryIDsByPublication[0] = make(map[int64]struct{})
 	legacyRows, legacyErr := r.db.Query(ctx, `
 		SELECT `+timetableEntryColumns+`,NULL::bigint
 		FROM public.timetable_entries te
@@ -484,8 +476,8 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 			return nil, fmt.Errorf("scan legacy timetable entry: %w", err)
 		}
 		item.TimetableVersionID = legacyVersionID
+		item.publicationEpisodeID = 0
 		snapshot.Entries = append(snapshot.Entries, item)
-		entryIDsByPublication[0][item.ID] = struct{}{}
 	}
 	if err := legacyRows.Err(); err != nil { legacyRows.Close(); return nil, fmt.Errorf("iterate legacy timetable entries: %w", err) }
 	legacyRows.Close()
@@ -498,7 +490,7 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 	futureImpactDates := make([]string, 0)
 	futureImpactEntryIDs := make([]int64, 0)
 	for _, date := range affectedDates {
-		effectiveEntries, filterErr := effectiveTimetableEntriesForPublicationEpisodeDate(snapshot.Entries, selectedPublicationByDate[date], entryIDsByPublication, date)
+		effectiveEntries, filterErr := effectiveTimetableEntriesForPublicationEpisodeDate(snapshot.Entries, selectedPublicationByDate[date], date)
 		if filterErr != nil { return nil, filterErr }
 		afterIDsBySection := make(map[int64]map[int64]struct{})
 		for _, entry := range effectiveEntries {
@@ -508,7 +500,7 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 			impactDates = append(impactDates, date)
 			impactEntryIDs = append(impactEntryIDs, entry.ID)
 		}
-		previousEntries, previousErr := effectiveTimetableEntriesForPublicationEpisodeDate(snapshot.Entries, previousPublicationByDate[date], entryIDsByPublication, date)
+		previousEntries, previousErr := effectiveTimetableEntriesForPublicationEpisodeDate(snapshot.Entries, previousPublicationByDate[date], date)
 		if previousErr != nil { return nil, previousErr }
 		for _, oldEntry := range previousEntries {
 			if !changedByDate[date][oldEntry.SectionID] { continue }
