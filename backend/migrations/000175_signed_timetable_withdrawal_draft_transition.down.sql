@@ -101,7 +101,7 @@ $v117_immutable$;
 ALTER FUNCTION public.guard_v117_published_timetable_content() OWNER TO school_owner;
 ALTER FUNCTION public.guard_v117_published_timetable_content() SECURITY DEFINER;
 ALTER FUNCTION public.guard_v117_published_timetable_content() SET search_path=pg_catalog,public;
-REVOKE ALL ON FUNCTION public.guard_v117_published_timetable_content() FROM PUBLIC,school_runtime,school_timetable_publisher;
+REVOKE ALL ON FUNCTION public.guard_v117_published_timetable_content() FROM PUBLIC;
 
 COMMENT ON FUNCTION public.guard_v117_published_timetable_content() IS
 'Trigger-only SECURITY DEFINER guard that rejects mutation of published timetable version content and requires publication lineage before a draft transitions to published.';
