@@ -214,6 +214,8 @@ No tests, CI, SQL rehearsal, migration, local DB mutation or deployment has been
 - Static source review only. PostgreSQL migration execution and role-login integration validation remain pending.
 
 - The current V178 PostgreSQL integration fixture passes the same pool as both `db` and `publicationDB`; it therefore does not prove the separate publisher login/role contract. The claimed-worker test proves stale-lease fencing after claim-then-delete in sequence, but not both orderings of a live concurrent worker/delete race. Preserve these as open integration-validation cases; do not mark them accepted from source inspection.
+- Startup review confirms the publisher connection is opened only from its dedicated environment identity; configuration rejects partial credentials, any identity other than `school_timetable_publisher`, and missing/non-positive pool limits. No fallback to runtime credentials exists. Existing config/database unit tests encode these checks; execution status is separate from source presence.
+- Remaining integration follow-through: provide the V178 repository deletion path a distinct publisher-authenticated pool rather than reusing the fixture runtime pool, assert runtime cannot invoke the audited tombstone wrapper while publisher can, and cover both lock orderings for a worker/delete race. Keep gated on an approved migrated test database; no local database action is authorized by this source review.
 
 ### V178 follow-through static review (2026-12-24)
 
