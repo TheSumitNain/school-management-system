@@ -131,7 +131,7 @@ func waitForBackendLockWaitChainedThrough(t *testing.T, ctx context.Context, obs
 		}
 		select {
 		case operationErr := <-result:
-			t.Fatalf("timezone barrier waiter pid %d exited before joining the lock-wait chain: %v", waiterPID, operationErr)
+			t.Fatalf("queued writer pid %d exited before joining the advisory-lock wait chain: %v", waiterPID, operationErr)
 		default:
 		}
 		if time.Now().After(deadline) {
