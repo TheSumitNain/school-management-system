@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"sort"
 	"strings"
 	"time"
 
@@ -758,108 +757,7 @@ type TeacherWorkloadReportRow struct {
 }
 
 func (r *AcademicRepository) ListTeacherWorkloadReport(ctx context.Context, actorID, schoolID, yearID int64) ([]TeacherWorkloadReportRow, error) {
-	if r == nil || r.db == nil || yearID <= 0 {
-		return nil, ErrInvalidTimetableInput
-	}
-	if err := timetableAuthorize(ctx, r.db, actorID, schoolID, "timetable.read"); err != nil {
-		return nil, err
-	}
-	var yearExists bool
-	if err := r.db.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM academic_years WHERE id=$1 AND school_id=$2)`, yearID, schoolID).Scan(&yearExists); err != nil {
-		return nil, fmt.Errorf("validate workload academic year: %w", err)
-	}
-	if !yearExists {
-		return nil, ErrTimetableNotFound
-	}
-	teacherOnly, err := isTeacherWithoutSchoolAdmin(ctx, r.db, actorID, schoolID)
-	if err != nil {
-		return nil, fmt.Errorf("check workload teacher boundary: %w", err)
-	}
-	if teacherOnly {
-		eligible, eligibilityErr := isActiveTeachingStaff(ctx, r.db, actorID, schoolID)
-		if eligibilityErr != nil { return nil, eligibilityErr }
-		if !eligible { return nil, ErrTimetableAccessDenied }
-	}
-	_, schoolToday, calendarErr := attendanceCalendarSnapshot(ctx, time.Now().UTC())
-	if calendarErr != nil { return nil, calendarErr }
-	operationalWeek, err := listOperationalTimetableWeek(ctx, r.db, schoolID, yearID, 0, schoolToday)
-	if err != nil {
-		return nil, fmt.Errorf("load effective timetable for teacher workload report: %w", err)
-	}
-
-	staffRows, err := r.db.Query(ctx, `
-		SELECT sp.principal_id,sp.full_name,COALESCE(sp.employee_code,''),COALESCE(sp.designation,''),
-		       sp.employment_status,ap.status
-		FROM staff_profiles sp
-		JOIN users u ON u.principal_id=sp.principal_id AND u.school_id=sp.school_id
-		JOIN auth_principals ap ON ap.id=sp.principal_id AND ap.principal_type='staff'
-		WHERE sp.school_id=$1 AND (NOT $2 OR sp.principal_id=$3)
-		ORDER BY lower(sp.full_name),sp.principal_id
-	`, schoolID, teacherOnly, actorID)
-	if err != nil { return nil, fmt.Errorf("list staff for effective teacher workload report: %w", err) }
-	type teacherDayKey struct { teacherID int64; day int }
-	type teacherDayAggregate struct {
-		row TeacherWorkloadReportRow
-		sections map[int64]struct{}
-		subjects map[int64]struct{}
-	}
-	staff := make([]TeacherWorkloadReportRow, 0)
-	staffByID := make(map[int64]TeacherWorkloadReportRow)
-	for staffRows.Next() {
-		var item TeacherWorkloadReportRow
-		if err := staffRows.Scan(&item.TeacherPrincipalID,&item.TeacherName,&item.EmployeeCode,&item.Designation,&item.EmploymentStatus,&item.LoginStatus); err != nil {
-			staffRows.Close()
-			return nil, fmt.Errorf("scan workload staff row: %w", err)
-		}
-		staff = append(staff, item)
-		staffByID[item.TeacherPrincipalID] = item
-	}
-	if err := staffRows.Err(); err != nil { staffRows.Close(); return nil, fmt.Errorf("iterate workload staff rows: %w", err) }
-	staffRows.Close()
-
-	aggregates := make(map[teacherDayKey]*teacherDayAggregate)
-	for _, entry := range operationalWeek.Entries {
-		if _, included := staffByID[entry.TeacherPrincipalID]; !included { continue }
-		key := teacherDayKey{teacherID: entry.TeacherPrincipalID, day: entry.DayOfWeek}
-		aggregate := aggregates[key]
-		if aggregate == nil {
-			base := staffByID[entry.TeacherPrincipalID]
-			base.DayOfWeek = entry.DayOfWeek
-			aggregate = &teacherDayAggregate{row: base, sections: make(map[int64]struct{}), subjects: make(map[int64]struct{})}
-			aggregates[key] = aggregate
-		}
-		aggregate.row.ScheduledPeriods++
-		aggregate.sections[entry.SectionID] = struct{}{}
-		aggregate.subjects[entry.SubjectID] = struct{}{}
-		if aggregate.row.FirstPeriod == nil || entry.PeriodNumber < *aggregate.row.FirstPeriod {
-			value := entry.PeriodNumber
-			aggregate.row.FirstPeriod = &value
-		}
-		if aggregate.row.LastPeriod == nil || entry.PeriodNumber > *aggregate.row.LastPeriod {
-			value := entry.PeriodNumber
-			aggregate.row.LastPeriod = &value
-		}
-	}
-	result := make([]TeacherWorkloadReportRow, 0)
-	for _, teacher := range staff {
-		days := make([]int, 0)
-		for key := range aggregates {
-			if key.teacherID == teacher.TeacherPrincipalID { days = append(days, key.day) }
-		}
-		sort.Ints(days)
-		if len(days) == 0 {
-			teacher.DayOfWeek = 0
-			result = append(result, teacher)
-			continue
-		}
-		for _, day := range days {
-			aggregate := aggregates[teacherDayKey{teacherID: teacher.TeacherPrincipalID, day: day}]
-			aggregate.row.DistinctSections = len(aggregate.sections)
-			aggregate.row.DistinctSubjects = len(aggregate.subjects)
-			result = append(result, aggregate.row)
-		}
-	}
-	return result, nil
+	return r.ListOperationalTeacherWorkloadReport(ctx, actorID, schoolID, yearID, "")
 }
 
 func (r *AcademicRepository) SaveTimetableEntry(ctx context.Context, actorID, schoolID, id, yearID, sectionID, subjectID, teacherID, assignmentID, periodID int64, day int, room *string) (*TimetableEntry,error) {
