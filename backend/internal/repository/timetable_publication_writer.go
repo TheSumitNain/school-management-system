@@ -182,3 +182,149 @@ func (r *AcademicRepository) PublishTimetableVersion(
 	}
 	return &publication, nil
 }
+
+// WithdrawTimetablePublication moves the same Published timetable record back
+// to Draft. The immutable publication row remains as history; V169 appends a
+// signed withdrawal event and cancels every queued/claimed Auto-publish lease
+// in the same transaction.
+func (r *AcademicRepository) WithdrawTimetablePublication(
+	ctx context.Context, actorID, schoolID, versionID int64, reason string,
+) (int64, error) {
+	if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 || versionID <= 0 {
+		return 0, ErrInvalidTimetableInput
+	}
+	if r.publicationDB == nil || r.publicationKeyID == "" ||
+		len(r.publicationSigningKey) != timetablePublicationAssertionKeyMinBytes {
+		return 0, ErrTimetablePublisherUnavailable
+	}
+	normalizedReason, err := normalizeTimetablePublicationReason(reason)
+	if err != nil {
+		return 0, err
+	}
+
+	tx, err := r.publicationDB.Begin(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("begin timetable publication withdrawal: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	if err := timetableAuthorize(ctx, tx, actorID, schoolID, "timetable.manage"); err != nil {
+		return 0, err
+	}
+	timezone, _, calendarErr := attendanceCalendarSnapshot(ctx, time.Now().UTC())
+	if calendarErr != nil {
+		return 0, calendarErr
+	}
+	if err := lockSchoolScheduleWriteAndVerifyTimezone(ctx, tx, schoolID, timezone); err != nil {
+		return 0, err
+	}
+
+	var publicationID int64
+	if err := tx.QueryRow(ctx, `
+		SELECT publication.id
+		  FROM public.timetable_publications publication
+		  JOIN public.timetable_versions version
+		    ON version.id=publication.timetable_version_id
+		   AND version.school_id=publication.school_id
+		  JOIN public.timetable_publication_lifecycle_events published
+		    ON published.school_id=publication.school_id
+		   AND published.publication_id=publication.id
+		   AND published.event_type='published'
+		 WHERE publication.school_id=$1
+		   AND publication.timetable_version_id=$2
+		   AND version.status='published'
+		   AND NOT EXISTS (
+		     SELECT 1 FROM public.timetable_publication_lifecycle_events withdrawn
+		      WHERE withdrawn.school_id=publication.school_id
+		        AND withdrawn.publication_id=publication.id
+		        AND withdrawn.event_type='withdrawn'
+		   )
+		 ORDER BY publication.id DESC
+		 LIMIT 1
+		 FOR UPDATE OF publication,version
+	`, schoolID, versionID).Scan(&publicationID); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return 0, ErrTimetableNotFound
+		}
+		return 0, fmt.Errorf("load Published timetable episode for withdrawal: %w", err)
+	}
+
+	var effectiveDate string
+	if err := tx.QueryRow(ctx, `
+		SELECT (statement_timestamp() AT TIME ZONE timezone)::date::text
+		  FROM public.schools WHERE id=$1
+	`, schoolID).Scan(&effectiveDate); err != nil {
+		return 0, timetableWriteError(err)
+	}
+
+	var expectedHeadID *int64
+	var headID int64
+	headErr := tx.QueryRow(ctx, `
+		SELECT event.id
+		  FROM public.timetable_publication_lifecycle_events event
+		 WHERE event.school_id=$1
+		   AND NOT EXISTS (
+		     SELECT 1 FROM public.timetable_publication_lifecycle_events successor
+		      WHERE successor.school_id=event.school_id
+		        AND successor.predecessor_event_id=event.id
+		   )
+	`, schoolID).Scan(&headID)
+	if headErr == nil {
+		expectedHeadID = &headID
+	} else if !errors.Is(headErr, pgx.ErrNoRows) {
+		return 0, fmt.Errorf("load timetable lifecycle head: %w", headErr)
+	}
+
+	nonce, err := NewTimetablePublicationAssertionNonce()
+	if err != nil {
+		return 0, err
+	}
+	issuedAt := time.Now().UTC().Truncate(time.Second)
+	assertion := TimetablePublicationWithdrawalAssertion{
+		KeyID: r.publicationKeyID,
+		ActorPrincipalID: actorID,
+		SchoolID: schoolID,
+		TimetableVersionID: versionID,
+		PublicationID: publicationID,
+		ExpectedLifecycleHeadID: expectedHeadID,
+		EffectiveSchoolDate: effectiveDate,
+		Reason: normalizedReason,
+		IssuedAt: issuedAt,
+		Nonce: nonce,
+	}
+	_, signature, err := SignTimetablePublicationWithdrawalAssertion(assertion, r.publicationSigningKey)
+	if err != nil {
+		return 0, err
+	}
+
+	var eventID int64
+	err = tx.QueryRow(ctx, `
+		SELECT public.withdraw_timetable_publication(
+			$1,$2,$3,$4,$5,$6,$7,$8,$9,$10::date,$11,$12
+		)
+	`, assertion.KeyID, r.publicationSigningKey, signature, assertion.IssuedAt,
+		assertion.Nonce[:], actorID, schoolID, versionID, publicationID,
+		effectiveDate, normalizedReason, expectedHeadID).Scan(&eventID)
+	if err != nil {
+		return 0, timetablePublicationWithdrawalWriteError(
+			fmt.Errorf("withdraw timetable publication: %w", err),
+		)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return 0, fmt.Errorf("commit timetable publication withdrawal: %w", err)
+	}
+	return eventID, nil
+}
+
+func timetablePublicationWithdrawalWriteError(err error) error {
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) {
+		switch pgErr.Code {
+		case "PZ001", "42501":
+			return ErrTimetablePublicationAuthorization
+		case "40001":
+			return ErrTimetablePublicationConflict
+		}
+	}
+	return timetableWriteError(err)
+}
