@@ -128,7 +128,7 @@ BEGIN
          OR configured_window.configured_start_date>publication.effective_from
          OR publication.effective_from>configured_window.configured_end_date)
   ) THEN
-    RAISE EXCEPTION 'school-wide timetable publication ledger contains an invalid scope or configured date configured_window'
+    RAISE EXCEPTION 'school-wide timetable publication ledger contains an invalid scope or configured date'
       USING ERRCODE='23514';
   END IF;
 
@@ -223,11 +223,10 @@ BEGIN
   IF NOT FOUND THEN
     RAISE EXCEPTION 'selected timetable publication % has no content snapshot',v_publication_id USING ERRCODE='23514';
   END IF;
-  IF CASE
-       WHEN jsonb_typeof(v_snapshot->'allocations')='array'
-         THEN jsonb_array_length(v_snapshot->'allocations')<>v_snapshot_allocation_count
-       ELSE TRUE
-     END
+  IF jsonb_typeof(v_snapshot->'allocations') IS DISTINCT FROM 'array' THEN
+    RAISE EXCEPTION 'selected timetable publication % has invalid allocation snapshot shape',v_publication_id USING ERRCODE='23514';
+  END IF;
+  IF jsonb_array_length(v_snapshot->'allocations')<>v_snapshot_allocation_count
      OR v_snapshot_digest IS DISTINCT FROM public.digest(convert_to(v_snapshot::TEXT,'UTF8'),'sha256') THEN
     RAISE EXCEPTION 'selected timetable publication % has corrupt content snapshot evidence',v_publication_id USING ERRCODE='23514';
   END IF;
