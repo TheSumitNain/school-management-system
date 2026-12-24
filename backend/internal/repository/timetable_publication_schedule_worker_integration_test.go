@@ -169,6 +169,41 @@ func TestV141ScheduledPublicationWorkerLeaseLifecyclePostgresIntegration(t *test
 		t.Fatal("claim returned an empty lease token")
 	}
 
+	// V169's publisher-side fence must lock and validate the exact active lease
+	// after the caller has acquired the school schedule mutex.
+	leaseTx, err := fixture.pool.Begin(ctx)
+	if err != nil {
+		t.Fatalf("begin schedule lease fence transaction: %v", err)
+	}
+	if err := lockAcademicScheduleWrite(ctx, leaseTx, fixture.schoolID); err != nil {
+		_ = leaseTx.Rollback(ctx)
+		t.Fatalf("lock school schedule before lease fence: %v", err)
+	}
+	var leaseValid bool
+	if err := leaseTx.QueryRow(ctx, `
+		SELECT public.assert_timetable_publication_schedule_lease($1,$2::uuid,$3,$4)
+	`, scheduleID, token, fixture.schoolID, versionID).Scan(&leaseValid); err != nil {
+		_ = leaseTx.Rollback(ctx)
+		t.Fatalf("assert active Auto-publish lease: %v", err)
+	}
+	if !leaseValid {
+		_ = leaseTx.Rollback(ctx)
+		t.Fatal("active claimed Auto-publish lease was rejected")
+	}
+	if err := leaseTx.QueryRow(ctx, `
+		SELECT public.assert_timetable_publication_schedule_lease($1,$2::uuid,$3,$4)
+	`, scheduleID, "00000000-0000-0000-0000-000000000001", fixture.schoolID, versionID).Scan(&leaseValid); err != nil {
+		_ = leaseTx.Rollback(ctx)
+		t.Fatalf("assert mismatched Auto-publish lease: %v", err)
+	}
+	if leaseValid {
+		_ = leaseTx.Rollback(ctx)
+		t.Fatal("mismatched Auto-publish lease token was accepted")
+	}
+	if err := leaseTx.Commit(ctx); err != nil {
+		t.Fatalf("commit schedule lease fence transaction: %v", err)
+	}
+
 	var renewed bool
 	if err := fixture.pool.QueryRow(ctx, `
 		SELECT public.renew_timetable_publication_schedule_lease($1,$2::uuid)
