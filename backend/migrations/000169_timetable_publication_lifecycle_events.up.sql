@@ -382,11 +382,23 @@ COMMENT ON TABLE public.timetable_publication_withdrawal_assertion_nonces IS
           AND successor.predecessor_event_id=event.id
      )
    FOR SHARE;
-  IF v_actual_head_id IS DISTINCT FROM p_expected_lifecycle_head_id
-     OR v_actual_head_publication_id IS DISTINCT FROM p_publication_id
-     OR v_actual_head_type IS DISTINCT FROM 'published' THEN
+  IF v_actual_head_id IS DISTINCT FROM p_expected_lifecycle_head_id THEN
     RAISE EXCEPTION 'timetable publication lifecycle changed; reload withdrawal preview'
       USING ERRCODE='40001';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.timetable_publication_lifecycle_events published
+     WHERE published.school_id=p_school_id
+       AND published.publication_id=p_publication_id
+       AND published.event_type='published'
+  ) OR EXISTS (
+    SELECT 1 FROM public.timetable_publication_lifecycle_events withdrawn
+     WHERE withdrawn.school_id=p_school_id
+       AND withdrawn.publication_id=p_publication_id
+       AND withdrawn.event_type='withdrawn'
+  ) THEN
+    RAISE EXCEPTION 'timetable publication is not eligible for withdrawal'
+      USING ERRCODE='55000';
   END IF;
 
   FOREACH v_field IN ARRAY ARRAY[
