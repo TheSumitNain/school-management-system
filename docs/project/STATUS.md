@@ -1,3 +1,14 @@
+## CURRENT STATUS — Preserve immutable publication date windows (2026-12-24)
+
+- Corrected V170 so publication date windows are snapshotted into a separate owner-only append-only `timetable_publication_configured_windows` table. The legacy `timetable_publications` ledger is itself append-only, so V170 does not attempt to UPDATE it.
+- Existing publication windows are backfilled from the timetable version at migration time, with a count and effective-date assertion. Future publication inserts automatically snapshot Start Date and End Date in an AFTER INSERT trigger.
+- The operational predicate now reads the immutable configured End Date snapshot rather than `timetable_versions.end_date`. Therefore Published → Draft followed by editing the same timetable's date range cannot rewrite the historical publication's expiry boundary.
+- Snapshot rows are protected against UPDATE, DELETE, and TRUNCATE; direct table access is revoked from runtime and publisher roles.
+- **VALIDATION / SAFETY:** Source-only GitHub changes. No Go/SQL tests or migration rehearsal run; V169/V170 remain unapplied; local DB untouched.
+- **COMMITS:** incomplete-backfill guard `e2873d2c`; immutable window snapshot and rollback `bcf40ce3` / `f8fc8f3b`; preflight correction `433495ac`; SQL alias correction `4e553961`.
+
+---
+
 ## CURRENT STATUS — Harden V170 lifecycle completeness checks (2026-12-24)
 
 - Strengthened the V170 operational predicate to fail closed if any immutable publication lacks a `published` lifecycle event; a partial V169 backfill can no longer silently hide a timetable.
