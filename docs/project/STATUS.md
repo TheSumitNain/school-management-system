@@ -1,3 +1,15 @@
+## CURRENT STATUS — V172 immutable publication content snapshots (2026-12-24)
+
+- Added V172 snapshot table keyed by publication episode, with SHA-256 digest and completeness counts. Each snapshot preserves publication metadata, immutable V170 date window, complete version metadata, seven weekdays, timing sets, periods, and allocations with the related teacher, subject, section, and teacher-subject-assignment reference rows.
+- V172 uses a private SECURITY DEFINER capture routine. Existing publications are backfilled through that same routine; future publication INSERTs capture content after V170's configured-window trigger. Capture validates seven weekdays, same-version working timing sets, non-break periods, and allocation period ownership.
+- Snapshot rows are append-only; runtime and publisher have no direct table access. V172 intentionally does not expose a runtime reader yet. V171 consumers still read the prior lifecycle resolver/source rows; operational reader cutover remains pending.
+- V172 down migration refuses to drop populated snapshots to protect immutable publication history.
+- **NEXT:** audit and implement secure publication-episode snapshot reader, then cut over date resolver, weekly timetable, operational week/workload, impact preview, substitution, and assignment dependency reads. After cutover, replace V117's blanket published-row guard with a narrowly signed Published → Draft transition. Only then revisit V128/V129 same-version republish restrictions.
+- **VALIDATION / SAFETY:** Source-only GitHub commits. No tests, CI, migration rehearsal, local migration, DB mutation, timetable change, API/UI exposure, or deployment. V169–V172 remain unapplied locally; local DB untouched.
+- **COMMITS:** V172 up `1242ed3b`; down `b2e5c29e`; allocation reference capture `6c5f03f1`; snapshot design update `3569de95`.
+
+---
+
 ## CURRENT STATUS — Publication content snapshot source audit (2026-12-24)
 
 - Audited V26/V116/V117/V118/V120/V121/V122 and the V169 withdrawal writer. Published content is distributed across version metadata, seven weekday rows, timing sets, periods, and timetable allocation rows; snapshots must preserve source identities plus immutable period/display facts, not merely entry IDs.
