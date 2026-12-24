@@ -1,3 +1,14 @@
+## CURRENT STATUS — Weekly Timetable current-date effectiveness fix (2026-12-24)
+
+- listRecurringPublishedTimetableWeek no longer uses the latest published lifecycle event without checking its configured window. It now resolves the publication effective on the school's current local date, using the immutable configured Start/End window and inclusive withdrawal boundary.
+- A future-effective, expired, or withdrawn publication does not appear as the current Weekly Timetable. If no publication is effective today, the recurring view is empty; it never falls back to an older publication. Date-scoped operational week/workload continues resolving each day independently.
+- Resolver section is selected safely for school-wide scope; an explicit section filter is validated. The selected episode is still loaded exclusively through the V173/V172 snapshot path.
+- Updated the consumer audit to state the current-date resolution and no-fallback behavior.
+- NEXT: complete API/report/export callsite audit and remove or isolate any old timetable list endpoints that could be mistaken for the operational Weekly Timetable. Then prepare V117's narrow signed Published-to-Draft guard transition.
+- VALIDATION / SAFETY: Source-only GitHub changes. No Go tests, SQL tests, CI, migration rehearsal, local migration, DB mutation, timetable change, API/UI exposure, or deployment. V169–V174 remain unapplied locally; local DB untouched.
+- COMMITS: current-date recurring resolver 31cdc8ae; audit 0df48187.
+
+---
 ## CURRENT STATUS — Final operational reader audit: date endpoint and assignment preview (2026-12-24)
 
 - ListPublishedTimetableEntriesForDate now resolves the exact lifecycle publication ID, loads its V173/V172 content snapshot, and maps only the requested section/day. It no longer joins mutable timetable entries, periods, subjects, teachers, or sections for published operational data.
