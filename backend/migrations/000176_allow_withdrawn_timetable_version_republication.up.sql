@@ -7,6 +7,7 @@ BEGIN
      OR to_regclass('public.timetable_publication_lifecycle_events') IS NULL
      OR to_regprocedure('public.publish_timetable_version_unverified(bigint,bigint,bigint,bigint,date,text,bigint)') IS NULL
      OR to_regprocedure('public.resolve_timetable_publication_snapshot_id_for_date(bigint,bigint,date)') IS NULL
+     OR to_regprocedure('public.read_timetable_publication_content_snapshot(bigint,bigint)') IS NULL
      OR to_regprocedure('public.guard_v117_published_timetable_content()') IS NULL THEN
     RAISE EXCEPTION 'V176 requires V153 signed publication writer and V169–V172 immutable publication evidence';
   END IF;
