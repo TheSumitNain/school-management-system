@@ -5,7 +5,9 @@ BEGIN
   IF to_regclass('public.timetable_publication_content_snapshots') IS NULL
      OR to_regclass('public.timetable_publication_configured_windows') IS NULL
      OR to_regclass('public.timetable_publication_lifecycle_events') IS NULL
-     OR to_regprocedure('public.publish_timetable_version_unverified(bigint,bigint,bigint,bigint,date,text,bigint)') IS NULL THEN
+     OR to_regprocedure('public.publish_timetable_version_unverified(bigint,bigint,bigint,bigint,date,text,bigint)') IS NULL
+     OR to_regprocedure('public.resolve_timetable_publication_snapshot_id_for_date(bigint,bigint,date)') IS NULL
+     OR to_regprocedure('public.guard_v117_published_timetable_content()') IS NULL THEN
     RAISE EXCEPTION 'V176 requires V153 signed publication writer and V169–V172 immutable publication evidence';
   END IF;
   IF EXISTS (
@@ -144,7 +146,7 @@ BEGIN
       USING ERRCODE='40001';
   END IF;
   IF v_global_tip_date IS NOT NULL AND p_effective_from<v_global_tip_date THEN
-    RAISE EXCEPTION 'publication effective date must be after the current school-wide publication chain tip'
+    RAISE EXCEPTION 'publication effective date cannot precede the current school-wide publication chain tip'
       USING ERRCODE='40001';
   END IF;
 
