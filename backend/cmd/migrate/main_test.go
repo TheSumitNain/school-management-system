@@ -195,6 +195,33 @@ func TestMigrationStartupRoleEndToEnd(t *testing.T) {
 }
 
 
+
+func TestV181ValidationUsesRollbackOnlyLocalTransaction(t *testing.T) {
+	mainSource, err := os.ReadFile("main.go")
+	if err != nil {
+		t.Fatalf("read migration command source: %v", err)
+	}
+	source := string(mainSource)
+	for _, required := range []string{
+		"func validateV181Transaction(",
+		"cfg.DBName != \"school_management\"",
+		"cfg.DBPort != \"5432\"",
+		"DB_MIGRATION_ROLE=school_owner",
+		"version != 180 || dirty",
+		"tx.Exec(string(migrationSQL))",
+		"defer tx.Rollback()",
+		"tx.Rollback()",
+		"000181_timetable_superseded_version_draft.up.sql",
+	} {
+		if !strings.Contains(source, required) {
+			t.Errorf("V181 rollback-only validation is missing %q", required)
+		}
+	}
+	if strings.Contains(source, "tx.Commit()") {
+		t.Error("V181 validation must never commit its transaction")
+	}
+}
+
 func TestV181PublishedGuardRewriteScopesWithdrawalReturnClosure(t *testing.T) {
 	migrationsDir := filepath.Join("..", "..", "migrations")
 	upPath := filepath.Join(migrationsDir, "000181_timetable_superseded_version_draft.up.sql")
