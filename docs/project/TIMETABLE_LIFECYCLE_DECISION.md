@@ -66,3 +66,10 @@ No database migration or local timetable data change is authorized by this docum
 - **V167/V168 CLONE FLOW IS SUPERSEDED:** These migrations implement copying inactive Published versions into new Draft records. V168 keeps the source date window on the clone, but still creates a second record. The approved behavior is to transition and edit the same record; do not apply V168 independently or keep clone-on-open as the user workflow.
 - **V169 COMPATIBILITY REQUIREMENT:** Review and replace the V164 delete function and V165/V167/V168 helper functions/triggers deliberately. Do not simply drop old guards or remove old archive rows: preserve signed publication records and substitution history, and provide an explicit forward migration with a safe rollback boundary.
 - **SCOPE:** Source review only. No migration, application code, local database or timetable data was changed.
+
+
+## V178 source implementation note — 2026-12-24
+
+V178 replaces the unsafe V164/V165 physical-delete behavior with a tombstone in the existing archive-backed management exclusion registry. The timetable version, timing sets, weekdays, periods, allocations, publication evidence, substitutions and uncovered-period history remain stored. Tombstoned content writes are blocked by dedicated guards; the operational publication resolver remains independent of the management list filter.
+
+The Go DeleteTimetableVersion path now performs signed Published withdrawal and tombstone insertion in the same publisher transaction under the school schedule mutex. Draft deletion skips withdrawal. The Versions UI no longer disables Delete for the currently Published record. V178 is source-only and unapplied; SQL review and runtime validation remain pending. Its down migration is intentionally forward-only to prevent restoring the destructive legacy delete routine.
