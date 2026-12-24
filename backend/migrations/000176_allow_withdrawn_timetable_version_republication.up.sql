@@ -191,10 +191,20 @@ BEGIN
         ON old_withdrawn.publication_id=old_publication.id
        AND old_withdrawn.school_id=old_publication.school_id
        AND old_withdrawn.event_type='withdrawn'
+      LEFT JOIN public.timetable_publication_withdrawal_assertion_nonces old_withdrawal_nonce
+        ON old_withdrawal_nonce.nonce=old_withdrawn.assertion_nonce
+       AND old_withdrawal_nonce.key_id=old_withdrawn.assertion_key_id
+       AND old_withdrawal_nonce.issued_at=old_withdrawn.assertion_issued_at
+       AND old_withdrawal_nonce.actor_principal_id=old_withdrawn.actor_principal_id
+       AND old_withdrawal_nonce.school_id=old_withdrawn.school_id
+       AND old_withdrawal_nonce.publication_id=old_withdrawn.publication_id
      WHERE l.school_id=p_school_id
        AND old_published.effective_school_date<=p_effective_from
        AND old_window.configured_end_date>=p_effective_from
-       AND (old_withdrawn.id IS NULL OR old_withdrawn.effective_school_date>p_effective_from)
+       AND (old_withdrawn.id IS NULL
+         OR old_withdrawn.provenance IS DISTINCT FROM 'signed'
+         OR old_withdrawal_nonce.nonce IS NULL
+         OR old_withdrawn.effective_school_date>p_effective_from)
   ) THEN
     RAISE EXCEPTION 'publication date overlaps an active immutable timetable publication window'
       USING ERRCODE='23P01';
@@ -209,7 +219,16 @@ BEGIN
       FROM public.timetable_publications prior
       JOIN public.timetable_publication_lifecycle_events withdrawn
         ON withdrawn.publication_id=prior.id AND withdrawn.school_id=prior.school_id
-       AND withdrawn.event_type='withdrawn'
+       AND withdrawn.event_type='withdrawn' AND withdrawn.provenance='signed'
+      JOIN public.timetable_publication_withdrawal_assertion_nonces nonce
+        ON nonce.nonce=withdrawn.assertion_nonce
+       AND nonce.key_id=withdrawn.assertion_key_id
+       AND nonce.issued_at=withdrawn.assertion_issued_at
+       AND nonce.actor_principal_id=withdrawn.actor_principal_id
+       AND nonce.school_id=withdrawn.school_id
+       AND nonce.timetable_version_id=p_timetable_version_id
+       AND nonce.publication_id=withdrawn.publication_id
+       AND nonce.expected_lifecycle_head_id IS NOT DISTINCT FROM withdrawn.predecessor_event_id
      WHERE prior.id=v_global_tip_id
        AND prior.school_id=p_school_id
        AND prior.timetable_version_id=p_timetable_version_id
