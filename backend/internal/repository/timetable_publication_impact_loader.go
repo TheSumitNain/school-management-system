@@ -61,6 +61,36 @@ type TimetablePublicationImpactSnapshot struct {
 }
 
 
+
+// effectiveTimetableEntriesForPublicationEpisodeDate filters published rows by
+// immutable publication ID, not timetable_version_id. Multiple episodes may
+// share one version ID while carrying different immutable content.
+func effectiveTimetableEntriesForPublicationEpisodeDate(
+	entries []TimetableEntry,
+	selectedPublicationBySection map[int64]int64,
+	entryIDsByPublication map[int64]map[int64]struct{},
+	date string,
+) ([]TimetableEntry, error) {
+	parsed, err := parseTimetablePublicationDate(date)
+	if err != nil { return nil, fmt.Errorf("invalid publication impact date %q: %w", date, err) }
+	weekday := int(parsed.Weekday())
+	if weekday == 0 { weekday = 7 }
+	effective := make([]TimetableEntry, 0)
+	for _, entry := range entries {
+		if entry.DayOfWeek != weekday { continue }
+		publicationID, ok := selectedPublicationBySection[entry.SectionID]
+		if !ok || publicationID < 0 { continue }
+		if publicationID == 0 {
+			if entry.TimetableVersionID == nil { effective = append(effective, entry) }
+			continue
+		}
+		if _, belongs := entryIDsByPublication[publicationID][entry.ID]; belongs {
+			effective = append(effective, entry)
+		}
+	}
+	return effective, nil
+}
+
 func effectiveTimetableEntriesForPublicationDate(
 	entries []TimetableEntry,
 	selectedVersionBySection map[int64]int64,
