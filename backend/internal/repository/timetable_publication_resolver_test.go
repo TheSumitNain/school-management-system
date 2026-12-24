@@ -152,7 +152,7 @@ func TestPrepareTimetablePublicationAppendCreatesRootAndSuccessorPlans(t *testin
 		Priority: 0, VersionStatus: "draft", IsReady: true,
 		EffectiveFrom: "2026-04-01", EndDate: "2027-03-31", Reason: "  Initial schedule  ",
 	}
-	root, err := PrepareTimetablePublicationAppend(nil, candidate, "2026-04-01", "2027-04-01")
+	root, err := PrepareTimetablePublicationAppend(nil, nil, candidate, "2026-04-01", "2027-04-01")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -167,7 +167,7 @@ func TestPrepareTimetablePublicationAppendCreatesRootAndSuccessorPlans(t *testin
 	previous.EndDate = "2026-08-31"
 	candidate.VersionID = 11
 	candidate.EffectiveFrom = "2026-09-01"
-	next, err := PrepareTimetablePublicationAppend([]TimetablePublication{previous}, candidate, "2026-04-01", "2027-04-01")
+	next, err := PrepareTimetablePublicationAppend([]TimetablePublication{previous}, lifecyclePublishedEventsForLedger([]TimetablePublication{previous}), candidate, "2026-04-01", "2027-04-01")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -231,7 +231,7 @@ func TestPrepareTimetablePublicationAppendRejectsInvalidCandidateAndChain(t *tes
 	}
 	for _, tt := range tests {
 		t.Run(tt.name,func(t *testing.T){
-			if _,err:=PrepareTimetablePublicationAppend(tt.ledger,tt.candidate,"2026-04-01","2027-04-01");err==nil{
+			if _,err:=PrepareTimetablePublicationAppend(tt.ledger,lifecyclePublishedEventsForLedger(tt.ledger),tt.candidate,"2026-04-01","2027-04-01");err==nil{
 				t.Fatal("expected append plan validation error")
 			}
 		})
@@ -288,7 +288,7 @@ func TestPrepareTimetablePublicationAppendUsesCanonicalReasonByteContract(t *tes
 		VersionStatus: "draft", IsReady: true, EffectiveFrom: "2026-04-01", EndDate: "2027-03-31",
 		Reason: strings.Repeat("é", 250),
 	}
-	plan, err := PrepareTimetablePublicationAppend(nil, candidate, "2026-04-01", "2027-04-01")
+	plan, err := PrepareTimetablePublicationAppend(nil, nil, candidate, "2026-04-01", "2027-04-01")
 	if err != nil {
 		t.Fatalf("500 UTF-8 bytes should be accepted: %v", err)
 	}
@@ -296,12 +296,12 @@ func TestPrepareTimetablePublicationAppendUsesCanonicalReasonByteContract(t *tes
 		t.Fatalf("plan reason changed unexpectedly: got %q want %q", plan.Reason, candidate.Reason)
 	}
 	candidate.Reason = strings.Repeat("é", 251)
-	if _, err := PrepareTimetablePublicationAppend(nil, candidate, "2026-04-01", "2027-04-01"); err == nil {
+	if _, err := PrepareTimetablePublicationAppend(nil, nil, candidate, "2026-04-01", "2027-04-01"); err == nil {
 		t.Fatal("502 UTF-8 bytes should be rejected")
 	}
 
 	candidate.Reason = "  \u00a0  "
-	plan, err = PrepareTimetablePublicationAppend(nil, candidate, "2026-04-01", "2027-04-01")
+	plan, err = PrepareTimetablePublicationAppend(nil, nil, candidate, "2026-04-01", "2027-04-01")
 	if err != nil {
 		t.Fatalf("non-ASCII whitespace must be preserved under PostgreSQL btrim parity: %v", err)
 	}
@@ -319,7 +319,7 @@ func TestPrepareTimetablePublicationAppendRejectsSectionOverride(t *testing.T) {
 		VersionStatus: "draft", IsReady: true, EffectiveFrom: "2026-04-01",
 		EndDate: "2027-03-31", Reason: "Override",
 	}
-	if _, err := PrepareTimetablePublicationAppend(nil, candidate, "2026-04-01", "2027-04-01"); err == nil {
+	if _, err := PrepareTimetablePublicationAppend(nil, nil, candidate, "2026-04-01", "2027-04-01"); err == nil {
 		t.Fatal("expected section override publication to be rejected")
 	}
 }
@@ -375,7 +375,7 @@ func TestPublicationDateHelpersRejectYearZeroAndNonCanonicalDates(t *testing.T) 
 		ScopeType: "school_default", DayScopeType: "all_week", WeekdayMask: 127,
 		VersionStatus: "draft", IsReady: true, EffectiveFrom: "2026-08-01", EndDate: "2027-03-31", Reason: "Valid",
 	}
-	if _, err := PrepareTimetablePublicationAppend([]TimetablePublication{invalidLedger}, candidate, "2026-04-01", "2027-04-01"); err == nil {
+	if _, err := PrepareTimetablePublicationAppend([]TimetablePublication{invalidLedger}, lifecyclePublishedEventsForLedger([]TimetablePublication{invalidLedger}), candidate, "2026-04-01", "2027-04-01"); err == nil {
 		t.Fatal("expected invalid existing ledger date to be rejected")
 	}
 }
@@ -394,7 +394,7 @@ func TestPrepareTimetablePublicationAppendRejectsYearZeroAcademicBoundaries(t *t
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if _, err := PrepareTimetablePublicationAppend(nil, candidate, tt.start, tt.end); err == nil {
+			if _, err := PrepareTimetablePublicationAppend(nil, nil, candidate, tt.start, tt.end); err == nil {
 				t.Fatal("expected year-zero academic boundary to be rejected")
 			}
 		})
@@ -584,7 +584,7 @@ func TestPrepareTimetablePublicationAppendRejectsNonSchoolWideScopes(t *testing.
 		t.Run(test.name, func(t *testing.T) {
 			candidate := base
 			test.mutate(&candidate)
-			if _, err := PrepareTimetablePublicationAppend(nil, candidate, "2026-04-01", "2027-04-01"); err == nil {
+			if _, err := PrepareTimetablePublicationAppend(nil, nil, candidate, "2026-04-01", "2027-04-01"); err == nil {
 				t.Fatal("non-school-wide publication scope must be rejected")
 			}
 		})
@@ -638,7 +638,7 @@ func TestPrepareTimetablePublicationAppendUsesGlobalPredecessorAcrossAcademicYea
 		EffectiveFrom: "2027-04-01", EndDate: "2028-03-31", Reason: "New academic year",
 	}
 	plan, err := PrepareTimetablePublicationAppend(
-		[]TimetablePublication{previous}, candidate, "2027-04-01", "2028-04-01",
+		[]TimetablePublication{previous}, lifecyclePublishedEventsForLedger([]TimetablePublication{previous}), candidate, "2027-04-01", "2028-04-01",
 	)
 	if err != nil {
 		t.Fatal(err)
