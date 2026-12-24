@@ -1,4 +1,7 @@
 ## CURRENT STATUS — V169–V176 migration consistency audit (2026-12-24)
+- Added `docs/project/TIMETABLE_V169_V176_SOURCE_AUDIT.md` with the migration call-signature, trigger-order, rollback, and privilege-audit checklist. Static review confirms the V169 publish/withdraw wrappers match Go argument counts/order; V171/V173 reader SELECTs intentionally consume subsets of their returned columns; V174 retains the established predicate signature.
+- NEXT: finish SECURITY DEFINER ownership/search_path/grant audit and preflight/down-chain review for V169–V176, then prepare a deterministic validation plan. No tests or migration execution without approval.
+- COMMITS: source audit doc 4dc49368.
 
 - Static source audit found that V169's up migration created the same four append-only guard triggers twice. PostgreSQL would reject the second CREATE TRIGGER because each trigger name already exists on its target table, stopping the migration before its final assertions.
 - Removed the redundant late guard-function/trigger/grant block. The original append-only function, four triggers, table grants, and final assertions remain intact. A follow-up scan confirms there are no duplicate CREATE TRIGGER names within V169–V176 migration files.
