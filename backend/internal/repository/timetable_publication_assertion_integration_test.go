@@ -86,8 +86,22 @@ func TestTimetablePublisherLoginCanOnlyInvokePublicationWrapperPostgresIntegrati
 			NULL::bigint,NULL::bigint,NULL::bigint,NULL::bigint,NULL::date,NULL::text,NULL::bigint
 		)
 	`)
+
 	if !errors.As(err, &pgErr) || pgErr.Code != "42501" {
 		t.Fatalf("direct assertion-helper invocation error=%v, want permission denied SQLSTATE 42501", err)
+	}
+
+	// The withdrawal verifier is also an internal helper. Only the future
+	// SECURITY DEFINER withdrawal wrapper may invoke it; publisher login must
+	// not be able to consume withdrawal nonces directly.
+	_, err = pool.Exec(ctx, `
+		SELECT public.consume_timetable_publication_withdrawal_assertion(
+			NULL::text,NULL::bytea,NULL::bytea,NULL::timestamptz,NULL::bytea,
+			NULL::bigint,NULL::bigint,NULL::bigint,NULL::bigint,NULL::date,NULL::text,NULL::bigint
+		)
+	`)
+	if !errors.As(err, &pgErr) || pgErr.Code != "42501" {
+		t.Fatalf("direct withdrawal assertion-helper invocation error=%v, want permission denied SQLSTATE 42501", err)
 	}
 }
 
