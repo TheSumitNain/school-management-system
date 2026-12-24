@@ -12420,3 +12420,13 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **COMMIT:** `8b00b8d424b3d77f3555d516f1ecb1707869ef61`.
 - **NEXT:** implement the lifecycle event table, same-school predecessor/root/fork constraints, immutable trigger and migration backfill preflight. Then implement the SQL verifier against the new lifecycle head. Do not enable any API action until publish and withdraw both append to the same event stream.
 - **SAFETY:** Documentation/design only. No executable migration, database, timetable data, tests, CI or deployment changed/run.
+
+## V169 LIFECYCLE SCHEMA FOUNDATION (2026-12-24)
+
+- Added `000169_timetable_publication_lifecycle_events.up.sql` and its guarded down migration. The additive schema creates a school-scoped append-only lifecycle event stream, a separate withdrawal assertion nonce ledger, same-school predecessor FK, single-root/single-successor constraints, one publish/withdraw event per publication episode, and a composite publication/school FK.
+- Backfills one `published` event per existing publication in the exact V152 predecessor order, explicitly marked `migration_backfill`; no historical HMAC assertion or nonce is fabricated. Existing publication rows and V152 lineage remain unchanged.
+- Added UPDATE/DELETE/TRUNCATE guards and least-privilege access. Runtime/publisher cannot write event or nonce evidence; runtime and publisher can read the event stream. Rollback refuses after any signed lifecycle event or withdrawal nonce exists.
+- **COMMITS:** up migration `f9c3f3f00829f5c729c5baa6a73c85477d7d5ee9`; down migration `3cb8d0cecfa81e3619a082d13992130752ebb041`; composite ownership FK hardening `33b23e91b6804cb541b8c9adb7a42c3a760c4ce6`; down index cleanup `f2784cdf64d33fc68b0657ab927cdfb75bceb0a3`; TRUNCATE guards `a87cbbfc429b1397e452053b93acaccb6b06f7e0`; rollback trigger cleanup `94fb810128b2a9bb6ba3226c2d516d1c937a9a0d`; contract checklist `545ab017f4534b3c141c3c53cc3eeee3253ce1ed`.
+- **NOT WIRED:** No owner-only append functions, signed SQL verifier, publish/withdraw transaction, resolver, worker, backend API or frontend action uses the new stream yet. Existing V130/V152/V153 publish path is unchanged. Do not apply V169 to the local DB or enable Published-to-Draft UI yet.
+- **VALIDATION:** SQL migration has not been executed or integration-tested; Go tests, CI and deployment were not run. No local database or timetable data changed.
+- **NEXT:** add migration-level schema/privilege assertions and SQL canonical withdrawal verifier, then coordinate the publish writer to append to the same lifecycle stream before wiring withdrawal.
