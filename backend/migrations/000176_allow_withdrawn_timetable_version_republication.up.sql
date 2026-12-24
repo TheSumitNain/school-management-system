@@ -198,6 +198,9 @@ BEGIN
        AND old_withdrawal_nonce.actor_principal_id=old_withdrawn.actor_principal_id
        AND old_withdrawal_nonce.school_id=old_withdrawn.school_id
        AND old_withdrawal_nonce.publication_id=old_withdrawn.publication_id
+       AND old_withdrawal_nonce.timetable_version_id=old_publication.timetable_version_id
+       AND old_withdrawal_nonce.expected_lifecycle_head_id IS NOT DISTINCT FROM old_withdrawn.predecessor_event_id
+       AND old_withdrawal_nonce.consumed_at IS NOT NULL
      WHERE l.school_id=p_school_id
        AND old_published.effective_school_date<=p_effective_from
        AND old_window.configured_end_date>=p_effective_from
@@ -229,6 +232,7 @@ BEGIN
        AND nonce.timetable_version_id=p_timetable_version_id
        AND nonce.publication_id=withdrawn.publication_id
        AND nonce.expected_lifecycle_head_id IS NOT DISTINCT FROM withdrawn.predecessor_event_id
+       AND nonce.consumed_at IS NOT NULL
      WHERE prior.id=v_global_tip_id
        AND prior.school_id=p_school_id
        AND prior.timetable_version_id=p_timetable_version_id
