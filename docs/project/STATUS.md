@@ -1,3 +1,15 @@
+## CURRENT STATUS — V169–V176 migration chain static review (2026-12-24)
+
+- Static source review confirmed V130's signed publisher wrapper delegates to the private unverified writer and contains no duplicate-version check of its own; V176 replaces the only duplicate check in V153.
+- Verified V176's dropped index names and exact definitions against V116, V128 and V152. The unique successor/root integrity constraints remain; the non-unique version-episode lookup index preserves query performance. Down restores all original unique indexes only after duplicate preflight.
+- V176's same-version eligibility now supports a previously withdrawn older version as well as the latest version: its latest episode must have signed consumed withdrawal evidence; the new row appends after the current global/local predecessor; all active windows still block overlap. The test fixture covers a later publication that has expired/withdrawn before the older version is republished.
+- Verified V175's signed event/nonce columns and the V169 withdrawal function's exact signature, provenance, timestamp, actor and Draft transition fields. V175 down restores the original V117 PUBLIC-only revoke; all five immutability triggers remain enabled.
+- Reconciled older migration-contract checkpoints so they no longer claim that V171 readers or V128/V129 duplicate checks are still pending.
+- NEXT: only test/rehearsal planning remains before the user-approved validation stage: Go unit tests, SQL/migration up/down rehearsal in an isolated schema, and full source/API integration review. Do not run tests/CI or apply V169–V176 without explicit approval.
+- VALIDATION / SAFETY: No tests, CI, migration rehearsal, local migration, DB mutation, timetable change, API/UI exposure, or deployment. V169–V176 remain unapplied locally; local DB untouched.
+- LATEST SOURCE COMMITS: V175 trigger assertion 57c2d690; V176 scope preflight d2d69fc1; V176 publisher comments 0e0cf3ba / dddd4a37; V176 conflict mapping 624f8adba; contract checkpoint reconciliation cf95329f; status audit a270142e.
+
+---
 ## CURRENT STATUS — V169–V176 consistency audit (2026-12-24)
 
 - Confirmed V130's signed publish wrapper has no separate duplicate-version check; V153's private unverified writer was the only duplicate check, and V176 replaces it while retaining the signed wrapper and private EXECUTE boundary.
