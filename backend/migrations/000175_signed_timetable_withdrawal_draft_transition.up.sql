@@ -195,14 +195,14 @@ BEGIN
      WHERE proc.oid='public.guard_v117_published_timetable_content()'::regprocedure
        AND proc.prosecdef AND pg_catalog.pg_get_userbyid(proc.proowner)='school_owner'
        AND COALESCE(array_to_string(proc.proconfig,','),'') LIKE '%search_path=pg_catalog, public, pg_temp%'
-  ) OR NOT EXISTS (
-    SELECT 1 FROM pg_catalog.pg_trigger trigger_row
+  ) OR (
+    SELECT count(*) FROM pg_catalog.pg_trigger trigger_row
     JOIN pg_catalog.pg_class relation ON relation.oid=trigger_row.tgrelid
     JOIN pg_catalog.pg_namespace namespace ON namespace.oid=relation.relnamespace
-     WHERE namespace.nspname='public' AND relation.relname='timetable_versions'
-       AND trigger_row.tgname='trg_ab_v117_published_immutable_versions'
+     WHERE namespace.nspname='public'
+       AND trigger_row.tgname LIKE 'trg_ab_v117_published_immutable_%'
        AND trigger_row.tgenabled='O' AND NOT trigger_row.tgisinternal
-  ) OR has_function_privilege('school_runtime','public.guard_v117_published_timetable_content()','EXECUTE')
+  )<>5 OR has_function_privilege('school_runtime','public.guard_v117_published_timetable_content()','EXECUTE')
     OR has_function_privilege('school_timetable_publisher','public.guard_v117_published_timetable_content()','EXECUTE') THEN
     RAISE EXCEPTION 'V175 published-content withdrawal authorization boundary is invalid';
   END IF;
