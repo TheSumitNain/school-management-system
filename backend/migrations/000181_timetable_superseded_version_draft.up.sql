@@ -16,12 +16,16 @@ DECLARE
   v_definition TEXT;
   v_updated TEXT;
 BEGIN
-  v_definition := replace(
-    pg_catalog.pg_get_functiondef(
-      'public.consume_timetable_publication_withdrawal_assertion(text,bytea,bytea,timestamp with time zone,bytea,bigint,bigint,bigint,bigint,date,text,bigint)'::regprocedure
+  v_definition := regexp_replace(
+    replace(
+      pg_catalog.pg_get_functiondef(
+        'public.consume_timetable_publication_withdrawal_assertion(text,bytea,bytea,timestamp with time zone,bytea,bigint,bigint,bigint,bigint,date,text,bigint)'::regprocedure
+      ),
+      chr(13),
+      ''
     ),
-    chr(13)||chr(10),
-    chr(10)
+    E'(?m)^ ',
+    ''
   );
   v_updated := replace(
     v_definition,
@@ -51,12 +55,16 @@ DECLARE
   v_definition TEXT;
   v_updated TEXT;
 BEGIN
-  v_definition := replace(
-    pg_catalog.pg_get_functiondef(
-      'public.guard_v117_published_timetable_content()'::regprocedure
+  v_definition := regexp_replace(
+    replace(
+      pg_catalog.pg_get_functiondef(
+        'public.guard_v117_published_timetable_content()'::regprocedure
+      ),
+      chr(13),
+      ''
     ),
-    chr(13)||chr(10),
-    chr(10)
+    E'(?m)^ ',
+    ''
   );
   v_updated := replace(
     v_definition,
