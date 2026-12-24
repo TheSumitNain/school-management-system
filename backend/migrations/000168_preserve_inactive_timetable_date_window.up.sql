@@ -110,6 +110,23 @@ BEGIN
       USING ERRCODE='55000';
   END IF;
 
+  -- Keep the fail-closed behavior for legacy published rows whose validity
+  -- window is unknown. The draft may overlap known history, but publication
+  -- must never proceed when an existing published window cannot be verified.
+  IF EXISTS (
+    SELECT 1
+      FROM public.timetable_publications p
+      JOIN public.timetable_versions v
+        ON v.id=p.timetable_version_id AND v.school_id=p.school_id
+       AND v.academic_year_id=p.academic_year_id
+     WHERE p.school_id=p_school_id
+       AND v.status='published'
+       AND v.end_date IS NULL
+  ) THEN
+    RAISE EXCEPTION 'a published timetable has no configured End Date; resolve its validity range before creating a revision'
+      USING ERRCODE='55000';
+  END IF;
+
   -- A draft may retain the historical source window. Draft windows do not
   -- affect the operational resolver; publication guards still reject any
   -- overlap with an already-published timetable.
