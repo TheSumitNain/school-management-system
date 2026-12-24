@@ -302,3 +302,12 @@ No tests, CI, SQL rehearsal, migration, local DB mutation or deployment has been
 
 **Validation gaps:** all source-level tests still need execution; the new integration fixtures need compile/schema verification against the approved local database. Frontend typecheck/build and affected browser flows remain unverified. Do not mark this matrix as runtime acceptance until those gates pass.
 
+
+
+### V178 publisher-role and worker-race fixture audit — 2026-12-24
+
+- The V178 integration coverage is present in `timetable_version_repository_integration_test.go`: Draft tombstone/history retention, Published signed-withdrawal + tombstone, past/future substitution handling, uncovered-period retention, repeat-delete idempotency, and claimed-worker stale-lease rejection.
+- Important fixture limitation: the V178 deletion tests currently construct `NewAcademicRepositoryWithPublicationSecurity(fixture.pool, fixture.pool, ...)` (or use the same pool through the publication fixture helper). They therefore exercise the delete path with one shared test connection, not a separately authenticated `school_timetable_publisher` pool. The dedicated publisher-login integration test elsewhere verifies the publication wrapper boundary, but does not yet execute the V178 delete wrapper through that login.
+- The claimed-worker V178 test claims a schedule, commits deletion, then invokes the stale worker entrypoint. This proves stale-claim rejection after deletion, but not both live lock orderings under simultaneous delete/worker contention.
+- Next source-only batch: refactor/add an explicitly gated V178 integration case that uses a runtime fixture pool plus a distinct publisher-authenticated pool (test database only), and add deterministic two-sided lock-order race coverage. Keep these tests skipped unless the dedicated test DB and publisher credentials are explicitly configured. No role creation, grants, migrations, or local DB changes are permitted as part of test setup.
+- Acceptance remains pending until these tests run against a separately migrated, approved test database. Existing user-run package tests and frontend typecheck/build do not cover this integration boundary.
