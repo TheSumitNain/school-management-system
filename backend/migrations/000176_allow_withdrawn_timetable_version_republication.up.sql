@@ -8,7 +8,13 @@ BEGIN
      OR to_regprocedure('public.publish_timetable_version_unverified(bigint,bigint,bigint,bigint,date,text,bigint)') IS NULL
      OR to_regprocedure('public.resolve_timetable_publication_snapshot_id_for_date(bigint,bigint,date)') IS NULL
      OR to_regprocedure('public.read_timetable_publication_content_snapshot(bigint,bigint)') IS NULL
-     OR to_regprocedure('public.guard_v117_published_timetable_content()') IS NULL THEN
+     OR NOT EXISTS (
+       SELECT 1 FROM pg_catalog.pg_proc guard
+        WHERE guard.oid='public.guard_v117_published_timetable_content()'::regprocedure
+          AND guard.prosecdef
+          AND guard.prosrc LIKE '%assertion_nonce%'
+          AND guard.prosrc LIKE '%expected_lifecycle_head_id%'
+     ) THEN
     RAISE EXCEPTION 'V176 requires V153 signed publication writer and V169–V172 immutable publication evidence';
   END IF;
   IF EXISTS (
@@ -305,7 +311,8 @@ BEGIN
         WHERE proc.oid='public.publish_timetable_version_unverified(bigint,bigint,bigint,bigint,date,text,bigint)'::regprocedure
           AND proc.prosecdef AND pg_catalog.pg_get_userbyid(proc.proowner)='school_owner'
           AND COALESCE(array_to_string(proc.proconfig,','),'') LIKE '%search_path=pg_catalog, public, pg_temp%'
-     ) THEN
+     ) OR has_function_privilege('school_runtime','public.publish_timetable_version_unverified(bigint,bigint,bigint,bigint,date,text,bigint)','EXECUTE')
+       OR has_function_privilege('school_timetable_publisher','public.publish_timetable_version_unverified(bigint,bigint,bigint,bigint,date,text,bigint)','EXECUTE') THEN
     RAISE EXCEPTION 'V176 same-version publication episode boundary is invalid';
   END IF;
 END;
