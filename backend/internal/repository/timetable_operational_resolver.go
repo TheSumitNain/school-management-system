@@ -174,10 +174,10 @@ func listRecurringPublishedTimetableWeek(
 }
 
 // listOperationalTimetableWeek resolves every section/day independently for
-// the requested school-local week, then loads only the selected version's
-// periods and entries. If no publication is selected for a section/day, the
-// legacy NULL-version baseline remains operational; draft/superseded rows are
-// never mixed into the result.
+// the requested school-local week. Published rows come from the exact
+// publication episode's immutable content snapshot; legacy NULL-version rows
+// are considered only before the first publication episode. Withdrawal/expiry
+// gaps remain empty and never fall back to the legacy baseline.
 func listOperationalTimetableWeek(
 	ctx context.Context,
 	queryer timetablePublicationQueryer,
