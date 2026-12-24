@@ -191,3 +191,6 @@ The Go date resolver, date-scoped timetable entry reader, recurring Weekly Timet
 The impact preview appends a non-persisted hypothetical publish event to an in-memory copy of the event chain and uses the same lifecycle resolver as operational reads. Its replacement confirmation reads the predecessor's immutable configured End Date, not the mutable timetable version row.
 
 V171 is additive and has a down migration that restores the V169 lifecycle-event SELECT grants before dropping the reader. No migration has been applied locally. Go tests, SQL tests, and migration rehearsal remain pending. Same-version republish is still blocked by V128/V129 and must not be enabled until all episode constraints and content-history semantics are resolved.
+
+The teacher-assignment end-date dependency classifier is also wired to the V171 lifecycle snapshot. Its next-weekday check now resolves the publication episode and withdrawal boundary, rather than relying on V152 publication lineage alone. Unit-test fixtures cover lifecycle stream validation for this path; tests have not been executed.
+
