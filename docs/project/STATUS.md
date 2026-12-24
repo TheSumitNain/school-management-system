@@ -1,3 +1,14 @@
+## CURRENT STATUS — API/report consumer audit and workload consistency (2026-12-24)
+
+- Confirmed the current TimetableManagementPage uses getOperationalTimetableWeek for the Weekly Timetable; the legacy getTimetableEntries/ListTimetableEntries endpoint is not used by that page and remains a legacy NULL-version data reader, not the operational view.
+- Confirmed the handler/service expose OperationalWeek and OperationalWorkloadReport paths. ListPublishedTimetableEntriesForDate is now snapshot-backed for date-specific published entries. The older ListTeacherWorkloadReport method now delegates to the repeatable-read date-scoped operational workload report so both service routes share one implementation.
+- Assignment end preview now displays published allocations from the latest immutable episode snapshot and uses the V174 predicate for blocking substitution counts; draft/legacy rows remain live/editable data.
+- No timetable CSV/export endpoint was found in the timetable handler/service reviewed. Version-management reads remain intentionally live because they are for editing Draft content; published operational consumers use snapshots.
+- NEXT: continue source audit across other handlers/services for indirect timetable child-row joins, then implement the remaining V128/V129 same-version republish design only after all references/constraints are inventoried. V117 signed withdrawal guard source is in place but not migrated.
+- VALIDATION / SAFETY: Source-only GitHub changes. No Go tests, SQL tests, CI, migration rehearsal, local migration, DB mutation, timetable change, API/UI exposure, or deployment. V169–V175 remain unapplied locally; local DB untouched.
+- COMMITS: workload report delegate 1f6b9fa8; current-date recurring resolver 31cdc8ae; date-scoped entries 21f7ab89; assignment preview 65a91ae0 / 30c472dd.
+
+---
 ## CURRENT STATUS — V175 signed Published-to-Draft authorization (2026-12-24)
 
 - Added V175 up/down migrations replacing only the V117 published-version trigger function. Published → Draft is now permitted in source only when the update changes the four approved metadata fields and is backed by the exact signed, consumed withdrawal assertion nonce and append-only lifecycle withdrawal event.
