@@ -7,6 +7,10 @@ BEGIN
   IF current_user <> 'school_owner' THEN
     RAISE EXCEPTION 'V169 must run as school_owner; current_user=%',current_user;
   END IF;
+  IF to_regprocedure('public.hmac(bytea,bytea,text)') IS NULL
+     OR to_regprocedure('public.digest(bytea,text)') IS NULL THEN
+    RAISE EXCEPTION 'V169 requires pgcrypto hmac and digest functions in schema public';
+  END IF;
   IF to_regclass('public.timetable_publications') IS NULL
      OR to_regclass('public.timetable_publication_school_lineage') IS NULL
      OR to_regclass('public.timetable_publication_signing_keys') IS NULL
