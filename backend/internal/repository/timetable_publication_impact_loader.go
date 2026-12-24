@@ -201,21 +201,25 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 	var currentPublication *TimetablePublicationCurrentSummary
 	if predecessorID := plan.Publication.GlobalPredecessorPublicationID; predecessorID != nil {
 		current := &TimetablePublicationCurrentSummary{}
+		var priorPublication *TimetablePublication
+		for i := range existingPublications {
+			if existingPublications[i].ID == *predecessorID {
+				priorPublication = &existingPublications[i]
+				break
+			}
+		}
+		if priorPublication == nil {
+			return nil, fmt.Errorf("current timetable publication %d is missing from the immutable lifecycle snapshot", *predecessorID)
+		}
+		current.PublicationID = priorPublication.ID
+		current.TimetableVersionID = priorPublication.TimetableVersionID
+		current.EffectiveFrom = priorPublication.EffectiveFrom
+		current.EndDate = priorPublication.EndDate
 		if err := r.db.QueryRow(ctx, `
-			SELECT publication.id,publication.timetable_version_id,version.name,
-			       to_char(publication.effective_from,'YYYY-MM-DD'),
-			       COALESCE(to_char(version.end_date,'YYYY-MM-DD'),'')
-		FROM public.timetable_publications publication
-		JOIN public.timetable_versions version
-		  ON version.id=publication.timetable_version_id
-		 AND version.school_id=publication.school_id
-		 AND version.academic_year_id=publication.academic_year_id
-		WHERE publication.id=$1 AND publication.school_id=$2
-		`, *predecessorID, schoolID).Scan(
-			&current.PublicationID,&current.TimetableVersionID,&current.Name,
-			&current.EffectiveFrom,&current.EndDate,
-		); err != nil {
-			return nil, fmt.Errorf("load current timetable for replacement confirmation: %w", err)
+			SELECT name FROM public.timetable_versions
+			WHERE id=$1 AND school_id=$2 AND academic_year_id=$3
+		`, priorPublication.TimetableVersionID, schoolID, priorPublication.AcademicYearID).Scan(&current.Name); err != nil {
+			return nil, fmt.Errorf("load current timetable name for replacement confirmation: %w", err)
 		}
 		// The previous timetable remains the current schedule through its
 		// inclusive End Date. A successor that starts the following day is a
