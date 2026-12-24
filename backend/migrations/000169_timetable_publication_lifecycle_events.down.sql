@@ -24,6 +24,7 @@ DROP TRIGGER IF EXISTS trg_guard_timetable_publication_lifecycle_truncate
   ON public.timetable_publication_lifecycle_events;
 DROP TRIGGER IF EXISTS trg_guard_timetable_publication_lifecycle_append_only
   ON public.timetable_publication_lifecycle_events;
+DROP FUNCTION IF EXISTS public.consume_timetable_publication_withdrawal_assertion(TEXT,BYTEA,BYTEA,TIMESTAMPTZ,BYTEA,BIGINT,BIGINT,BIGINT,BIGINT,DATE,TEXT,BIGINT);
 DROP FUNCTION IF EXISTS public.reject_timetable_publication_lifecycle_mutation();
 DROP TABLE IF EXISTS public.timetable_publication_lifecycle_events;
 DROP TABLE IF EXISTS public.timetable_publication_withdrawal_assertion_nonces;
