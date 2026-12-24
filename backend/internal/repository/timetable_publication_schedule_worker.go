@@ -143,12 +143,12 @@ func (r *AcademicRepository) publishClaimedTimetableVersion(
 		}
 	}()
 
-	// Carry the claimed lease into the publication transaction. The writer
-	// revalidates it only after acquiring the school schedule mutex, so a
-	// withdrawal that invalidates this lease wins or loses atomically.
-	publishCtx = withTimetablePublicationScheduleLease(publishCtx, schedule.ID, schedule.LeaseToken)
+	// Carry the claimed lease into the publication transaction. Keep this
+	// derived context separate: the heartbeat goroutine concurrently observes
+	// publishCtx cancellation and must not race with reassignment.
+	scheduledPublishCtx := withTimetablePublicationScheduleLease(publishCtx, schedule.ID, schedule.LeaseToken)
 	publication, publishErr := r.PublishTimetableVersion(
-		publishCtx, schedule.ActorPrincipalID, schedule.SchoolID, schedule.TimetableVersionID,
+		scheduledPublishCtx, schedule.ActorPrincipalID, schedule.SchoolID, schedule.TimetableVersionID,
 		PublishTimetableVersionInput{EffectiveFrom: schedule.EffectiveFrom, Reason: schedule.Reason},
 	)
 	cancel()
