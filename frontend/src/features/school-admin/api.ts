@@ -676,9 +676,6 @@ export function moveTimetableVersionToDraft(versionID: number) {
 export function deleteTimetableVersion(versionID: number) {
   return api<{ message: string }>(`/school/timetable/versions/${versionID}`, { method: "DELETE" });
 }
-export function createTimetableRevisionFromInactive(versionID: number) {
-  return api<{ version: TimetableVersion; message: string }>(`/school/timetable/versions/${versionID}/revisions`, { method: "POST" });
-}
 
 export type TimetableTimingSet = {
   id: number; school_id: number; academic_year_id: number; timetable_version_id: number;
