@@ -53,11 +53,11 @@ BEGIN
   IF EXISTS (
     SELECT 1
       FROM public.timetable_publications publication
-      LEFT JOIN public.timetable_publication_configured_windows window
-        ON window.publication_id=publication.id
-       AND window.school_id=publication.school_id
+      LEFT JOIN public.timetable_publication_configured_windows configured_window
+        ON configured_window.publication_id=publication.id
+       AND configured_window.school_id=publication.school_id
      WHERE publication.school_id=p_school_id
-       AND window.publication_id IS NULL
+       AND configured_window.publication_id IS NULL
   ) THEN
     RAISE EXCEPTION 'timetable publication configured window snapshot is incomplete'
       USING ERRCODE='23514';
@@ -83,16 +83,16 @@ BEGIN
          publication.school_id,publication.academic_year_id,
          publication.scope_type,publication.section_id,publication.day_scope_type,
          publication.weekday_mask,publication.priority,publication.timetable_version_id,
-         publication.effective_from,window.configured_start_date,window.configured_end_date,
+         publication.effective_from,configured_window.configured_start_date,configured_window.configured_end_date,
          publication.supersedes_publication_id,lineage.predecessor_publication_id,
          publication.published_at
     FROM public.timetable_publication_lifecycle_events event
     JOIN public.timetable_publications publication
       ON publication.id=event.publication_id
      AND publication.school_id=event.school_id
-    JOIN public.timetable_publication_configured_windows window
-      ON window.publication_id=publication.id
-     AND window.school_id=publication.school_id
+    JOIN public.timetable_publication_configured_windows configured_window
+      ON configured_window.publication_id=publication.id
+     AND configured_window.school_id=publication.school_id
     JOIN public.timetable_publication_school_lineage lineage
       ON lineage.publication_id=publication.id
      AND lineage.school_id=publication.school_id
