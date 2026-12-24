@@ -107,6 +107,9 @@ ALTER FUNCTION public.read_timetable_publication_lifecycle_snapshot(BIGINT)
   SET search_path=pg_catalog,public,pg_temp;
 REVOKE ALL ON FUNCTION public.read_timetable_publication_lifecycle_snapshot(BIGINT)
   FROM PUBLIC,school_runtime,school_timetable_publisher;
+-- All lifecycle reads now flow through the validated SECURITY DEFINER reader.
+REVOKE ALL ON TABLE public.timetable_publication_lifecycle_events
+  FROM PUBLIC,school_runtime,school_timetable_publisher;
 GRANT EXECUTE ON FUNCTION public.read_timetable_publication_lifecycle_snapshot(BIGINT)
   TO school_runtime;
 
