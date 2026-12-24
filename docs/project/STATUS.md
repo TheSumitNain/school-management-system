@@ -12369,3 +12369,12 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **NOT YET WIRED:** Existing SQL loaders and production resolver call sites still use the legacy APIs. No withdrawal table, DB writer, worker coordination, backend action or frontend control has been added in this checkpoint. Do not treat this as an enabled Draft transition.
 - **VALIDATION LIMIT:** Source and test cases were added through GitHub. Go tests/build were not run in this environment. Run focused package tests after pulling before integrating the SQL layer.
 - **SAFETY:** No migration applied; no local database or timetable data changed; no CI or deployment run.
+
+
+## PUBLICATION WRITE-PATH AUDIT — republish constraint (2026-12-24)
+
+- Audited the existing V162 publication function. It requires every new `effective_from` to be strictly later than the global lineage tip, rejects any configured validity-window overlap against all historical publication rows, and rejects any timetable version that already has a publication row (`ux_timetable_publications_version_once`).
+- Therefore the lifecycle resolver foundation from commits `6ec9ca2` / `510bfe8` is intentionally not enough to enable the requested in-place Published → Draft → Published workflow. A new event model alone cannot bypass these database invariants.
+- The next migration must redesign publication sequencing around immutable lifecycle events/episodes, not just drop the unique index. It must preserve signed publish assertions, school-wide write mutex ordering, global cross-AY lineage, and overlap checks against currently active episodes only; historical withdrawn episodes must remain auditable without blocking legitimate republish of the same timetable/date window.
+- The V168 `create_timetable_revision_from_inactive` SECURITY DEFINER clone function and frontend clone-on-open path are superseded by the approved same-record lifecycle and must be retired only in the coordinated migration/backend/frontend cutover.
+- **No migration authored/applied in this batch:** the exact V162 function and V168 clone path were audited; schema, loader, signed withdrawal writer, worker race handling, and all resolver consumers still need a coordinated V169 contract. Dropping constraints or editing status alone would create unsafe publication behavior.
