@@ -1,3 +1,13 @@
+## CURRENT STATUS — Auto-publish overlap terminal handling (2026-12-24)
+
+- Worker audit found that a named publication-window overlap was not classified as terminal, so an already-invalid scheduled timetable could be retried instead of clearly failed. Fixed `isTerminalScheduledTimetablePublicationError` to classify the structured overlap type as terminal.
+- Added worker classification test source for a newly overlapping published date window. NOT run.
+- On scheduled execution, the worker's transactional publish recheck now fails the schedule with the detailed immutable timetable name/date-range message when a conflicting publication became active after scheduling; transient DB failures remain retryable.
+- NEXT: review schedule failure persistence/alert surfacing for this terminal reason and complete the explicit validation approval checklist. No tests/build/CI/SQL/migrations/DB changes without approval.
+- VALIDATION / SAFETY: source-only GitHub edits. No Go tests, frontend build/typecheck, Playwright, CI, SQL rehearsal, local migration, DB mutation, timetable data change, or deployment. Local DB remains V139; V168 and V169–V178 are unapplied locally.
+
+---
+
 ## CURRENT STATUS — Publication overlap API/UI contract (2026-12-24)
 
 - Added handler test source for HTTP 409 `timetable_publication_overlap`, including timetable name, candidate effective date, conflicting Start Date and inclusive End Date fields. NOT run.
