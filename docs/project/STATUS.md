@@ -1,3 +1,14 @@
+## CURRENT STATUS — Named publication date-range conflict (2026-12-24)
+
+- Publication append planner now returns a typed overlap error carrying the blocking publication ID, timetable version ID, candidate effective date, and the conflicting publication's inclusive Start/End dates. It unwraps to the existing publication-conflict sentinel so existing transactional conflict handling remains compatible.
+- Publication impact loader enriches the conflict with the timetable name from the immutable publication content snapshot, not the mutable current version row.
+- Timetable HTTP error mapping returns HTTP 409 `timetable_publication_overlap` with a human-readable message and structured `conflict` fields. Manual Publish and Auto-publish scheduling both flow through this impact/planner path, so both receive the same detail.
+- Resolver unit-test source now asserts typed error identity, publication/version IDs, candidate date, inclusive conflicting range, and sentinel compatibility. NOT run.
+- NEXT: add a focused HTTP/API contract test for the structured conflict response; review frontend handling of the new error code; then prepare the explicit validation gate. No tests/build/CI/SQL/migrations/DB changes without approval.
+- VALIDATION / SAFETY: source-only GitHub edits. No Go tests, frontend build/typecheck, Playwright, CI, SQL rehearsal, local migration, DB mutation, timetable data change, or deployment. Local DB remains V139; V168 and V169–V178 are unapplied locally.
+
+---
+
 ## CURRENT STATUS — Batch D withdrawal resolver acceptance (2026-12-24)
 
 - Extended the Published-delete integration-test source to call the repository's real `ResolvePublishedTimetableForDate` after signed withdrawal + tombstone: a date before withdrawal must still resolve the retained publication snapshot; a date after withdrawal must return nil, with no fallback. This also exercises the resolver while the timetable content is tombstoned from normal editing. NOT run.
