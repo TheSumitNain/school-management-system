@@ -576,7 +576,9 @@ export function TimetableManagementPage({ permissions }: Props) {
     if (version.status !== "draft") return;
     try {
       const calendar = await getTimetableVersionWeekdays(yearID, version.id);
-      const workingDays = (calendar.weekdays ?? []).filter(day => day.day_state === "working").map(day => day.iso_weekday).sort((a, b) => a - b);
+      const configuredWeekdays = calendar.weekdays ?? [];
+      const workingDays = configuredWeekdays.filter(day => day.day_state === "working").map(day => day.iso_weekday).sort((a, b) => a - b);
+      setVersionWeekdays(configuredWeekdays);
       setVersionWorkingDays(workingDays);
       setEditingVersionID(version.id);
       const draft = {
@@ -970,7 +972,13 @@ export function TimetableManagementPage({ permissions }: Props) {
         weekdays: Array.from({ length: 7 }, (_, index) => {
           const isoWeekday = index + 1;
           const working = versionWorkingDays.includes(isoWeekday);
-          return { iso_weekday: isoWeekday, day_state: working ? "working" as const : "non_working" as const, timing_set_id: working ? defaultTimingSet.id : null };
+          const existingDay = creatingVersion ? undefined : versionWeekdays.find(day => day.iso_weekday === isoWeekday);
+          const timingSetID = working
+            ? (existingDay?.day_state === "working" && existingDay.timing_set_id
+              ? existingDay.timing_set_id
+              : defaultTimingSet.id)
+            : null;
+          return { iso_weekday: isoWeekday, day_state: working ? "working" as const : "non_working" as const, timing_set_id: timingSetID };
         }),
       });
       await loadVersionConfiguration(result.version);
