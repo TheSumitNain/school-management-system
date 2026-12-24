@@ -11,6 +11,12 @@ func TestBuildRecurringOperationalTimetableWeekUsesSnapshotPeriods(t *testing.T)
 	var root map[string]any
 	if err := json.Unmarshal(snapshot.Content, &root); err != nil { t.Fatal(err) }
 	root["allocations"] = []any{}
+	periods := root["periods"].([]any)
+	periods[0].(map[string]any)["school_id"] = 4
+	periods[0].(map[string]any)["academic_year_id"] = 8
+	periods[0].(map[string]any)["name"] = "Period 1"
+	periods[0].(map[string]any)["starts_at"] = "09:00:00"
+	periods[0].(map[string]any)["ends_at"] = "09:40:00"
 	raw, err := json.Marshal(root)
 	if err != nil { t.Fatal(err) }
 	snapshot.Content = raw
@@ -24,10 +30,8 @@ func TestBuildRecurringOperationalTimetableWeekUsesSnapshotPeriods(t *testing.T)
 		t.Fatalf("unexpected snapshot-backed recurring result: %+v", result)
 	}
 	period := result.Periods[0]
-	if period.ID != 41 || period.DayOfWeek != 1 || period.StartsAt != "" {
-		// The fixture deliberately omits clock metadata; mapping must preserve
-		// the stored value when it is present and reject malformed values.
-		if period.ID != 41 || period.DayOfWeek != 1 { t.Fatalf("unexpected mapped period: %+v", period) }
+	if period.ID != 41 || period.DayOfWeek != 1 || period.StartsAt != "09:00" || period.EndsAt != "09:40" || period.Name != "Period 1" {
+		t.Fatalf("unexpected mapped period: %+v", period)
 	}
 }
 
