@@ -372,6 +372,21 @@ func TestPrepareTimetablePublicationAppendRejectsYearZeroAcademicBoundaries(t *t
 }
 
 
+func lifecyclePublishedEventsForLedger(ledger []TimetablePublication) []TimetablePublicationLifecycleEvent {
+	events := make([]TimetablePublicationLifecycleEvent, 0, len(ledger))
+	var predecessor *int64
+	for i, publication := range ledger {
+		id := int64(i + 1)
+		events = append(events, TimetablePublicationLifecycleEvent{
+			ID: id, SchoolID: publication.SchoolID, EventType: "published",
+			PublicationID: publication.ID, PredecessorEventID: predecessor,
+			EffectiveSchoolDate: publication.EffectiveFrom,
+		})
+		predecessor = &id
+	}
+	return events
+}
+
 func TestTimetableEntryVersionIsSelectedAfterAssignmentEnd(t *testing.T) {
 	sectionID := int64(22)
 	defaultRoot := publication(1, 11, "school_default", nil, "all_week", 127, 0, "2026-04-01")
@@ -392,7 +407,7 @@ func TestTimetableEntryVersionIsSelectedAfterAssignmentEnd(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			active, occurrence, err := timetableEntryVersionIsSelectedAfterAssignmentEnd(
-				tt.ledger, 1, 7, sectionID, tt.linkedVersionID,
+				tt.ledger, lifecyclePublishedEventsForLedger(tt.ledger), 1, 7, sectionID, tt.linkedVersionID,
 				"2026-04-06", "2026-04-01", "2027-04-01", 1,
 			)
 			if err != nil { t.Fatalf("classify next occurrence: %v", err) }
@@ -407,15 +422,19 @@ func TestTimetableEntryVersionIsSelectedAfterAssignmentEndFailsClosed(t *testing
 	root := publication(1, 11, "school_default", nil, "all_week", 127, 0, "2026-04-01")
 	broken := publication(2, 12, "school_default", nil, "all_week", 127, 0, "2026-08-01")
 	supersede(&broken, 99)
+	brokenEvents := []TimetablePublicationLifecycleEvent{
+		lifecycleEvent(1, 1, "published", root.ID, nil, root.EffectiveFrom),
+		lifecycleEvent(2, 1, "published", broken.ID, nil, broken.EffectiveFrom),
+	}
 	if _, _, err := timetableEntryVersionIsSelectedAfterAssignmentEnd(
-		[]TimetablePublication{root, broken}, 1, 7, 22, 11,
+		[]TimetablePublication{root, broken}, brokenEvents, 1, 7, 22, 11,
 		"2026-04-06", "2026-04-01", "2027-04-01", 1,
 	); err == nil {
 		t.Fatal("malformed publication lineage must fail closed")
 	}
 
 	active, occurrence, err := timetableEntryVersionIsSelectedAfterAssignmentEnd(
-		[]TimetablePublication{root}, 1, 7, 22, 11,
+		[]TimetablePublication{root}, lifecyclePublishedEventsForLedger([]TimetablePublication{root}), 1, 7, 22, 11,
 		"2027-03-29", "2026-04-01", "2027-04-01", 1,
 	)
 	if err != nil { t.Fatalf("out-of-year occurrence: %v", err) }
