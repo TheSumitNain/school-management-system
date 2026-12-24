@@ -1,3 +1,13 @@
+## CURRENT STATUS — V178 lock-order compile checkpoint (2026-12-24)
+
+- User pulled the deterministic worker/delete lock-chain correction through commit `a2875d40b`.
+- User ran `go test ./internal/repository -run '^TestV178DeleteAndClaimedWorkerSerializeBothLockOrdersPostgresIntegration$'` with `RUN_POSTGRES_INTEGRATION_TESTS=0`; command returned `ok`. This is a Go package compile/skip-path check, not execution of the PostgreSQL concurrency subtests.
+- Source review confirms the test now captures the first writer blocked by the session advisory barrier, then captures the second writer blocked by the first writer, and verifies the PostgreSQL blocking chain before releasing the barrier.
+- Remaining: run the real two-order integration test only against an already-migrated, isolated `school_management_test` database with the dedicated `school_timetable_publisher` credentials; verify the migration/role contract there. Do not use the operational `school_management` database and do not create roles or apply migrations without separate explicit approval.
+- Existing user-run service/handler/repository package tests and frontend typecheck/build remain PASS; do not repeat them. Browser/manual acceptance and DB-backed lifecycle acceptance remain pending.
+
+---
+
 ## CURRENT STATUS — V178 publisher-only tombstone boundary (2026-12-24)
 
 - Static Go-to-SQL review confirmed `DeleteTimetableVersion` performs authorization and the signed Published withdrawal + tombstone transaction through the separately configured `publicationDB` connection. That connection is explicitly the restricted timetable-publisher identity.
