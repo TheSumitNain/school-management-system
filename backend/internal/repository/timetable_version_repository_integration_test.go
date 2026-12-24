@@ -645,6 +645,10 @@ func TestDeletePublishedTimetableVersionRequiresSignedLifecycleEvidenceV178Postg
 	})
 	if err != nil { t.Fatalf("create published-delete guard version: %v", err) }
 
+	var yearStart string
+	if err := fixture.pool.QueryRow(fixture.ctx, `SELECT to_char(starts_on,'YYYY-MM-DD') FROM public.academic_years WHERE id=$1 AND school_id=$2`, fixture.academicYearID, fixture.schoolID).Scan(&yearStart); err != nil {
+		t.Fatalf("load academic-year start for publication fixture: %v", err)
+	}
 	tx, err := fixture.pool.Begin(fixture.ctx)
 	if err != nil { t.Fatalf("begin published-delete guard fixture: %v", err) }
 	defer func(){ _ = tx.Rollback(fixture.ctx) }()
@@ -657,16 +661,16 @@ func TestDeletePublishedTimetableVersionRequiresSignedLifecycleEvidenceV178Postg
 			school_id,academic_year_id,scope_type,section_id,day_scope_type,weekday_mask,
 			priority,timetable_version_id,effective_from,supersedes_publication_id,
 			published_by_principal_id,reason
-		) VALUES($1,$2,'school_default',NULL,'all_week',127,0,$3,CURRENT_DATE,NULL,$4,
+		) VALUES($1,$2,'school_default',NULL,'all_week',127,0,$3,$5::date,NULL,$4,
 		         'Guard test without signed lifecycle event')
 		RETURNING id
-	`, fixture.schoolID, fixture.academicYearID, version.ID, fixture.adminPrincipalID).Scan(&publicationID); err != nil {
+	`, fixture.schoolID, fixture.academicYearID, version.ID, fixture.adminPrincipalID, yearStart).Scan(&publicationID); err != nil {
 		t.Fatalf("insert publication ledger row: %v", err)
 	}
 	if _, err := tx.Exec(fixture.ctx, `
 		INSERT INTO public.timetable_publication_school_lineage(publication_id,school_id,predecessor_publication_id,effective_from)
-		VALUES($1,$2,NULL,CURRENT_DATE)
-	`, publicationID, fixture.schoolID); err != nil {
+		VALUES($1,$2,NULL,$3::date)
+	`, publicationID, fixture.schoolID, yearStart); err != nil {
 		t.Fatalf("insert publication lineage row: %v", err)
 	}
 	if _, err := tx.Exec(fixture.ctx, `
