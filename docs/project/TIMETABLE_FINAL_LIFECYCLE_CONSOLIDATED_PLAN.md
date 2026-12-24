@@ -211,3 +211,13 @@ No tests, CI, SQL rehearsal, migration, local DB mutation or deployment has been
 - Delete remains available for Published records and uses the atomic backend withdrawal/tombstone path.
 - Source-only; frontend typecheck/build and Playwright have not been run.
 
+
+### Batch D source acceptance follow-through (2026-12-24)
+
+- The claimed-worker deletion test now invokes the real `processClaimedTimetablePublicationSchedule` after the tombstone transaction, rather than stopping at a direct lease assertion. The expected terminal cancellation and no-publication assertions remain. Source-only; NOT run.
+- Added a boundary test for configured publication windows: same-day successor at the predecessor's inclusive End Date is rejected; the next day is accepted.
+- Updated stale resolver test call sites to pass the lifecycle event stream required by the current append-planner signature. This is not a compile/test pass.
+- Existing withdrawal-aware resolver tests already prove that the withdrawal effective date and later dates return no timetable, with no fallback to the previous publication. Existing configured-End-Date resolver tests prove the same no-fallback behavior after expiry.
+- NEXT: add/verify actual published-withdrawal operational resolver integration coverage and review full-window conflict reporting through the publish impact/API path. Then proceed to the separately approved validation gate.
+- Validation remains unexecuted: no Go tests, frontend build/typecheck, Playwright, CI, SQL rehearsal, local migration, DB mutation or deployment. Local DB remains V139.
+
