@@ -100,8 +100,30 @@ func TestTimetablePublisherLoginCanOnlyInvokePublicationWrapperPostgresIntegrati
 			NULL::bigint,NULL::bigint,NULL::bigint,NULL::bigint,NULL::date,NULL::text,NULL::bigint
 		)
 	`)
+
 	if !errors.As(err, &pgErr) || pgErr.Code != "42501" {
 		t.Fatalf("direct withdrawal assertion-helper invocation error=%v, want permission denied SQLSTATE 42501", err)
+	}
+
+	// The publisher may only inspect a lease through the narrow owner-controlled
+	// assertion function; it must not read or mutate the schedule table itself.
+	var leaseValid bool
+	if err := pool.QueryRow(ctx, `
+		SELECT public.assert_timetable_publication_schedule_lease(
+			9223372036854775807,'00000000-0000-0000-0000-000000000001'::uuid,1,1
+		)
+	`).Scan(&leaseValid); err != nil {
+		t.Fatalf("publisher could not invoke schedule lease assertion boundary: %v", err)
+	}
+	if leaseValid {
+		t.Fatal("nonexistent schedule lease was reported as valid")
+	}
+
+	_, err = pool.Exec(ctx, `
+		SELECT public.cancel_timetable_publication_schedules_for_withdrawal(1,1,1)
+	`)
+	if !errors.As(err, &pgErr) || pgErr.Code != "42501" {
+		t.Fatalf("direct withdrawal schedule cancellation invocation error=%v, want permission denied SQLSTATE 42501", err)
 	}
 }
 
