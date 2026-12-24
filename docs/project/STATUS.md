@@ -1,3 +1,16 @@
+## CURRENT STATUS — V171 secure lifecycle reader and Go resolver cutover (2026-12-24)
+
+- Added V171 owner-controlled `read_timetable_publication_lifecycle_snapshot(school_id)` SECURITY DEFINER function. It returns publication scope, immutable configured End Date, V152 predecessor metadata, and V169 lifecycle events from one read boundary; missing immutable windows or missing published events fail closed.
+- Revoked direct runtime/publisher SELECT on V169 lifecycle events. Runtime receives EXECUTE only on the fixed-search-path reader; V170 immutable window snapshots remain owner-only. V171 down migration restores the V169 event SELECT grants.
+- Added the Go lifecycle snapshot loader and wired date-based publication resolution, date-scoped timetable entries, recurring Weekly Timetable, operational week/workload resolution, and publication impact preview to V169 lifecycle episodes and V170 immutable End Date snapshots.
+- Weekly/date-scoped resolution distinguishes a true post-publication withdrawal/expiry gap from the legacy baseline before the first publication. It never restores the legacy timetable after a published episode has taken effect.
+- Impact confirmation now reads the predecessor publication's immutable End Date from the lifecycle snapshot rather than mutable `timetable_versions.end_date`. Hypothetical impact previews extend the in-memory event chain without persisting an event.
+- **STILL PENDING:** same-version republish constraints in V128/V129; complete impact/entry history snapshot semantics for edits after Published → Draft; migration and Go/integration test validation; withdrawal API/UI remains hidden.
+- **VALIDATION / SAFETY:** Source-only GitHub changes. No tests, CI, migration rehearsal, local migration, DB mutation, API/UI exposure, or deployment. V169/V170/V171 remain unapplied; local DB untouched.
+- **COMMITS:** V171 up `fa53d37b`; rollback `1a400c68`; secure runtime grant `602dafdf`; Go snapshot loader `d1ce1706`; date resolver `1691625a`; weekly resolver `25ee88eb`; legacy-baseline boundary `31c0da01` / `ff3a9995`; impact episode resolver `79be6a78`; immutable impact summary `35369bee`.
+
+---
+
 ## CURRENT STATUS — Preserve immutable publication date windows (2026-12-24)
 
 - Corrected V170 so publication date windows are snapshotted into a separate owner-only append-only `timetable_publication_configured_windows` table. The legacy `timetable_publications` ledger is itself append-only, so V170 does not attempt to UPDATE it.
