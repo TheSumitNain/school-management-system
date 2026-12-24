@@ -237,21 +237,18 @@ func TestV181PublishedGuardRewriteScopesWithdrawalReturnClosure(t *testing.T) {
 	}
 	upSQL := string(up)
 	for _, required := range []string{
-		"v_exists_position := position('AND EXISTS' IN v_updated)",
-		"v_exists_position INTEGER",
-		"v_guard_tail TEXT",
-		"v_guard_tail_updated TEXT",
-		"v_guard_tail := substring(v_updated FROM v_exists_position)",
-		"v_guard_tail_updated := regexp_replace(",
-		"v_updated := substring(v_updated FROM 1 FOR v_exists_position - 1) || v_guard_tail_updated",
+		"v_updated := replace(",
+		"IF TG_OP=''UPDATE''",
+		"FROM public.timetable_publication_lifecycle_events superseding_event",
+		"prior_publication.academic_year_id=OLD.academic_year_id",
 		"FROM public.timetable_publication_lifecycle_events withdrawal",
 	} {
 		if !strings.Contains(upSQL, required) {
 			t.Errorf("V181 up migration is missing scoped guard rewrite fragment %q", required)
 		}
 	}
-	if strings.Contains(upSQL, "v_updated := regexp_replace(\n    v_updated,") {
-		t.Error("V181 must not apply the return-closure regex to the entire guard function")
+	if strings.Contains(upSQL, "v_guard_tail_updated") || strings.Contains(upSQL, "v_exists_position := position") {
+		t.Error("V181 must keep the successor guard independent from the signed-withdrawal EXISTS block")
 	}
 
 	down, err := os.ReadFile(downPath)
@@ -259,10 +256,7 @@ func TestV181PublishedGuardRewriteScopesWithdrawalReturnClosure(t *testing.T) {
 		t.Fatalf("read V181 down migration: %v", err)
 	}
 	downSQL := string(down)
-	if !strings.Contains(downSQL, "'AND (' || chr(10) || '           EXISTS ('") {
-		t.Error("V181 down migration must restore the withdrawal EXISTS wrapper")
-	}
-	if !strings.Contains(downSQL, "'AND EXISTS (' || chr(10) || '            SELECT 1' || chr(10) || '              FROM public.timetable_publication_lifecycle_events withdrawal'") {
-		t.Error("V181 down migration must reverse the withdrawal EXISTS wrapper")
+	if !strings.Contains(downSQL, "v_successor_branch") || !strings.Contains(downSQL, "v_updated := replace(v_updated,v_successor_branch,'')") {
+		t.Error("V181 down migration must remove only the independent successor guard branch")
 	}
 }
