@@ -106,8 +106,95 @@ func validateV181Transaction(cfg config.Config, dbURL *url.URL, m *migrate.Migra
 	if err != nil {
 		return fmt.Errorf("read V181 up migration: %w", err)
 	}
+	if _, err := tx.Exec("SAVEPOINT v181_apply"); err != nil {
+		return fmt.Errorf("create V181 validation savepoint: %w", err)
+	}
 	if _, err := tx.Exec(string(migrationSQL)); err != nil {
-		return fmt.Errorf("V181 SQL failed inside rollback-only transaction (database changes rolled back): %w", err)
+		// Roll back only the failed migration statement batch to the savepoint,
+		// then inspect the untouched V180 data to identify the exact Published
+		// row whose guard rejected the supersession transition.
+		if _, rollbackErr := tx.Exec("ROLLBACK TO SAVEPOINT v181_apply"); rollbackErr != nil {
+			return fmt.Errorf("V181 SQL failed (%v); could not restore diagnostic savepoint: %w", err, rollbackErr)
+		}
+		rows, diagnosticErr := tx.Query(`
+			WITH candidates AS (
+			  SELECT DISTINCT ON (version.id)
+			         version.id AS version_id,
+			         version.school_id,
+			         version.academic_year_id AS version_academic_year_id,
+			         successor_event.actor_principal_id,
+			         publication.id AS superseded_publication_id,
+			         publication.academic_year_id AS publication_academic_year_id,
+			         published_event.id AS published_event_id,
+			         successor_event.id AS successor_event_id,
+			         successor_event.predecessor_event_id
+			    FROM public.timetable_versions version
+			    JOIN public.timetable_publications publication
+			      ON publication.timetable_version_id=version.id
+			     AND publication.school_id=version.school_id
+			    JOIN public.timetable_publication_lifecycle_events published_event
+			      ON published_event.publication_id=publication.id
+			     AND published_event.school_id=publication.school_id
+			     AND published_event.event_type='published'
+			    JOIN public.timetable_publication_lifecycle_events successor_event
+			      ON successor_event.predecessor_event_id=published_event.id
+			     AND successor_event.school_id=published_event.school_id
+			     AND successor_event.event_type='published'
+			    JOIN public.timetable_publications successor_publication
+			      ON successor_publication.id=successor_event.publication_id
+			     AND successor_publication.school_id=successor_event.school_id
+			   WHERE version.status='published'
+			     AND successor_publication.timetable_version_id<>version.id
+			   ORDER BY version.id,published_event.id DESC
+			)
+			SELECT version_id,school_id,version_academic_year_id,
+			       superseded_publication_id,publication_academic_year_id,
+			       published_event_id,successor_event_id,predecessor_event_id,
+			       actor_principal_id,
+			       (version_academic_year_id=publication_academic_year_id) AS academic_year_matches
+			  FROM candidates
+			 WHERE version_academic_year_id<>publication_academic_year_id
+			    OR NOT EXISTS (
+			      SELECT 1
+			        FROM public.timetable_publication_lifecycle_events superseding_event
+			        JOIN public.timetable_publication_lifecycle_events prior_publish_event
+			          ON prior_publish_event.id=superseding_event.predecessor_event_id
+			         AND prior_publish_event.school_id=superseding_event.school_id
+			        JOIN public.timetable_publications prior_publication
+			          ON prior_publication.id=prior_publish_event.publication_id
+			         AND prior_publication.school_id=prior_publish_event.school_id
+			       WHERE superseding_event.id=candidates.successor_event_id
+			         AND superseding_event.event_type='published'
+			         AND prior_publish_event.event_type='published'
+			         AND prior_publication.timetable_version_id=candidates.version_id
+			         AND prior_publication.academic_year_id=candidates.version_academic_year_id
+			         AND superseding_event.actor_principal_id=candidates.actor_principal_id
+			    )
+			 ORDER BY version_id
+			 LIMIT 20
+		`)
+		if diagnosticErr != nil {
+			return fmt.Errorf("V181 SQL failed inside rollback-only transaction (%v); supersession diagnostics also failed: %w", err, diagnosticErr)
+		}
+		defer rows.Close()
+		var details []string
+		for rows.Next() {
+			var versionID, schoolID, versionAY, publicationID, publicationAY, publishedEventID, successorEventID, actorID int64
+			var predecessorEventID sql.NullInt64
+			var ayMatches bool
+			if scanErr := rows.Scan(&versionID,&schoolID,&versionAY,&publicationID,&publicationAY,&publishedEventID,&successorEventID,&predecessorEventID,&actorID,&ayMatches); scanErr != nil {
+				return fmt.Errorf("V181 SQL failed (%v); read supersession diagnostic row: %w", err, scanErr)
+			}
+			details = append(details, fmt.Sprintf("version=%d school=%d version_ay=%d publication=%d publication_ay=%d publish_event=%d successor_event=%d predecessor_event=%v actor=%d academic_year_matches=%t",
+				versionID,schoolID,versionAY,publicationID,publicationAY,publishedEventID,successorEventID,predecessorEventID,actorID,ayMatches))
+		}
+		if rowsErr := rows.Err(); rowsErr != nil {
+			return fmt.Errorf("V181 SQL failed (%v); read supersession diagnostic rows: %w", err, rowsErr)
+		}
+		if len(details)==0 {
+			details=append(details,"no candidate row failed the current successor predicate; inspect other timetable_versions BEFORE UPDATE triggers")
+		}
+		return fmt.Errorf("V181 SQL failed inside rollback-only transaction (database changes rolled back): %w; supersession diagnostics: %s",err,strings.Join(details,"; "))
 	}
 	if err := tx.Rollback(); err != nil {
 		return fmt.Errorf("rollback successful V181 validation transaction: %w", err)
