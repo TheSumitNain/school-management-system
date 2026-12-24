@@ -65,15 +65,20 @@ type timetableSnapshotAllocationDetail struct {
 
 func timetableSnapshotClock(value string) (string, error) {
 	value = strings.TrimSpace(value)
-	if len(value) < 5 {
-		return "", fmt.Errorf("snapshot period has invalid clock value")
-	}
-	if _, err := time.Parse("15:04", value[:5]); err != nil {
-		if _, secondsErr := time.Parse("15:04:05", value); secondsErr != nil {
+	switch len(value) {
+	case 5:
+		if _, err := time.Parse("15:04", value); err != nil {
 			return "", fmt.Errorf("snapshot period has invalid clock value")
 		}
+		return value, nil
+	case 8:
+		if _, err := time.Parse("15:04:05", value); err != nil {
+			return "", fmt.Errorf("snapshot period has invalid clock value")
+		}
+		return value[:5], nil
+	default:
+		return "", fmt.Errorf("snapshot period has invalid clock value")
 	}
-	return value[:5], nil
 }
 
 func buildRecurringOperationalTimetableWeek(
