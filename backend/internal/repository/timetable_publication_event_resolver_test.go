@@ -1,0 +1,64 @@
+package repository
+
+import "testing"
+
+func lifecycleEvent(id, schoolID int64, kind string, publicationID int64, predecessor *int64, date string) TimetablePublicationLifecycleEvent {
+	return TimetablePublicationLifecycleEvent{ID:id,SchoolID:schoolID,EventType:kind,PublicationID:publicationID,PredecessorEventID:predecessor,EffectiveSchoolDate:date}
+}
+
+func TestResolveTimetablePublicationForDateFromLifecycleSupportsSameVersionEpisodes(t *testing.T) {
+	first:=publication(10,77,"school_default",nil,"all_week",127,0,"2026-04-01")
+	first.EndDate="2027-03-31"
+	second:=publication(11,77,"school_default",nil,"all_week",127,0,"2026-10-01")
+	second.EndDate="2027-03-31"
+	withdrawn:=lifecycleEvent(2,1,"withdrawn",10,func()*int64{v:=int64(1);return &v}(),"2026-08-15")
+	publishedAgain:=lifecycleEvent(3,1,"published",11,func()*int64{v:=int64(2);return &v}(),"2026-10-01")
+	root:=lifecycleEvent(1,1,"published",10,nil,"2026-04-01")
+	events:=[]TimetablePublicationLifecycleEvent{publishedAgain,root,withdrawn}
+
+	cases:=[]struct{name,date string;want int64;wantNil bool}{
+		{"before withdrawal","2026-08-14",10,false},
+		{"withdrawal date is inclusive and has no fallback","2026-08-15",0,true},
+		{"gap remains empty","2026-09-01",0,true},
+		{"same version new episode applies later","2026-10-01",11,false},
+	}
+	for _,tc:=range cases{t.Run(tc.name,func(t *testing.T){
+		got,err:=ResolveTimetablePublicationForDateFromLifecycle([]TimetablePublication{first,second},events,1,7,22,tc.date,"2026-04-01","2027-04-01")
+		if err!=nil{t.Fatal(err)}
+		if tc.wantNil{if got!=nil{t.Fatalf("got %+v, want nil",got)};return}
+		if got==nil||got.ID!=tc.want{t.Fatalf("got %+v, want publication %d",got,tc.want)}
+	})}
+}
+
+func TestResolveLatestTimetablePublicationFromLifecycleDoesNotFallback(t *testing.T) {
+	first:=publication(10,77,"school_default",nil,"all_week",127,0,"2026-04-01")
+	second:=publication(11,77,"school_default",nil,"all_week",127,0,"2026-10-01")
+	one:=int64(1); two:=int64(2)
+	events:=[]TimetablePublicationLifecycleEvent{
+		lifecycleEvent(1,1,"published",10,nil,"2026-04-01"),
+		lifecycleEvent(2,1,"withdrawn",10,&one,"2026-08-15"),
+		lifecycleEvent(3,1,"published",11,&two,"2026-10-01"),
+	}
+	got,err:=ResolveLatestTimetablePublicationFromLifecycle([]TimetablePublication{first,second},events,1,7)
+	if err!=nil{t.Fatal(err)}
+	if got==nil||got.ID!=11{t.Fatalf("latest=%+v, want new episode 11",got)}
+	events=append(events,lifecycleEvent(4,1,"withdrawn",11,func()*int64{v:=int64(3);return &v}(),"2026-11-01"))
+	got,err=ResolveLatestTimetablePublicationFromLifecycle([]TimetablePublication{first,second},events,1,7)
+	if err!=nil{t.Fatal(err)}
+	if got!=nil{t.Fatalf("withdrawn latest episode=%+v, want nil",got)}
+}
+
+func TestLifecycleResolverRejectsForksAndOrphanWithdrawals(t *testing.T) {
+	p:=publication(10,77,"school_default",nil,"all_week",127,0,"2026-04-01")
+	p.EndDate="2027-03-31"
+	one:=int64(1)
+	cases:=[]struct{name string;events []TimetablePublicationLifecycleEvent}{
+		{"fork",[]TimetablePublicationLifecycleEvent{lifecycleEvent(1,1,"published",10,nil,"2026-04-01"),lifecycleEvent(2,1,"withdrawn",10,&one,"2026-05-01"),lifecycleEvent(3,1,"withdrawn",10,&one,"2026-06-01")}},
+		{"orphan withdrawal",[]TimetablePublicationLifecycleEvent{lifecycleEvent(1,1,"withdrawn",10,nil,"2026-05-01")}},
+		{"unknown event type",[]TimetablePublicationLifecycleEvent{lifecycleEvent(1,1,"deleted",10,nil,"2026-05-01")}},
+		{"missing predecessor",[]TimetablePublicationLifecycleEvent{lifecycleEvent(2,1,"published",10,&one,"2026-04-01")}},
+	}
+	for _,tc:=range cases{t.Run(tc.name,func(t *testing.T){
+		if _,err:=ResolveTimetablePublicationForDateFromLifecycle([]TimetablePublication{p},tc.events,1,7,22,"2026-06-01","2026-04-01","2027-04-01");err==nil{t.Fatal("expected fail-closed lifecycle validation")}
+	})}
+}
