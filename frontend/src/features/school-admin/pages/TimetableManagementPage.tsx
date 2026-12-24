@@ -1322,6 +1322,7 @@ export function TimetableManagementPage({ permissions }: Props) {
 
           <section className="timetable-version-list" aria-label="Timetable versions">
             <div className="timetable-version-list-heading"><b>Timetables</b><strong>{versions.length} {versions.length === 1 ? "timetable" : "timetables"}</strong></div>
+            {versionError && <p className="timetable-feedback error" role="alert">{versionError}</p>}
             {versionsLoading ? <p role="status">Loading versions…</p>
               : versions.length ? <div className="timetable-version-list-items">{versions.map(version => {
                 const expanded = selectedVersionID === version.id;
@@ -1371,7 +1372,7 @@ export function TimetableManagementPage({ permissions }: Props) {
                   </div>
                   <div className={"timetable-basic-publish-actions" + (activePublicationSchedule?.status === "scheduled" ? " has-scheduled-note" : "")}>
                     <span className={version.status === "published" ? (version.is_currently_published ? "published" : "ready") : activePublicationSchedule?.status === "scheduled" ? "is-scheduled" : activePublicationSchedule?.status === "processing" ? "is-processing" : versionReadiness?.is_ready ? "ready" : "blocked"}>
-                      {version.status === "published" ? "PUBLISHED" : activePublicationSchedule?.status === "scheduled" ? "AUTO-PUBLISH SCHEDULED" : activePublicationSchedule?.status === "processing" ? "AUTO-PUBLISHING" : versionReadiness?.is_ready ? "READY TO PUBLISH" : "PUBLICATION BLOCKED"}
+                      {version.status === "published" ? "PUBLISHED" : activePublicationSchedule?.status === "scheduled" ? "AUTO-PUBLISH SCHEDULED" : activePublicationSchedule?.status === "processing" ? "AUTO-PUBLISHING" : versionReadiness?.is_ready ? "READY TO PUBLISH" : "DRAFT"}
                     </span>
                     {version.status === "published" ? null : activePublicationSchedule?.status === "scheduled" ? <small className="timetable-schedule-cancel-guidance">To cancel this schedule, turn Auto-publish OFF in Edit settings.</small>
                       : activePublicationSchedule?.status === "processing" ? null
