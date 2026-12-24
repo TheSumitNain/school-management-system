@@ -520,9 +520,19 @@ export function TimetableManagementPage({ permissions }: Props) {
     setPublicationSuccess("");
     try {
       const result = await createTimetableRevisionFromInactive(version.id);
+      if (result.version.status !== "draft" || result.version.id === version.id) {
+        throw new Error("The server did not return a new editable timetable draft. The original timetable has not been changed in the editor.");
+      }
       const versionsResult = await getTimetableVersions(yearID);
       const available = versionsResult.versions ?? [];
-      setVersions(available);
+      // The clone response is authoritative. Keep it in the list even if the
+      // immediately-following list request is stale, and never keep the
+      // archived source selected alongside the new draft.
+      const nextVersions = [
+        result.version,
+        ...available.filter(item => item.id !== result.version.id && item.id !== version.id),
+      ];
+      setVersions(nextVersions);
       const copiedRange = result.version.start_date && result.version.end_date
         ? `${formatVersionDate(result.version.start_date)} – ${formatVersionDate(result.version.end_date)}`
         : "the next available date range";
