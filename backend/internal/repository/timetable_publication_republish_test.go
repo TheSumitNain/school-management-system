@@ -53,7 +53,7 @@ func TestPrepareTimetablePublicationAppendRejectsRepublishWithoutWithdrawal(t *t
 	if err == nil { t.Fatal("republish without a withdrawal event was accepted") }
 }
 
-func TestPrepareTimetablePublicationAppendRejectsRepublishingNonTipVersion(t *testing.T) {
+func TestPrepareTimetablePublicationAppendRejectsRepublishWhileLaterPublicationIsActive(t *testing.T) {
 	first, firstEvents := publicationRepublishFixture(10, "2026-12-20", "2026-12-31")
 	firstEvents[1].EffectiveSchoolDate = "2026-12-24"
 	secondPredecessor := int64(first.ID)
@@ -85,4 +85,34 @@ func TestPrepareTimetablePublicationAppendRejectsSameDaySuccessorWithoutWithdraw
 		"2026-01-01", "2027-01-01",
 	)
 	if err == nil { t.Fatal("same-day successor overlapped an active publication") }
+}
+
+func TestPrepareTimetablePublicationAppendAllowsWithdrawnNonTipVersionAfterLaterWindowEnds(t *testing.T) {
+	first, firstEvents := publicationRepublishFixture(10, "2026-12-20", "2026-12-31")
+	firstEvents[1].EffectiveSchoolDate = "2026-12-24"
+	secondPredecessor := int64(first.ID)
+	second := TimetablePublication{
+		ID: 102, SchoolID: 1, AcademicYearID: 7, TimetableVersionID: 20,
+		ScopeType: "school_default", DayScopeType: "all_week", WeekdayMask: 127,
+		EffectiveFrom: "2026-12-25", EndDate: "2026-12-25",
+		GlobalPredecessorPublicationID: &secondPredecessor,
+	}
+	secondPublishedID := int64(203)
+	secondEvents := []TimetablePublicationLifecycleEvent{
+		{ID: secondPublishedID, SchoolID: 1, EventType: "published", PublicationID: second.ID,
+			PredecessorEventID: &firstEvents[1].ID, EffectiveSchoolDate: second.EffectiveFrom},
+		{ID: 204, SchoolID: 1, EventType: "withdrawn", PublicationID: second.ID,
+			PredecessorEventID: &secondPublishedID, EffectiveSchoolDate: second.EffectiveFrom},
+	}
+	events := append(firstEvents, secondEvents...)
+	plan, err := PrepareTimetablePublicationAppend(
+		[]TimetablePublication{first, second}, events,
+		publicationRepublishCandidate(10, "2026-12-26", "2026-12-31"),
+		"2026-01-01", "2027-01-01",
+	)
+	if err != nil { t.Fatalf("withdrawn non-tip version should republish after later window ends: %v", err) }
+	if plan.Publication.GlobalPredecessorPublicationID == nil ||
+		*plan.Publication.GlobalPredecessorPublicationID != second.ID {
+		t.Fatalf("new episode should append after the current global tip: %+v", plan.Publication)
+	}
 }
