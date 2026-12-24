@@ -226,7 +226,7 @@ func TestV181ValidationUsesRollbackOnlyLocalTransaction(t *testing.T) {
 	}
 }
 
-func TestV181PublishedGuardRewriteScopesWithdrawalReturnClosure(t *testing.T) {
+func TestV181PublishedGuardAddsIndependentSuccessorBranch(t *testing.T) {
 	migrationsDir := filepath.Join("..", "..", "migrations")
 	upPath := filepath.Join(migrationsDir, "000181_timetable_superseded_version_draft.up.sql")
 	downPath := filepath.Join(migrationsDir, "000181_timetable_superseded_version_draft.down.sql")
@@ -238,7 +238,7 @@ func TestV181PublishedGuardRewriteScopesWithdrawalReturnClosure(t *testing.T) {
 	upSQL := string(up)
 	for _, required := range []string{
 		"v_updated := replace(",
-		"IF TG_OP=''UPDATE''",
+		"IF OLD.status=''published'' THEN",
 		"FROM public.timetable_publication_lifecycle_events superseding_event",
 		"prior_publication.academic_year_id=OLD.academic_year_id",
 		"FROM public.timetable_publication_lifecycle_events withdrawal",
