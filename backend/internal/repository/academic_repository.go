@@ -166,7 +166,8 @@ func NewAcademicRepository(db repositoryDB) *AcademicRepository {
 
 // NewAcademicRepositoryWithPublicationDB explicitly separates the runtime
 // repository connection from the restricted timetable-publisher connection.
-// The publisher connection is used only by the atomic publication writer.
+// The publisher connection is used by atomic timetable publication lifecycle
+// writers, including publish, withdrawal and history-preserving deletion.
 func NewAcademicRepositoryWithPublicationDB(db, publicationDB repositoryDB) *AcademicRepository {
 	return &AcademicRepository{db: db, publicationDB: publicationDB}
 }
