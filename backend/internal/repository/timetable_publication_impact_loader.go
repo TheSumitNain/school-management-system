@@ -183,16 +183,8 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 	if err != nil {
 		return nil, fmt.Errorf("load timetable publication impact lifecycle: %w", err)
 	}
-
-			return nil, fmt.Errorf("scan timetable publication impact ledger: %w", err)
-		}
-		publications = append(publications, item)
-	}
-	if err := publicationRows.Err(); err != nil {
-		publicationRows.Close()
-		return nil, fmt.Errorf("iterate timetable publication impact ledger: %w", err)
-	}
-	publicationRows.Close()
+	existingPublications := append([]TimetablePublication(nil), publications...)
+	existingLifecycleEvents := append([]TimetablePublicationLifecycleEvent(nil), lifecycleEvents...)
 
 	plan, err := PrepareTimetablePublicationAppend(publications, candidate, yearStart, yearEnd)
 	if err != nil {
@@ -241,9 +233,6 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 	if len(affectedDates) == 0 {
 		return nil, fmt.Errorf("candidate publication has no affected school-local dates in the academic year")
 	}
-
-	existingPublications := append([]TimetablePublication(nil), publications...)
-	existingLifecycleEvents := append([]TimetablePublicationLifecycleEvent(nil), lifecycleEvents...)
 
 	// Use a non-persisted sentinel identity only for hypothetical resolution.
 	// It cannot collide with a real identity sequence value.
