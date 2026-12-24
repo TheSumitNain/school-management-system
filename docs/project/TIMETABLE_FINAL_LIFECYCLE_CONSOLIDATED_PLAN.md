@@ -206,6 +206,13 @@ Still pending:
 No tests, CI, SQL rehearsal, migration, local DB mutation or deployment has been performed for this batch.
 
 
+### V178 publisher-only execution boundary follow-through
+
+- The Go deletion transaction uses the separately configured publisher connection for signed withdrawal and tombstoning. The previous V178 grants incorrectly also exposed the audited wrapper and internal helper to `school_runtime`.
+- Hardened V178 so only `school_timetable_publisher` can execute the audited wrapper; the internal helper has no PUBLIC/runtime/publisher EXECUTE grant and is invoked under the wrapper's `school_owner` SECURITY DEFINER context.
+- Migration assertions now require runtime denial of both functions and publisher denial of the internal helper, while requiring publisher execution of the wrapper.
+- Static source review only. PostgreSQL migration execution and role-login integration validation remain pending.
+
 ### V178 follow-through static review (2026-12-24)
 
 - The tombstone guard now blocks writes to any archive-hidden timetable, including pre-existing `archived` rows, not only newly `deleted` rows.
