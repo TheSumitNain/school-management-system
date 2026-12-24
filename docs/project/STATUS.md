@@ -12826,3 +12826,14 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **COMMITS:** SQL atomic wrapper `8c4ce116c27ec8e8c242717a2f7b9cb6f640d42c`; wrapper privilege assertion `4db5c588ebc2396f9c71ab39b9c376f193e448b6`; repository writer `97072b2d005995656f22d966bce9c1f6cf762aea`; pgx import fix `b6482cd00ffd892e8d0a34e7efe62091c3683cf0`; Auto-publish OFF on Draft transition `0d2a5556f9d971101a524a389252f2ad13c45c04`.
 - **VALIDATION:** Source-level only. No Go tests, PostgreSQL integration tests, migration rehearsal, CI, or local database changes.
 - **NEXT:** wire lifecycle `published` event append into the existing signed publish wrapper in the same transaction, then add withdrawal handler/API only after both event types are guaranteed. Next, convert publication impact and date/latest resolvers to lifecycle-event episodes before any UI action is enabled.
+
+
+## Timetable final lifecycle implementation checkpoint — 2026-12-24
+
+- Final approved lifecycle roadmap is recorded in `TIMETABLE_FINAL_LIFECYCLE_CONSOLIDATED_PLAN.md`.
+- Implemented on `feature/academic-assignment-lifecycle`: added authenticated `POST /school/timetable/versions/:versionID/move-to-draft`, wired through handler and service to the existing signed repository withdrawal writer. The writer appends the signed withdrawal lifecycle event and performs its database-side schedule lease cancellation in the same transaction; publication history remains append-only.
+- Added frontend API helper and Versions UI action with confirmation showing timetable name/date range and explaining immediate withdrawal, preserved content/history, and no fallback. On success the same version is refreshed and reloaded.
+- Removed the Versions auto-clone-on-open behavior and removed the clone route, handler/service wrapper, and frontend clone API helper. The old repository implementation/migration artifacts are retained but no longer exposed through the application route.
+- Added handler tests for authenticated school/version scoping and invalid version ID. These tests have NOT been executed in this environment.
+- Not yet implemented: safe audited tombstone/delete, full Published/Ready/Draft editing and status semantics, remaining lifecycle UI controls, overlap/error presentation audit, and end-to-end race/regression validation.
+- No Go tests, frontend build/typecheck, Playwright, CI, SQL rehearsal, migration, local DB mutation, or deployment was performed. V168 and V169–V176 remain unapplied locally.
