@@ -209,7 +209,10 @@ BEGIN
  SELECT pg_catalog.pg_get_userbyid(p.proowner),p.prosecdef,COALESCE(array_to_string(p.proconfig,','),'')
   INTO owner_name,secdef,cfg FROM pg_catalog.pg_proc p
   WHERE p.oid='public.capture_timetable_publication_content_snapshot_for_publication(bigint)'::regprocedure;
- IF owner_name<>'school_owner' OR NOT secdef OR cfg NOT LIKE '%search_path=pg_catalog,public%' THEN
+ -- PostgreSQL may normalize the GUC list with spaces after commas.
+ -- Compare the effective catalog value without whitespace, not its display formatting.
+ IF owner_name<>'school_owner' OR NOT secdef
+    OR regexp_replace(COALESCE(cfg,''),'[[:space:]]','','g') NOT LIKE '%search_path=pg_catalog,public%' THEN
   RAISE EXCEPTION 'V172 snapshot capture security boundary is invalid';
  END IF;
  IF has_table_privilege('school_runtime','public.timetable_publication_content_snapshots','SELECT')
