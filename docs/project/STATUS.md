@@ -12359,3 +12359,13 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **LEGACY BASELINE:** Existing operational resolver tests explicitly permit legacy NULL-version entries when no publication is selected. V169 must verify whether any such baseline data remains in the supported local dataset and make the no-fallback rule explicit without accidentally reactivating legacy rows after withdrawal.
 - **NEXT SAFE IMPLEMENTATION UNIT:** Add a pure lifecycle-aware publication episode resolver and focused unit tests first, with explicit Publish/Withdraw events, chronological ordering, withdrawal gaps and same-version republish. Only after that model is stable should SQL schema, loader, writer, worker and APIs be migrated together.
 - **SCOPE:** Repository/test review only. No source code, migration, local database, timetable data, CI or deployment was changed/run.
+
+
+## IMPLEMENTATION CHECKPOINT — lifecycle-aware resolver foundation (2026-12-24)
+
+- Added `backend/internal/repository/timetable_publication_lifecycle_resolver.go` with an append-only withdrawal event model and pure resolver wrappers for date-effective timetable selection and Weekly Timetable chain-tip selection.
+- Added `backend/internal/repository/timetable_publication_lifecycle_resolver_test.go` covering withdrawal boundary dates, no-fallback behavior, same-version republish represented by a new publication episode, and malformed/duplicate withdrawal events.
+- The resolver deliberately preserves the historical publication chain and does not mutate publication rows. Withdrawal closes the selected episode from its inclusive school-local effective date. A later publication row can become the new chain tip.
+- **NOT YET WIRED:** Existing SQL loaders and production resolver call sites still use the legacy APIs. No withdrawal table, DB writer, worker coordination, backend action or frontend control has been added in this checkpoint. Do not treat this as an enabled Draft transition.
+- **VALIDATION LIMIT:** Source and test cases were added through GitHub. Go tests/build were not run in this environment. Run focused package tests after pulling before integrating the SQL layer.
+- **SAFETY:** No migration applied; no local database or timetable data changed; no CI or deployment run.
