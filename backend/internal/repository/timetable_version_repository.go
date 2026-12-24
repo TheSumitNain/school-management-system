@@ -510,6 +510,7 @@ func loadTimetablePublicationLifecycleSnapshot(
 		       publication_school_id,academic_year_id,scope_type,section_id,day_scope_type,
 		       weekday_mask,priority,timetable_version_id,
 		       to_char(publication_effective_from,'YYYY-MM-DD'),
+		       to_char(configured_start_date,'YYYY-MM-DD'),
 		       to_char(configured_end_date,'YYYY-MM-DD'),
 		       supersedes_publication_id,predecessor_publication_id
 		FROM public.read_timetable_publication_lifecycle_snapshot($1)
@@ -526,17 +527,22 @@ func loadTimetablePublicationLifecycleSnapshot(
 	for rows.Next() {
 		var event TimetablePublicationLifecycleEvent
 		var publication TimetablePublication
+		var configuredStartDate string
 		if err := rows.Scan(
 			&event.ID,&event.SchoolID,&event.EventType,&event.PublicationID,&event.PredecessorEventID,
 			&event.EffectiveSchoolDate,
 			&publication.SchoolID,&publication.AcademicYearID,&publication.ScopeType,&publication.SectionID,
 			&publication.DayScopeType,&publication.WeekdayMask,&publication.Priority,
-			&publication.TimetableVersionID,&publication.EffectiveFrom,&publication.EndDate,
+			&publication.TimetableVersionID,&publication.EffectiveFrom,&configuredStartDate,&publication.EndDate,
 			&publication.SupersedesPublicationID,&publication.GlobalPredecessorPublicationID,
 		); err != nil {
 			return nil, nil, fmt.Errorf("scan timetable publication lifecycle snapshot: %w", err)
 		}
 		publication.ID = event.PublicationID
+		if _, startErr := parseTimetablePublicationDate(configuredStartDate); startErr != nil ||
+			publication.EffectiveFrom < configuredStartDate || publication.EffectiveFrom > publication.EndDate {
+			return nil, nil, fmt.Errorf("publication %d has an invalid immutable configured date window", publication.ID)
+		}
 		if publication.SchoolID != schoolID || event.SchoolID != schoolID {
 			return nil, nil, fmt.Errorf("timetable publication lifecycle snapshot crossed school boundary")
 		}
