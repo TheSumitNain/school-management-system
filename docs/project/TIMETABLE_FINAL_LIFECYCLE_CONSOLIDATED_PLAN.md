@@ -205,6 +205,7 @@ No tests, CI, SQL rehearsal, migration, local DB mutation or deployment has been
 ### Batch C — Versions status and Published settings edit flow
 
 - Versions cards now display only Draft, Ready to Publish or Published. Readiness is loaded for Draft versions; technical revision-number labels are removed.
+- Draft Edit settings refreshes weekday configuration and preserves the existing weekday-to-timing-set assignment map. Newly enabled weekdays receive the default timing set; existing working weekdays retain their own timing set, preventing accidental schedule consolidation.
 - Published cards keep their Published label visible while expanded.
 - Selecting Edit settings on a Published record opens the Move to Draft confirmation first. After the signed withdrawal succeeds, the same record is loaded and its settings editor opens. The separate Move to Draft action remains available.
 - Delete remains available for Published records and uses the atomic backend withdrawal/tombstone path.
