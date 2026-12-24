@@ -916,6 +916,50 @@ func TestTimetableCurrentYearReadMiddleware(t *testing.T) {
 	}
 }
 
+type timetableDeleteVersionTestService struct {
+	*timetableListEntriesTestService
+	gotDeleteActor, gotDeleteSchool, gotDeleteVersion int64
+}
+
+func (s *timetableDeleteVersionTestService) DeleteTimetableVersion(_ context.Context, actor, school, version int64) error {
+	s.gotDeleteActor, s.gotDeleteSchool, s.gotDeleteVersion = actor, school, version
+	return nil
+}
+
+func TestTimetableDeleteVersionUsesAuthenticatedSchoolAndVersion(t *testing.T) {
+	service := &timetableDeleteVersionTestService{timetableListEntriesTestService: &timetableListEntriesTestService{}}
+	handler := NewTimetableHandler(service)
+	ctx, recorder := newTimetableListEntriesTestContext("")
+	ctx.Request = httptest.NewRequest(http.MethodDelete, "/school/timetable/versions/501", nil)
+	ctx.Params = gin.Params{{Key: "versionID", Value: "501"}}
+
+	handler.DeleteVersion(ctx)
+
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d: %s", recorder.Code, http.StatusOK, recorder.Body.String())
+	}
+	if service.gotDeleteActor != 41 || service.gotDeleteSchool != 7 || service.gotDeleteVersion != 501 {
+		t.Fatalf("unexpected deletion scope: actor=%d school=%d version=%d", service.gotDeleteActor, service.gotDeleteSchool, service.gotDeleteVersion)
+	}
+}
+
+func TestTimetableDeleteVersionRejectsInvalidVersionID(t *testing.T) {
+	service := &timetableDeleteVersionTestService{timetableListEntriesTestService: &timetableListEntriesTestService{}}
+	handler := NewTimetableHandler(service)
+	ctx, recorder := newTimetableListEntriesTestContext("")
+	ctx.Request = httptest.NewRequest(http.MethodDelete, "/school/timetable/versions/nope", nil)
+	ctx.Params = gin.Params{{Key: "versionID", Value: "nope"}}
+
+	handler.DeleteVersion(ctx)
+
+	if recorder.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want %d: %s", recorder.Code, http.StatusBadRequest, recorder.Body.String())
+	}
+	if service.gotDeleteVersion != 0 {
+		t.Fatal("delete service must not run for an invalid version ID")
+	}
+}
+
 func TestTimetableMoveVersionToDraftUsesAuthenticatedSchoolAndVersion(t *testing.T) {
 	service := &timetableListEntriesTestService{}
 	handler := NewTimetableHandler(service)
