@@ -1,3 +1,5 @@
+- Follow-up audit found the teacher-assignment end-date dependency classifier still used the legacy resolver; it is now wired to the V171 lifecycle snapshot and lifecycle-aware next-occurrence resolver, with updated unit-test fixtures for malformed event streams. **Commit:** `3dfda37c`; resolver/test updates `51898749` / `73d0c3d9`.
+- **NEXT BLOCKER:** V128's `ux_timetable_publications_version_once` and V129's explicit duplicate-version check plus old publication-tip ordering still prevent same-version republish. Before removing them, snapshot the published timetable content (entries, weekday configuration, timing sets and periods) per publication episode so editing the same Draft record cannot rewrite historical timetable content.
 ## CURRENT STATUS — V171 secure lifecycle reader and Go resolver cutover (2026-12-24)
 
 - Added V171 owner-controlled `read_timetable_publication_lifecycle_snapshot(school_id)` SECURITY DEFINER function. It returns publication scope, immutable configured End Date, V152 predecessor metadata, and V169 lifecycle events from one read boundary; missing immutable windows or missing published events fail closed.
