@@ -246,3 +246,6 @@ ALTER FUNCTION public.publish_timetable_version_unverified(BIGINT,BIGINT,BIGINT,
 ALTER FUNCTION public.publish_timetable_version_unverified(BIGINT,BIGINT,BIGINT,BIGINT,DATE,TEXT,BIGINT) SECURITY DEFINER;
 ALTER FUNCTION public.publish_timetable_version_unverified(BIGINT,BIGINT,BIGINT,BIGINT,DATE,TEXT,BIGINT) SET search_path=pg_catalog,public,pg_temp;
 REVOKE ALL ON FUNCTION public.publish_timetable_version_unverified(BIGINT,BIGINT,BIGINT,BIGINT,DATE,TEXT,BIGINT) FROM PUBLIC,school_runtime,school_timetable_publisher;
+
+COMMENT ON FUNCTION public.publish_timetable_version_unverified(BIGINT,BIGINT,BIGINT,BIGINT,DATE,TEXT,BIGINT) IS
+'Internal append implementation invoked only by the V130 signed assertion wrapper. Uses the school-wide cross-academic-year lineage tip; V130 canonical payload and nonce verification remain unchanged.';
