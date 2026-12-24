@@ -333,10 +333,11 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 		Entries: make([]TimetableEntry, 0), Conflicts: make([]TimetablePublicationDateConflict, 0),
 		Blockers: make([]TimetablePublicationOperationalBlocker, 0), Warnings: []string{}, Readiness: readiness,
 	}
-	selectedVersionIDs := map[int64]struct{}{candidate.VersionID: {}}
-	selectedByDate := make(map[string]map[int64]int64, len(affectedDates))
-	previousByDate := make(map[string]map[int64]int64, len(affectedDates))
+	candidatePublicationID := int64(1<<63 - 1)
+	selectedPublicationByDate := make(map[string]map[int64]int64, len(affectedDates))
+	previousPublicationByDate := make(map[string]map[int64]int64, len(affectedDates))
 	changedByDate := make(map[string]map[int64]bool, len(affectedDates))
+	previousPublicationIDs := make(map[int64]struct{})
 	for _, date := range affectedDates {
 		bySection := make(map[int64]int64, len(sectionIDs))
 		previousBySection := make(map[int64]int64, len(sectionIDs))
@@ -361,8 +362,8 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 				if previousExpiredErr != nil { return nil, previousExpiredErr }
 				if currentExpired { bySection[sectionID] = -1 } else { bySection[sectionID] = 0 }
 				if previous != nil {
-					previousBySection[sectionID] = previous.TimetableVersionID
-					selectedVersionIDs[previous.TimetableVersionID] = struct{}{}
+					previousBySection[sectionID] = previous.ID
+					previousPublicationIDs[previous.ID] = struct{}{}
 				} else if previousExpired {
 					previousBySection[sectionID] = -1
 				} else {
@@ -376,11 +377,10 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 				})
 				continue
 			}
-			bySection[sectionID] = selected.TimetableVersionID
-			selectedVersionIDs[selected.TimetableVersionID] = struct{}{}
+			bySection[sectionID] = selected.ID
 			if previous != nil {
-				previousBySection[sectionID] = previous.TimetableVersionID
-				selectedVersionIDs[previous.TimetableVersionID] = struct{}{}
+				previousBySection[sectionID] = previous.ID
+				previousPublicationIDs[previous.ID] = struct{}{}
 			} else {
 				previousExpired, previousExpiredErr := timetableLifecycleHasPublishedEpisodeOnOrBefore(existingLifecycleEvents, schoolID, date)
 				if previousExpiredErr != nil { return nil, previousExpiredErr }
@@ -392,17 +392,17 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 				VersionID: selected.TimetableVersionID, ScopeType: selected.ScopeType, Priority: selected.Priority,
 			})
 		}
-		selectedByDate[date] = bySection
-		previousByDate[date] = previousBySection
+		selectedPublicationByDate[date] = bySection
+		previousPublicationByDate[date] = previousBySection
 		changedByDate[date] = changedSections
 	}
 
-	versionIDs := make([]int64, 0, len(selectedVersionIDs))
-	for id := range selectedVersionIDs {
-		versionIDs = append(versionIDs, id)
-	}
-	sort.Slice(versionIDs, func(i, j int) bool { return versionIDs[i] < versionIDs[j] })
-	entryRows, err := r.db.Query(ctx, `
+	// Candidate content is still a mutable Draft and is intentionally read
+	// live for this hypothetical preview. Existing published content is loaded
+	// only from its exact immutable publication episode snapshot.
+	entryIDsByPublication := make(map[int64]map[int64]struct{})
+	entryIDsByPublication[candidatePublicationID] = make(map[int64]struct{})
+	candidateRows, err := r.db.Query(ctx, `
 		SELECT `+timetableEntryColumns+`,te.timetable_version_id
 		FROM public.timetable_entries te
 		JOIN public.sections s ON s.id=te.section_id AND s.school_id=te.school_id AND s.academic_year_id=te.academic_year_id
@@ -410,40 +410,49 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 		JOIN public.subjects sub ON sub.id=te.subject_id AND sub.school_id=te.school_id
 		JOIN public.users u ON u.principal_id=te.teacher_principal_id AND u.school_id=te.school_id
 		JOIN public.timetable_periods p ON p.id=te.period_id AND p.school_id=te.school_id AND p.academic_year_id=te.academic_year_id
-		WHERE te.school_id=$1 AND te.academic_year_id=$2 AND te.timetable_version_id=ANY($3::bigint[])
-		ORDER BY te.day_of_week,p.period_number,s.display_order,s.name,te.id`,
-		schoolID, academicYearID, versionIDs)
-	if err != nil {
-		return nil, fmt.Errorf("load effective timetable entries for publication impact: %w", err)
-	}
-	for entryRows.Next() {
+		WHERE te.school_id=$1 AND te.academic_year_id=$2 AND te.timetable_version_id=$3
+		ORDER BY te.day_of_week,p.period_number,s.display_order,s.name,te.id
+	`, schoolID, academicYearID, candidate.VersionID)
+	if err != nil { return nil, fmt.Errorf("load hypothetical candidate timetable entries: %w", err) }
+	for candidateRows.Next() {
 		var item TimetableEntry
 		var entryVersionID int64
-		if err := entryRows.Scan(
-			&item.ID, &item.SchoolID, &item.AcademicYearID, &item.SectionID, &item.SectionName,
-			&item.ClassName, &item.SubjectID, &item.SubjectName, &item.TeacherPrincipalID,
-			&item.TeacherUsername, &item.TeacherSubjectAssignmentID, &item.PeriodID,
-			&item.PeriodNumber, &item.PeriodName, &item.StartsAt, &item.EndsAt,
-			&item.DayOfWeek, &item.Room, &item.HasSubstitutionHistory,
-			&item.CreatedByPrincipalID, &item.UpdatedByPrincipalID, &item.CreatedAt,
-			&item.UpdatedAt, &entryVersionID,
-		); err != nil {
-			entryRows.Close()
-			return nil, fmt.Errorf("scan effective timetable entry: %w", err)
+		if err := candidateRows.Scan(
+			&item.ID,&item.SchoolID,&item.AcademicYearID,&item.SectionID,&item.SectionName,&item.ClassName,
+			&item.SubjectID,&item.SubjectName,&item.TeacherPrincipalID,&item.TeacherUsername,&item.TeacherSubjectAssignmentID,
+			&item.PeriodID,&item.PeriodNumber,&item.PeriodName,&item.StartsAt,&item.EndsAt,&item.DayOfWeek,&item.Room,
+			&item.HasSubstitutionHistory,&item.CreatedByPrincipalID,&item.UpdatedByPrincipalID,&item.CreatedAt,&item.UpdatedAt,
+			&entryVersionID); err != nil {
+			candidateRows.Close()
+			return nil, fmt.Errorf("scan hypothetical candidate timetable entry: %w", err)
 		}
 		item.TimetableVersionID = &entryVersionID
 		snapshot.Entries = append(snapshot.Entries, item)
+		entryIDsByPublication[candidatePublicationID][item.ID] = struct{}{}
 	}
-	if err := entryRows.Err(); err != nil {
-		entryRows.Close()
-		return nil, fmt.Errorf("iterate effective timetable entries: %w", err)
-	}
-	entryRows.Close()
+	if err := candidateRows.Err(); err != nil { candidateRows.Close(); return nil, fmt.Errorf("iterate candidate timetable entries: %w", err) }
+	candidateRows.Close()
 
-	// Legacy timetable entries are the pre-publication effective schedule
-	// wherever the ledger has no selected publication yet. Include them only
-	// for before/after detachment analysis; post-publication resolution never
-	// selects legacy rows.
+	previousIDs := make([]int64, 0, len(previousPublicationIDs))
+	for publicationID := range previousPublicationIDs { previousIDs = append(previousIDs, publicationID) }
+	sort.Slice(previousIDs, func(i, j int) bool { return previousIDs[i] < previousIDs[j] })
+	for _, publicationID := range previousIDs {
+		content, loadErr := loadTimetablePublicationContentSnapshot(ctx, r.db, schoolID, publicationID)
+		if loadErr != nil { return nil, fmt.Errorf("load predecessor publication %d content snapshot: %w", publicationID, loadErr) }
+		projection, decodeErr := decodeTimetablePublicationContentProjection(*content)
+		if decodeErr != nil { return nil, fmt.Errorf("decode predecessor publication %d content snapshot: %w", publicationID, decodeErr) }
+		week, mapErr := buildRecurringOperationalTimetableWeek(ctx, r.db, *content, projection, 0)
+		if mapErr != nil { return nil, fmt.Errorf("map predecessor publication %d content snapshot: %w", publicationID, mapErr) }
+		entryIDsByPublication[publicationID] = make(map[int64]struct{}, len(projection.Allocations))
+		for _, allocation := range projection.Allocations {
+			entryIDsByPublication[publicationID][allocation.ID] = struct{}{}
+		}
+		for _, item := range week.Entries { snapshot.Entries = append(snapshot.Entries, item.TimetableEntry) }
+	}
+
+	// Legacy timetable entries are relevant only before the first published
+	// episode. Their IDs are grouped under publication ID zero.
+	entryIDsByPublication[0] = make(map[int64]struct{})
 	legacyRows, legacyErr := r.db.Query(ctx, `
 		SELECT `+timetableEntryColumns+`,NULL::bigint
 		FROM public.timetable_entries te
@@ -455,32 +464,26 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 		WHERE te.school_id=$1 AND te.academic_year_id=$2 AND te.timetable_version_id IS NULL
 		ORDER BY te.day_of_week,p.period_number,s.display_order,s.name,te.id
 	`, schoolID, academicYearID)
-	if legacyErr != nil {
-		return nil, fmt.Errorf("load legacy timetable entries for publication detachment: %w", legacyErr)
-	}
+	if legacyErr != nil { return nil, fmt.Errorf("load legacy timetable entries for publication detachment: %w", legacyErr) }
 	for legacyRows.Next() {
 		var item TimetableEntry
 		var legacyVersionID *int64
 		if err := legacyRows.Scan(
-			&item.ID, &item.SchoolID, &item.AcademicYearID, &item.SectionID, &item.SectionName,
-			&item.ClassName, &item.SubjectID, &item.SubjectName, &item.TeacherPrincipalID,
-			&item.TeacherUsername, &item.TeacherSubjectAssignmentID, &item.PeriodID,
-			&item.PeriodNumber, &item.PeriodName, &item.StartsAt, &item.EndsAt,
-			&item.DayOfWeek, &item.Room, &item.HasSubstitutionHistory,
-			&item.CreatedByPrincipalID, &item.UpdatedByPrincipalID, &item.CreatedAt,
-			&item.UpdatedAt, &legacyVersionID,
-		); err != nil {
+			&item.ID,&item.SchoolID,&item.AcademicYearID,&item.SectionID,&item.SectionName,&item.ClassName,
+			&item.SubjectID,&item.SubjectName,&item.TeacherPrincipalID,&item.TeacherUsername,&item.TeacherSubjectAssignmentID,
+			&item.PeriodID,&item.PeriodNumber,&item.PeriodName,&item.StartsAt,&item.EndsAt,&item.DayOfWeek,&item.Room,
+			&item.HasSubstitutionHistory,&item.CreatedByPrincipalID,&item.UpdatedByPrincipalID,&item.CreatedAt,&item.UpdatedAt,
+			&legacyVersionID); err != nil {
 			legacyRows.Close()
 			return nil, fmt.Errorf("scan legacy timetable entry: %w", err)
 		}
 		item.TimetableVersionID = legacyVersionID
 		snapshot.Entries = append(snapshot.Entries, item)
+		entryIDsByPublication[0][item.ID] = struct{}{}
 	}
-	if err := legacyRows.Err(); err != nil {
-		legacyRows.Close()
-		return nil, fmt.Errorf("iterate legacy timetable entries: %w", err)
-	}
+	if err := legacyRows.Err(); err != nil { legacyRows.Close(); return nil, fmt.Errorf("iterate legacy timetable entries: %w", err) }
 	legacyRows.Close()
+
 
 	// Validate assignments for new candidate allocations and identify old
 	// effective entries that would be detached by the hypothetical append.
