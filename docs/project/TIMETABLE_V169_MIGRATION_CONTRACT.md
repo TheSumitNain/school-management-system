@@ -92,7 +92,7 @@ Deletion must call the same withdrawal semantics before audited tombstoning/remo
 ## Coordinated cutover checklist
 
 - [ ] Add withdrawal signing-key assertion format and Go signer/verifier tests.
-- [ ] Add append-only event table, owner-only insert function, immutable trigger and least-privilege grants.
+- [x] Add the additive append-only event/withdrawal-nonce schema foundation, historical backfill, immutable UPDATE/DELETE/TRUNCATE guards and least-privilege grants. Owner-only insert functions and live writer integration remain pending.
 - [ ] Add episode-aware publication projection and safe backfill from existing global lineage.
 - [ ] Rework publish SQL to check active episode overlap only and allow same-version republish as a new episode.
 - [ ] Rework impact loader, date resolver, Weekly resolver, operational entry resolver and every publication consumer to use lifecycle events.
