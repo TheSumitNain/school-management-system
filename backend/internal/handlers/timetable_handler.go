@@ -65,6 +65,10 @@ type timetablePublicationScheduleService interface {
 	AcknowledgeTimetablePublicationAlert(context.Context,int64,int64,int64) error
 }
 
+type timetablePublicationWithdrawalService interface {
+	MoveVersionToDraft(context.Context, int64, int64, int64) (int64, error)
+}
+
 type timetablePublicationManagementService interface {
 	PublicationImpact(context.Context, int64, int64, int64, repository.TimetablePublicationImpactInput) (*repository.TimetablePublicationImpactSnapshot, error)
 	PublishVersion(context.Context, int64, int64, int64, repository.PublishTimetableVersionInput) (*repository.TimetablePublication, error)
@@ -489,6 +493,27 @@ func (h *TimetableHandler) CreateRevisionFromInactive(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusCreated, gin.H{"status":"success","version":item,"message":"Inactive timetable copied to a new editable draft. The original is archived."})
+}
+
+func (h *TimetableHandler) MoveVersionToDraft(c *gin.Context) {
+	actor, schoolID, ok := h.ready(c)
+	if !ok { return }
+	versionID, valid := timetablePathID(c, "versionID")
+	if !valid {
+		c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid timetable version ID"})
+		return
+	}
+	service, supported := h.service.(timetablePublicationWithdrawalService)
+	if !supported {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"status":"error","message":"Timetable publication withdrawal is unavailable"})
+		return
+	}
+	eventID, err := service.MoveVersionToDraft(timetableOperationContext(c), actor, schoolID, versionID)
+	if err != nil {
+		timetableError(c, err, "Published timetable")
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"status":"success","lifecycle_event_id":eventID,"message":"Timetable moved to Draft. Its previous publication history has been preserved."})
 }
 
 func (h *TimetableHandler) DeleteVersion(c *gin.Context) {
