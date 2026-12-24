@@ -110,9 +110,15 @@ func validateTimetablePublicationLifecycleStream(
 	if len(visited) != len(events) {
 		return nil, nil, nil, fmt.Errorf("lifecycle stream is disconnected")
 	}
-	for publicationID := range withdrawn {
+	for publicationID, withdrawalDate := range withdrawn {
 		if _, exists := published[publicationID]; !exists {
 			return nil, nil, nil, fmt.Errorf("withdrawal references publication %d without a publish event", publicationID)
+		}
+		publication := known[publicationID]
+		publishedDate, publishedErr := parseTimetablePublicationDate(publication.EffectiveFrom)
+		withdrawnDate, withdrawnErr := parseTimetablePublicationDate(withdrawalDate)
+		if publishedErr != nil || withdrawnErr != nil || withdrawnDate.Before(publishedDate) {
+			return nil, nil, nil, fmt.Errorf("withdrawal for publication %d predates its publication episode", publicationID)
 		}
 	}
 	return ordered, known, withdrawn, nil
