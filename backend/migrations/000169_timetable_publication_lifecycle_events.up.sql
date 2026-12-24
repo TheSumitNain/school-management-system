@@ -212,7 +212,8 @@ BEGIN
      ) THEN
     RAISE EXCEPTION 'V169 lifecycle event backfill or predecessor chain verification failed';
   END IF;
-  IF has_table_privilege('school_runtime','public.timetable_publication_lifecycle_events','SELECT')
+  IF NOT has_table_privilege('school_runtime','public.timetable_publication_lifecycle_events','SELECT')
+     OR NOT has_table_privilege('school_timetable_publisher','public.timetable_publication_lifecycle_events','SELECT')
      OR has_table_privilege('school_runtime','public.timetable_publication_lifecycle_events','INSERT')
      OR has_table_privilege('school_timetable_publisher','public.timetable_publication_lifecycle_events','INSERT')
      OR has_table_privilege('school_runtime','public.timetable_publication_lifecycle_events','TRUNCATE')
