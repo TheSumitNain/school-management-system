@@ -12837,3 +12837,6 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - Added handler tests for authenticated school/version scoping and invalid version ID. These tests have NOT been executed in this environment.
 - Not yet implemented: safe audited tombstone/delete, full Published/Ready/Draft editing and status semantics, remaining lifecycle UI controls, overlap/error presentation audit, and end-to-end race/regression validation.
 - No Go tests, frontend build/typecheck, Playwright, CI, SQL rehearsal, migration, local DB mutation, or deployment was performed. V168 and V169–V176 remain unapplied locally.
+
+
+Deletion audit clarification (2026-12-24): V165's replacement delete function archives inactive Published versions but physically deletes Draft child rows, including staff_substitutions and staff_substitution_uncovered_periods, after disabling their guards. V166 adds an audit wrapper but does not change that destructive behavior. The final delete implementation must be a tombstone preserving timetable entries, substitution history, immutable publication snapshots and lifecycle events; do not reuse V164/V165/V166 deletion functions.
