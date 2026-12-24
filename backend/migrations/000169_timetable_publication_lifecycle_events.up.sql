@@ -613,6 +613,152 @@ ALTER FUNCTION public.cancel_timetable_publication_schedules_for_withdrawal(BIGI
 REVOKE ALL ON FUNCTION public.cancel_timetable_publication_schedules_for_withdrawal(BIGINT,BIGINT,BIGINT)
   FROM PUBLIC,school_runtime,school_timetable_publisher;
 
+-- Atomic signed withdrawal entry point. The Go publisher repository performs
+-- live timetable.manage authorization and acquires timezone-row then school
+-- schedule mutex before calling this SECURITY DEFINER transaction boundary.
+CREATE OR REPLACE FUNCTION public.withdraw_timetable_publication(
+  p_key_id TEXT,
+  p_key BYTEA,
+  p_signature BYTEA,
+  p_issued_at TIMESTAMPTZ,
+  p_nonce BYTEA,
+  p_actor_principal_id BIGINT,
+  p_school_id BIGINT,
+  p_timetable_version_id BIGINT,
+  p_publication_id BIGINT,
+  p_effective_school_date DATE,
+  p_reason TEXT,
+  p_expected_lifecycle_head_id BIGINT
+)
+RETURNS BIGINT
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path=pg_catalog,public
+AS $v169_withdraw$
+DECLARE
+  v_version public.timetable_versions%ROWTYPE;
+  v_publication public.timetable_publications%ROWTYPE;
+  v_head_id BIGINT;
+  v_event_id BIGINT;
+  v_cancelled INTEGER;
+BEGIN
+  -- Verify the exact signed intent, expected school-wide head, actor, current
+  -- school-local date and one-time nonce before changing any business state.
+  PERFORM public.consume_timetable_publication_withdrawal_assertion(
+    p_key_id,p_key,p_signature,p_issued_at,p_nonce,
+    p_actor_principal_id,p_school_id,p_timetable_version_id,p_publication_id,
+    p_effective_school_date,p_reason,p_expected_lifecycle_head_id
+  );
+
+  SELECT * INTO v_version
+    FROM public.timetable_versions version
+   WHERE version.id=p_timetable_version_id
+     AND version.school_id=p_school_id
+   FOR UPDATE;
+  IF NOT FOUND OR v_version.status<>'published' THEN
+    RAISE EXCEPTION 'only a currently Published timetable can be moved to Draft'
+      USING ERRCODE='55000';
+  END IF;
+
+  SELECT * INTO v_publication
+    FROM public.timetable_publications publication
+   WHERE publication.id=p_publication_id
+     AND publication.school_id=p_school_id
+     AND publication.timetable_version_id=p_timetable_version_id
+     AND publication.academic_year_id=v_version.academic_year_id
+   FOR SHARE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'published timetable episode does not match the selected timetable'
+      USING ERRCODE='23503';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.timetable_publication_lifecycle_events event
+     WHERE event.school_id=p_school_id
+       AND event.publication_id=p_publication_id
+       AND event.event_type='published'
+  ) OR EXISTS (
+    SELECT 1 FROM public.timetable_publication_lifecycle_events event
+     WHERE event.school_id=p_school_id
+       AND event.publication_id=p_publication_id
+       AND event.event_type='withdrawn'
+  ) THEN
+    RAISE EXCEPTION 'published timetable episode is already withdrawn or has no lifecycle publish event'
+      USING ERRCODE='55000';
+  END IF;
+
+  -- Invalidate both queued and already-claimed worker leases while holding
+  -- the same school mutex used by the publish transaction.
+  v_cancelled:=public.cancel_timetable_publication_schedules_for_withdrawal(
+    p_actor_principal_id,p_school_id,p_timetable_version_id
+  );
+
+  SELECT event.id INTO v_head_id
+    FROM public.timetable_publication_lifecycle_events event
+   WHERE event.school_id=p_school_id
+     AND NOT EXISTS (
+       SELECT 1 FROM public.timetable_publication_lifecycle_events successor
+        WHERE successor.school_id=event.school_id
+          AND successor.predecessor_event_id=event.id
+     )
+   FOR UPDATE;
+  IF v_head_id IS DISTINCT FROM p_expected_lifecycle_head_id THEN
+    RAISE EXCEPTION 'timetable publication lifecycle changed; reload withdrawal preview'
+      USING ERRCODE='40001';
+  END IF;
+
+  INSERT INTO public.timetable_publication_lifecycle_events(
+    school_id,event_type,publication_id,predecessor_event_id,
+    effective_school_date,actor_principal_id,reason,recorded_at,provenance,
+    assertion_key_id,assertion_issued_at,assertion_nonce
+  ) VALUES (
+    p_school_id,'withdrawn',p_publication_id,v_head_id,
+    p_effective_school_date,p_actor_principal_id,btrim(p_reason),
+    statement_timestamp(),'signed',p_key_id,p_issued_at,p_nonce
+  ) RETURNING id INTO v_event_id;
+
+  UPDATE public.timetable_versions
+     SET status='draft',updated_by_principal_id=p_actor_principal_id,
+         updated_at=statement_timestamp()
+   WHERE id=p_timetable_version_id
+     AND school_id=p_school_id
+     AND academic_year_id=v_version.academic_year_id
+     AND status='published';
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'timetable status changed during withdrawal'
+      USING ERRCODE='40001';
+  END IF;
+
+  INSERT INTO public.audit_events(
+    actor_principal_id,school_id,action,resource_type,resource_id,outcome,metadata
+  ) VALUES (
+    p_actor_principal_id,p_school_id,'school.timetable.version.withdrawn',
+    'timetable_publication',p_publication_id::TEXT,'success',
+    jsonb_build_object(
+      'timetable_version_id',p_timetable_version_id,
+      'publication_id',p_publication_id,
+      'lifecycle_event_id',v_event_id,
+      'effective_school_date',p_effective_school_date,
+      'cancelled_auto_publish_schedules',v_cancelled,
+      'same_record_transition',true
+    )
+  );
+
+  RETURN v_event_id;
+END;
+$v169_withdraw$;
+
+ALTER FUNCTION public.withdraw_timetable_publication(TEXT,BYTEA,BYTEA,TIMESTAMPTZ,BYTEA,BIGINT,BIGINT,BIGINT,BIGINT,DATE,TEXT,BIGINT)
+  OWNER TO school_owner;
+ALTER FUNCTION public.withdraw_timetable_publication(TEXT,BYTEA,BYTEA,TIMESTAMPTZ,BYTEA,BIGINT,BIGINT,BIGINT,BIGINT,DATE,TEXT,BIGINT)
+  SECURITY DEFINER;
+ALTER FUNCTION public.withdraw_timetable_publication(TEXT,BYTEA,BYTEA,TIMESTAMPTZ,BYTEA,BIGINT,BIGINT,BIGINT,BIGINT,DATE,TEXT,BIGINT)
+  SET search_path=pg_catalog,public;
+REVOKE ALL ON FUNCTION public.withdraw_timetable_publication(TEXT,BYTEA,BYTEA,TIMESTAMPTZ,BYTEA,BIGINT,BIGINT,BIGINT,BIGINT,DATE,TEXT,BIGINT)
+  FROM PUBLIC,school_runtime,school_timetable_publisher;
+GRANT EXECUTE ON FUNCTION public.withdraw_timetable_publication(TEXT,BYTEA,BYTEA,TIMESTAMPTZ,BYTEA,BIGINT,BIGINT,BIGINT,BIGINT,DATE,TEXT,BIGINT)
+  TO school_timetable_publisher;
+
 CREATE OR REPLACE FUNCTION public.reject_timetable_publication_lifecycle_mutation()
 RETURNS TRIGGER
 LANGUAGE plpgsql
