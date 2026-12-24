@@ -142,3 +142,14 @@ Remaining:
 - Execute existing focused tests, then add/execute only uncovered tests; frontend typecheck/build/Playwright; SQL rehearsal and approved migration later.
 
 Validation: source changes committed; tests/build/CI not run. No local DB or migration changed. Do not treat this batch as runtime-validated.
+
+
+## Additional deletion audit correction — 2026-12-24
+
+The deletion chain is more specific than the initial summary:
+- V164 introduced physical deletion and temporarily disables immutable/history triggers; its Draft path deletes substitution and uncovered-period records.
+- V165 replaces the function: Published versions are inserted into `timetable_version_archives` and hidden from `list_timetable_versions`; currently effective Published deletion is rejected. Draft versions still follow the physical-delete path and still remove substitution/uncovered-period records.
+- V166 wraps that operation in `delete_school_timetable_version_with_audit` and appends an audit event. The current Go repository calls this V166 wrapper, not V164 directly.
+- Therefore the current Draft deletion path is still incompatible with the final requirement to preserve substitution/uncovered history. Published deletion is archive-only, not signed withdrawal + deletion/tombstone.
+- V169 withdrawal function already cancels queued and claimed Auto-publish leases in its transaction, appends a signed withdrawal lifecycle event, moves the same version to Draft, and writes audit evidence. The new HTTP route now invokes this existing path. V170 resolver chooses the latest publication episode effective on a date and, when withdrawn, returns no operational timetable rather than restoring an older episode; it deliberately does not use mutable version status to erase historical publication evidence.
+- Safe delete must be designed as an audited tombstone that keeps version/entry/substitution/publication rows and lets pre-withdrawal historical dates remain resolvable, while hiding the version from management lists and preventing further writes. For a Published record, signed withdrawal and tombstone must be one serialized transaction. Do not reuse V164/V165 physical deletion.
