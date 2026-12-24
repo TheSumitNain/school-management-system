@@ -265,7 +265,7 @@ BEGIN
           AND pg_catalog.pg_get_userbyid(p.proowner)='school_owner'
           AND COALESCE(array_to_string(p.proconfig,','),'') LIKE '%search_path=pg_catalog, public%'
      )
-     OR NOT has_function_privilege('school_timetable_publisher',
+     OR has_function_privilege('school_timetable_publisher',
        'public.consume_timetable_publication_withdrawal_assertion(text,bytea,bytea,timestamp with time zone,bytea,bigint,bigint,bigint,bigint,date,text,bigint)','EXECUTE')
      OR has_function_privilege('school_runtime',
        'public.consume_timetable_publication_withdrawal_assertion(text,bytea,bytea,timestamp with time zone,bytea,bigint,bigint,bigint,bigint,date,text,bigint)','EXECUTE')
@@ -459,9 +459,6 @@ ALTER FUNCTION public.consume_timetable_publication_withdrawal_assertion(
 REVOKE ALL ON FUNCTION public.consume_timetable_publication_withdrawal_assertion(
   TEXT,BYTEA,BYTEA,TIMESTAMPTZ,BYTEA,BIGINT,BIGINT,BIGINT,BIGINT,DATE,TEXT,BIGINT
 ) FROM PUBLIC,school_runtime,school_timetable_publisher;
-GRANT EXECUTE ON FUNCTION public.consume_timetable_publication_withdrawal_assertion(
-  TEXT,BYTEA,BYTEA,TIMESTAMPTZ,BYTEA,BIGINT,BIGINT,BIGINT,BIGINT,DATE,TEXT,BIGINT
-) TO school_timetable_publisher;
 
 CREATE OR REPLACE FUNCTION public.reject_timetable_publication_lifecycle_mutation()
 RETURNS TRIGGER
