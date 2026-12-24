@@ -125,3 +125,20 @@ Files: `backend/cmd/api/main.go`, `backend/internal/handlers/timetable_handler.g
 ## 6. Explicitly not done
 
 No Go/SQL tests, frontend build/Playwright, CI, SQL rehearsal, migration, local DB mutation, timetable data mutation, new lifecycle API/UI exposure or deployment was performed during this audit. V167–V176 remain unapplied locally. This document is a plan, not a validation pass.
+
+
+## Implementation progress — Batch 1 (2026-12-24)
+
+Completed in source:
+- Signed Published → Draft repository withdrawal was already implemented; wired it through a new service method, authenticated handler and `POST /school/timetable/versions/:versionID/move-to-draft` route.
+- Added the frontend API helper and Move to Draft confirmation/action. The confirmation shows the timetable name/date range and explains immediate withdrawal, preserved timetable data/publication history and no automatic fallback.
+- Removed automatic clone-on-open from Versions. Removed the revision-copy HTTP route, handler/service wrapper and frontend API helper so the user-facing application no longer creates technical copies.
+- Added handler tests for authenticated actor/school/version forwarding and invalid version ID.
+
+Remaining:
+- Safe audited deletion/tombstone and schedule cancellation integration for delete.
+- Status derivation and edit affordances across Draft/Ready/Published.
+- Full-window overlap conflicts, resolver/no-fallback and worker race acceptance.
+- Execute existing focused tests, then add/execute only uncovered tests; frontend typecheck/build/Playwright; SQL rehearsal and approved migration later.
+
+Validation: source changes committed; tests/build/CI not run. No local DB or migration changed. Do not treat this batch as runtime-validated.
