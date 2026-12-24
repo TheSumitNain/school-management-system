@@ -1,3 +1,16 @@
+## CURRENT STATUS — V176 safe same-version republish (2026-12-24)
+
+- Added V176 up/down migrations. V176 removes the one-publication-per-version constraint plus the two same-school/same-date unique indexes; it does not update or reuse any existing publication row.
+- The signed V153 writer now allows a new publication episode for a previously published version only when its latest episode is the current global lineage tip and that episode has a signed, consumed withdrawal nonce. The writer checks the current lifecycle event head, immutable configured windows, and withdrawal-inclusive no-overlap rules.
+- A same-day successor is permitted only after the predecessor episode is withdrawn on or before that effective date. Dates before the chain tip remain rejected. A previously published version that is no longer the global chain tip cannot be republished.
+- Updated PrepareTimetablePublicationAppend to mirror SQL using publication IDs and lifecycle withdrawal events; it permits same-version episodes only after signed withdrawal at the chain tip. Updated impact loader callsite and removed obsolete unique-index conflict mapping.
+- Added Go unit-test source for same-version same-day republish, missing withdrawal, non-tip version rejection, and active same-day overlap. Tests not run.
+- V176 down checks for duplicate version episodes and duplicate school/date rows before restoring V128/V116/V152 unique indexes and the original V153 writer. Added V176 contract documentation.
+- NEXT: perform a complete migration/source consistency audit for V169–V176 (especially SQL function signatures, index names, trigger order, and down-migration reversibility), then prepare test/rehearsal plan. Do not apply migrations or run tests/CI without user approval.
+- VALIDATION / SAFETY: Source-only GitHub changes. No Go tests, SQL tests, CI, migration rehearsal, local migration, DB mutation, timetable change, API/UI exposure, or deployment. V169–V176 remain unapplied locally; local DB untouched.
+- COMMITS: Go republish planner 6490039b; impact callsite 12e8126d; V176 up b80f32c8; V176 down c42a3f71; writer error map 2d5d51b6; planner head validation 23c0f539 / 812cce42; SQL head guard 5048385c; signed nonce overlap checks e139fa62 / be65a606; preflight e577c8b1; republish tests ef4bee23; contract f3c74421; consumer audit aadf5100.
+
+---
 ## CURRENT STATUS — API/report consumer audit and workload consistency (2026-12-24)
 
 - Confirmed the current TimetableManagementPage uses getOperationalTimetableWeek for the Weekly Timetable; the legacy getTimetableEntries/ListTimetableEntries endpoint is not used by that page and remains a legacy NULL-version data reader, not the operational view.
