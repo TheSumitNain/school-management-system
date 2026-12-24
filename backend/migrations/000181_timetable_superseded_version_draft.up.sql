@@ -176,13 +176,17 @@ FOR EACH ROW EXECUTE FUNCTION public.draft_superseded_timetable_version();
 -- Bring existing records into the same state. The publication and lifecycle
 -- rows are not changed or deleted; only the superseded editable version state
 -- is updated.
-WITH superseded AS (
-  UPDATE public.timetable_versions version
-     SET status='draft',
-         auto_publish=FALSE,
-         updated_by_principal_id=successor_event.actor_principal_id,
-         updated_at=statement_timestamp()
-    FROM public.timetable_publications publication
+WITH candidates AS (
+  SELECT DISTINCT ON (version.id)
+         version.id AS version_id,
+         version.school_id,
+         successor_event.actor_principal_id,
+         publication.id AS superseded_publication_id,
+         successor_event.publication_id AS successor_publication_id
+    FROM public.timetable_versions version
+    JOIN public.timetable_publications publication
+      ON publication.timetable_version_id=version.id
+     AND publication.school_id=version.school_id
     JOIN public.timetable_publication_lifecycle_events published_event
       ON published_event.publication_id=publication.id
      AND published_event.school_id=publication.school_id
@@ -191,15 +195,28 @@ WITH superseded AS (
       ON successor_event.predecessor_event_id=published_event.id
      AND successor_event.school_id=published_event.school_id
      AND successor_event.event_type='published'
-   WHERE version.id=publication.timetable_version_id
-     AND version.school_id=publication.school_id
+    JOIN public.timetable_publications successor_publication
+      ON successor_publication.id=successor_event.publication_id
+     AND successor_publication.school_id=successor_event.school_id
+   WHERE version.status='published'
+     AND successor_publication.timetable_version_id<>version.id
+   ORDER BY version.id,published_event.id DESC
+), superseded AS (
+  UPDATE public.timetable_versions version
+     SET status='draft',
+         auto_publish=FALSE,
+         updated_by_principal_id=candidate.actor_principal_id,
+         updated_at=statement_timestamp()
+    FROM candidates candidate
+   WHERE version.id=candidate.version_id
+     AND version.school_id=candidate.school_id
      AND version.status='published'
   RETURNING version.id,version.school_id
 )
 INSERT INTO public.audit_events(
   actor_principal_id,school_id,action,resource_type,resource_id,outcome,metadata
 )
-SELECT publication.published_by_principal_id,
+SELECT candidate.actor_principal_id,
        superseded.school_id,
        'school.timetable.version.superseded',
        'timetable_version',
@@ -207,13 +224,12 @@ SELECT publication.published_by_principal_id,
        'success',
        jsonb_build_object(
          'reason','V181_existing_superseded_publication_backfill',
+         'superseded_publication_id',candidate.superseded_publication_id,
+         'superseded_by_publication_id',candidate.successor_publication_id,
          'historical_publication_preserved',TRUE
        )
   FROM superseded
-  JOIN public.timetable_publications publication
-    ON publication.timetable_version_id=superseded.id
-   AND publication.school_id=superseded.school_id
- WHERE publication.published_by_principal_id IS NOT NULL;
+  JOIN candidates candidate ON candidate.version_id=superseded.id;
 
 DO $v181_assert$
 DECLARE
