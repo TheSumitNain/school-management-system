@@ -136,6 +136,7 @@ func buildRecurringOperationalTimetableWeek(
 	})
 
 	entryIDs := make([]int64, 0, len(projection.Allocations))
+	displayOrderByEntryID := make(map[int64]int, len(projection.Allocations))
 	for _, allocation := range projection.Allocations {
 		var detail timetableSnapshotAllocationDetail
 		if err := json.Unmarshal(allocation.Raw, &detail); err != nil {
@@ -165,6 +166,7 @@ func buildRecurringOperationalTimetableWeek(
 		}
 		result.Entries = append(result.Entries, item)
 		entryIDs = append(entryIDs, e.ID)
+		displayOrderByEntryID[e.ID] = detail.Section.DisplayOrder
 	}
 	if len(entryIDs) > 0 {
 		rows, err := queryer.Query(ctx, `
@@ -191,6 +193,7 @@ func buildRecurringOperationalTimetableWeek(
 		a, b := result.Entries[i], result.Entries[j]
 		if a.DayOfWeek != b.DayOfWeek { return a.DayOfWeek < b.DayOfWeek }
 		if a.PeriodNumber != b.PeriodNumber { return a.PeriodNumber < b.PeriodNumber }
+		if displayOrderByEntryID[a.ID] != displayOrderByEntryID[b.ID] { return displayOrderByEntryID[a.ID] < displayOrderByEntryID[b.ID] }
 		if a.SectionName != b.SectionName { return a.SectionName < b.SectionName }
 		return a.ID < b.ID
 	})
