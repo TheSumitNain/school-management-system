@@ -1,3 +1,14 @@
+## CURRENT STATUS — Publication snapshot consumer cutover audit (2026-12-24)
+
+- Audited the current Go operational consumers: recurring Weekly Timetable, date-scoped operational week/workload, single substitution target, substitution cover list, assignment end-date dependency, publication impact preview, and SQL substitution/operational guards.
+- Added `TIMETABLE_PUBLICATION_SNAPSHOT_CONSUMER_AUDIT.md` with each current source path, required immutable fields, dynamic checks that must remain live, and a safe implementation order.
+- Important architecture requirement: operational selection must retain `publication_id` as well as `timetable_version_id`. Version ID alone cannot distinguish multiple immutable episodes of the same timetable record.
+- No operational consumer is claimed to be snapshot-backed yet. The next implementation step is a typed projection layer for the JSON payload and publication-ID-aware selection, followed by recurring Weekly Timetable cutover.
+- **VALIDATION / SAFETY:** Source-only GitHub changes. No tests, CI, migration rehearsal, local migration, DB mutation, timetable change, API/UI exposure, or deployment. V169–V173 remain unapplied locally; local DB untouched.
+- **COMMIT:** consumer audit `e67e0414`.
+
+---
+
 ## CURRENT STATUS — V172 allocation snapshot integrity audit (2026-12-24)
 
 - Audited V26 allocation constraints: teacher, subject, section/year, period, and exact teacher-subject-assignment references are non-null and protected by same-school composite foreign keys. The V172 INNER JOINs for these rows therefore cannot silently drop a valid allocation under the declared schema.
