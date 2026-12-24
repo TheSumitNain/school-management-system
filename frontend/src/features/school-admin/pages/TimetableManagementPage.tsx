@@ -482,10 +482,38 @@ export function TimetableManagementPage({ permissions }: Props) {
     setVersionNameError("");
     setVersionFieldErrors({});
     try {
-      const result = await getTimetableVersions(yearID);
-      const available = result.versions ?? [];
+      let result = await getTimetableVersions(yearID);
+      let available = result.versions ?? [];
+
+      // Prepare every superseded publication as an ordinary editable Draft
+      // before presenting the Versions list. The server operation is
+      // transactional and archives each source only after its revision exists.
+      const inactive = available.filter(version =>
+        version.status === "published" && !version.is_currently_published
+      );
+      const preparationErrors: string[] = [];
+      for (const version of inactive) {
+        try {
+          const prepared = await createTimetableRevisionFromInactive(version.id);
+          if (prepared.version.status !== "draft" || prepared.version.id === version.id) {
+            throw new Error("The editable timetable could not be prepared.");
+          }
+        } catch (reason) {
+          preparationErrors.push(`${version.name}: ${errorText(reason)}`);
+        }
+      }
+
+      if (inactive.length) {
+        result = await getTimetableVersions(yearID);
+        available = result.versions ?? [];
+      }
       setVersions(available);
-      const initial = available.find(version => version.status === "draft") ?? available[0];
+      if (preparationErrors.length) {
+        setVersionError(`Some inactive timetables could not be made editable: ${preparationErrors.join("; ")}`);
+      }
+      const initial = available.find(version => version.status === "draft")
+        ?? available.find(version => version.is_currently_published)
+        ?? available[0];
       if (initial) await loadVersionConfiguration(initial);
       else {
         setSelectedVersionID(0);
@@ -509,44 +537,6 @@ export function TimetableManagementPage({ permissions }: Props) {
       setVersionReadiness(result.readiness);
     } catch {
       setVersionReadiness(null);
-    }
-  }
-
-  async function createRevisionFromInactive(version: TimetableVersion) {
-    if (version.status !== "published" || version.is_currently_published || publicationSaving || configurationSaving) return;
-    setPublicationSaving(true);
-    setConfigurationSaving(true);
-    setPublicationError("");
-    setPublicationSuccess("");
-    try {
-      const result = await createTimetableRevisionFromInactive(version.id);
-      if (result.version.status !== "draft" || result.version.id === version.id) {
-        throw new Error("The server did not return a new editable timetable draft. The original timetable has not been changed in the editor.");
-      }
-      const versionsResult = await getTimetableVersions(yearID);
-      const available = versionsResult.versions ?? [];
-      // The clone response is authoritative. Keep it in the list even if the
-      // immediately-following list request is stale, and never keep the
-      // archived source selected alongside the new draft.
-      const nextVersions = [
-        result.version,
-        ...available.filter(item => item.id !== result.version.id && item.id !== version.id),
-      ];
-      setVersions(nextVersions);
-      const copiedRange = result.version.start_date && result.version.end_date
-        ? `${formatVersionDate(result.version.start_date)} – ${formatVersionDate(result.version.end_date)}`
-        : "the next available date range";
-      const copiedMessage = `Draft copy created for ${copiedRange}. Auto-publish is off; review the copied timetable before publishing. The original is archived.`;
-      setPublicationSuccess(copiedMessage);
-      notifyToast("success", copiedMessage);
-      await loadVersionConfiguration(result.version);
-    } catch (reason) {
-      const message = errorText(reason);
-      setPublicationError(message);
-      notifyToast("error", message);
-    } finally {
-      setPublicationSaving(false);
-      setConfigurationSaving(false);
     }
   }
 
@@ -1381,11 +1371,11 @@ export function TimetableManagementPage({ permissions }: Props) {
                   </div>
                   <div className={"timetable-basic-publish-actions" + (activePublicationSchedule?.status === "scheduled" ? " has-scheduled-note" : "")}>
                     <span className={version.status === "published" ? (version.is_currently_published ? "published" : "ready") : activePublicationSchedule?.status === "scheduled" ? "is-scheduled" : activePublicationSchedule?.status === "processing" ? "is-processing" : versionReadiness?.is_ready ? "ready" : "blocked"}>
-                      {version.status === "published" ? (version.is_currently_published ? "PUBLISHED" : "DRAFT") : activePublicationSchedule?.status === "scheduled" ? "AUTO-PUBLISH SCHEDULED" : activePublicationSchedule?.status === "processing" ? "AUTO-PUBLISHING" : versionReadiness?.is_ready ? "READY TO PUBLISH" : "PUBLICATION BLOCKED"}
+                      {version.status === "published" ? (version.is_currently_published ? "PUBLISHED" : "INACTIVE") : activePublicationSchedule?.status === "scheduled" ? "AUTO-PUBLISH SCHEDULED" : activePublicationSchedule?.status === "processing" ? "AUTO-PUBLISHING" : versionReadiness?.is_ready ? "READY TO PUBLISH" : "PUBLICATION BLOCKED"}
                     </span>
                     {activePublicationSchedule?.status === "scheduled" ? <small className="timetable-schedule-cancel-guidance">To cancel this schedule, turn Auto-publish OFF in Edit settings.</small>
                       : activePublicationSchedule?.status === "processing" ? null
-                      : <button type="button" className="timetable-primary" onClick={() => version.status === "published" && !version.is_currently_published ? void createRevisionFromInactive(version) : version.auto_publish ? void schedulePublication() : setPublicationConfirmOpen(true)} disabled={publicationSaving || configurationSaving || (version.status === "published" && version.is_currently_published) || (version.status === "draft" && !versionReadiness?.is_ready)}>{publicationSaving ? (version.status === "published" ? "Creating draft…" : version.auto_publish ? "Scheduling…" : "Publishing…") : version.status === "published" ? (version.is_currently_published ? "Already Published" : "Publish") : version.auto_publish ? "Schedule auto-publish" : "Publish Timetable"}</button>}
+                      : <button type="button" className="timetable-primary" onClick={() => version.auto_publish ? void schedulePublication() : setPublicationConfirmOpen(true)} disabled={publicationSaving || configurationSaving || version.status === "published" || (version.status === "draft" && !versionReadiness?.is_ready)}>{publicationSaving ? (version.auto_publish ? "Scheduling…" : "Publishing…") : version.status === "published" ? "Already Published" : version.auto_publish ? "Schedule auto-publish" : "Publish Timetable"}</button>}
                   </div>
                 </div>
                 {publicationError && <p className="timetable-modal-error" role="alert">{publicationError}</p>}
