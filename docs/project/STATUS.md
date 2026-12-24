@@ -1,3 +1,15 @@
+## CURRENT STATUS — Publication impact preview snapshot cutover (2026-12-24)
+
+- LoadTimetablePublicationImpact now uses publication IDs, not timetable_version_id, as the internal identity for effective predecessor content. This prevents multiple episodes of the same timetable version from mixing in one impact calculation.
+- Existing predecessor episodes are loaded through V173/V172 snapshots and mapped to immutable allocation/period/display facts. The predecessor timetable name is also read from its immutable version metadata snapshot; configured End Date remains sourced from the immutable window snapshot.
+- The candidate remains a non-persisted hypothetical Draft and is read from its current mutable rows. Candidate and predecessor entries carry an internal publicationEpisodeID for date-by-date filtering.
+- Assignment eligibility blockers now use the candidate snapshot tuple arrays; future substitution/uncovered-period blocker lookups use the predecessor snapshot's entry and section IDs rather than joining mutable timetable_entries for historical facts.
+- Added unit tests proving same-version publication episodes do not mix and legacy/withdrawal-gap behavior remains correct. **Tests have not been executed.**
+- Updated the consumer audit: all audited Go operational consumers and V174 SQL operational membership are now snapshot-backed in source. Next: repository-wide audit of exports/reports and remaining mutable publication consumers before changing V117 and V128/V129.
+- VALIDATION / SAFETY: Source-only GitHub changes. No Go tests, SQL tests, CI, migration rehearsal, local migration, DB mutation, timetable change, API/UI exposure, or deployment. V169–V174 remain unapplied locally; local DB untouched.
+- COMMITS: impact episode selection 385e196f; exact episode filter 902db8aa; impact selection callsites 5bad8988 / afa4cf57 / 48f1a97b; snapshot-based assignment/blocker checks afff24b9; candidate episode identity ordering 66a9ff86; tests 663ec865; consumer audit 3b99f623.
+
+---
 ## CURRENT STATUS — Assignment end-date dependency snapshot cutover (2026-12-24)
 
 - classifyTeacherAssignmentTimetableEntries now inspects immutable publication snapshots for each linked published entry ID. It matches the exact section, teacher-subject-assignment ID, and teacher principal, then computes the next occurrence from the snapshot weekday and compares the winning publication ID for that date.
