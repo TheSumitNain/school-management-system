@@ -18,6 +18,10 @@ $v169_down_guard$;
 
 DROP TRIGGER IF EXISTS trg_guard_timetable_publication_withdrawal_nonce_append_only
   ON public.timetable_publication_withdrawal_assertion_nonces;
+DROP TRIGGER IF EXISTS trg_guard_timetable_publication_withdrawal_nonce_truncate
+  ON public.timetable_publication_withdrawal_assertion_nonces;
+DROP TRIGGER IF EXISTS trg_guard_timetable_publication_lifecycle_truncate
+  ON public.timetable_publication_lifecycle_events;
 DROP TRIGGER IF EXISTS trg_guard_timetable_publication_lifecycle_append_only
   ON public.timetable_publication_lifecycle_events;
 DROP FUNCTION IF EXISTS public.reject_timetable_publication_lifecycle_mutation();
