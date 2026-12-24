@@ -311,3 +311,11 @@ No tests, CI, SQL rehearsal, migration, local DB mutation or deployment has been
 - The claimed-worker V178 test claims a schedule, commits deletion, then invokes the stale worker entrypoint. This proves stale-claim rejection after deletion, but not both live lock orderings under simultaneous delete/worker contention.
 - Next source-only batch: refactor/add an explicitly gated V178 integration case that uses a runtime fixture pool plus a distinct publisher-authenticated pool (test database only), and add deterministic two-sided lock-order race coverage. Keep these tests skipped unless the dedicated test DB and publisher credentials are explicitly configured. No role creation, grants, migrations, or local DB changes are permitted as part of test setup.
 - Acceptance remains pending until these tests run against a separately migrated, approved test database. Existing user-run package tests and frontend typecheck/build do not cover this integration boundary.
+
+
+### V178 dedicated publisher deletion test added — 2026-12-24
+
+- Added `TestV178DraftTombstoneUsesDedicatedPublisherLoginPostgresIntegration`. It is explicitly gated by `RUN_POSTGRES_INTEGRATION_TESTS=1`, dedicated `TIMETABLE_PUBLISHER_DB_USER/PASSWORD`, and the isolated `school_management_test` database name.
+- The test creates a Draft through the fixture/runtime repository, verifies the separate publisher pool's `session_user` is exactly `school_timetable_publisher` and differs from the fixture session identity, then performs V178 deletion and checks the tombstone plus one audit event.
+- Existing `newTimetablePublicationIntegrationRepository` already selects the dedicated publisher pool when both publisher credentials are configured; without them it intentionally falls back to the fixture pool for legacy integration coverage. The new gated test prevents that fallback from being mistaken for publisher-role proof.
+- This is source-only: no Go test, DB connection, migration, role change, or local database operation was run. The two-sided live worker/delete lock-order race remains an open implementation/validation gap; the existing claimed-lease test only proves stale-worker rejection after deletion wins.
