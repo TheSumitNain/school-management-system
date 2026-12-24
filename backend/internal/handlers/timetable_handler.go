@@ -151,6 +151,16 @@ func timetableError(c *gin.Context,err error,resource string){
 	case errors.Is(err, repository.ErrTimetablePublicationScheduleNotCancellable):
 		c.JSON(http.StatusConflict, gin.H{"status":"error","code":"timetable_publication_schedule_not_cancellable","message":"This schedule can no longer be cancelled because the worker has started processing it or it has already completed."})
 	case errors.Is(err, repository.ErrTimetablePublicationConflict):
+		var overlap *repository.TimetablePublicationOverlapError
+		if errors.As(err, &overlap) {
+			c.JSON(http.StatusConflict, gin.H{
+				"status":"error",
+				"code":"timetable_publication_overlap",
+				"message":overlap.Error(),
+				"conflict":overlap,
+			})
+			return
+		}
 		c.JSON(http.StatusConflict, gin.H{"status":"error","code":"timetable_publication_conflict","message":"The publication chain changed or this version was already published. Reload the impact preview."})
 		case errors.Is(err,repository.ErrTimetablePeriodInUse):c.JSON(http.StatusConflict,gin.H{"status":"error","code":"timetable_period_in_use","message":"Move the scheduled classes to another teaching period before converting this period into a break."})
 	case errors.Is(err,repository.ErrSchoolTimezoneNotConfigured), errors.Is(err,repository.ErrSchoolTimezoneChanged), errors.Is(err,repository.ErrSchoolTimezoneInvalid), errors.Is(err,schooltime.ErrTimezoneNotConfigured), errors.Is(err,schooltime.ErrInvalidTimeZone):c.JSON(http.StatusConflict,gin.H{"status":"error","message":"School timezone is not configured or has changed. Resolve the school's timezone before retrying"})
