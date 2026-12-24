@@ -72,7 +72,7 @@ BEGIN
   );
   v_updated := replace(
     v_updated,
-    'AND (' || chr(10) || '           EXISTS (' || chr(10) || '             SELECT 1' || chr(10) || '             FROM public.timetable_publication_lifecycle_events withdrawal',
+    'AND (' || chr(10) || '           EXISTS (' || chr(10) || '            SELECT 1' || chr(10) || '              FROM public.timetable_publication_lifecycle_events withdrawal',
     'AND EXISTS (' || chr(10) || '           SELECT 1' || chr(10) || '             FROM public.timetable_publication_lifecycle_events withdrawal'
   );
   v_superseded_clause :=
