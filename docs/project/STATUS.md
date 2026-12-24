@@ -1,3 +1,14 @@
+## CURRENT STATUS — Focused backend package validation (2026-12-24)
+
+- User-approved local Go validation completed on the current branch: `go test ./internal/services ./internal/handlers` and `go test ./internal/repository` all returned `ok`.
+- Go emitted a Windows temporary-test-executable cleanup warning (`unlinkat ... .test.exe: file is being used by another process`) after the passing package results. This is cleanup noise, not a test failure.
+- These results validate package test execution only. They do not establish that PostgreSQL integration cases ran against the migrated schema; local DB remains at V139 and V168–V178 remain unapplied.
+- No frontend typecheck/build, Playwright, CI, SQL rehearsal, migration, DB mutation, timetable data change or deployment was performed.
+- NEXT: continue only with the next separately approved validation gate. Frontend typecheck/build and DB-backed migration/integration validation remain pending; do not apply migrations or touch the local DB without separate explicit approval. Do not rerun the three passing Go packages.
+- Local working-tree stash and untracked backup/artifact files remain untouched.
+
+---
+
 ## CURRENT STATUS — Timetable lifecycle API/client wiring final source audit (2026-12-24)
 
 - Rechecked the latest branch rather than relying on prior excerpts. Frontend helpers match registered routes and HTTP verbs: Create POST, Update PATCH, Move to Draft POST, Delete DELETE, Publish POST, and Auto-publish schedule POST.
