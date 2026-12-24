@@ -1,3 +1,15 @@
+## CURRENT STATUS — V169 signed publish lifecycle append (2026-12-24)
+
+- **PUBLISH CUT-IN:** Added publisher-only `public.publish_timetable_version_with_lifecycle(...)`. It invokes the established V130-signed V129 publisher inside the same transaction, then appends the matching signed `published` lifecycle event with the current school lifecycle head as predecessor.
+- **BYPASS PREVENTION:** Direct EXECUTE on the legacy `publish_timetable_version(...)` function is revoked from both application roles. Only the V169 lifecycle wrapper is callable by `school_timetable_publisher`; the wrapper calls the legacy function under `school_owner`. V169 down migration restores the pre-V169 publisher grant.
+- **GO WRITER:** `PublishTimetableVersion` now invokes the lifecycle wrapper, so successful new publishes cannot commit without their lifecycle event.
+- **INTEGRATION SOURCE:** Publisher-login test now expects the new wrapper to reach the HMAC verifier and separately proves direct legacy-writer access is denied. V169 migration assertions verify owner, fixed search_path, and grants.
+- **NOT YET COMPLETE:** Operational database resolver still reads the legacy publication path; pure Go withdrawal resolver helpers are not a production cutover. Same-version republish is still blocked by V128's unique index and V129's duplicate-version check. Impact loader and all consumers must become episode/lifecycle-aware before withdrawal is exposed.
+- **VALIDATION / SAFETY:** Source-only GitHub changes. No Go/PG tests, migration rehearsal, local migration, local database write, UI/API exposure, or deployment performed. V169 remains unapplied.
+- **COMMITS:** Publish wrapper `0915cb4c`; down cleanup `cc30daa7`; Go writer `bb08b08e`; publisher boundary test `41cb868b`; grant hardening `e3b82d09` / `249ffa25`; rollback grant correction `897bd2df`.
+
+---
+
 ## CURRENT STATUS — Clarify timetable removal repository contract (2026-12-23)
 
 - Updated the repository method comment to describe the actual policy: draft versions are permanently deleted; superseded published versions are archived.
