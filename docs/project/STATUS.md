@@ -1,3 +1,13 @@
+## CURRENT STATUS — Historical plan reconciliation and test-source naming (2026-12-24)
+
+- Added a prominent current-checkpoint note to the consolidated lifecycle plan so the original Sections 2/5/6 and early “Remaining” bullets are clearly marked as historical snapshots, not current implementation gaps. The end-of-document source acceptance matrix is the current source-status reference.
+- Renamed the legacy Draft deletion integration test from “RemovesOnlySelectedVersion” to “TombstonesOnlySelectedVersion” so the test name matches the V178 history-preserving behavior it now asserts.
+- Non-mutating fixture review inspected the Draft tombstone, Published withdrawal+tombstone, and claimed-worker deletion test source. No test was executed and no compile/schema claim is made; those integration fixtures still require the approved DB-backed validation gate.
+- NEXT: continue source-only preflight of remaining lifecycle tests/fixtures and API/UI contract edges; then request explicit approval for focused Go tests and frontend build. Do not run tests/build/CI/SQL/migrations/DB operations without approval.
+- VALIDATION / SAFETY: no Go tests, frontend build/typecheck, Playwright, CI, SQL rehearsal, local migration, DB mutation, timetable data change, or deployment. Local DB remains V139; V168 and V169–V178 unapplied locally.
+
+---
+
 ## CURRENT STATUS — Consolidated source acceptance matrix (2026-12-24)
 
 - Added a scenario-by-scenario source acceptance matrix to the consolidated timetable lifecycle plan, covering same-record withdrawal/edit/republish, Draft/Published tombstone deletion, Auto-publish worker fencing, substitution-history retention, full inclusive date overlap, manual date bounds, terminal Auto-publish conflict alerts, no-fallback resolution, three-status UI, and named conflict API.
