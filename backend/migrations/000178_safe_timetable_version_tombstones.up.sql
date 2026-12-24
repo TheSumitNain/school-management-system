@@ -226,7 +226,7 @@ ALTER FUNCTION public.delete_school_timetable_version_with_audit(BIGINT,BIGINT,B
 ALTER FUNCTION public.delete_school_timetable_version_with_audit(BIGINT,BIGINT,BIGINT) SECURITY DEFINER;
 ALTER FUNCTION public.delete_school_timetable_version_with_audit(BIGINT,BIGINT,BIGINT) SET search_path=pg_catalog,public;
 REVOKE ALL ON FUNCTION public.delete_school_timetable_version_with_audit(BIGINT,BIGINT,BIGINT) FROM PUBLIC,school_timetable_publisher;
-GRANT EXECUTE ON FUNCTION public.delete_school_timetable_version_with_audit(BIGINT,BIGINT,BIGINT) TO school_runtime;
+GRANT EXECUTE ON FUNCTION public.delete_school_timetable_version_with_audit(BIGINT,BIGINT,BIGINT) TO school_runtime,school_timetable_publisher;
 
 DO $v178_assert$
 BEGIN
@@ -234,7 +234,7 @@ BEGIN
             FROM pg_catalog.pg_proc p
            WHERE p.oid='public.delete_school_timetable_version_with_audit(bigint,bigint,bigint)'::regprocedure)
      OR NOT has_function_privilege('school_runtime','public.delete_school_timetable_version_with_audit(bigint,bigint,bigint)','EXECUTE')
-     OR has_function_privilege('school_timetable_publisher','public.delete_school_timetable_version_with_audit(bigint,bigint,bigint)','EXECUTE')
+     OR NOT has_function_privilege('school_timetable_publisher','public.delete_school_timetable_version_with_audit(bigint,bigint,bigint)','EXECUTE')
      OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_trigger
                      WHERE tgrelid='public.timetable_entries'::regclass
                        AND tgname='trg_zz_v178_tombstone_guard' AND NOT tgisinternal) THEN
