@@ -192,11 +192,11 @@ COMMENT ON FUNCTION public.v135_timetable_entry_is_operational_on_date(BIGINT,BI
 DO $v170_assert$
 BEGIN
   IF NOT EXISTS (
-    SELECT 1 FROM pg_catalog.pg_proc procedure
-     WHERE procedure.oid='public.v135_timetable_entry_is_operational_on_date(bigint,bigint,date)'::regprocedure
-       AND procedure.prosecdef
-       AND pg_catalog.pg_get_userbyid(procedure.proowner)='school_owner'
-       AND COALESCE(array_to_string(procedure.proconfig,','),'') LIKE '%search_path=pg_catalog, public, pg_temp%'
+    SELECT 1 FROM pg_catalog.pg_proc proc
+     WHERE proc.oid='public.v135_timetable_entry_is_operational_on_date(bigint,bigint,date)'::regprocedure
+       AND proc.prosecdef
+       AND pg_catalog.pg_get_userbyid(proc.proowner)='school_owner'
+       AND COALESCE(array_to_string(proc.proconfig,','),'') LIKE '%search_path=pg_catalog, public, pg_temp%'
   ) THEN
     RAISE EXCEPTION 'V170 lifecycle-aware resolver security boundary is invalid';
   END IF;
