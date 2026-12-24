@@ -156,6 +156,21 @@ BEGIN
     RAISE EXCEPTION 'school-wide timetable publication chain changed; reload impact preview'
       USING ERRCODE='40001';
   END IF;
+  IF v_global_tip_id IS NOT NULL AND NOT EXISTS (
+    SELECT 1
+      FROM public.timetable_publication_lifecycle_events head
+     WHERE head.school_id=p_school_id
+       AND head.publication_id=v_global_tip_id
+       AND head.event_type IN ('published','withdrawn')
+       AND NOT EXISTS (
+         SELECT 1 FROM public.timetable_publication_lifecycle_events successor
+          WHERE successor.school_id=head.school_id
+            AND successor.predecessor_event_id=head.id
+       )
+  ) THEN
+    RAISE EXCEPTION 'school-wide publication lifecycle head does not match the publication chain tip'
+      USING ERRCODE='40001';
+  END IF;
   IF v_global_tip_date IS NOT NULL AND p_effective_from<v_global_tip_date THEN
     RAISE EXCEPTION 'publication effective date cannot precede the current school-wide publication chain tip'
       USING ERRCODE='40001';
