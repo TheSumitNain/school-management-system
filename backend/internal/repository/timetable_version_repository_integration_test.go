@@ -638,17 +638,17 @@ func TestDeleteTimetableVersionRemovesOnlySelectedVersionPostgresIntegration(t *
 func TestDeletePublishedTimetableVersionRequiresSignedLifecycleEvidenceV178PostgresIntegration(t *testing.T) {
 	fixture := newStaffLeaveIntegrationFixture(t)
 	repo := newTimetablePublicationIntegrationRepository(t, fixture.ctx, fixture.pool)
+	var yearStart, yearEnd string
+	if err := fixture.pool.QueryRow(fixture.ctx, `SELECT to_char(starts_on,'YYYY-MM-DD'),to_char(ends_on,'YYYY-MM-DD') FROM public.academic_years WHERE id=$1 AND school_id=$2`, fixture.academicYearID, fixture.schoolID).Scan(&yearStart,&yearEnd); err != nil {
+		t.Fatalf("load academic-year dates for publication fixture: %v", err)
+	}
 	version, err := repo.CreateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
 		AcademicYearID: fixture.academicYearID, ScopeType: "school_default", DayScopeType: "all_week",
 		WeekdayMask: 127, Priority: 0, Name: "Published delete requires signed lifecycle",
-		StartDate: timetableVersionTestDate("2026-01-01"), EndDate: timetableVersionTestDate("2026-12-31"),
+		StartDate: &yearStart, EndDate: &yearEnd,
 	})
 	if err != nil { t.Fatalf("create published-delete guard version: %v", err) }
 
-	var yearStart string
-	if err := fixture.pool.QueryRow(fixture.ctx, `SELECT to_char(starts_on,'YYYY-MM-DD') FROM public.academic_years WHERE id=$1 AND school_id=$2`, fixture.academicYearID, fixture.schoolID).Scan(&yearStart); err != nil {
-		t.Fatalf("load academic-year start for publication fixture: %v", err)
-	}
 	tx, err := fixture.pool.Begin(fixture.ctx)
 	if err != nil { t.Fatalf("begin published-delete guard fixture: %v", err) }
 	defer func(){ _ = tx.Rollback(fixture.ctx) }()
