@@ -329,6 +329,17 @@ func (s *TimetableService) AcknowledgeTimetablePublicationAlert(ctx context.Cont
 	return repo.AcknowledgeTimetablePublicationAlert(ctx, actorID, schoolID, alertID)
 }
 
+type timetablePublicationWithdrawalRepository interface {
+	WithdrawTimetablePublication(context.Context, int64, int64, int64, string) (int64, error)
+}
+
+func (s *TimetableService) MoveVersionToDraft(ctx context.Context, actorID, schoolID, versionID int64) (int64, error) {
+	if s == nil || s.repository == nil { return 0, repository.ErrTimetableAccessDenied }
+	repo, ok := s.repository.(timetablePublicationWithdrawalRepository)
+	if !ok { return 0, repository.ErrTimetableAccessDenied }
+	return repo.WithdrawTimetablePublication(ctx, actorID, schoolID, versionID, "Moved to Draft from SchoolDesk timetable management.")
+}
+
 type timetablePublicationRepository interface {
 	LoadTimetablePublicationImpactForVersion(context.Context, int64, int64, int64, repository.TimetablePublicationImpactInput) (*repository.TimetablePublicationImpactSnapshot, error)
 	PublishTimetableVersion(context.Context, int64, int64, int64, repository.PublishTimetableVersionInput) (*repository.TimetablePublication, error)
