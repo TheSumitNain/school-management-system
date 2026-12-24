@@ -329,3 +329,12 @@ No tests, CI, SQL rehearsal, migration, local DB mutation or deployment has been
   - Delete-first: tombstone + schedule cancellation commit first; the queued worker must observe the invalidated lease and create no publication.
   - Worker-first: the worker may append one publication before deletion; deletion must then withdraw that episode and tombstone the same version atomically. A worker completion attempt racing with deletion may report the expected lost-completion-lease result after deletion cancels the schedule; it must not leave an active publication.
 - No production hook, trigger, sleep-based race, role creation, DB mutation or migration is needed for the proposed test. The lock-order tests remain unimplemented and unrun; this audit is not runtime acceptance.
+
+
+### V178 deterministic worker/delete lock-order integration coverage — 2026-12-24
+
+- Added TestV178DeleteAndClaimedWorkerSerializeBothLockOrdersPostgresIntegration with two isolated subtests: delete-first and worker-first.
+- The test uses a session-level advisory mutex barrier and waits for PostgreSQL pg_stat_activity / pg_blocking_pids evidence that the first operation is blocked by the barrier backend before starting the second. It then confirms both writers are queued on the exact school schedule mutex before releasing the barrier. No sleep-based race assumption or production-only test hook was added.
+- Delete-first assertion: the claimed worker sees the invalidated lease after deletion, creates no publication/lifecycle event, and leaves one tombstone plus a cancelled schedule.
+- Worker-first assertion: the worker's real publication path completes before deletion takes the mutex; deletion then leaves one publication episode with one published and one withdrawn lifecycle event, plus one tombstone. The worker completion may either finish before deletion cancels the schedule or report the expected lost-completion-lease result.
+- This is source-only coverage. It has not been compiled or run; it requires the already-migrated, isolated PostgreSQL integration test database. No DB connection, migration, role change, or local database operation was performed.
