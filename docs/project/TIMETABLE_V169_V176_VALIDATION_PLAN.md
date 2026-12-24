@@ -88,3 +88,12 @@ Required additional cases before local validation:
 - V178 down is expected to refuse rollback; do not force it or restore the legacy physical-delete function.
 
 V178 has not been applied, and the test has not been executed.
+
+## 8. Versions status and Published edit UI validation (not run)
+
+- Every visible timetable card uses only Draft, Ready to Publish or Published; no Rev N / inactive / copy terminology is rendered.
+- Draft readiness is refreshed from the version readiness endpoint and reflected in the card status.
+- Published Edit settings first invokes the signed Move to Draft confirmation; after success, the same timetable record opens in the settings editor.
+- Separate Move to Draft and Delete actions remain available; Published Delete withdraws and tombstones atomically.
+- Refresh/reopen the Versions workspace to confirm status/readiness remains consistent and no hidden duplicate is created.
+
