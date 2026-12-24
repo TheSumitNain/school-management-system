@@ -475,6 +475,10 @@ func PrepareTimetablePublicationAppend(
 	withdrawalEventIDs := make(map[int64]int64)
 	successorEventIDs := make(map[int64]struct{})
 	eventCount := 0
+	schoolPublicationCount := 0
+	for _, publication := range publications {
+		if publication.SchoolID == candidate.SchoolID { schoolPublicationCount++ }
+	}
 	for _, event := range lifecycleEvents {
 		if event.SchoolID != candidate.SchoolID { continue }
 		eventCount++
@@ -508,7 +512,8 @@ func PrepareTimetablePublicationAppend(
 		headEventID = event.ID
 		headCount++
 	}
-	if (eventCount == 0 && len(publications) > 0) || (eventCount > 0 && headCount != 1) {
+	if (eventCount == 0 && schoolPublicationCount > 0) ||
+		(eventCount > 0 && (headCount != 1 || schoolPublicationCount == 0)) {
 		return nil, fmt.Errorf("publication lifecycle chain has no unique head")
 	}
 
