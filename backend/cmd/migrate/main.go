@@ -186,17 +186,13 @@ func main() {
 		if versionErr != nil {
 			log.Fatal("Could not inspect migration state: ", versionErr)
 		}
-		fmt.Fprintf(os.Stdout, "V181 recovery state: database=%s current_user=%s session_user=%s server=%s schema=%s search_path=%s direct_sql=%d/%t golang_migrate=%d/%t\\n", databaseName, currentUser, sessionUser, serverAddress, schemaName, searchPath, directVersion, directDirty, version, dirty)
+		fmt.Fprintf(os.Stdout, "V181 recovery state: database=%s current_user=%s session_user=%s server=%s schema=%s search_path=%s direct_sql=%d/%t golang_migrate=%d/%t\n", databaseName, currentUser, sessionUser, serverAddress, schemaName, searchPath, directVersion, directDirty, version, dirty)
 		if directVersion != version || directDirty != dirty {
 			log.Fatal("V181 recovery refused: direct SQL and golang-migrate report different states; no changes made")
 		}
 		if version != 181 || !dirty {
 			log.Fatalf("V181 recovery refused: expected version=181 dirty=true, found version=%d dirty=%t", version, dirty)
 		}
-		if openErr != nil {
-			log.Fatal("Could not open V181 recovery verification connection: ", openErr)
-		}
-		defer verifyDB.Close()
 		var safe bool
 		verifyErr := verifyDB.QueryRow(`
 			SELECT current_database()='school_management' AND current_user='school_owner' AND to_regprocedure('public.draft_superseded_timetable_version()') IS NULL AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_trigger WHERE tgname='trg_draft_superseded_timetable_version' AND NOT tgisinternal) AND position('superseding_event' IN pg_catalog.pg_get_functiondef('public.guard_v117_published_timetable_content()'::regprocedure))=0 AND position('withdrawal.effective_school_date=GREATEST' IN pg_catalog.pg_get_functiondef('public.guard_v117_published_timetable_content()'::regprocedure))=0 AND position('p_effective_school_date<>GREATEST' IN pg_catalog.pg_get_functiondef('public.consume_timetable_publication_withdrawal_assertion(text,bytea,bytea,timestamp with time zone,bytea,bigint,bigint,bigint,bigint,date,text,bigint)'::regprocedure))=0
