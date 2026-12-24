@@ -1,3 +1,13 @@
+## CURRENT STATUS — Auto-publish failure alert and validation gate (2026-12-24)
+
+- Reviewed V156 persistent failure alerts: failed schedules become durable `auto_publish_failed` admin alerts, and alert text includes the schedule's stored `last_error`. The terminal overlap reason therefore reaches the admin alert with the blocking timetable name and inclusive date window; no alert schema change is needed.
+- Shared frontend API client preserves backend `message` in ApiError; existing Manual Publish and Auto-publish handlers show the detailed message inline/toast.
+- Validation gate prepared (NOT executed): after explicit approval, first run focused Go unit/handler tests for resolver, worker classification and handler response; then targeted repository integration tests against the approved local DB only after backup + migration preflight; then frontend typecheck/build; Playwright only for affected timetable flows if needed; CI only if local checks pass and the user approves. No production or deploy.
+- NEXT: wait for explicit approval before any test/build/CI/SQL/migration/DB operation. Source-only review may continue; next review should inspect the whole timetable lifecycle surface for missed legacy labels/controls, not rerun already completed checks.
+- VALIDATION / SAFETY: no tests, frontend build/typecheck, Playwright, CI, SQL rehearsal, local migration, DB mutation, timetable data change, or deployment performed. Local DB remains V139; V168 and V169–V178 are unapplied locally.
+
+---
+
 ## CURRENT STATUS — Auto-publish overlap terminal handling (2026-12-24)
 
 - Worker audit found that a named publication-window overlap was not classified as terminal, so an already-invalid scheduled timetable could be retried instead of clearly failed. Fixed `isTerminalScheduledTimetablePublicationError` to classify the structured overlap type as terminal.
