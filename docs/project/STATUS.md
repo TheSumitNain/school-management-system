@@ -12378,3 +12378,12 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - The next migration must redesign publication sequencing around immutable lifecycle events/episodes, not just drop the unique index. It must preserve signed publish assertions, school-wide write mutex ordering, global cross-AY lineage, and overlap checks against currently active episodes only; historical withdrawn episodes must remain auditable without blocking legitimate republish of the same timetable/date window.
 - The V168 `create_timetable_revision_from_inactive` SECURITY DEFINER clone function and frontend clone-on-open path are superseded by the approved same-record lifecycle and must be retired only in the coordinated migration/backend/frontend cutover.
 - **No migration authored/applied in this batch:** the exact V162 function and V168 clone path were audited; schema, loader, signed withdrawal writer, worker race handling, and all resolver consumers still need a coordinated V169 contract. Dropping constraints or editing status alone would create unsafe publication behavior.
+
+
+## V169 MIGRATION CONTRACT CHECKPOINT (2026-12-24)
+
+- Added `docs/project/TIMETABLE_V169_MIGRATION_CONTRACT.md` defining the coordinated schema/security/resolver/worker/frontend cutover. This is a design contract, not executable SQL.
+- Confirmed V130 publication signing is bound to actor, school, academic year, version, effective date, reason, expected predecessor, issued-at and nonce. Withdrawal requires a separate signed assertion; reusing publish signatures or bypassing nonce protection is prohibited.
+- Confirmed the existing school-wide lineage is a single append-only successor chain. A later republish of a withdrawn episode cannot safely be represented by merely dropping its unique successor or version uniqueness constraints. V169 needs an episode-aware append-only event sequence/projection and backfill.
+- Contract records timezone-row-lock → school schedule write mutex ordering, worker lease serialization, immediate school-local withdrawal, no fallback, active-episode-only overlap checks, same-record republish, substitution-history preservation and explicit local migration approval gate.
+- **No executable V169 migration, production writer integration, frontend transition or database change in this checkpoint.** The new resolver remains a pure foundation and is not wired to SQL loaders/call sites. No tests/CI were run.
