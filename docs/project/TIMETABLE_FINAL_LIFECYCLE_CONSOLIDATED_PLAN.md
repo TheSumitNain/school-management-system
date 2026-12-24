@@ -232,3 +232,9 @@ No tests, CI, SQL rehearsal, migration, local DB mutation or deployment has been
 - Unit-test source asserts typed details and compatibility with the existing conflict sentinel. Tests NOT run.
 - NEXT: API contract test + frontend error-code handling review, then approved validation gate. No tests/build/CI/SQL/migrations/DB mutations performed; local DB remains V139.
 
+
+- Added HTTP handler test source asserting the 409 overlap code, timetable name, candidate date, and conflicting inclusive Start/End dates. NOT run.
+- Frontend review confirms shared API errors preserve the server message; existing Publish and Auto-publish handlers show it inline and in toast, so no extra UI parser is needed.
+- Manual Publish and Auto-publish schedule creation share the same impact/planner path. Worker execution rechecks transactionally and uses generic conflict fallback for races after scheduling.
+- NEXT: cover worker-side publication conflict mapping and prepare explicit validation approval checklist. No tests/build/CI/SQL/migrations/DB mutations performed; local DB remains V139.
+
