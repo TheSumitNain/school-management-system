@@ -12395,3 +12395,11 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - Added focused unit tests for domain separation from publish assertions, lifecycle-head/nonce binding, UTF-8 byte lengths, invalid inputs and HMAC verification.
 - This is signer/canonical-payload foundation only. The matching V169 SQL verifier, nonce consumption, key registry integration, repository withdrawal transaction and resolver/worker wiring are not implemented yet. Do not call this signer from a live action until SQL uses the exact same canonical format.
 - No tests/CI were executed in this checkpoint; no database or timetable data changed.
+
+## WITHDRAWAL ASSERTION PRECISION HARDENING (2026-12-24)
+
+- Audited the V130 PostgreSQL verifier's timestamp serialization against the new Go withdrawal signer. Go serializes IssuedAt using Unix-second precision, while PostgreSQL extract(epoch FROM timestamptz)::BIGINT can round fractional seconds. Without a strict precision contract, some signed requests could be reconstructed differently by SQL.
+- Hardened TimetablePublicationWithdrawalAssertion.CanonicalBytes() to reject timestamps with fractional seconds. Added a regression case proving fractional-second assertions are rejected.
+- **COMMITS:** signer precision guard `6dd69f0d869504993d1fb579f3e820e3658bf479`; regression test `b41c6067ce0efc78857a85a9244ed38443ca0f65`.
+- **NEXT:** implement the SQL withdrawal assertion verifier against the exact Go canonical byte format, including lifecycle-head binding and atomic nonce consumption. The lifecycle event table and withdrawal transaction must be introduced together; do not add a verifier that references a not-yet-defined lifecycle head.
+- **VALIDATION:** Go tests were not run. No migration, database, timetable data, CI or deployment was changed.
