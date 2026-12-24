@@ -1,3 +1,14 @@
+## CURRENT STATUS — Publication content snapshot source audit (2026-12-24)
+
+- Audited V26/V116/V117/V118/V120/V121/V122 and the V169 withdrawal writer. Published content is distributed across version metadata, seven weekday rows, timing sets, periods, and timetable allocation rows; snapshots must preserve source identities plus immutable period/display facts, not merely entry IDs.
+- Added `docs/project/TIMETABLE_PUBLICATION_CONTENT_SNAPSHOT_DESIGN.md` defining publication-scoped header, weekday, timing-set, period, and allocation snapshots; atomic publish capture; append-only/least-privilege rules; complete operational reader cutover; and safe migration order.
+- **CRITICAL EXISTING BLOCKER:** V117's `guard_v117_published_timetable_content()` rejects every UPDATE when OLD.status is Published. V169's withdrawal function updates that same version row to Draft, so the current withdrawal wrapper conflicts with V117 and cannot safely be exposed. Replace the blanket guard with a narrow signed Published → Draft metadata-only transition; do not disable triggers or grant a broad bypass.
+- V128/V129 same-version constraints remain untouched. They must only be replaced after immutable snapshots and all operational readers are complete.
+- **VALIDATION / SAFETY:** Source-only documentation commits. No tests, CI, migration rehearsal, local migration, DB mutation, timetable change, API/UI exposure, or deployment. V169/V170/V171 remain unapplied; local DB untouched.
+- **COMMIT:** snapshot design `6ee64025`.
+
+---
+
 - Follow-up audit found the teacher-assignment end-date dependency classifier still used the legacy resolver; it is now wired to the V171 lifecycle snapshot and lifecycle-aware next-occurrence resolver, with updated unit-test fixtures for malformed event streams. **Commit:** `3dfda37c`; resolver/test updates `51898749` / `73d0c3d9`.
 - **NEXT BLOCKER:** V128's `ux_timetable_publications_version_once` and V129's explicit duplicate-version check plus old publication-tip ordering still prevent same-version republish. Before removing them, snapshot the published timetable content (entries, weekday configuration, timing sets and periods) per publication episode so editing the same Draft record cannot rewrite historical timetable content.
 ## CURRENT STATUS — V171 secure lifecycle reader and Go resolver cutover (2026-12-24)
