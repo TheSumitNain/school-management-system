@@ -217,9 +217,10 @@ func classifyTeacherAssignmentTimetableEntries(
 
 	var yearStart, yearEndExclusive string
 	var publications []TimetablePublication
+	var lifecycleEvents []TimetablePublicationLifecycleEvent
 	var err error
 	if hasVersionedEntry {
-		yearStart, yearEndExclusive, publications, err = loadTimetablePublicationSnapshot(
+		yearStart, yearEndExclusive, publications, lifecycleEvents, err = loadTimetablePublicationSnapshot(
 			ctx, tx, schoolID, yearID, sectionID,
 		)
 		if err != nil {
@@ -257,8 +258,8 @@ func classifyTeacherAssignmentTimetableEntries(
 	if hasVersionedEntry {
 		// Validate the complete ledger even when every linked versioned row is
 		// still a draft or its next occurrence is outside the academic year.
-		if _, err := ResolveTimetablePublicationForDate(
-			publications, schoolID, yearID, sectionID, endDate, yearStart, yearEndExclusive,
+		if _, err := ResolveTimetablePublicationForDateFromLifecycle(
+			publications, lifecycleEvents, schoolID, yearID, sectionID, endDate, yearStart, yearEndExclusive,
 		); err != nil {
 			return nil, fmt.Errorf("validate complete timetable publication ledger: %w", err)
 		}
@@ -297,7 +298,7 @@ func classifyTeacherAssignmentTimetableEntries(
 			return nil, fmt.Errorf("linked timetable entry %d references an invalid timetable version state", entry.ID)
 		}
 		active, occurrence, classifyErr := timetableEntryVersionIsSelectedAfterAssignmentEnd(
-			publications, schoolID, yearID, entry.SectionID, versionID,
+			publications, lifecycleEvents, schoolID, yearID, entry.SectionID, versionID,
 			endDate, yearStart, yearEndExclusive, entry.DayOfWeek,
 		)
 		if classifyErr != nil {
