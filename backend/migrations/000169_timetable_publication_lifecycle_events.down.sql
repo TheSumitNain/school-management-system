@@ -28,6 +28,10 @@ DROP FUNCTION IF EXISTS public.assert_timetable_publication_schedule_lease(BIGIN
 DROP FUNCTION IF EXISTS public.cancel_timetable_publication_schedules_for_withdrawal(BIGINT,BIGINT,BIGINT);
 DROP FUNCTION IF EXISTS public.consume_timetable_publication_withdrawal_assertion(TEXT,BYTEA,BYTEA,TIMESTAMPTZ,BYTEA,BIGINT,BIGINT,BIGINT,BIGINT,DATE,TEXT,BIGINT);
 DROP FUNCTION IF EXISTS public.publish_timetable_version_with_lifecycle(BIGINT,BIGINT,BIGINT,BIGINT,DATE,TEXT,BIGINT,TEXT,BYTEA,BYTEA,TIMESTAMPTZ,BYTEA);
+-- Restore the pre-V169 V129 permission boundary when rolling back before
+-- signed lifecycle evidence exists.
+GRANT EXECUTE ON FUNCTION public.publish_timetable_version(BIGINT,BIGINT,BIGINT,BIGINT,DATE,TEXT,BIGINT,TEXT,BYTEA,BYTEA,TIMESTAMPTZ,BYTEA)
+  TO school_runtime;
 DROP FUNCTION IF EXISTS public.withdraw_timetable_publication(TEXT,BYTEA,BYTEA,TIMESTAMPTZ,BYTEA,BIGINT,BIGINT,BIGINT,BIGINT,DATE,TEXT,BIGINT);
 DROP FUNCTION IF EXISTS public.reject_timetable_publication_lifecycle_mutation();
 DROP TABLE IF EXISTS public.timetable_publication_lifecycle_events;
