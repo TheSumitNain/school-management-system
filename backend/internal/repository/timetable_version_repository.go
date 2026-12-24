@@ -683,50 +683,40 @@ func (r *AcademicRepository) CreateTimetableRevisionFromInactive(ctx context.Con
 }
 
 // DeleteTimetableVersion permanently deletes drafts and archives superseded publications.
-func (r *AcademicRepository) DeleteTimetableVersion(ctx context.Context, actorID, schoolID, versionID int64) error {
-	if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 || versionID <= 0 {
-		return ErrInvalidTimetableInput
-	}
-	tx, err := r.db.Begin(ctx)
-	if err != nil {
-		return fmt.Errorf("begin timetable version deletion: %w", err)
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-	if err := timetableAuthorize(ctx, tx, actorID, schoolID, "timetable.manage"); err != nil {
-		return err
-	}
-	// Match the database deletion function's school-wide write mutex before
-	// reading status, so a concurrent publication cannot change the audit action.
-	if _, err := tx.Exec(ctx, `
-		SELECT pg_catalog.pg_advisory_xact_lock(
-			pg_catalog.hashtextextended('school-schedule-write:' || ($1::BIGINT)::TEXT, 0)
-		)`, schoolID); err != nil {
-		return fmt.Errorf("lock school timetable writes before deletion: %w", err)
-	}
-	var deleted bool
-	if err := tx.QueryRow(ctx,
-		`SELECT public.delete_school_timetable_version_with_audit($1, $2, $3)`,
-		actorID, schoolID, versionID,
-	).Scan(&deleted); err != nil {
-		var pgErr *pgconn.PgError
-		if errors.As(err, &pgErr) {
-			message := strings.ToLower(pgErr.Message)
-			switch {
-			case strings.Contains(message, "currently published timetable cannot be removed"):
-				return ErrTimetableVersionPublicationNotLatest
-			case strings.Contains(message, "publication worker is processing"):
-				return ErrTimetableVersionPublicationProcessing
-			case strings.Contains(message, "publication history"), strings.Contains(message, "publication lineage"):
-				return ErrTimetablePublicationConflict
-			}
-		}
-		return fmt.Errorf("delete timetable version: %w", timetableWriteError(err))
-	}
-	if !deleted {
-		return ErrTimetableNotFound
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return fmt.Errorf("commit timetable version deletion: %w", err)
-	}
-	return nil
+func (r *AcademicRepository) DeleteTimetableVersion(ctx context.Context,actorID,schoolID,versionID int64)error{
+ if r==nil||r.db==nil||actorID<=0||schoolID<=0||versionID<=0{return ErrInvalidTimetableInput}
+ if r.publicationDB==nil||r.publicationKeyID==""||len(r.publicationSigningKey)!=timetablePublicationAssertionKeyMinBytes{
+  return ErrTimetablePublisherUnavailable
+ }
+ tx,err:=r.publicationDB.Begin(ctx);if err!=nil{return fmt.Errorf("begin timetable tombstone transaction: %w",err)}
+ defer func(){_=tx.Rollback(ctx)}()
+ if err:=timetableAuthorize(ctx,tx,actorID,schoolID,"timetable.manage");err!=nil{return err}
+ timezone,_,calendarErr:=attendanceCalendarSnapshot(ctx,time.Now().UTC());if calendarErr!=nil{return calendarErr}
+ if err:=lockSchoolScheduleWriteAndVerifyTimezone(ctx,tx,schoolID,timezone);err!=nil{return err}
+ var status string
+ if err:=tx.QueryRow(ctx,`
+  SELECT status FROM public.timetable_versions
+   WHERE id=$1 AND school_id=$2 FOR UPDATE
+ `,versionID,schoolID).Scan(&status);err!=nil{return timetableWriteError(err)}
+ if status=="published"{
+  if _,err:=r.withdrawTimetablePublicationInTx(ctx,tx,actorID,schoolID,versionID,
+   "Timetable deleted by an authorized school administrator");err!=nil{return err}
+ }else if status!="draft"{
+  return ErrTimetablePublicationConflict
+ }
+ var deleted bool
+ if err:=tx.QueryRow(ctx,`
+  SELECT public.delete_school_timetable_version_with_audit($1,$2,$3)
+ `,actorID,schoolID,versionID).Scan(&deleted);err!=nil{
+  var pgErr *pgconn.PgError
+  if errors.As(err,&pgErr){
+   switch pgErr.Code{
+   case "40001","55000","23P01":return ErrTimetablePublicationConflict
+   }
+  }
+  return fmt.Errorf("tombstone timetable version: %w",timetableWriteError(err))
+ }
+ if !deleted{return ErrTimetableNotFound}
+ if err:=tx.Commit(ctx);err!=nil{return fmt.Errorf("commit timetable tombstone: %w",err)}
+ return nil
 }
