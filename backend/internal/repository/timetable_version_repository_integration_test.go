@@ -1153,18 +1153,24 @@ func TestV178DeleteAndClaimedWorkerSerializeBothLockOrdersPostgresIntegration(t 
 				}()
 			}
 
+			var firstWriterPID int32
 			if order == "delete-first" {
 				startDelete()
 				waitForPublicationLockWaitBlockedBy(t, ctx, fixture.pool,
 					"%pg_advisory_xact_lock%", "advisory", barrierPID, deleteResult)
+				firstWriterPID = waitForBackendPIDBlockedBy(t, ctx, fixture.pool, barrierPID, deleteResult)
 				startWorker()
+				secondWriterPID := waitForBackendPIDBlockedBy(t, ctx, fixture.pool, firstWriterPID, workerResult)
+				waitForBackendLockWaitChainedThrough(t, ctx, fixture.pool, secondWriterPID, barrierPID, workerResult)
 			} else {
 				startWorker()
 				waitForPublicationLockWaitBlockedBy(t, ctx, fixture.pool,
 					"%pg_advisory_xact_lock%", "advisory", barrierPID, workerResult)
+				firstWriterPID = waitForBackendPIDBlockedBy(t, ctx, fixture.pool, barrierPID, workerResult)
 				startDelete()
+				secondWriterPID := waitForBackendPIDBlockedBy(t, ctx, fixture.pool, firstWriterPID, deleteResult)
+				waitForBackendLockWaitChainedThrough(t, ctx, fixture.pool, secondWriterPID, barrierPID, deleteResult)
 			}
-			waitForSchoolScheduleMutexWaiters(t, ctx, fixture.pool, fixture.schoolID, 2)
 
 			if _, err := barrier.Exec(ctx, "SELECT pg_advisory_unlock($1)", mutexKey); err != nil {
 				t.Fatalf("release school schedule mutex barrier: %v", err)
