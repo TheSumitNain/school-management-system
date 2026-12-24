@@ -1,3 +1,14 @@
+## CURRENT STATUS — Assignment end-date dependency snapshot cutover (2026-12-24)
+
+- classifyTeacherAssignmentTimetableEntries now inspects immutable publication snapshots for each linked published entry ID. It matches the exact section, teacher-subject-assignment ID, and teacher principal, then computes the next occurrence from the snapshot weekday and compares the winning publication ID for that date.
+- Same-version republish episodes are handled independently: an older snapshot does not keep an assignment active when a later episode wins, while a matching allocation in the selected episode remains a blocker. Draft rows remain draft; no snapshot allocation for a published entry fails closed.
+- Current assignment status/revocation and replacement-teacher eligibility checks remain live. Added a typed allocation identity helper and unit-test source for exact/mismatched assignment tuples.
+- Updated the consumer audit. Publication impact preview is now the remaining major Go operational reader before V117/V128/V129 lifecycle work.
+- NEXT: replace publication impact preview's mutable version-child joins with immutable predecessor and candidate snapshot projections, retaining the candidate as hypothetical/non-persisted data.
+- VALIDATION / SAFETY: Source-only GitHub changes. No Go tests, SQL tests, CI, migration rehearsal, local migration, DB mutation, timetable change, API/UI exposure, or deployment. V169–V174 remain unapplied locally; local DB untouched.
+- COMMITS: assignment classifier 70149080; allocation helper a08a3ddb; helper integration 91d22b99; unused import cleanup 00bceba0; helper tests 50c139fa; consumer audit d04c94a1.
+
+---
 ## CURRENT STATUS — V174 SQL snapshot-backed operational membership (2026-12-24)
 
 - Added V174 up/down migrations. The established v135_timetable_entry_is_operational_on_date signature and caller grants remain unchanged, but its implementation now resolves the winning publication episode and verifies exact entry ID/school/year/weekday membership in that episode's immutable V172 allocation snapshot.
