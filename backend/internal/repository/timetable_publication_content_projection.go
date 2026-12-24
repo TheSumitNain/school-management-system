@@ -109,14 +109,15 @@ func decodeTimetablePublicationContentProjection(snapshot TimetablePublicationCo
 		Allocations: make([]TimetablePublicationAllocationSnapshot, 0, len(shape.Allocations)),
 	}
 	weekdaySeen := make(map[int]struct{}, 7)
-	for _, raw := range shape.Weekdays {
+	for index, raw := range shape.Weekdays {
 		var row struct {
 			ISOWeekday int `json:"iso_weekday"`
 			DayState string `json:"day_state"`
 			TimingSetID *int64 `json:"timing_set_id"`
 		}
-		if err := json.Unmarshal(raw, &row); err != nil || row.ISOWeekday < 1 || row.ISOWeekday > 7 || (row.DayState != "working" && row.DayState != "off") {
-			return nil, fmt.Errorf("publication snapshot contains an invalid weekday")
+		decodeErr := json.Unmarshal(raw, &row)
+		if decodeErr != nil || row.ISOWeekday < 1 || row.ISOWeekday > 7 || (row.DayState != "working" && row.DayState != "off") {
+			return nil, fmt.Errorf("publication snapshot contains an invalid weekday at index %d (iso_weekday=%d day_state=%q raw=%s decode_error=%v)", index, row.ISOWeekday, row.DayState, string(raw), decodeErr)
 		}
 		if _, exists := weekdaySeen[row.ISOWeekday]; exists { return nil, fmt.Errorf("publication snapshot contains duplicate weekday %d", row.ISOWeekday) }
 		weekdaySeen[row.ISOWeekday] = struct{}{}
