@@ -1,3 +1,13 @@
+## CURRENT STATUS — Harden V170 lifecycle completeness checks (2026-12-24)
+
+- Strengthened the V170 operational predicate to fail closed if any immutable publication lacks a `published` lifecycle event; a partial V169 backfill can no longer silently hide a timetable.
+- Added runtime consistency checks that every `published` event's effective school date matches its immutable publication row, and no withdrawal event predates its publication event.
+- This tightens the V170 SQL foundation only. Go operational consumers, recurring Weekly Timetable loader, impact loader, and V128/V129 same-version republish constraints remain pending.
+- **VALIDATION / SAFETY:** Source-only. No tests or migrations run; V169/V170 remain unapplied and local DB untouched.
+- **COMMIT:** `e2873d2c`.
+
+---
+
 ## CURRENT STATUS — V170 lifecycle-aware operational predicate (2026-12-24)
 
 - Added V170 up/down migrations replacing the shared `v135_timetable_entry_is_operational_on_date(...)` SQL predicate with lifecycle-aware episode selection.
