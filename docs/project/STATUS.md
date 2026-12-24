@@ -12840,3 +12840,11 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 
 
 Deletion audit clarification (2026-12-24): V165's replacement delete function archives inactive Published versions but physically deletes Draft child rows, including staff_substitutions and staff_substitution_uncovered_periods, after disabling their guards. V166 adds an audit wrapper but does not change that destructive behavior. The final delete implementation must be a tombstone preserving timetable entries, substitution history, immutable publication snapshots and lifecycle events; do not reuse V164/V165/V166 deletion functions.
+
+
+Batch 1 follow-through (2026-12-24):
+- Added V177 migration source: a trigger on signed withdrawal events cancels only active substitution covers with cover_date on/after the withdrawal's school-local date, and writes one cancellation audit event per cover. Past substitutions and all uncovered-period records remain unchanged.
+- Added the matching Move to Draft confirmation explanation.
+- Added stale/replayed withdrawal SQLSTATE 55000 → publication conflict mapping and a focused unit test.
+- V177 is source-only and unapplied. No runtime validation has been performed.
+- Remaining next: implement safe audited timetable tombstone/delete without physical deletion of timetable entries, substitutions, uncovered-period history or publication snapshots.
