@@ -43,6 +43,7 @@ DECLARE
  n_sets INTEGER;
  n_periods INTEGER;
  n_entries INTEGER;
+ n_snapshot_allocations INTEGER;
  payload JSONB;
 BEGIN
  SELECT * INTO p FROM public.timetable_publications WHERE id=p_publication_id;
@@ -107,7 +108,7 @@ BEGIN
     WHERE ts.timetable_version_id=v.id AND pr.school_id=p.school_id AND pr.academic_year_id=p.academic_year_id),'[]'::JSONB),
   'allocations',COALESCE((SELECT jsonb_agg(jsonb_build_object(
       'entry',to_jsonb(e),'period',to_jsonb(pr),'teacher',to_jsonb(u),
-      'subject',to_jsonb(sub),'section',to_jsonb(sec),
+      'subject',to_jsonb(sub),'section',to_jsonb(sec),'class',to_jsonb(cl),
       'teacher_subject_assignment',to_jsonb(a)
     ) ORDER BY e.day_of_week,e.period_id,e.section_id,e.id)
     FROM public.timetable_entries e
@@ -117,11 +118,16 @@ BEGIN
     JOIN public.subjects sub ON sub.id=e.subject_id AND sub.school_id=e.school_id
     JOIN public.sections sec ON sec.id=e.section_id AND sec.school_id=e.school_id
       AND sec.academic_year_id=e.academic_year_id
+    JOIN public.classes cl ON cl.id=sec.class_id AND cl.school_id=sec.school_id
     JOIN public.teacher_subject_assignments a ON a.id=e.teacher_subject_assignment_id
       AND a.school_id=e.school_id AND a.academic_year_id=e.academic_year_id
     WHERE e.timetable_version_id=v.id AND e.school_id=p.school_id
       AND e.academic_year_id=p.academic_year_id),'[]'::JSONB)
  );
+ n_snapshot_allocations:=jsonb_array_length(payload->'allocations');
+ IF n_snapshot_allocations<>n_entries THEN
+   RAISE EXCEPTION 'V172 allocation snapshot incomplete: source %, captured %',n_entries,n_snapshot_allocations USING ERRCODE='23514';
+ END IF;
  INSERT INTO public.timetable_publication_content_snapshots(
   publication_id,school_id,academic_year_id,timetable_version_id,content_snapshot,content_sha256,
   weekday_count,timing_set_count,period_count,allocation_count
