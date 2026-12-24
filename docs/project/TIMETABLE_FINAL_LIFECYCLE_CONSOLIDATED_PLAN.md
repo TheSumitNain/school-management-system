@@ -221,3 +221,5 @@ No tests, CI, SQL rehearsal, migration, local DB mutation or deployment has been
 - NEXT: add/verify actual published-withdrawal operational resolver integration coverage and review full-window conflict reporting through the publish impact/API path. Then proceed to the separately approved validation gate.
 - Validation remains unexecuted: no Go tests, frontend build/typecheck, Playwright, CI, SQL rehearsal, local migration, DB mutation or deployment. Local DB remains V139.
 
+
+- Published-delete integration-test source now resolves a date before the signed withdrawal and requires the retained publication to remain effective, then resolves a date after withdrawal and requires nil/no fallback through the actual repository resolver. This complements pure lifecycle-resolver tests. NOT run.
