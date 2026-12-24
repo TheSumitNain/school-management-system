@@ -12387,3 +12387,11 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - Confirmed the existing school-wide lineage is a single append-only successor chain. A later republish of a withdrawn episode cannot safely be represented by merely dropping its unique successor or version uniqueness constraints. V169 needs an episode-aware append-only event sequence/projection and backfill.
 - Contract records timezone-row-lock → school schedule write mutex ordering, worker lease serialization, immediate school-local withdrawal, no fallback, active-episode-only overlap checks, same-record republish, substitution-history preservation and explicit local migration approval gate.
 - **No executable V169 migration, production writer integration, frontend transition or database change in this checkpoint.** The new resolver remains a pure foundation and is not wired to SQL loaders/call sites. No tests/CI were run.
+
+
+## WITHDRAWAL ASSERTION FOUNDATION (2026-12-24)
+
+- Added `backend/internal/repository/timetable_publication_withdrawal_assertion.go`: a separate `SMS-TIMETABLE-WITHDRAW-AUTH-V1` domain and `withdraw_timetable_publication` operation. It binds actor, school, timetable version, publication episode, school-local effective date, reason, expected lifecycle head, issued-at timestamp and one-time nonce.
+- Added focused unit tests for domain separation from publish assertions, lifecycle-head/nonce binding, UTF-8 byte lengths, invalid inputs and HMAC verification.
+- This is signer/canonical-payload foundation only. The matching V169 SQL verifier, nonce consumption, key registry integration, repository withdrawal transaction and resolver/worker wiring are not implemented yet. Do not call this signer from a live action until SQL uses the exact same canonical format.
+- No tests/CI were executed in this checkpoint; no database or timetable data changed.
