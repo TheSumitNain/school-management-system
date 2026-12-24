@@ -338,3 +338,11 @@ No tests, CI, SQL rehearsal, migration, local DB mutation or deployment has been
 - Delete-first assertion: the claimed worker sees the invalidated lease after deletion, creates no publication/lifecycle event, and leaves one tombstone plus a cancelled schedule.
 - Worker-first assertion: the worker's real publication path completes before deletion takes the mutex; deletion then leaves one publication episode with one published and one withdrawn lifecycle event, plus one tombstone. The worker completion may either finish before deletion cancels the schedule or report the expected lost-completion-lease result.
 - This is source-only coverage. It has not been compiled or run; it requires the already-migrated, isolated PostgreSQL integration test database. No DB connection, migration, role change, or local database operation was performed.
+
+
+### V178 lock-order test review correction — 2026-12-24
+
+- Source review caught an invalid assumption in the first test draft: the production lock order takes the timezone row before the school advisory mutex, so the second writer queues behind the first writer on the timezone row; it does not become a second waiter on the advisory mutex.
+- Corrected the deterministic barrier to capture the first writer PID blocked by the held advisory mutex, then capture the second writer PID blocked by the first writer, and verify the complete PostgreSQL lock-wait chain back to the barrier before release. The existing two-advisory-waiters assertion was removed.
+- Added the missing errors import required by the new waiter-PID polling helper.
+- This is source review only. No Go compilation/test, PostgreSQL connection, migration or DB operation was performed.
