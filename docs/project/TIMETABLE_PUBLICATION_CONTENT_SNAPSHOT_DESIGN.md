@@ -90,3 +90,14 @@ Do not solve this by disabling triggers, granting broad owner bypass to runtime,
 ## Safety status
 
 This is a source audit and design note only. No migration, test, CI run, local database operation, timetable change, API/UI exposure, or deployment was performed. V169–V171 remain unapplied locally.
+
+
+## V172 source implementation (2026-12-24)
+
+- Added `000172_timetable_publication_content_snapshots.up.sql` and guarded down migration.
+- Stores one immutable JSONB content snapshot per publication episode, with SHA-256 digest and weekday/timing-set/period/allocation counts. The payload captures publication metadata, V170 configured window, full timetable-version row, seven weekday rows, timing sets, periods, and allocation rows together with the related teacher, subject, section, and teacher-subject-assignment rows.
+- V170's `trg_snapshot_timetable_publication_configured_window` runs before the V172 `trg_zz_capture_timetable_publication_content_snapshot` AFTER INSERT trigger by trigger-name ordering. The capture routine validates the immutable window, complete seven-day calendar, same-version working timing sets, and non-break same-version allocation periods before inserting the snapshot.
+- Existing publications are backfilled through the same private capture routine. Backfill aborts on any missing/inconsistent source content or if the snapshot count differs from publication count.
+- Snapshot table has owner-only access and append-only UPDATE/DELETE/TRUNCATE guards. No runtime reader is exposed yet; V171 operational consumers remain unchanged until a dedicated secure reader and Go cutover are implemented.
+- The down migration refuses to discard any captured publication snapshot. This intentionally protects historical evidence; a populated V172 is not safely reversible by dropping the table.
+- Source-only implementation; no tests, CI, migration rehearsal, or local database operations were run. V172 is not applied locally.
