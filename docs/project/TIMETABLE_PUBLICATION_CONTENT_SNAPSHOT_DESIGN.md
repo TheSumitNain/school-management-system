@@ -19,8 +19,10 @@ The existing version-owned content is spread across these mutable relations:
 | `timetable_timing_sets` | timing-set identity, name and order |
 | `timetable_periods` | period number, name, start/end clock times, break flag, timing-set association |
 | `timetable_entries` | section, subject, teacher, teacher-subject-assignment, period, weekday and room |
+| `classes` (through `sections.class_id`) | class label required to render the historical class/section heading |
 
 Schema evidence:
+- V26 defines non-null allocation foreign keys to the same-school teacher, subject, section/year, period and exact teacher-subject-assignment tuple; these constraints make the related-row joins mandatory rather than optional. Sections in V17 carry a same-school class foreign key. The snapshot capture therefore retains the joins and additionally captures the referenced class row.
 - V116 defines the version, timing-set, weekday, publication tables and adds `timetable_version_id` / `timing_set_id` ownership links.
 - V26 defines the allocation tuple and the period clock-time/break fields.
 - V118 requires each versioned allocation's period to belong to a timing set assigned to that weekday.
