@@ -200,3 +200,13 @@ No tests, CI, SQL rehearsal, migration, local DB mutation or deployment has been
 - The publisher connection is granted EXECUTE on the audited tombstone wrapper only; direct tombstone helper execution remains revoked from the publisher role. Migration assertions check SECURITY DEFINER ownership, fixed search_path, least-privilege grants and all five trigger installations.
 - V178 down is explicitly forward-only. This prevents restoring the V164/V165 destructive physical-delete implementation.
 - Static source inspection only. SQL parsing/execution, Go tests, frontend build and runtime validation remain pending.
+
+
+### Batch C — Versions status and Published settings edit flow
+
+- Versions cards now display only Draft, Ready to Publish or Published. Readiness is loaded for Draft versions; technical revision-number labels are removed.
+- Published cards keep their Published label visible while expanded.
+- Selecting Edit settings on a Published record opens the Move to Draft confirmation first. After the signed withdrawal succeeds, the same record is loaded and its settings editor opens. The separate Move to Draft action remains available.
+- Delete remains available for Published records and uses the atomic backend withdrawal/tombstone path.
+- Source-only; frontend typecheck/build and Playwright have not been run.
+
