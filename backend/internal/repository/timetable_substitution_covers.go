@@ -78,7 +78,7 @@ func (r *AcademicRepository) ListMyTimetableSubstitutionCovers(ctx context.Conte
 		}
 		operational = append(operational, item)
 	}
-	result.Total = len(operational)
+	result.Total = int64(len(operational))
 	if offset < len(operational) {
 		end := offset + pageSize
 		if end > len(operational) { end = len(operational) }
