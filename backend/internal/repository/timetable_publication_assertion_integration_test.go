@@ -68,7 +68,7 @@ func TestTimetablePublisherLoginCanOnlyInvokePublicationWrapperPostgresIntegrati
 	// Invalid assertion input must reach the SECURITY DEFINER wrapper and fail
 	// in its assertion verifier, rather than failing with permission denied.
 	_, err = pool.Exec(ctx, `
-		SELECT * FROM public.publish_timetable_version(
+		SELECT * FROM public.publish_timetable_version_with_lifecycle(
 			0::bigint,0::bigint,0::bigint,0::bigint,NULL::date,NULL::text,
 			NULL::bigint,NULL::text,NULL::bytea,NULL::bytea,NULL::timestamptz,NULL::bytea
 		)
