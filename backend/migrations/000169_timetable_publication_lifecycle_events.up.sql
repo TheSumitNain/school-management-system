@@ -185,9 +185,16 @@ FOR EACH ROW EXECUTE FUNCTION public.reject_timetable_publication_lifecycle_muta
 CREATE TRIGGER trg_guard_timetable_publication_withdrawal_nonce_append_only
 BEFORE UPDATE OR DELETE ON public.timetable_publication_withdrawal_assertion_nonces
 FOR EACH ROW EXECUTE FUNCTION public.reject_timetable_publication_lifecycle_mutation();
+CREATE TRIGGER trg_guard_timetable_publication_lifecycle_truncate
+BEFORE TRUNCATE ON public.timetable_publication_lifecycle_events
+FOR EACH STATEMENT EXECUTE FUNCTION public.reject_timetable_publication_lifecycle_mutation();
+CREATE TRIGGER trg_guard_timetable_publication_withdrawal_nonce_truncate
+BEFORE TRUNCATE ON public.timetable_publication_withdrawal_assertion_nonces
+FOR EACH STATEMENT EXECUTE FUNCTION public.reject_timetable_publication_lifecycle_mutation();
 
 REVOKE ALL ON TABLE public.timetable_publication_lifecycle_events FROM PUBLIC,school_runtime,school_timetable_publisher;
 REVOKE ALL ON TABLE public.timetable_publication_withdrawal_assertion_nonces FROM PUBLIC,school_runtime,school_timetable_publisher;
+GRANT SELECT ON TABLE public.timetable_publication_lifecycle_events TO school_runtime,school_timetable_publisher;
 
 DO $v169_assert$
 BEGIN
@@ -208,8 +215,12 @@ BEGIN
   IF has_table_privilege('school_runtime','public.timetable_publication_lifecycle_events','SELECT')
      OR has_table_privilege('school_runtime','public.timetable_publication_lifecycle_events','INSERT')
      OR has_table_privilege('school_timetable_publisher','public.timetable_publication_lifecycle_events','INSERT')
+     OR has_table_privilege('school_runtime','public.timetable_publication_lifecycle_events','TRUNCATE')
+     OR has_table_privilege('school_timetable_publisher','public.timetable_publication_lifecycle_events','TRUNCATE')
      OR has_table_privilege('school_runtime','public.timetable_publication_withdrawal_assertion_nonces','SELECT')
-     OR has_table_privilege('school_timetable_publisher','public.timetable_publication_withdrawal_assertion_nonces','INSERT') THEN
+     OR has_table_privilege('school_timetable_publisher','public.timetable_publication_withdrawal_assertion_nonces','INSERT')
+     OR has_table_privilege('school_runtime','public.timetable_publication_withdrawal_assertion_nonces','TRUNCATE')
+     OR has_table_privilege('school_timetable_publisher','public.timetable_publication_withdrawal_assertion_nonces','TRUNCATE') THEN
     RAISE EXCEPTION 'V169 lifecycle evidence least-privilege boundary is invalid';
   END IF;
 END;
