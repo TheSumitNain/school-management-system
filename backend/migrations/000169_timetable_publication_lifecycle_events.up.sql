@@ -260,6 +260,17 @@ BEGIN
   END IF;
   IF NOT EXISTS (
        SELECT 1 FROM pg_catalog.pg_proc p
+        WHERE p.oid='public.cancel_timetable_publication_schedules_for_withdrawal(bigint,bigint,bigint)'::regprocedure
+          AND p.prosecdef
+          AND pg_catalog.pg_get_userbyid(p.proowner)='school_owner'
+          AND COALESCE(array_to_string(p.proconfig,','),'') LIKE '%search_path=pg_catalog, public%'
+     )
+     OR has_function_privilege('school_runtime',
+       'public.cancel_timetable_publication_schedules_for_withdrawal(bigint,bigint,bigint)','EXECUTE')
+     OR has_function_privilege('school_timetable_publisher',
+       'public.cancel_timetable_publication_schedules_for_withdrawal(bigint,bigint,bigint)','EXECUTE')
+     OR NOT EXISTS (
+       SELECT 1 FROM pg_catalog.pg_proc p
         WHERE p.oid='public.consume_timetable_publication_withdrawal_assertion(text,bytea,bytea,timestamp with time zone,bytea,bigint,bigint,bigint,bigint,date,text,bigint)'::regprocedure
           AND p.prosecdef
           AND pg_catalog.pg_get_userbyid(p.proowner)='school_owner'
@@ -459,6 +470,88 @@ ALTER FUNCTION public.consume_timetable_publication_withdrawal_assertion(
 REVOKE ALL ON FUNCTION public.consume_timetable_publication_withdrawal_assertion(
   TEXT,BYTEA,BYTEA,TIMESTAMPTZ,BYTEA,BIGINT,BIGINT,BIGINT,BIGINT,DATE,TEXT,BIGINT
 ) FROM PUBLIC,school_runtime,school_timetable_publisher;
+
+-- Invalidate every pending/claimed Auto-publish lease for a version.
+-- The future owner-controlled withdrawal wrapper calls this after acquiring
+-- the school schedule mutex and before appending the withdrawal event.
+CREATE OR REPLACE FUNCTION public.cancel_timetable_publication_schedules_for_withdrawal(
+  p_actor_principal_id BIGINT,
+  p_school_id BIGINT,
+  p_timetable_version_id BIGINT
+)
+RETURNS INTEGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path=pg_catalog,public
+AS $v169_cancel_schedules$
+DECLARE
+  v_lock_key BIGINT;
+  v_database_oid OID;
+  v_schedule RECORD;
+  v_cancelled INTEGER := 0;
+BEGIN
+  IF p_actor_principal_id IS NULL OR p_actor_principal_id<=0
+     OR p_school_id IS NULL OR p_school_id<=0
+     OR p_timetable_version_id IS NULL OR p_timetable_version_id<=0 THEN
+    RAISE EXCEPTION 'invalid timetable withdrawal schedule cancellation input'
+      USING ERRCODE='22023';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.users u
+     WHERE u.principal_id=p_actor_principal_id
+       AND u.school_id=p_school_id AND u.status='active'
+  ) THEN
+    RAISE EXCEPTION 'withdrawal actor is not active in this school' USING ERRCODE='42501';
+  END IF;
+
+  v_lock_key:=pg_catalog.hashtextextended('school-schedule-write:'||p_school_id::TEXT,0);
+  SELECT d.oid INTO v_database_oid FROM pg_catalog.pg_database d
+   WHERE d.datname=pg_catalog.current_database();
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_locks l
+     WHERE l.locktype='advisory' AND l.pid=pg_catalog.pg_backend_pid()
+       AND l.database=v_database_oid
+       AND l.classid=((v_lock_key >> 32) & 4294967295)::OID
+       AND l.objid=(v_lock_key & 4294967295)::OID
+       AND l.objsubid=1 AND l.granted
+  ) THEN
+    RAISE EXCEPTION 'school schedule write mutex must be acquired before cancelling Auto-publish'
+      USING ERRCODE='55000';
+  END IF;
+
+  FOR v_schedule IN
+    UPDATE public.timetable_publication_schedules schedule
+       SET status='cancelled',lease_token=NULL,lease_expires_at=NULL,
+           completed_at=statement_timestamp(),updated_at=statement_timestamp(),
+           last_error=NULL
+     WHERE schedule.school_id=p_school_id
+       AND schedule.timetable_version_id=p_timetable_version_id
+       AND schedule.status IN ('scheduled','processing')
+    RETURNING schedule.id,schedule.effective_from,schedule.status
+  LOOP
+    INSERT INTO public.audit_events(
+      actor_principal_id,school_id,action,resource_type,resource_id,outcome,metadata
+    ) VALUES (
+      p_actor_principal_id,p_school_id,
+      'school.timetable.publication.schedule_cancelled_by_withdrawal',
+      'timetable_publication_schedule',v_schedule.id::TEXT,'success',
+      jsonb_build_object(
+        'timetable_version_id',p_timetable_version_id,
+        'effective_from',v_schedule.effective_from,
+        'cancellation_mode','withdrawal_mutex_fenced'
+      )
+    );
+    v_cancelled:=v_cancelled+1;
+  END LOOP;
+  RETURN v_cancelled;
+END;
+$v169_cancel_schedules$;
+
+ALTER FUNCTION public.cancel_timetable_publication_schedules_for_withdrawal(BIGINT,BIGINT,BIGINT) OWNER TO school_owner;
+ALTER FUNCTION public.cancel_timetable_publication_schedules_for_withdrawal(BIGINT,BIGINT,BIGINT) SECURITY DEFINER;
+ALTER FUNCTION public.cancel_timetable_publication_schedules_for_withdrawal(BIGINT,BIGINT,BIGINT) SET search_path=pg_catalog,public;
+REVOKE ALL ON FUNCTION public.cancel_timetable_publication_schedules_for_withdrawal(BIGINT,BIGINT,BIGINT)
+  FROM PUBLIC,school_runtime,school_timetable_publisher;
 
 CREATE OR REPLACE FUNCTION public.reject_timetable_publication_lifecycle_mutation()
 RETURNS TRIGGER
