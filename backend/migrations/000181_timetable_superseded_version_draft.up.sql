@@ -15,6 +15,9 @@ DO $v181_withdraw_assertion$
 DECLARE
   v_definition TEXT;
   v_updated TEXT;
+  v_exists_position INTEGER;
+  v_guard_tail TEXT;
+  v_guard_tail_updated TEXT;
 BEGIN
   v_definition := regexp_replace(
     replace(
@@ -71,13 +74,26 @@ BEGIN
     'AND withdrawal.effective_school_date=(withdrawal.recorded_at AT TIME ZONE school.timezone)::DATE',
     'AND withdrawal.effective_school_date=GREATEST((withdrawal.recorded_at AT TIME ZONE school.timezone)::DATE,publication.effective_from)'
   );
-  v_updated := replace(
-    v_updated,
-    'AND EXISTS (' || chr(10) || '           SELECT 1' || chr(10) || '             FROM public.timetable_publication_lifecycle_events withdrawal',
-    'AND (' || chr(10) || '           EXISTS (' || chr(10) || '             SELECT 1' || chr(10) || '             FROM public.timetable_publication_lifecycle_events withdrawal'
+  -- Scope the return-branch rewrite to the withdrawal EXISTS block. The
+  -- guard function has an earlier ") THEN RETURN NEW" branch; rewriting the
+  -- whole function would corrupt that unrelated branch.
+  v_exists_position := position('AND EXISTS' IN v_updated);
+  IF v_exists_position=0
+     OR position(
+       'FROM public.timetable_publication_lifecycle_events withdrawal'
+       IN substring(v_updated FROM v_exists_position)
+     )=0 THEN
+    RAISE EXCEPTION 'V181 could not locate the withdrawal EXISTS block in the published guard';
+  END IF;
+
+  v_updated := overlay(
+    v_updated PLACING
+      'AND (' || chr(10) || '           EXISTS'
+    FROM v_exists_position FOR length('AND EXISTS')
   );
-  v_updated := regexp_replace(
-    v_updated,
+  v_guard_tail := substring(v_updated FROM v_exists_position);
+  v_guard_tail_updated := regexp_replace(
+    v_guard_tail,
     E'\\)[[:space:]]+THEN[[:space:]]+RETURN NEW;',
     ' ) OR EXISTS (' || chr(10) ||
     '            SELECT 1' || chr(10) ||
@@ -97,6 +113,10 @@ BEGIN
     '               AND superseding_event.publication_id<>prior_publication.id' || chr(10) ||
     '         ) ) THEN' || chr(10) || '        RETURN NEW;'
   );
+  IF v_guard_tail_updated=v_guard_tail THEN
+    RAISE EXCEPTION 'V181 could not locate the withdrawal guard return closure';
+  END IF;
+  v_updated := substring(v_updated FROM 1 FOR v_exists_position - 1) || v_guard_tail_updated;
   IF v_updated=v_definition
      OR position('p_effective_school_date=(withdrawal.recorded_at AT TIME ZONE school.timezone)::DATE' IN v_updated)>0
      OR position('superseding_event' IN v_updated)=0 THEN
