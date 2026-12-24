@@ -259,3 +259,22 @@ No tests, CI, SQL rehearsal, migration, local DB mutation or deployment has been
 - Removed remaining user-visible “revision” wording from Weekly Timetable helper copy; main status labels remain Draft / Ready to Publish / Published, with schedule state secondary.
 - Next: consolidated source-level acceptance matrix, then explicit approval for focused validation. No tests/build/CI/SQL/migrations/DB operations have been run; local DB remains V139.
 
+
+### Source-level acceptance matrix (2026-12-24; validation pending)
+
+| Approved scenario | Current source path / test evidence | Source status |
+|---|---|---|
+| Published → Draft withdraws immediately and keeps same timetable content/date range/history | Signed withdrawal repository writer, handler route, UI confirmation; lifecycle resolver no-fallback tests | Implemented in source; tests unrun |
+| Edit and republish same user-facing timetable | Draft-only content writers; same-version new publication episode after signed withdrawal; republish resolver tests | Implemented in source; tests unrun |
+| Draft and Published deletion; Published withdrawal + tombstone atomic | V178 tombstone repository transaction, DB wrapper/guards, Draft + Published deletion integration tests | Implemented in source; tests unrun |
+| Delete cancels queued/claimed Auto-publish and fences stale worker | V178 schedule cancellation + claimed-lease integration test invokes worker after deletion | Implemented in source; tests unrun |
+| Preserve past substitution, cancel future substitution, retain uncovered-period history | V177 withdrawal trigger; Published-delete integration fixture/assertions | Implemented in source; tests unrun |
+| Draft ranges may overlap; Published windows conflict across full inclusive date range | Append planner overlap detection and inclusive boundary unit-test source | Implemented in source; tests unrun |
+| Manual Publish effective date stays inside configured inclusive range | Repository validation + handler mapping + configured-range resolver tests | Implemented in source; tests unrun |
+| Auto-publish conflict after schedule acceptance fails terminally and alerts admin | Worker transactional recheck, terminal overlap classification, persistent V156 alert using stored last_error | Implemented in source; tests unrun |
+| Withdrawal/expiry yields no timetable; no fallback to prior version | Lifecycle resolver tests + Published-delete operational resolver integration assertions | Implemented in source; tests unrun |
+| UI exposes only Draft / Ready to Publish / Published; same-record edit/delete flow | Timetable Versions UI, Move to Draft and Delete actions, user-facing terminology scan | Source-reviewed; browser/build unrun |
+| Overlap response identifies conflicting timetable and inclusive date range | Typed overlap error, immutable snapshot name enrichment, HTTP 409 mapping, handler test source | Implemented in source; tests unrun |
+
+**Validation gaps:** all source-level tests still need execution; the new integration fixtures need compile/schema verification against the approved local database. Frontend typecheck/build and affected browser flows remain unverified. Do not mark this matrix as runtime acceptance until those gates pass.
+
