@@ -191,3 +191,12 @@ Still pending:
 - Focused Go tests, frontend typecheck/build and Playwright, then ordered migration rehearsal and local validation only after explicit approval.
 
 No tests, CI, SQL rehearsal, migration, local DB mutation or deployment has been performed for this batch.
+
+
+### V178 follow-through static review (2026-12-24)
+
+- The tombstone guard now blocks writes to any archive-hidden timetable, including pre-existing `archived` rows, not only newly `deleted` rows.
+- Draft deletion now writes a deletion-specific Auto-publish cancellation audit event; Published deletion first uses the signed V169 withdrawal path, whose existing audit and V177 substitution cancellation remain in the same transaction.
+- The publisher connection is granted EXECUTE on the audited tombstone wrapper only; direct tombstone helper execution remains revoked from the publisher role. Migration assertions check SECURITY DEFINER ownership, fixed search_path, least-privilege grants and all five trigger installations.
+- V178 down is explicitly forward-only. This prevents restoring the V164/V165 destructive physical-delete implementation.
+- Static source inspection only. SQL parsing/execution, Go tests, frontend build and runtime validation remain pending.
