@@ -176,6 +176,36 @@ func TestPrepareTimetablePublicationAppendCreatesRootAndSuccessorPlans(t *testin
 	}
 }
 
+func TestPrepareTimetablePublicationAppendUsesInclusivePublishedDateWindows(t *testing.T) {
+	previous := publication(1, 10, "school_default", nil, "all_week", 127, 0, "2026-04-01")
+	previous.EndDate = "2026-08-31"
+	publishedEvent := TimetablePublicationLifecycleEvent{
+		ID: 1, SchoolID: 1, EventType: "published", PublicationID: previous.ID,
+		EffectiveSchoolDate: previous.EffectiveFrom,
+	}
+	candidate := TimetablePublicationCandidate{
+		VersionID: 11, SchoolID: 1, AcademicYearID: 7,
+		ScopeType: "school_default", DayScopeType: "all_week", WeekdayMask: 127,
+		VersionStatus: "draft", IsReady: true, EffectiveFrom: "2026-08-31",
+		EndDate: "2027-03-31", Reason: "Replacement timetable",
+	}
+
+	if _, err := PrepareTimetablePublicationAppend(
+		[]TimetablePublication{previous}, []TimetablePublicationLifecycleEvent{publishedEvent},
+		candidate, "2026-04-01", "2027-04-01",
+	); err == nil || !strings.Contains(err.Error(), "overlaps active publication") {
+		t.Fatalf("same-day inclusive End Date overlap error=%v; want active-publication overlap", err)
+	}
+
+	candidate.EffectiveFrom = "2026-09-01"
+	if _, err := PrepareTimetablePublicationAppend(
+		[]TimetablePublication{previous}, []TimetablePublicationLifecycleEvent{publishedEvent},
+		candidate, "2026-04-01", "2027-04-01",
+	); err != nil {
+		t.Fatalf("day after inclusive End Date should be publishable: %v", err)
+	}
+}
+
 func TestPrepareTimetablePublicationAppendRejectsInvalidCandidateAndChain(t *testing.T) {
 	base := TimetablePublicationCandidate{
 		VersionID: 11, SchoolID: 1, AcademicYearID: 7,
