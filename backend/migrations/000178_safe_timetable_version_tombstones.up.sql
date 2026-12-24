@@ -225,8 +225,7 @@ $v178_tombstone$;
 ALTER FUNCTION public.delete_school_timetable_version(BIGINT,BIGINT,BIGINT) OWNER TO school_owner;
 ALTER FUNCTION public.delete_school_timetable_version(BIGINT,BIGINT,BIGINT) SECURITY DEFINER;
 ALTER FUNCTION public.delete_school_timetable_version(BIGINT,BIGINT,BIGINT) SET search_path=pg_catalog,public;
-REVOKE ALL ON FUNCTION public.delete_school_timetable_version(BIGINT,BIGINT,BIGINT) FROM PUBLIC,school_timetable_publisher;
-GRANT EXECUTE ON FUNCTION public.delete_school_timetable_version(BIGINT,BIGINT,BIGINT) TO school_runtime;
+REVOKE ALL ON FUNCTION public.delete_school_timetable_version(BIGINT,BIGINT,BIGINT) FROM PUBLIC,school_runtime,school_timetable_publisher;
 
 CREATE OR REPLACE FUNCTION public.delete_school_timetable_version_with_audit(
   p_actor_principal_id BIGINT,p_school_id BIGINT,p_timetable_version_id BIGINT
@@ -245,8 +244,8 @@ $v178_audited_tombstone$;
 ALTER FUNCTION public.delete_school_timetable_version_with_audit(BIGINT,BIGINT,BIGINT) OWNER TO school_owner;
 ALTER FUNCTION public.delete_school_timetable_version_with_audit(BIGINT,BIGINT,BIGINT) SECURITY DEFINER;
 ALTER FUNCTION public.delete_school_timetable_version_with_audit(BIGINT,BIGINT,BIGINT) SET search_path=pg_catalog,public;
-REVOKE ALL ON FUNCTION public.delete_school_timetable_version_with_audit(BIGINT,BIGINT,BIGINT) FROM PUBLIC,school_timetable_publisher;
-GRANT EXECUTE ON FUNCTION public.delete_school_timetable_version_with_audit(BIGINT,BIGINT,BIGINT) TO school_runtime,school_timetable_publisher;
+REVOKE ALL ON FUNCTION public.delete_school_timetable_version_with_audit(BIGINT,BIGINT,BIGINT) FROM PUBLIC,school_runtime,school_timetable_publisher;
+GRANT EXECUTE ON FUNCTION public.delete_school_timetable_version_with_audit(BIGINT,BIGINT,BIGINT) TO school_timetable_publisher;
 
 DO $v178_assert$
 DECLARE
@@ -268,8 +267,9 @@ BEGIN
    WHERE p.oid='public.delete_school_timetable_version_with_audit(bigint,bigint,bigint)'::regprocedure;
 
   IF v_guard_ok IS DISTINCT FROM TRUE OR v_delete_ok IS DISTINCT FROM TRUE OR v_audit_ok IS DISTINCT FROM TRUE
-     OR NOT has_function_privilege('school_runtime','public.delete_school_timetable_version_with_audit(bigint,bigint,bigint)','EXECUTE')
+     OR has_function_privilege('school_runtime','public.delete_school_timetable_version_with_audit(bigint,bigint,bigint)','EXECUTE')
      OR NOT has_function_privilege('school_timetable_publisher','public.delete_school_timetable_version_with_audit(bigint,bigint,bigint)','EXECUTE')
+     OR has_function_privilege('school_runtime','public.delete_school_timetable_version(bigint,bigint,bigint)','EXECUTE')
      OR has_function_privilege('school_timetable_publisher','public.delete_school_timetable_version(bigint,bigint,bigint)','EXECUTE')
      OR has_function_privilege('school_runtime','public.guard_tombstoned_timetable_content()','EXECUTE')
      OR has_function_privilege('school_timetable_publisher','public.guard_tombstoned_timetable_content()','EXECUTE')
