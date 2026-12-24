@@ -1,3 +1,13 @@
+## CURRENT STATUS — Delete API handler contract coverage (2026-12-24)
+
+- Source preflight found that Published → Draft handler tests already cover authenticated actor/school/version forwarding and invalid version IDs, while the new audited Delete handler had no equivalent focused handler contract test.
+- Added `TestTimetableDeleteVersionUsesAuthenticatedSchoolAndVersion` and `TestTimetableDeleteVersionRejectsInvalidVersionID`, using a narrow test service wrapper. They assert the authenticated actor/school and exact version ID are forwarded, and malformed IDs never reach the delete service.
+- These are test-source additions only. NOT executed; no compile/runtime claim.
+- NEXT: continue checking API/UI lifecycle edges for missing handler contract tests, then present the focused validation approval gate. No tests/build/CI/SQL/migrations/DB operations without explicit approval.
+- VALIDATION / SAFETY: no Go tests, frontend build/typecheck, Playwright, CI, SQL rehearsal, local migration, DB mutation, timetable data change, or deployment. Local DB remains V139; V168 and V169–V178 unapplied locally.
+
+---
+
 ## CURRENT STATUS — Historical plan reconciliation and test-source naming (2026-12-24)
 
 - Added a prominent current-checkpoint note to the consolidated lifecycle plan so the original Sections 2/5/6 and early “Remaining” bullets are clearly marked as historical snapshots, not current implementation gaps. The end-of-document source acceptance matrix is the current source-status reference.
