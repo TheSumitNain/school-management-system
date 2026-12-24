@@ -143,6 +143,7 @@ export function TimetableManagementPage({ permissions }: Props) {
   const [moveToDraftTarget, setMoveToDraftTarget] = useState<TimetableVersion | null>(null);
   const [moveToDraftSaving, setMoveToDraftSaving] = useState(false);
   const [moveToDraftError, setMoveToDraftError] = useState("");
+  const [editAfterMoveToDraft, setEditAfterMoveToDraft] = useState(false);
   const [editingVersionID, setEditingVersionID] = useState<number | null>(null);
   const [selectedVersionID, setSelectedVersionID] = useState(0);
   const [timingSets, setTimingSets] = useState<TimetableTimingSet[]>([]);
@@ -569,6 +570,28 @@ export function TimetableManagementPage({ permissions }: Props) {
   }
 
 
+  async function openVersionSettingsEditor(version: TimetableVersion) {
+    if (version.status !== "draft") return;
+    try {
+      const calendar = await getTimetableVersionWeekdays(yearID, version.id);
+      const workingDays = (calendar.weekdays ?? []).filter(day => day.day_state === "working").map(day => day.iso_weekday).sort((a, b) => a - b);
+      setVersionWorkingDays(workingDays);
+      setEditingVersionID(version.id);
+      const draft = {
+        name: version.name,
+        start_date: version.start_date ?? "",
+        end_date: version.end_date ?? "",
+        auto_publish: version.auto_publish,
+      };
+      setVersionDraft(draft);
+      setVersionInitialSnapshot(JSON.stringify({ ...draft, workingDays }));
+      setVersionError(""); setVersionNameError(""); setVersionFieldErrors({});
+      setCreateVersionDialogOpen(true);
+    } catch (reason) {
+      notifyToast("error", errorText(reason));
+    }
+  }
+
   async function confirmMoveTimetableToDraft() {
     if (!moveToDraftTarget || moveToDraftSaving) return;
     setMoveToDraftSaving(true);
@@ -581,7 +604,11 @@ export function TimetableManagementPage({ permissions }: Props) {
       setMoveToDraftTarget(null);
       notifyToast("success", result.message || "Timetable moved to Draft.");
       const updated = refreshed.find(item => item.id === moveToDraftTarget.id);
-      if (updated) await loadVersionConfiguration(updated);
+      if (updated) {
+        await loadVersionConfiguration(updated);
+        if (editAfterMoveToDraft) await openVersionSettingsEditor(updated);
+      }
+      setEditAfterMoveToDraft(false);
     } catch (reason) {
       const message = errorText(reason);
       setMoveToDraftError(message);
@@ -1350,31 +1377,19 @@ export function TimetableManagementPage({ permissions }: Props) {
                   <div className="timetable-version-list-header">
                     <span className="timetable-version-list-main"><b>{version.name} {version.status === "published" ? (!expanded && <span className="timetable-version-draft-badge is-published">Published</span>) : <span className={"timetable-version-draft-badge" + (versionReadinessByID[version.id] ? " is-ready" : "")}>{versionReadinessByID[version.id] ? "Ready to Publish" : "Draft"}</span>}{version.auto_publish && <span className="timetable-version-auto-publish-badge is-on">Auto-publish on</span>}</b><span>{version.start_date && version.end_date ? formatVersionDate(version.start_date) + " – " + formatVersionDate(version.end_date) : "Dates not configured"}</span></span>
                     <div className="timetable-version-card-actions">
-                      {version.status === "published" && <button type="button" className="timetable-secondary" onClick={() => { setMoveToDraftError(""); setMoveToDraftTarget(version); }} disabled={moveToDraftSaving || versionSaving || configurationSaving || publicationSaving}>Move to Draft</button>}
+                      {version.status === "published" && <button type="button" className="timetable-secondary" onClick={() => { setEditAfterMoveToDraft(false); setMoveToDraftError(""); setMoveToDraftTarget(version); }} disabled={moveToDraftSaving || versionSaving || configurationSaving || publicationSaving}>Move to Draft</button>}
                       <button type="button" className="timetable-secondary is-danger" onClick={() => { setDeleteVersionError(""); setDeleteVersionTarget(version); }} disabled={deleteVersionSaving || versionSaving || configurationSaving || publicationSaving} title={version.status === "published" ? "Withdraw this timetable and remove it from the Versions list while retaining its history." : "Remove this timetable from the Versions list while retaining its history."}><Trash2 size={14} aria-hidden="true"/> Delete</button>
                       <button type="button" className="timetable-secondary"
-                        disabled={versionSaving || configurationSaving || version.status !== "draft"}
-                        title={version.status !== "draft" ? "Published timetable versions are immutable. Create a new draft to make changes." : undefined}
-                        onClick={async () => {
-                          if (version.status !== "draft") return;
-                          try {
-                            const calendar = await getTimetableVersionWeekdays(yearID, version.id);
-                            setVersionWorkingDays((calendar.weekdays ?? []).filter(day => day.day_state === "working").map(day => day.iso_weekday));
-                            setEditingVersionID(version.id);
-                            const draft = {
-                              name: version.name,
-                              start_date: version.start_date ?? "",
-                              end_date: version.end_date ?? "",
-                              auto_publish: version.auto_publish,
-                            };
-                            const workingDays = (calendar.weekdays ?? []).filter(day => day.day_state === "working").map(day => day.iso_weekday).sort((a, b) => a - b);
-                            setVersionDraft(draft);
-                            setVersionInitialSnapshot(JSON.stringify({ ...draft, workingDays }));
-                            setVersionError(""); setVersionNameError(""); setVersionFieldErrors({});
-                            setCreateVersionDialogOpen(true);
-                          } catch (reason) {
-                            notifyToast("error", errorText(reason));
+                        disabled={versionSaving || configurationSaving || moveToDraftSaving}
+                        title={version.status === "published" ? "Move this timetable to Draft before editing its settings." : undefined}
+                        onClick={() => {
+                          if (version.status === "published") {
+                            setEditAfterMoveToDraft(true);
+                            setMoveToDraftError("");
+                            setMoveToDraftTarget(version);
+                            return;
                           }
+                          void openVersionSettingsEditor(version);
                         }}>Edit settings</button>
                       <button type="button" className="timetable-version-expand-toggle" aria-label={expanded ? "Collapse timetable" : "Expand timetable"} aria-expanded={expanded} aria-controls={expanded ? `timetable-version-configuration-${version.id}` : undefined} onClick={() => expanded ? setSelectedVersionID(0) : void loadVersionConfiguration(version)} disabled={configurationLoading && !expanded}>
                         {expanded ? <ChevronUp size={18} aria-hidden="true"/> : <ChevronDown size={18} aria-hidden="true"/>}
