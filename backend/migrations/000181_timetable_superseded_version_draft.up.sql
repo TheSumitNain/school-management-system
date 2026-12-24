@@ -38,6 +38,58 @@ BEGIN
 END;
 $v181_withdraw_assertion$;
 
+-- Extend the existing immutable-version guard narrowly: a published version may
+-- also become Draft when a real published successor points to its publication
+-- event. Signed withdrawals may be recorded at a future effective date when
+-- the selected publication itself has not started yet.
+DO $v181_published_guard$
+DECLARE
+  v_definition TEXT;
+  v_updated TEXT;
+BEGIN
+  v_definition := pg_catalog.pg_get_functiondef(
+    'public.guard_v117_published_timetable_content()'::regprocedure
+  );
+  v_updated := replace(
+    v_definition,
+    'AND withdrawal.effective_school_date=(withdrawal.recorded_at AT TIME ZONE school.timezone)::DATE',
+    'AND withdrawal.effective_school_date=GREATEST((withdrawal.recorded_at AT TIME ZONE school.timezone)::DATE,publication.effective_from)'
+  );
+  v_updated := replace(
+    v_updated,
+    'AND EXISTS (' || chr(10) || '           SELECT 1' || chr(10) || '             FROM public.timetable_publication_lifecycle_events withdrawal',
+    'AND (' || chr(10) || '           EXISTS (' || chr(10) || '             SELECT 1' || chr(10) || '             FROM public.timetable_publication_lifecycle_events withdrawal'
+  );
+  v_updated := replace(
+    v_updated,
+    '          ) THEN' || chr(10) || '         RETURN NEW;',
+    '          ) OR EXISTS (' || chr(10) ||
+    '            SELECT 1' || chr(10) ||
+    '              FROM public.timetable_publication_lifecycle_events superseding_event' || chr(10) ||
+    '              JOIN public.timetable_publication_lifecycle_events prior_publish_event' || chr(10) ||
+    '                ON prior_publish_event.id=superseding_event.predecessor_event_id' || chr(10) ||
+    '               AND prior_publish_event.school_id=superseding_event.school_id' || chr(10) ||
+    '              JOIN public.timetable_publications prior_publication' || chr(10) ||
+    '                ON prior_publication.id=prior_publish_event.publication_id' || chr(10) ||
+    '               AND prior_publication.school_id=prior_publish_event.school_id' || chr(10) ||
+    '             WHERE superseding_event.school_id=OLD.school_id' || chr(10) ||
+    '               AND superseding_event.event_type=''published''' || chr(10) ||
+    '               AND superseding_event.actor_principal_id=NEW.updated_by_principal_id' || chr(10) ||
+    '               AND prior_publish_event.event_type=''published''' || chr(10) ||
+    '               AND prior_publication.timetable_version_id=OLD.id' || chr(10) ||
+    '               AND prior_publication.academic_year_id=OLD.academic_year_id' || chr(10) ||
+    '               AND superseding_event.publication_id<>prior_publication.id' || chr(10) ||
+    '          ) ) THEN' || chr(10) || '         RETURN NEW;'
+  );
+  IF v_updated=v_definition
+     OR position('p_effective_school_date=(withdrawal.recorded_at AT TIME ZONE school.timezone)::DATE' IN v_updated)>0
+     OR position('superseding_event' IN v_updated)=0 THEN
+    RAISE EXCEPTION 'V181 could not safely extend the published timetable immutability guard';
+  END IF;
+  EXECUTE v_updated;
+END;
+$v181_published_guard$;
+
 -- Once a newer publication is appended, its immediate published predecessor
 -- remains immutable historical evidence but its editable version record is
 -- transitioned to Draft. A withdrawn predecessor is already Draft and is not
@@ -128,6 +180,7 @@ WITH superseded AS (
   UPDATE public.timetable_versions version
      SET status='draft',
          auto_publish=FALSE,
+         updated_by_principal_id=successor_event.actor_principal_id,
          updated_at=statement_timestamp()
     FROM public.timetable_publications publication
     JOIN public.timetable_publication_lifecycle_events published_event
