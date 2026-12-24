@@ -682,7 +682,7 @@ func (r *AcademicRepository) CreateTimetableRevisionFromInactive(ctx context.Con
 	return item, nil
 }
 
-// DeleteTimetableVersion permanently deletes drafts and archives superseded publications.
+// DeleteTimetableVersion withdraws Published timetables when needed, then hides the same record with an audited tombstone while retaining all timetable and operational history.
 func (r *AcademicRepository) DeleteTimetableVersion(ctx context.Context,actorID,schoolID,versionID int64)error{
  if r==nil||r.db==nil||actorID<=0||schoolID<=0||versionID<=0{return ErrInvalidTimetableInput}
  if r.publicationDB==nil||r.publicationKeyID==""||len(r.publicationSigningKey)!=timetablePublicationAssertionKeyMinBytes{
