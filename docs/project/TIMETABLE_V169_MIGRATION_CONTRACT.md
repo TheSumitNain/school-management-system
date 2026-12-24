@@ -205,3 +205,17 @@ V174 replaces the body of the established `v135_timetable_entry_is_operational_o
 - The selected snapshot's JSON allocation count and SHA-256 digest are rechecked inside the SECURITY DEFINER boundary. Missing or corrupt snapshot evidence fails closed.
 - V174 keeps the established V135 predicate owner and grants, revokes direct runtime access to the private resolver, and asserts fixed search_path/SECURITY DEFINER ownership. Its down migration restores the V170 resolver body before dropping the V174 helper.
 - V174 depends on V169 lifecycle events, V170 configured windows, V172 content snapshots, and V173 snapshot reader. It is source-only until migrations are rehearsed in dependency order; do not apply locally without explicit approval.
+
+## V175 narrow signed Published → Draft transition
+
+V175 replaces only the V117 published-version trigger function. It does not disable the trigger or grant a runtime/publisher bypass.
+
+A Published → Draft update is accepted only when all of the following are true:
+
+- The update changes only `status`, `auto_publish`, `updated_by_principal_id`, and `updated_at`; status becomes `draft`, auto-publish becomes false, and the actor is present.
+- A matching append-only lifecycle event exists for the same school, version, academic year, and publication. It is a `withdrawn` event with `provenance='signed'`, follows that publication's `published` event, and is the current school lifecycle chain head.
+- The withdrawal event's actor matches `NEW.updated_by_principal_id`; the event has a matching consumed nonce row with the same signing key, issued-at, actor, school, version, publication, and expected predecessor head.
+- The withdrawal belongs to the latest published episode for that timetable version. A withdrawal of an older episode cannot move a newer published episode to Draft.
+- All other updates/deletes of a Published version continue to fail. Published child content (weekdays, timing sets, periods, allocations) remains immutable.
+
+V175 keeps the existing V117 trigger and school schedule mutex. Its down migration restores the original blanket V117 guard. The transition is still source-only until V169–V175 are rehearsed together; no local migration or DB mutation is authorized by this implementation.
