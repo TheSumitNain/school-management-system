@@ -54,7 +54,7 @@ func timetablePublicationWriteError(err error) error {
 			return ErrTimetablePublicationAuthorization
 		}
 		switch pgErr.Code {
-		case "40001":
+		case "40001", "23P01":
 			return ErrTimetablePublicationConflict
 		case "23505":
 			if pgErr.ConstraintName == "ux_timetable_publications_successor" ||
