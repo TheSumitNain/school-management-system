@@ -109,7 +109,8 @@ type OperationalTimetableWeek struct {
 type operationalTimetableSelection struct {
 	sectionID int64
 	operationalDate string
-	versionID int64 // zero means the legacy baseline is still operational
+	versionID int64 // zero means legacy baseline; -1 means an intentional no-timetable gap
+	publicationID int64
 	isoWeekday int32
 }
 
@@ -191,9 +192,7 @@ func listOperationalTimetableWeek(
 		weekOf = today
 	}
 	parsedWeekOf, err := time.Parse("2006-01-02", weekOf)
-	if err != nil || parsedWeekOf.Format("2006-01-02") != weekOf {
-		return nil, ErrInvalidTimetableInput
-	}
+	if err != nil || parsedWeekOf.Format("2006-01-02") != weekOf { return nil, ErrInvalidTimetableInput }
 	weekStart := parsedWeekOf.AddDate(0, 0, -((int(parsedWeekOf.Weekday())+6)%7))
 	result := &OperationalTimetableWeek{
 		WeekStart: weekStart.Format("2006-01-02"),
@@ -222,16 +221,10 @@ func listOperationalTimetableWeek(
 	sectionIDs := make([]int64, 0)
 	for sectionRows.Next() {
 		var sectionID int64
-		if err := sectionRows.Scan(&sectionID); err != nil {
-			sectionRows.Close()
-			return nil, fmt.Errorf("scan operational timetable section: %w", err)
-		}
+		if err := sectionRows.Scan(&sectionID); err != nil { sectionRows.Close(); return nil, fmt.Errorf("scan operational timetable section: %w", err) }
 		sectionIDs = append(sectionIDs, sectionID)
 	}
-	if err := sectionRows.Err(); err != nil {
-		sectionRows.Close()
-		return nil, fmt.Errorf("iterate operational timetable sections: %w", err)
-	}
+	if err := sectionRows.Err(); err != nil { sectionRows.Close(); return nil, fmt.Errorf("iterate operational timetable sections: %w", err) }
 	sectionRows.Close()
 	if sectionFilter > 0 && len(sectionIDs) == 0 { return nil, ErrTimetableNotFound }
 
@@ -249,25 +242,61 @@ func listOperationalTimetableWeek(
 				dateText, yearStartText, yearEndExclusiveText,
 			)
 			if err != nil { return nil, err }
-			versionID := int64(0)
+			versionID, publicationID := int64(0), int64(0)
 			hasPublishedEpisode, episodeErr := timetableLifecycleHasPublishedEpisodeOnOrBefore(events, schoolID, dateText)
 			if episodeErr != nil { return nil, episodeErr }
-			if hasPublishedEpisode {
-				// A published episode existed by this date, so nil means a real
-				// expiry/withdrawal gap. Never restore the legacy baseline.
-				versionID = -1
-			}
+			if hasPublishedEpisode { versionID = -1 } // genuine withdrawal/expiry gap: no legacy fallback
 			if selected != nil {
 				versionID = selected.TimetableVersionID
+				publicationID = selected.ID
 				result.HasPublishedTimetable = true
 			}
 			selections = append(selections, operationalTimetableSelection{
-				sectionID: sectionID, operationalDate: dateText, versionID: versionID, isoWeekday: isoWeekday,
+				sectionID: sectionID, operationalDate: dateText, versionID: versionID,
+				publicationID: publicationID, isoWeekday: isoWeekday,
 			})
 		}
 	}
 	if len(selections) == 0 { return result, nil }
 
+	// Load each selected immutable episode once. Version-owned operational facts
+	// are never reconstructed by joining mutable timetable child rows.
+	snapshotWeeks := make(map[int64]*OperationalTimetableWeek)
+	for _, selection := range selections {
+		if selection.publicationID == 0 { continue }
+		if _, loaded := snapshotWeeks[selection.publicationID]; loaded { continue }
+		snapshot, loadErr := loadTimetablePublicationContentSnapshot(ctx, queryer, schoolID, selection.publicationID)
+		if loadErr != nil { return nil, fmt.Errorf("load operational timetable publication %d: %w", selection.publicationID, loadErr) }
+		projection, decodeErr := decodeTimetablePublicationContentProjection(*snapshot)
+		if decodeErr != nil { return nil, fmt.Errorf("decode operational timetable publication %d: %w", selection.publicationID, decodeErr) }
+		week, mapErr := buildRecurringOperationalTimetableWeek(ctx, queryer, *snapshot, projection, 0)
+		if mapErr != nil { return nil, fmt.Errorf("map operational timetable publication %d: %w", selection.publicationID, mapErr) }
+		snapshotWeeks[selection.publicationID] = week
+	}
+
+	type periodSelectionKey struct { publicationID int64; periodID int64; day int; date string }
+	seenSnapshotPeriods := make(map[periodSelectionKey]struct{})
+	for _, selection := range selections {
+		if selection.publicationID == 0 { continue }
+		week := snapshotWeeks[selection.publicationID]
+		for _, period := range week.Periods {
+			if period.DayOfWeek != int(selection.isoWeekday) { continue }
+			key := periodSelectionKey{selection.publicationID, period.ID, period.DayOfWeek, selection.operationalDate}
+			if _, exists := seenSnapshotPeriods[key]; exists { continue }
+			seenSnapshotPeriods[key] = struct{}{}
+			period.EffectiveDate = selection.operationalDate
+			result.Periods = append(result.Periods, period)
+		}
+		for _, entry := range week.Entries {
+			if entry.SectionID != selection.sectionID || entry.DayOfWeek != int(selection.isoWeekday) { continue }
+			entry.EffectiveDate = selection.operationalDate
+			result.Entries = append(result.Entries, entry)
+		}
+	}
+
+	// The legacy baseline is still valid only before the first published
+	// episode. Load only NULL-version rows here; positive version IDs are served
+	// exclusively by the immutable episode snapshots above.
 	sectionIDsArg := make([]int64, 0, len(selections))
 	versionIDsArg := make([]int64, 0, len(selections))
 	weekdaysArg := make([]int32, 0, len(selections))
@@ -286,45 +315,26 @@ func listOperationalTimetableWeek(
 		)
 		SELECT DISTINCT p.id,p.school_id,p.academic_year_id,p.period_number,p.name,
 		       to_char(p.starts_at,'HH24:MI'),to_char(p.ends_at,'HH24:MI'),
-		       p.is_break,p.timing_set_id,NULLIF(sel.version_id,0),sel.iso_weekday,
+		       p.is_break,p.timing_set_id,NULL::bigint,sel.iso_weekday,
 		       sel.operational_date,p.created_at,p.updated_at
 		FROM selected sel
-		JOIN LATERAL (
-			SELECT tp.* FROM public.timetable_periods tp
-			WHERE sel.version_id=0 AND tp.school_id=$5 AND tp.academic_year_id=$6
-			  AND tp.timing_set_id IS NULL
-			UNION ALL
-			SELECT tp.* FROM public.timetable_version_weekdays vwd
-			JOIN public.timetable_timing_sets ts
-			  ON ts.id=vwd.timing_set_id AND ts.school_id=vwd.school_id
-			 AND ts.academic_year_id=vwd.academic_year_id
-			 AND ts.timetable_version_id=vwd.timetable_version_id
-			JOIN public.timetable_periods tp
-			  ON tp.timing_set_id=ts.id AND tp.school_id=ts.school_id
-			 AND tp.academic_year_id=ts.academic_year_id
-			WHERE sel.version_id<>0 AND vwd.school_id=$5 AND vwd.academic_year_id=$6
-			  AND vwd.timetable_version_id=sel.version_id
-			  AND vwd.iso_weekday=sel.iso_weekday AND vwd.day_state='working'
-		) p ON TRUE
-		ORDER BY p.period_number,p.id
+		JOIN public.timetable_periods p
+		  ON p.school_id=$5 AND p.academic_year_id=$6 AND p.timing_set_id IS NULL
+		WHERE sel.version_id=0
+		ORDER BY sel.iso_weekday,p.period_number,p.id
 	`, sectionIDsArg, versionIDsArg, weekdaysArg, datesArg, schoolID, academicYearID)
-	if err != nil { return nil, fmt.Errorf("list operational timetable periods: %w", err) }
+	if err != nil { return nil, fmt.Errorf("list legacy operational timetable periods: %w", err) }
 	for periodRows.Next() {
 		var item OperationalTimetablePeriod
-		if err := periodRows.Scan(
-			&item.ID,&item.SchoolID,&item.AcademicYearID,&item.PeriodNumber,&item.Name,
+		if err := periodRows.Scan(&item.ID,&item.SchoolID,&item.AcademicYearID,&item.PeriodNumber,&item.Name,
 			&item.StartsAt,&item.EndsAt,&item.IsBreak,&item.TimingSetID,&item.TimetableVersionID,
-			&item.DayOfWeek,&item.EffectiveDate,&item.CreatedAt,&item.UpdatedAt,
-		); err != nil {
+			&item.DayOfWeek,&item.EffectiveDate,&item.CreatedAt,&item.UpdatedAt); err != nil {
 			periodRows.Close()
-			return nil, fmt.Errorf("scan operational timetable period: %w", err)
+			return nil, fmt.Errorf("scan legacy operational timetable period: %w", err)
 		}
 		result.Periods = append(result.Periods, item)
 	}
-	if err := periodRows.Err(); err != nil {
-		periodRows.Close()
-		return nil, fmt.Errorf("iterate operational timetable periods: %w", err)
-	}
+	if err := periodRows.Err(); err != nil { periodRows.Close(); return nil, fmt.Errorf("iterate legacy operational timetable periods: %w", err) }
 	periodRows.Close()
 
 	entryRows, err := queryer.Query(ctx, `
@@ -337,35 +347,29 @@ func listOperationalTimetableWeek(
 		FROM selected sel
 		JOIN public.timetable_entries te
 		  ON te.school_id=$5 AND te.academic_year_id=$6 AND te.section_id=sel.section_id
-		 AND te.day_of_week=sel.iso_weekday
-		 AND ((sel.version_id=0 AND te.timetable_version_id IS NULL)
-		      OR (sel.version_id<>0 AND te.timetable_version_id=sel.version_id))
+		 AND te.day_of_week=sel.iso_weekday AND te.timetable_version_id IS NULL
 		JOIN public.sections s ON s.id=te.section_id AND s.school_id=te.school_id AND s.academic_year_id=te.academic_year_id
 		JOIN public.classes c ON c.id=s.class_id AND c.school_id=s.school_id
 		JOIN public.subjects sub ON sub.id=te.subject_id AND sub.school_id=te.school_id
 		JOIN public.users u ON u.principal_id=te.teacher_principal_id AND u.school_id=te.school_id
 		JOIN public.timetable_periods p ON p.id=te.period_id AND p.school_id=te.school_id AND p.academic_year_id=te.academic_year_id
+		WHERE sel.version_id=0
 		ORDER BY sel.operational_date::date,p.period_number,s.display_order,s.name
 	`, sectionIDsArg, datesArg, versionIDsArg, weekdaysArg, schoolID, academicYearID)
-	if err != nil { return nil, fmt.Errorf("list operational timetable entries: %w", err) }
+	if err != nil { return nil, fmt.Errorf("list legacy operational timetable entries: %w", err) }
 	for entryRows.Next() {
 		var item OperationalTimetableEntry
-		if err := entryRows.Scan(
-			&item.ID,&item.SchoolID,&item.AcademicYearID,&item.SectionID,&item.SectionName,&item.ClassName,
+		if err := entryRows.Scan(&item.ID,&item.SchoolID,&item.AcademicYearID,&item.SectionID,&item.SectionName,&item.ClassName,
 			&item.SubjectID,&item.SubjectName,&item.TeacherPrincipalID,&item.TeacherUsername,&item.TeacherSubjectAssignmentID,
 			&item.PeriodID,&item.PeriodNumber,&item.PeriodName,&item.StartsAt,&item.EndsAt,&item.DayOfWeek,&item.Room,
 			&item.HasSubstitutionHistory,&item.CreatedByPrincipalID,&item.UpdatedByPrincipalID,&item.CreatedAt,&item.UpdatedAt,
-			&item.TimetableVersionID,&item.EffectiveDate,
-		); err != nil {
+			&item.TimetableVersionID,&item.EffectiveDate); err != nil {
 			entryRows.Close()
-			return nil, fmt.Errorf("scan operational timetable entry: %w", err)
+			return nil, fmt.Errorf("scan legacy operational timetable entry: %w", err)
 		}
 		result.Entries = append(result.Entries, item)
 	}
-	if err := entryRows.Err(); err != nil {
-		entryRows.Close()
-		return nil, fmt.Errorf("iterate operational timetable entries: %w", err)
-	}
+	if err := entryRows.Err(); err != nil { entryRows.Close(); return nil, fmt.Errorf("iterate legacy operational timetable entries: %w", err) }
 	entryRows.Close()
 	return result, nil
 }
