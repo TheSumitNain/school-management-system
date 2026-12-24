@@ -18,6 +18,18 @@ func validTimetablePublicationWithdrawalAssertion() TimetablePublicationWithdraw
 	}
 }
 
+func TestTimetablePublicationWithdrawalAssertionCanonicalBytesGoldenVector(t *testing.T) {
+	a := validTimetablePublicationWithdrawalAssertion()
+	payload, err := a.CanonicalBytes()
+	if err != nil {
+		t.Fatalf("CanonicalBytes: %v", err)
+	}
+	const want = "30:SMS-TIMETABLE-WITHDRAW-AUTH-V111:key-2026-0130:withdraw_timetable_publication16:timetable.manage2:171:32:412:9210:2027-04-0117:timetable changed-1:10:179876160064:fffefdfcfbfaf9f8f7f6f5f4f3f2f1f0efeeedecebeae9e8e7e6e5e4e3e2e1e0"
+	if string(payload) != want {
+		t.Fatalf("canonical payload mismatch:\n got: %s\nwant: %s", payload, want)
+	}
+}
+
 func TestTimetablePublicationWithdrawalAssertionHasSeparateDomain(t *testing.T) {
 	a := validTimetablePublicationWithdrawalAssertion()
 	payload, err := a.CanonicalBytes()
