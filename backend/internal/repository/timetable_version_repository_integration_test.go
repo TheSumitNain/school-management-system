@@ -638,8 +638,25 @@ func TestDeleteTimetableVersionRemovesOnlySelectedVersionPostgresIntegration(t *
 func TestDeletePublishedTimetableVersionWithdrawsAndTombstonesAtomicallyV178PostgresIntegration(t *testing.T) {
 	fixture := newStaffLeaveIntegrationFixture(t)
 	repo := newTimetablePublicationIntegrationRepository(t, fixture.ctx, fixture.pool)
-	var yearStart, yearEnd string
-	if err := fixture.pool.QueryRow(fixture.ctx, `SELECT to_char(starts_on,'YYYY-MM-DD'),to_char(ends_on,'YYYY-MM-DD') FROM public.academic_years WHERE id=$1 AND school_id=$2`, fixture.academicYearID, fixture.schoolID).Scan(&yearStart,&yearEnd); err != nil {
+	// Give this fixture an active year spanning both a prior and upcoming
+	// school-local Monday so withdrawal can prove past/future history behavior.
+	if _, err := fixture.pool.Exec(fixture.ctx, `
+		UPDATE public.academic_years
+		   SET starts_on=(CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date-60,
+		       ends_on=(CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date+365,
+		       status='active'
+		 WHERE id=$1 AND school_id=$2
+	`, fixture.academicYearID, fixture.schoolID); err != nil {
+		t.Fatalf("prepare active academic-year window for substitution history: %v", err)
+	}
+	var yearStart, yearEnd, pastMonday, futureMonday, uncoveredMonday string
+	if err := fixture.pool.QueryRow(fixture.ctx, `
+		SELECT to_char(starts_on,'YYYY-MM-DD'),to_char(ends_on,'YYYY-MM-DD'),
+		       to_char(date_trunc('week',(CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date)::date-7,'YYYY-MM-DD'),
+		       to_char(date_trunc('week',(CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date)::date+7,'YYYY-MM-DD'),
+		       to_char(date_trunc('week',(CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date)::date-14,'YYYY-MM-DD')
+		  FROM public.academic_years WHERE id=$1 AND school_id=$2
+	`, fixture.academicYearID, fixture.schoolID).Scan(&yearStart,&yearEnd,&pastMonday,&futureMonday,&uncoveredMonday); err != nil {
 		t.Fatalf("load academic-year dates for publication fixture: %v", err)
 	}
 	version, err := repo.CreateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
@@ -664,9 +681,50 @@ func TestDeletePublishedTimetableVersionWithdrawsAndTombstonesAtomicallyV178Post
 	if _, err := repo.SetTimetableVersionWeekdays(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, fixture.academicYearID, version.ID, updates); err != nil {
 		t.Fatalf("configure published guard weekdays: %v", err)
 	}
-	if _, err := repo.SaveTimetableTimingSetPeriod(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, 0,
-		fixture.academicYearID, version.ID, timingSet.ID, 1, "Guard period", "09:00", "09:40", false); err != nil {
-		t.Fatalf("create published guard period: %v", err)
+	period, err := repo.SaveTimetableTimingSetPeriod(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, 0,
+		fixture.academicYearID, version.ID, timingSet.ID, 1, "Guard period", "09:00", "09:40", false)
+	if err != nil { t.Fatalf("create published guard period: %v", err) }
+
+	// Build one real recurring lesson with an eligible substitute so V177's
+	// withdrawal trigger has valid dated cover rows and an uncovered decision.
+	txFixture, err := fixture.pool.Begin(fixture.ctx)
+	if err != nil { t.Fatalf("begin substitution history fixture: %v", err) }
+	var classID, sectionID, subjectID, substituteID, assignmentID, originalAssignmentID int64
+	suffix := fmt.Sprint(time.Now().UnixNano())
+	if err := txFixture.QueryRow(fixture.ctx, `INSERT INTO public.classes(school_id,name) VALUES($1,$2) RETURNING id`, fixture.schoolID, "Published Delete Class "+suffix).Scan(&classID); err != nil { _ = txFixture.Rollback(fixture.ctx); t.Fatalf("create history class: %v", err) }
+	if err := txFixture.QueryRow(fixture.ctx, `INSERT INTO public.sections(school_id,academic_year_id,class_id,name) VALUES($1,$2,$3,'A') RETURNING id`, fixture.schoolID, fixture.academicYearID, classID).Scan(&sectionID); err != nil { _ = txFixture.Rollback(fixture.ctx); t.Fatalf("create history section: %v", err) }
+	if err := txFixture.QueryRow(fixture.ctx, `INSERT INTO public.subjects(school_id,name) VALUES($1,$2) RETURNING id`, fixture.schoolID, "Published Delete Subject "+suffix).Scan(&subjectID); err != nil { _ = txFixture.Rollback(fixture.ctx); t.Fatalf("create history subject: %v", err) }
+	if err := txFixture.QueryRow(fixture.ctx, `INSERT INTO public.users(school_id,username,password_hash,status) VALUES($1,$2,'integration-password-hash','active') RETURNING principal_id`, fixture.schoolID, "pd-sub-"+suffix).Scan(&substituteID); err != nil { _ = txFixture.Rollback(fixture.ctx); t.Fatalf("create substitute login: %v", err) }
+	if _, err := txFixture.Exec(fixture.ctx, `INSERT INTO public.staff_profiles(principal_id,school_id,employee_code,full_name,designation,mobile_number,staff_type,employment_status) VALUES($1,$2,$3,'Published Delete Substitute','Teacher','9876543288','teaching','active')`, substituteID, fixture.schoolID, "PD-"+suffix); err != nil { _ = txFixture.Rollback(fixture.ctx); t.Fatalf("create substitute profile: %v", err) }
+	for _, teacherID := range []int64{fixture.staffPrincipalID, substituteID} {
+		var id int64
+		if err := txFixture.QueryRow(fixture.ctx, `INSERT INTO public.teacher_subject_assignments(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,assigned_by_principal_id,effective_from,effective_to) VALUES($1,$2,$3,$4,$5,$6,$7::date,NULL) RETURNING id`, fixture.schoolID, fixture.academicYearID, sectionID, subjectID, teacherID, fixture.adminPrincipalID, yearStart).Scan(&id); err != nil { _ = txFixture.Rollback(fixture.ctx); t.Fatalf("create teacher subject assignment: %v", err) }
+		if teacherID == fixture.staffPrincipalID { originalAssignmentID = id } else { assignmentID = id }
+	}
+	if err := txFixture.Commit(fixture.ctx); err != nil { t.Fatalf("commit substitution history fixture: %v", err) }
+	mondayUpdates := make([]TimetableVersionWeekdayUpdate, 0, 7)
+	for day := 1; day <= 7; day++ {
+		if day == 1 { setID := timingSet.ID; mondayUpdates = append(mondayUpdates, TimetableVersionWeekdayUpdate{ISOWeekday: day, DayState: "working", TimingSetID: &setID})
+		} else { mondayUpdates = append(mondayUpdates, TimetableVersionWeekdayUpdate{ISOWeekday: day, DayState: "non_working"}) }
+	}
+	if _, err := repo.SetTimetableVersionWeekdays(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, fixture.academicYearID, version.ID, mondayUpdates); err != nil { t.Fatalf("set Monday schedule for history: %v", err) }
+	entry, err := repo.SaveTimetableVersionEntry(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, 0, fixture.academicYearID, version.ID, sectionID, originalAssignmentID, period.ID, 1, nil)
+	if err != nil { t.Fatalf("create published-delete history lesson: %v", err) }
+	for _, coverDate := range []string{pastMonday, futureMonday} {
+		if _, err := fixture.pool.Exec(fixture.ctx, `
+			INSERT INTO public.staff_substitutions(
+				school_id,timetable_entry_id,period_id,cover_date,original_teacher_principal_id,
+				substitute_teacher_principal_id,reason,created_by_principal_id
+			) VALUES($1,$2,$3,$4::date,$5,$6,'Published timetable deletion history test',$7)
+		`, fixture.schoolID, entry.ID, period.ID, coverDate, fixture.staffPrincipalID, substituteID, fixture.adminPrincipalID); err != nil {
+			t.Fatalf("insert dated substitution for %s: %v", coverDate, err)
+		}
+	}
+	if _, err := fixture.pool.Exec(fixture.ctx, `
+		INSERT INTO public.staff_substitution_uncovered_periods(school_id,timetable_entry_id,cover_date,reason,recorded_by_principal_id)
+		VALUES($1,$2,$3::date,'Preserve uncovered decision after timetable deletion',$4)
+	`, fixture.schoolID, entry.ID, uncoveredMonday, fixture.adminPrincipalID); err != nil {
+		t.Fatalf("insert uncovered-period history: %v", err)
 	}
 
 	tx, err := fixture.pool.Begin(fixture.ctx)
@@ -735,6 +793,36 @@ func TestDeletePublishedTimetableVersionWithdrawsAndTombstonesAtomicallyV178Post
 		t.Fatalf("Published deletion state status=%q tombstones=%d publications=%d lifecycle_events=%d delete_audits=%d; want draft,1,1,2,1",
 			status,tombstones,publicationRows,lifecycleEvents,deleteAudits)
 	}
+	var pastStatus, futureStatus string
+	if err := fixture.pool.QueryRow(fixture.ctx, `
+		SELECT
+		  (SELECT status FROM public.staff_substitutions WHERE school_id=$1 AND timetable_entry_id=$2 AND cover_date=$3::date),
+		  (SELECT status FROM public.staff_substitutions WHERE school_id=$1 AND timetable_entry_id=$2 AND cover_date=$4::date)
+	`, fixture.schoolID, entry.ID, pastMonday, futureMonday).Scan(&pastStatus,&futureStatus); err != nil {
+		t.Fatalf("read substitution states after Published deletion: %v", err)
+	}
+	if pastStatus!="active" || futureStatus!="cancelled" {
+		t.Fatalf("substitution states after withdrawal past=%q future=%q; want active/cancelled", pastStatus, futureStatus)
+	}
+	var uncoveredCount int
+	if err := fixture.pool.QueryRow(fixture.ctx, `
+		SELECT count(*) FROM public.staff_substitution_uncovered_periods
+		 WHERE school_id=$1 AND timetable_entry_id=$2 AND cover_date=$3::date AND status='open'
+	`, fixture.schoolID, entry.ID, uncoveredMonday).Scan(&uncoveredCount); err != nil {
+		t.Fatalf("verify uncovered-period history retained: %v", err)
+	}
+	if uncoveredCount!=1 { t.Fatalf("uncovered-period history count=%d; want 1 preserved open record", uncoveredCount) }
+	var substitutionAuditCount int
+	if err := fixture.pool.QueryRow(fixture.ctx, `
+		SELECT count(*) FROM public.audit_events
+		 WHERE school_id=$1 AND action='staff.substitution.cancelled'
+		   AND resource_type='staff_substitution'
+		   AND metadata->>'timetable_version_id'=$2
+		   AND metadata->>'cover_date'=$3
+	`, fixture.schoolID, fmt.Sprint(version.ID), futureMonday).Scan(&substitutionAuditCount); err != nil {
+		t.Fatalf("verify future-cover cancellation audit: %v", err)
+	}
+	if substitutionAuditCount!=1 { t.Fatalf("future substitution cancellation audit count=%d; want 1", substitutionAuditCount) }
 }
 
 func TestTimetableVersionDeleteCreatesHistoryPreservingTombstoneV178PostgresIntegration(t *testing.T) {
