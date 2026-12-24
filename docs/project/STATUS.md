@@ -13050,3 +13050,12 @@ Batch 1 follow-through (2026-12-24):
 - Added stale/replayed withdrawal SQLSTATE 55000 → publication conflict mapping and a focused unit test.
 - V177 is source-only and unapplied. No runtime validation has been performed.
 - Remaining next: implement safe audited timetable tombstone/delete without physical deletion of timetable entries, substitutions, uncovered-period history or publication snapshots.
+
+
+## V178 WORKER/DELETE CONCURRENCY TEST SOURCE (2026-12-24)
+
+- Added TestV178DeleteAndClaimedWorkerSerializeBothLockOrdersPostgresIntegration with deterministic delete-first and worker-first queue order subtests. It uses a held session advisory lock plus PostgreSQL blocker/waiter inspection to establish ordering before releasing both writers; no timing-sleep race or production hook is used.
+- Delete-first must leave no publication, one tombstone, and a cancelled Auto-publish schedule. Worker-first must leave one publication episode with both published and withdrawn lifecycle events, one tombstone, and a terminal schedule.
+- COMMITS: test 6dec3dd62f25fba213eaf066e6480e39dd41a8b9; lifecycle plan note cf084474c5b5ca7eed8922ebe5ecef02b2f63ade.
+- VALIDATION: Source-only. Test has not been compiled or run. It requires the isolated, already-migrated PostgreSQL integration test database; no DB connection, migration, role change, local DB mutation, or deployment was performed.
+- NEXT: review/compile the new test and run it only against the approved isolated PostgreSQL integration database with the dedicated publisher login. Do not run migrations against the local school_management database.
