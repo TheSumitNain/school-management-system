@@ -12410,3 +12410,13 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - This locks the Go serialization contract before implementing its independent PostgreSQL reconstruction; SQL must match the exact byte sequence, not merely verify equivalent fields.
 - **COMMIT:** `bc484f4bb45954d6fbefe98a73f747ff3ea09b91`.
 - **VALIDATION:** Go tests were not run. No migration or database change.
+
+## V169 LIFECYCLE EVENT ORDERING MODEL (2026-12-24)
+
+- Audited V152/V153: the existing school-wide lineage is a strict append-only single-successor chain with one root per school; it cannot safely represent republishing an earlier timetable episode after withdrawal. V128 separately enforces one publication row per timetable version.
+- Selected the V169 direction: preserve the existing V152 lineage unchanged as historical evidence, and introduce a new append-only school-wide lifecycle event stream as the authoritative post-cutover head. The stream records both `published` and `withdrawn` events, linked by same-school predecessor event IDs. Each new signed action binds the expected lifecycle head; school-row/write-mutex serialization rejects stale heads and prevents forks.
+- Backfill must create one explicit migration-provenance `published` event per existing publication in exact V152 lineage order. It must not fabricate historical HMAC assertions/nonces. New republish creates a new publication row/episode and a new publish event; old publication and lineage rows remain immutable.
+- Added this selected model to `docs/project/TIMETABLE_V169_MIGRATION_CONTRACT.md`.
+- **COMMIT:** `8b00b8d424b3d77f3555d516f1ecb1707869ef61`.
+- **NEXT:** implement the lifecycle event table, same-school predecessor/root/fork constraints, immutable trigger and migration backfill preflight. Then implement the SQL verifier against the new lifecycle head. Do not enable any API action until publish and withdraw both append to the same event stream.
+- **SAFETY:** Documentation/design only. No executable migration, database, timetable data, tests, CI or deployment changed/run.
