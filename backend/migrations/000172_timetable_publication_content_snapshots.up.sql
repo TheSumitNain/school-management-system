@@ -105,9 +105,22 @@ BEGIN
     FROM public.timetable_periods pr JOIN public.timetable_timing_sets ts
      ON ts.id=pr.timing_set_id AND ts.school_id=pr.school_id AND ts.academic_year_id=pr.academic_year_id
     WHERE ts.timetable_version_id=v.id AND pr.school_id=p.school_id AND pr.academic_year_id=p.academic_year_id),'[]'::JSONB),
-  'allocations',COALESCE((SELECT jsonb_agg(to_jsonb(e) ORDER BY e.day_of_week,e.period_id,e.section_id,e.id)
-    FROM public.timetable_entries e WHERE e.timetable_version_id=v.id
-     AND e.school_id=p.school_id AND e.academic_year_id=p.academic_year_id),'[]'::JSONB)
+  'allocations',COALESCE((SELECT jsonb_agg(jsonb_build_object(
+      'entry',to_jsonb(e),'period',to_jsonb(pr),'teacher',to_jsonb(u),
+      'subject',to_jsonb(sub),'section',to_jsonb(sec),
+      'teacher_subject_assignment',to_jsonb(a)
+    ) ORDER BY e.day_of_week,e.period_id,e.section_id,e.id)
+    FROM public.timetable_entries e
+    JOIN public.timetable_periods pr ON pr.id=e.period_id AND pr.school_id=e.school_id
+      AND pr.academic_year_id=e.academic_year_id
+    JOIN public.users u ON u.principal_id=e.teacher_principal_id AND u.school_id=e.school_id
+    JOIN public.subjects sub ON sub.id=e.subject_id AND sub.school_id=e.school_id
+    JOIN public.sections sec ON sec.id=e.section_id AND sec.school_id=e.school_id
+      AND sec.academic_year_id=e.academic_year_id
+    JOIN public.teacher_subject_assignments a ON a.id=e.teacher_subject_assignment_id
+      AND a.school_id=e.school_id AND a.academic_year_id=e.academic_year_id
+    WHERE e.timetable_version_id=v.id AND e.school_id=p.school_id
+      AND e.academic_year_id=p.academic_year_id),'[]'::JSONB)
  );
  INSERT INTO public.timetable_publication_content_snapshots(
   publication_id,school_id,academic_year_id,timetable_version_id,content_snapshot,content_sha256,
