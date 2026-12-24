@@ -12403,3 +12403,10 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **COMMITS:** signer precision guard `6dd69f0d869504993d1fb579f3e820e3658bf479`; regression test `b41c6067ce0efc78857a85a9244ed38443ca0f65`.
 - **NEXT:** implement the SQL withdrawal assertion verifier against the exact Go canonical byte format, including lifecycle-head binding and atomic nonce consumption. The lifecycle event table and withdrawal transaction must be introduced together; do not add a verifier that references a not-yet-defined lifecycle head.
 - **VALIDATION:** Go tests were not run. No migration, database, timetable data, CI or deployment was changed.
+
+## WITHDRAWAL ASSERTION CANONICAL VECTOR (2026-12-24)
+
+- Added a fixed golden-vector test for the exact withdrawal assertion byte stream, including the domain, operation, permission, actor/school/version/publication IDs, effective school date, normalized reason, null lifecycle-head marker, Unix-second timestamp and 32-byte nonce hex.
+- This locks the Go serialization contract before implementing its independent PostgreSQL reconstruction; SQL must match the exact byte sequence, not merely verify equivalent fields.
+- **COMMIT:** `bc484f4bb45954d6fbefe98a73f747ff3ea09b91`.
+- **VALIDATION:** Go tests were not run. No migration or database change.
