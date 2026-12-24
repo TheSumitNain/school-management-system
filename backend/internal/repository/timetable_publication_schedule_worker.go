@@ -98,6 +98,11 @@ func (r *AcademicRepository) processClaimedTimetablePublicationSchedule(
 	}
 
 	publication, publishErr := r.publishClaimedTimetableVersion(calendarCtx, schedule)
+	if errors.Is(publishErr, ErrTimetablePublicationScheduleLeaseLost) {
+		// Withdrawal already invalidated this claim while holding the school
+		// schedule mutex. The cancelled row is terminal; do not retry/fail it.
+		return nil
+	}
 	if publishErr != nil {
 		if isTerminalScheduledTimetablePublicationError(publishErr) {
 			return r.failClaimedTimetablePublicationSchedule(ctx, schedule, publishErr.Error())
