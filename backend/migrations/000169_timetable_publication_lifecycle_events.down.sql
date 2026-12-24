@@ -23,3 +23,4 @@ DROP TRIGGER IF EXISTS trg_guard_timetable_publication_lifecycle_append_only
 DROP FUNCTION IF EXISTS public.reject_timetable_publication_lifecycle_mutation();
 DROP TABLE IF EXISTS public.timetable_publication_lifecycle_events;
 DROP TABLE IF EXISTS public.timetable_publication_withdrawal_assertion_nonces;
+DROP INDEX IF EXISTS public.ux_timetable_publications_id_school;
