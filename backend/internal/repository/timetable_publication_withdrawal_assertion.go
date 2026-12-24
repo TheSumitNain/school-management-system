@@ -28,7 +28,7 @@ func (a TimetablePublicationWithdrawalAssertion) CanonicalBytes() ([]byte, error
 	if !validTimetablePublicationAssertionKeyID(a.KeyID) ||
 		a.ActorPrincipalID <= 0 || a.SchoolID <= 0 ||
 		a.TimetableVersionID <= 0 || a.PublicationID <= 0 ||
-		a.IssuedAt.IsZero() || a.IssuedAt.UTC().Unix() <= 0 ||
+		a.IssuedAt.IsZero() || a.IssuedAt.UTC().Unix() <= 0 || a.IssuedAt.Nanosecond() != 0 ||
 		a.Nonce == ([32]byte{}) {
 		return nil, ErrInvalidTimetablePublicationAssertion
 	}
