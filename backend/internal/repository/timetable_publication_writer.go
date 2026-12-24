@@ -206,12 +206,8 @@ func (r *AcademicRepository) withdrawTimetablePublicationInTx(
  var expectedHeadID *int64
  var headID int64
  headErr:=tx.QueryRow(ctx,`
-  SELECT event.id FROM public.timetable_publication_lifecycle_events event
-   WHERE event.school_id=$1
-     AND NOT EXISTS (
-       SELECT 1 FROM public.timetable_publication_lifecycle_events successor
-        WHERE successor.school_id=event.school_id AND successor.predecessor_event_id=event.id
-     )
+  SELECT lifecycle_head_id
+    FROM public.read_timetable_publication_lifecycle_head($1)
  `,schoolID).Scan(&headID)
  if headErr==nil{expectedHeadID=&headID}else if !errors.Is(headErr,pgx.ErrNoRows){
   return 0,fmt.Errorf("load timetable lifecycle head: %w",headErr)
