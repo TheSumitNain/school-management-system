@@ -243,3 +243,31 @@ func ResolveLatestTimetablePublicationFromLifecycle(
 	}
 	return latest, nil
 }
+
+// timetableLifecycleHasPublishedEpisodeOnOrBefore distinguishes the legacy
+// pre-first-publication baseline from a real lifecycle gap after publication,
+// withdrawal, or configured expiry.
+func timetableLifecycleHasPublishedEpisodeOnOrBefore(
+	events []TimetablePublicationLifecycleEvent,
+	schoolID int64,
+	date string,
+) (bool, error) {
+	if _, err := parseTimetablePublicationDate(date); err != nil {
+		return false, fmt.Errorf("invalid lifecycle lookup date: %w", err)
+	}
+	for _, event := range events {
+		if event.SchoolID != schoolID {
+			return false, fmt.Errorf("lifecycle event belongs to another school")
+		}
+		if event.EventType != "published" {
+			continue
+		}
+		if _, err := parseTimetablePublicationDate(event.EffectiveSchoolDate); err != nil {
+			return false, fmt.Errorf("lifecycle event %d has invalid effective date", event.ID)
+		}
+		if event.EffectiveSchoolDate <= date {
+			return true, nil
+		}
+	}
+	return false, nil
+}
