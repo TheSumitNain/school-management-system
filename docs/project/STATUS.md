@@ -13086,3 +13086,14 @@ Batch 1 follow-through (2026-12-24):
 - Corrected the deterministic barrier to capture the first writer PID blocked by the held advisory mutex, then capture the second writer PID blocked by the first writer, and verify the complete PostgreSQL lock-wait chain back to the barrier before release. The existing two-advisory-waiters assertion was removed.
 - Added the missing errors import required by the new waiter-PID polling helper.
 - This is source review only. No Go compilation/test, PostgreSQL connection, migration or DB operation was performed.
+
+## V169 SQL boundary repair + local migration failure checkpoint (2026-12-24)
+
+- Local `school_management` was approved by the user for migration application after the archive-verified V167 backup. The migration command was run with `DB_MIGRATION_ROLE=school_owner` and `-steps 1`; it attempted V169 and failed with a PL/pgSQL syntax error.
+- Read-only catalog inspection after failure confirmed `schema_migrations` is `169 / dirty=true`, while all checked V169 objects are absent: lifecycle/withdrawal nonce tables, publication composite index, withdrawal verifier, append-only trigger function, withdrawal/publish wrappers, schedule lease verifier and schedule-cancellation function; no V169 triggers remain. The failed migration's schema transaction rolled back; only the dirty migration marker remains.
+- Root cause in V169 source: the append-only trigger/security assertion block had been inserted inside `consume_timetable_publication_withdrawal_assertion`, splitting its first validation condition from the remainder of its function body. A missing trigger-function declaration header was also restored.
+- Corrected V169 by rejoining the key-id validation (`^[A-Za-z0-9_.-]{1,64}$`) with the remaining assertion checks and moving the append-only trigger function/triggers/security assertion/comments after the withdrawal and publish wrapper definitions, before the final lifecycle assertions.
+- Source structural checks: exactly one consume function and terminator, exactly one append-only trigger function, four expected triggers, two lifecycle security assertion blocks, and balanced PL/pgSQL dollar-quote tags. This is a source-structure check only; no migration has been retried and no database objects were created.
+- **COMMIT:** V169 SQL repair `ccabf009355128d33e495eabebd77c8a4fceb58d`.
+- **DO NOT:** rerun migrations, use `migrate force`, manually clear dirty state, or drop objects until the repaired migration is pulled and separately reviewed/validated.
+- **NEXT:** pull the repair, inspect the complete V169 up/down pair and runner behavior, then plan a controlled dirty-version recovery to 168 followed by one V169 attempt only after validation. The verified backup remains the recovery point. No production/deployment action.
