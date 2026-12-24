@@ -148,3 +148,17 @@ V169 now defines `withdraw_timetable_publication(...)` as a publisher-only `SECU
 The repository entry point `AcademicRepository.WithdrawTimetablePublication` performs live `timetable.manage` authorization and takes the established timezone-row then school-schedule-mutex locks before signing and invoking the wrapper. It is not yet exposed through the HTTP handler or UI. This is deliberate: the existing publish wrapper still appends only to V152 lineage. Withdrawal must not be enabled until the signed publish wrapper appends its `published` event to V169 in the same transaction, and resolver consumers read the lifecycle stream.
 
 The withdrawal transition also switches Auto-publish OFF so the status change cannot leave an automatic publication intent attached to the now-Draft record. The schedule cancellation helper invalidates processing leases under the same mutex, preventing a stale worker from publishing after withdrawal.
+
+## Implementation delta — 2026-12-24
+
+The V169 source has progressed beyond the original design-only state above:
+
+- The migration now defines both the publisher-only `publish_timetable_version_with_lifecycle(...)` wrapper and the publisher-only `withdraw_timetable_publication(...)` wrapper.
+- The publish wrapper calls the established signed V129/V130 publication writer and appends its signed `published` event in the same transaction, linking it to the current lifecycle event head.
+- The Go publish repository method now calls the lifecycle wrapper. Direct publisher/runtime EXECUTE on the legacy publish function is revoked in V169; the SECURITY DEFINER wrapper invokes it as `school_owner`. The down migration restores the original V130 publisher grant.
+- Publisher-login integration source now verifies the new wrapper's assertion boundary and denies direct invocation of the legacy writer.
+- Withdrawal's Go repository method and SQL wrapper are present, but withdrawal remains intentionally unexposed.
+
+**Remaining cutover blockers:** operational database readers still need to load lifecycle events and resolve publication episodes; impact loading must stop treating mutable `timetable_versions.status='published'` as the validity test for every historical publication; V128's one-publication-per-version unique index and V129's duplicate-version check still prevent same-record republishing. These constraints must be replaced together with episode-aware overlap validation and lifecycle resolver integration before API/UI withdrawal is enabled.
+
+**Validation:** source changes only. No tests, migration rehearsal, local migration, local DB mutation, UI/API exposure, or deployment. V169 must remain unapplied until the complete migration chain and integration suite pass in the isolated test database and the user separately approves local application.
