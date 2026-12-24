@@ -15,3 +15,10 @@
 - Structural source checks passed (single consume-function terminator, single append-only function, four triggers, two security assertion blocks, balanced dollar-quote tags). This does not replace PostgreSQL execution validation.
 - No migration retry, dirty reset/force, or manual schema change has occurred. Do not rerun migration until the repaired up/down SQL is reviewed and the dirty-state recovery step is explicitly planned.
 - Next: pull commit `ccabf009355128d33e495eabebd77c8a4fceb58d`, review V169 up/down and migration runner semantics, then recover dirty version to 168 and apply V169 once after validation. Local `school_management` only; no production/deployment.
+
+
+## Restricted V169 dirty-marker recovery helper — 2026-12-24
+
+- Added `-recover-v169-dirty` to the migration runner in commit `fc235e43fadc4a02702e1988bd5466739374b0a4`.
+- It is hard-restricted to local `school_management` on loopback port 5432 with `DB_MIGRATION_ROLE=school_owner`; it first checks the migration state is exactly `169 / dirty=true`, then calls `m.Force(168)` without executing migration SQL.
+- User must pull the helper, run it once, verify `168 / dirty=false`, and only then run `-steps 1` to attempt V169. Do not combine recovery with migration execution.
