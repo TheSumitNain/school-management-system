@@ -1,3 +1,13 @@
+## CURRENT STATUS — Publication overlap API/UI contract (2026-12-24)
+
+- Added handler test source for HTTP 409 `timetable_publication_overlap`, including timetable name, candidate effective date, conflicting Start Date and inclusive End Date fields. NOT run.
+- Reviewed frontend timetable error handling: shared API client converts the backend `message` into an Error message, and both Manual Publish and Auto-publish handlers display that message inline/toast. No special frontend parser or new UI state is required for this response; structured fields remain available to future callers.
+- Manual Publish and Auto-publish scheduling both reach the same impact loader and planner; named overlap is therefore returned consistently. Scheduled worker execution rechecks inside the transaction and retains the generic conflict fallback if the chain changes concurrently after schedule acceptance.
+- NEXT: review and add test coverage for the worker-side overlap race / schedule execution conflict mapping; then prepare the separate approval checklist for Go tests, frontend typecheck/build, Playwright, CI and DB migration rehearsal. No validation run without approval.
+- VALIDATION / SAFETY: source-only GitHub edits. No Go tests, frontend build/typecheck, Playwright, CI, SQL rehearsal, local migration, DB mutation, timetable data change, or deployment. Local DB remains V139; V168 and V169–V178 are unapplied locally.
+
+---
+
 ## CURRENT STATUS — Named publication date-range conflict (2026-12-24)
 
 - Publication append planner now returns a typed overlap error carrying the blocking publication ID, timetable version ID, candidate effective date, and the conflicting publication's inclusive Start/End dates. It unwraps to the existing publication-conflict sentinel so existing transactional conflict handling remains compatible.
