@@ -237,7 +237,7 @@ BEGIN
        )
   ) THEN
     RAISE EXCEPTION 'a previously published timetable version can be republished only after its latest episode has a signed withdrawal assertion'
-      USING ERRCODE='23505';
+      USING ERRCODE='40001';
   END IF;
 
   -- Keep the legacy academic-year-local FK intact. The new lineage table
