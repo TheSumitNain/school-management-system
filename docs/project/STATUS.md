@@ -1,3 +1,15 @@
+## CURRENT STATUS — V174 SQL snapshot-backed operational membership (2026-12-24)
+
+- Added V174 up/down migrations. The established v135_timetable_entry_is_operational_on_date signature and caller grants remain unchanged, but its implementation now resolves the winning publication episode and verifies exact entry ID/school/year/weekday membership in that episode's immutable V172 allocation snapshot.
+- Added a private SECURITY DEFINER publication-ID resolver with fixed search_path, lifecycle chain/root/fork/reachability checks, publication-event completeness checks, immutable configured-window validation, and inclusive withdrawal/expiry no-fallback behavior.
+- The operational predicate no longer relies on the mutable entry's current timetable_version_id, teacher, section, subject, period, or weekday for published-history membership. Legacy NULL-version entries remain valid only before the first published lifecycle event.
+- The selected snapshot allocation count and SHA-256 digest are checked inside the owner-controlled SQL boundary. V127's substitution/uncovered-period trigger automatically uses the new predicate through its existing function call. V60 live staff/assignment eligibility and substitution audit snapshot capture remain unchanged.
+- Added the V174 migration contract to TIMETABLE_V169_MIGRATION_CONTRACT.md and updated the consumer audit. **Migrations have not been applied or rehearsed.**
+- NEXT: audit all remaining SQL consumers and complete snapshot cutover for assignment end-date dependency and publication impact preview. After all readers are migrated, address the V117 Published-to-Draft trigger exception and then revisit V128/V129 same-version republish restrictions.
+- VALIDATION / SAFETY: Source-only GitHub changes. No Go tests, SQL tests, CI, migration rehearsal, local migration, DB mutation, timetable change, API/UI exposure, or deployment. V169–V174 remain unapplied locally; local DB untouched.
+- COMMITS: V174 up 181a07db; malformed JSON guard 784978f8; JSON element alias 45de0bfa; V174 down 55467a8e; migration contract e357ae61; consumer audit 47b7c112.
+
+---
 ## CURRENT STATUS — Substitution cover-list snapshot validation (2026-12-24)
 
 - ListMyTimetableSubstitutionCovers now treats substitution audit snapshot columns as the display source, while independently validating each candidate cover against the exact publication episode selected for its cover date.
