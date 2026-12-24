@@ -260,6 +260,17 @@ BEGIN
   END IF;
   IF NOT EXISTS (
        SELECT 1 FROM pg_catalog.pg_proc p
+        WHERE p.oid='public.assert_timetable_publication_schedule_lease(bigint,uuid,bigint,bigint)'::regprocedure
+          AND p.prosecdef
+          AND pg_catalog.pg_get_userbyid(p.proowner)='school_owner'
+          AND COALESCE(array_to_string(p.proconfig,','),'') LIKE '%search_path=pg_catalog, public%'
+     )
+     OR NOT has_function_privilege('school_timetable_publisher',
+       'public.assert_timetable_publication_schedule_lease(bigint,uuid,bigint,bigint)','EXECUTE')
+     OR has_function_privilege('school_runtime',
+       'public.assert_timetable_publication_schedule_lease(bigint,uuid,bigint,bigint)','EXECUTE')
+     OR NOT EXISTS (
+       SELECT 1 FROM pg_catalog.pg_proc p
         WHERE p.oid='public.cancel_timetable_publication_schedules_for_withdrawal(bigint,bigint,bigint)'::regprocedure
           AND p.prosecdef
           AND pg_catalog.pg_get_userbyid(p.proowner)='school_owner'
@@ -470,6 +481,36 @@ ALTER FUNCTION public.consume_timetable_publication_withdrawal_assertion(
 REVOKE ALL ON FUNCTION public.consume_timetable_publication_withdrawal_assertion(
   TEXT,BYTEA,BYTEA,TIMESTAMPTZ,BYTEA,BIGINT,BIGINT,BIGINT,BIGINT,DATE,TEXT,BIGINT
 ) FROM PUBLIC,school_runtime,school_timetable_publisher;
+
+-- Publisher-only read boundary used after the school schedule mutex is held.
+CREATE OR REPLACE FUNCTION public.assert_timetable_publication_schedule_lease(
+  p_schedule_id BIGINT,
+  p_lease_token UUID,
+  p_school_id BIGINT,
+  p_timetable_version_id BIGINT
+)
+RETURNS BOOLEAN
+LANGUAGE SQL
+SECURITY DEFINER
+SET search_path=pg_catalog,public
+AS $v169_assert_schedule_lease$
+  SELECT EXISTS (
+    SELECT 1 FROM public.timetable_publication_schedules schedule
+     WHERE schedule.id=p_schedule_id
+       AND schedule.lease_token=p_lease_token
+       AND schedule.school_id=p_school_id
+       AND schedule.timetable_version_id=p_timetable_version_id
+       AND schedule.status='processing'
+  )
+$v169_assert_schedule_lease$;
+
+ALTER FUNCTION public.assert_timetable_publication_schedule_lease(BIGINT,UUID,BIGINT,BIGINT) OWNER TO school_owner;
+ALTER FUNCTION public.assert_timetable_publication_schedule_lease(BIGINT,UUID,BIGINT,BIGINT) SECURITY DEFINER;
+ALTER FUNCTION public.assert_timetable_publication_schedule_lease(BIGINT,UUID,BIGINT,BIGINT) SET search_path=pg_catalog,public;
+REVOKE ALL ON FUNCTION public.assert_timetable_publication_schedule_lease(BIGINT,UUID,BIGINT,BIGINT)
+  FROM PUBLIC,school_runtime,school_timetable_publisher;
+GRANT EXECUTE ON FUNCTION public.assert_timetable_publication_schedule_lease(BIGINT,UUID,BIGINT,BIGINT)
+  TO school_timetable_publisher;
 
 -- Invalidate every pending/claimed Auto-publish lease for a version.
 -- The future owner-controlled withdrawal wrapper calls this after acquiring
