@@ -24,8 +24,13 @@ BEGIN
 END;
 $v176_down_preflight$;
 
+DROP INDEX IF EXISTS public.ix_timetable_publications_version_episodes;
+
 CREATE UNIQUE INDEX ux_timetable_publications_version_once
   ON public.timetable_publications(timetable_version_id);
+
+COMMENT ON INDEX public.ux_timetable_publications_version_once IS
+'Enforces the publication contract: an immutable timetable version can appear in at most one publication row; replacements must create a new draft version.';
 
 CREATE UNIQUE INDEX ux_timetable_publications_default_effective_from
   ON public.timetable_publications(school_id,academic_year_id,day_scope_type,weekday_mask,effective_from)
