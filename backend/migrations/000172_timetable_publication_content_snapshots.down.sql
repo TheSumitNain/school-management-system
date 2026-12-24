@@ -14,3 +14,5 @@ DROP FUNCTION IF EXISTS public.capture_timetable_publication_content_snapshot();
 DROP FUNCTION IF EXISTS public.capture_timetable_publication_content_snapshot_for_publication(BIGINT);
 DROP FUNCTION IF EXISTS public.reject_timetable_publication_content_snapshot_mutation();
 DROP TABLE IF EXISTS public.timetable_publication_content_snapshots;
+ALTER TABLE public.timetable_publications
+ DROP CONSTRAINT IF EXISTS uq_timetable_publications_id_school_academic_year;
