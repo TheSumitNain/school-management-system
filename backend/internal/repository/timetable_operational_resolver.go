@@ -307,7 +307,7 @@ func listOperationalTimetableWeek(
 	sectionRows.Close()
 	if sectionFilter > 0 && len(sectionIDs) == 0 { return nil, ErrTimetableNotFound }
 
-	publications, err := loadTimetablePublicationLedger(ctx, queryer, schoolID, academicYearID)
+	publications, events, err := loadTimetablePublicationLifecycleSnapshot(ctx, queryer, schoolID)
 	if err != nil { return nil, err }
 	selections := make([]operationalTimetableSelection, 0, len(sectionIDs)*7)
 	for _, sectionID := range sectionIDs {
