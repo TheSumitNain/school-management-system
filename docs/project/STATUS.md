@@ -1,3 +1,12 @@
+
+## CURRENT STATUS — V178 advisory lock queue audit correction (2026-12-24)
+
+- Final source audit checked \`schedule_write_lock.go\`, \`DeleteTimetableVersion\`, and \`PublishTimetableVersion\`: the actual shared order is school advisory transaction mutex first, then timezone row lock. The earlier checkpoint wording that described timezone-row-first was inaccurate.
+- The deterministic two-writer test's intended queue proof is: first writer is blocked by the session-level advisory barrier; second writer queues behind the first advisory-lock waiter; PostgreSQL's \`pg_blocking_pids\` chain is checked back to the barrier before release. The chain helper diagnostic was corrected to say advisory-lock queue, not timezone-row waiter.
+- The test remains compile-checked only with the integration opt-out. Actual PostgreSQL execution and dedicated publisher-role validation remain pending on the isolated, already-migrated \`school_management_test\` database. No DB operation was performed.
+
+---
+
 ## CURRENT STATUS — V178 lock-order compile checkpoint (2026-12-24)
 
 - User pulled the deterministic worker/delete lock-chain correction through commit `a2875d40b`.
