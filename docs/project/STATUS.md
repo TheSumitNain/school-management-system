@@ -1,3 +1,14 @@
+## CURRENT STATUS — Timetable lifecycle route and fail-closed contract audit (2026-12-24)
+
+- Confirmed the registered lifecycle routes use `PATCH /school/timetable/versions/:versionID` for Update, `DELETE /school/timetable/versions/:versionID` for Delete, and `POST .../move-to-draft` for withdrawal. All are behind timetable authentication and `timetable.manage` permission. No clone/revision route is registered.
+- Added a table-driven handler test for Update/Delete returning HTTP 503 when their service capability is unavailable.
+- Route audit caught a test-fixture mismatch: the new Update handler tests initially constructed PUT requests although production registers PATCH. Corrected all new Update test requests to PATCH; direct handler invocation had hidden the mismatch, so matching the real route is important for future router-level execution.
+- No production route or handler behavior changed in this batch.
+- NEXT: final source audit of lifecycle API/client wiring, then present the focused validation approval gate. Do not repeat already-covered handler contracts. No tests/build/CI/SQL/migrations/DB operations without explicit approval.
+- VALIDATION / SAFETY: tests remain unexecuted; no Go tests, frontend build/typecheck, Playwright, CI, SQL rehearsal, local migration, DB mutation, timetable data change, or deployment. Local DB remains V139; V168 and V169–V178 unapplied locally.
+
+---
+
 ## CURRENT STATUS — Fail-closed timetable mutation handler coverage (2026-12-24)
 
 - Continued the API contract audit without repeating the existing Update/Delete success-path, malformed-input, or Published → Draft tests.
