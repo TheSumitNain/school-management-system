@@ -12292,3 +12292,15 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **COMMIT:** `bdccf5e74e3cb63ad01fcaf7069293dcd241a393`.
 - **VALIDATION PENDING:** Pull this frontend fix and run the frontend build, then verify the cloned version shows READY TO PUBLISH / Publish Timetable and its period/allocation controls are enabled. The V167 PostgreSQL integration test has not been run; do not run it against `school_management`, and do not ask the user to use the separate test database.
 - **SAFETY:** No additional database mutation, migration, timetable clone/archive, publication, CI run, or deployment was performed for this frontend fix.
+
+
+## FOLLOW-UP — Prepare inactive timetables automatically when Versions opens (2026-12-24)
+
+- **USER-FACING FLOW:** Opening Versions now automatically prepares every superseded/inactive published timetable as an editable Draft before the list is shown. The user does not need to press Publish to create an editable version.
+- **IDEMPOTENCY:** The frontend only requests preparation for inactive published versions returned by the archive-aware list. The existing V167 transaction creates the draft and archives the source atomically; subsequent list reads omit the archived source, so reopening Versions does not request another revision for it.
+- **PUBLISH ACTION:** Removed the inactive-timetable Publish-as-copy action and its technical copy/archive success messaging. A remaining inactive published row is shown as INACTIVE and cannot be edited or published if preparation is blocked. Active Published remains read-only; actual Drafts retain their normal edit and publish flow.
+- **ERROR HANDLING:** If preparation of one or more inactive timetables is blocked (for example, a pending Auto-publish schedule or unavailable safe date window), the Versions page reports the specific failure rather than presenting that published timetable as an editable Draft.
+- **COMMIT:** Frontend b1e049048dca6656566d5d33c221829204c0dc19.
+- **VALIDATION PENDING:** Pull the branch, run frontend typecheck/build, then open Versions with at least one inactive published timetable. Verify it is automatically replaced in the list by an editable Draft, with periods/allocations intact; reopen Versions and confirm no duplicate draft is created. Confirm current Published remains read-only. No DB migration or local data mutation was performed for this frontend-only change.
+- **KNOWN FOLLOW-UP:** V167 currently assigns the revision a non-overlapping future date range rather than preserving the inactive source's original range. Do not change the migration or apply a new migration until the date-range behavior and draft-creation overlap constraints have been reviewed together.
+- **SAFETY:** No local database mutation, migration, publication, CI run, or deployment.
