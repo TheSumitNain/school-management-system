@@ -234,11 +234,11 @@ BEGIN
 
   RETURN EXISTS (
     SELECT 1
-      FROM jsonb_array_elements(v_snapshot->'allocations') allocation
-     WHERE (allocation->'entry'->>'id')::BIGINT=p_timetable_entry_id
-       AND (allocation->'entry'->>'school_id')::BIGINT=p_school_id
-       AND (allocation->'entry'->>'academic_year_id')::BIGINT=v_entry_academic_year_id
-       AND (allocation->'entry'->>'day_of_week')::INTEGER=EXTRACT(ISODOW FROM p_operational_date)::INTEGER
+      FROM jsonb_array_elements(v_snapshot->'allocations') AS allocations(value)
+     WHERE (value->'entry'->>'id')::BIGINT=p_timetable_entry_id
+       AND (value->'entry'->>'school_id')::BIGINT=p_school_id
+       AND (value->'entry'->>'academic_year_id')::BIGINT=v_entry_academic_year_id
+       AND (value->'entry'->>'day_of_week')::INTEGER=EXTRACT(ISODOW FROM p_operational_date)::INTEGER
   );
 END;
 $v174_entry_membership$;
