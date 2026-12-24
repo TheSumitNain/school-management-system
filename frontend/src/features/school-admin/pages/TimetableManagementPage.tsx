@@ -456,6 +456,7 @@ export function TimetableManagementPage({ permissions }: Props) {
       setTimingSets(setsResult.timing_sets ?? []);
       setVersionWeekdays(weekdaysResult.weekdays ?? []);
       setVersionReadiness(readinessResult.readiness);
+      setVersionReadinessByID(previous => ({ ...previous, [version.id]: readinessResult.readiness?.is_ready === true }));
       setPublicationSchedules(schedulesResult.schedules ?? []);
       setVersionPeriods(periodsResult.periods ?? []);
       setVersionPeriodDrafts({});
@@ -469,6 +470,7 @@ export function TimetableManagementPage({ permissions }: Props) {
       setTimingSets([]);
       setVersionWeekdays([]);
       setVersionReadiness(null);
+      setVersionReadinessByID(previous => ({ ...previous, [version.id]: false }));
       setPublicationSchedules([]);
       setVersionPeriods([]);
       setVersionPeriodDrafts({});
