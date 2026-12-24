@@ -248,7 +248,18 @@ GRANT SELECT ON TABLE public.timetable_publication_lifecycle_events TO school_ru
 
 DO $v169_assert$
 BEGIN
-  IF (SELECT count(*) FROM public.timetable_publication_lifecycle_events)
+  IF NOT EXISTS (
+       SELECT 1 FROM pg_catalog.pg_proc p
+        WHERE p.oid='public.withdraw_timetable_publication(text,bytea,bytea,timestamp with time zone,bytea,bigint,bigint,bigint,bigint,date,text,bigint)'::regprocedure
+          AND p.prosecdef
+          AND pg_catalog.pg_get_userbyid(p.proowner)='school_owner'
+          AND COALESCE(array_to_string(p.proconfig,','),'') LIKE '%search_path=pg_catalog, public%'
+     )
+     OR NOT has_function_privilege('school_timetable_publisher',
+       'public.withdraw_timetable_publication(text,bytea,bytea,timestamp with time zone,bytea,bigint,bigint,bigint,bigint,date,text,bigint)','EXECUTE')
+     OR has_function_privilege('school_runtime',
+       'public.withdraw_timetable_publication(text,bytea,bytea,timestamp with time zone,bytea,bigint,bigint,bigint,bigint,date,text,bigint)','EXECUTE')
+     OR (SELECT count(*) FROM public.timetable_publication_lifecycle_events)
        <> (SELECT count(*) FROM public.timetable_publications)
      OR EXISTS (
        SELECT 1 FROM public.timetable_publication_lifecycle_events e
