@@ -202,6 +202,8 @@ DECLARE
   v_actual_head_publication_id BIGINT;
   v_actual_head_type TEXT;
   v_publication_effective_from DATE;
+  v_lock_key BIGINT;
+  v_database_oid OID;
 BEGIN
   IF p_key_id IS NULL OR p_key_id !~ '^[A-Za-z0-9_.-]{1,64}
 RETURNS TRIGGER
@@ -253,7 +255,18 @@ BEGIN
      ) THEN
     RAISE EXCEPTION 'V169 lifecycle event backfill or predecessor chain verification failed';
   END IF;
-  IF NOT has_table_privilege('school_runtime','public.timetable_publication_lifecycle_events','SELECT')
+  IF NOT EXISTS (
+       SELECT 1 FROM pg_catalog.pg_proc p
+        WHERE p.oid='public.consume_timetable_publication_withdrawal_assertion(text,bytea,bytea,timestamp with time zone,bytea,bigint,bigint,bigint,bigint,date,text,bigint)'::regprocedure
+          AND p.prosecdef
+          AND pg_catalog.pg_get_userbyid(p.proowner)='school_owner'
+          AND COALESCE(array_to_string(p.proconfig,','),'') LIKE '%search_path=pg_catalog, public%'
+     )
+     OR NOT has_function_privilege('school_timetable_publisher',
+       'public.consume_timetable_publication_withdrawal_assertion(text,bytea,bytea,timestamp with time zone,bytea,bigint,bigint,bigint,bigint,date,text,bigint)','EXECUTE')
+     OR has_function_privilege('school_runtime',
+       'public.consume_timetable_publication_withdrawal_assertion(text,bytea,bytea,timestamp with time zone,bytea,bigint,bigint,bigint,bigint,date,text,bigint)','EXECUTE')
+     OR NOT has_table_privilege('school_runtime','public.timetable_publication_lifecycle_events','SELECT')
      OR NOT has_table_privilege('school_timetable_publisher','public.timetable_publication_lifecycle_events','SELECT')
      OR has_table_privilege('school_runtime','public.timetable_publication_lifecycle_events','INSERT')
      OR has_table_privilege('school_timetable_publisher','public.timetable_publication_lifecycle_events','INSERT')
@@ -304,6 +317,29 @@ COMMENT ON TABLE public.timetable_publication_withdrawal_assertion_nonces IS
     RAISE EXCEPTION 'invalid timetable publication withdrawal assertion' USING ERRCODE='PZ001';
   END IF;
 
+  IF NOT EXISTS (
+    SELECT 1 FROM public.users u
+     WHERE u.principal_id=p_actor_principal_id
+       AND u.school_id=p_school_id AND u.status='active'
+  ) THEN
+    RAISE EXCEPTION 'invalid timetable publication withdrawal assertion' USING ERRCODE='PZ001';
+  END IF;
+
+  v_lock_key:=pg_catalog.hashtextextended('school-schedule-write:'||p_school_id::TEXT,0);
+  SELECT d.oid INTO v_database_oid FROM pg_catalog.pg_database d
+   WHERE d.datname=pg_catalog.current_database();
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_locks l
+     WHERE l.locktype='advisory' AND l.pid=pg_catalog.pg_backend_pid()
+       AND l.database=v_database_oid
+       AND l.classid=((v_lock_key >> 32) & 4294967295)::OID
+       AND l.objid=(v_lock_key & 4294967295)::OID
+       AND l.objsubid=1 AND l.granted
+  ) THEN
+    RAISE EXCEPTION 'school schedule write mutex must be acquired before withdrawal'
+      USING ERRCODE='55000';
+  END IF;
+
   SELECT publication.effective_from
     INTO v_publication_effective_from
     FROM public.timetable_publications publication
@@ -314,6 +350,7 @@ COMMENT ON TABLE public.timetable_publication_withdrawal_assertion_nonces IS
      AND publication.school_id=p_school_id
      AND publication.timetable_version_id=p_timetable_version_id
      AND version.id=p_timetable_version_id
+     AND version.status='published'
    FOR SHARE OF publication,version;
   IF NOT FOUND OR p_effective_school_date<v_publication_effective_from THEN
     RAISE EXCEPTION 'invalid timetable publication withdrawal assertion' USING ERRCODE='PZ001';
