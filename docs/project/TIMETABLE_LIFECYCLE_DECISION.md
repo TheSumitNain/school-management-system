@@ -82,3 +82,11 @@ The V167/V168 clone-on-inactive workflow is superseded by the approved same-reco
 V168 down is intentionally non-restorative: rolling back the migration must not recreate the superseded clone capability. The archive table remains a management-exclusion/tombstone registry, not a user-facing status or clone workflow. This is a forward-only compatibility boundary; do not manually restore the V167 function.
 
 The local `school_management` backup taken on 2026-12-24 was archive-verified and contains `schema_migrations.version=167, dirty=false`. The user explicitly approved applying the pending migrations to this local dummy-data database after the verified backup. No migration has yet been applied. Apply only after the source change is pulled and the migration preflight confirms the expected branch/files/role.
+
+## V169 failed local attempt and SQL source repair — 2026-12-24
+
+- Clarification to the V168 note above: the user separately and explicitly approved applying pending migrations to the local dummy-data database `school_management` after verifying the V167 backup. This does not authorize production or deployment.
+- The first local `-steps 1` run attempted V169 and failed during PL/pgSQL parsing. Read-only inspection confirmed migration version 169 dirty=true and no V169 tables, index, functions or triggers persisted.
+- V169 SQL was repaired in commit `ccabf009355128d33e495eabebd77c8a4fceb58d`: rejoined the interrupted withdrawal assertion function, restored its key-id regex terminator, and moved the append-only trigger/security assertion block after the wrapper definitions. Structural source checks passed; database execution has not yet been retried.
+- Do not manually clear the dirty marker or rerun V169 until the repaired branch is pulled, the up/down pair is reviewed, and a controlled migration recovery to version 168 is prepared.
+- The verified V167 backup remains the recovery point. Current local DB state is `schema_migrations=(169,true)` with no partial V169 schema objects.
