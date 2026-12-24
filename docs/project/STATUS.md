@@ -13129,3 +13129,13 @@ Batch 1 follow-through (2026-12-24):
 - This is intended only after the user-pulled V169 SQL repair and the already-completed read-only catalog audit showing no V169 objects. After running it, independently verify `168 / false`, then apply exactly one migration with `-steps 1`.
 - Source added in commit `fc235e43fadc4a02702e1988bd5466739374b0a4`. Not yet pulled or executed by the user; no database state changed by this code edit.
 - Next: pull this helper, run only the guarded recovery command, verify `168 / false`, then run one V169 migration attempt. If V169 fails again, stop and inspect before any further recovery.
+
+
+## Operational Week snapshot weekday decoder repair (2026-12-24)
+
+- Local API diagnostics confirmed the immutable publication snapshot for timetable version 8 contains ISO weekday 7 with persisted `day_state="non_working"`. The decoder incorrectly accepted only `working` and `off`, so Operational Week returned HTTP 500.
+- Updated the publication projection decoder to accept the persisted domain states `working` / `non_working`, normalizing `non_working` to the mapper's internal `off` state. The original JSON row remains untouched in `Raw`; no snapshot, publication, or database row is modified.
+- Updated the projection fixture to use `non_working` and assert that Sunday is normalized to `off` while its source JSON is retained.
+- **COMMITS:** decoder fix `1a72b4e96c9b0983538e0ca97910aa2c54af9dfa`; regression fixture `905d1acf5219cca90605447b23e5389cbde4eb85`.
+- **VALIDATION:** Source/test changes only; Go tests and local API retest have not yet been run.
+- **NEXT:** pull the commits, run the focused repository projection test, restart API and retest Operational Week. Then separately capture the Move-to-Draft diagnostic for version 13; do not mutate version 13 until its exact underlying error is known.
