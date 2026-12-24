@@ -1,3 +1,12 @@
+-- Remove the immutable date-window snapshot only after restoring V154.
+DROP TRIGGER IF EXISTS trg_snapshot_timetable_publication_configured_window
+  ON public.timetable_publications;
+DROP FUNCTION IF EXISTS public.snapshot_timetable_publication_configured_window();
+ALTER TABLE public.timetable_publications
+  DROP CONSTRAINT IF EXISTS ck_timetable_publication_configured_window,
+  DROP COLUMN IF EXISTS configured_start_date,
+  DROP COLUMN IF EXISTS configured_end_date;
+
 -- Restore the V154 school-wide resolver before lifecycle cutover.
 CREATE OR REPLACE FUNCTION public.v135_timetable_entry_is_operational_on_date(
   p_school_id BIGINT,
