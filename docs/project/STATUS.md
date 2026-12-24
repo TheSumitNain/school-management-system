@@ -1,3 +1,14 @@
+## CURRENT STATUS — Typed publication snapshot projection (2026-12-24)
+
+- Added `timetable_publication_content_projection.go` with typed weekday, timing-set, period, and allocation projection models while retaining each raw JSON row losslessly.
+- Projection rejects duplicate/missing weekday identities, invalid day states, working weekdays without a timing set or teaching period, periods referencing missing timing sets, allocation period/timing-set mismatches, break periods, cross-school/year/version allocation identities, and mismatched teacher/subject/section/class/assignment relationships.
+- Added unit-test source for valid projection and malformed period, class, weekday, and teaching-period references. **Tests have not been executed.**
+- This is a projection foundation only: no operational reader has been switched to snapshot data yet. Next: preserve publication ID in recurring operational selection and build snapshot-backed response mapping; then date-scoped and substitution readers.
+- **VALIDATION / SAFETY:** Source-only GitHub changes. No tests, CI, migration rehearsal, local migration, DB mutation, timetable change, API/UI exposure, or deployment. V169–V173 remain unapplied locally; local DB untouched.
+- **COMMITS:** projection `5a52ae98`; relationship validation `1fa9ffeb`; tests `ef5e5b85`.
+
+---
+
 ## CURRENT STATUS — Publication snapshot consumer cutover audit (2026-12-24)
 
 - Audited the current Go operational consumers: recurring Weekly Timetable, date-scoped operational week/workload, single substitution target, substitution cover list, assignment end-date dependency, publication impact preview, and SQL substitution/operational guards.
