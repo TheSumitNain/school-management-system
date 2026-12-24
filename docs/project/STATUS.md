@@ -12280,3 +12280,15 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **COMMIT:** `8876470182eecdc65cc73421d64dc92cb16e15fa`.
 - **VALIDATION PENDING:** Run gofmt and the focused clone integration test only after resolving the test helper's table-permission issue. Do not redirect this test to `school_management`; the helper explicitly requires `school_management_test`. Local `school_management` remains the approved operational database for manual application checks, not for automated fixture-creating integration tests.
 - **SAFETY:** Test source only; no local DB mutation, migration, publication, clone/archive, CI run, or deployment.
+
+
+
+## FOLLOW-UP — V167 applied and inactive-clone editor selection fix (2026-12-24)
+
+- **LOCAL MIGRATION:** User-approved V167 migration was applied to the existing `school_management` database after creating and verifying `school_management_before_v167_20261223.dump`. Migration command completed successfully; `schema_migrations` reports version 167 with `dirty=false`. No production database was touched.
+- **LOCAL VALIDATION:** Targeted Go packages `./internal/handlers ./internal/services ./internal/repository` passed. Frontend `npm run build` passed, including style checks, TypeScript build and Vite production build. The Go test process emitted a Windows temporary-file cleanup lock warning after successful test completion; it was not a test failure.
+- **USER-REPORTED UI ISSUE:** Clone success toast appeared, but the visible version still showed the inactive-published Draft/Publish state and all editing controls were disabled.
+- **FRONTEND FIX:** The clone handler now verifies that the API returned a distinct version with status `draft`, explicitly inserts that authoritative clone response into the Versions list, removes the archived source from the client list, and opens the clone. This protects against a stale immediately-following versions-list response leaving the archived published source selected or leaving the selected clone absent from the list.
+- **COMMIT:** `bdccf5e74e3cb63ad01fcaf7069293dcd241a393`.
+- **VALIDATION PENDING:** Pull this frontend fix and run the frontend build, then verify the cloned version shows READY TO PUBLISH / Publish Timetable and its period/allocation controls are enabled. The V167 PostgreSQL integration test has not been run; do not run it against `school_management`, and do not ask the user to use the separate test database.
+- **SAFETY:** No additional database mutation, migration, timetable clone/archive, publication, CI run, or deployment was performed for this frontend fix.
