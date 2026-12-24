@@ -246,7 +246,11 @@ GRANT SELECT ON TABLE public.timetable_publication_lifecycle_events TO school_ru
 
 DO $v169_assert$
 BEGIN
-  IF NOT EXISTS (
+  IF has_function_privilege('school_runtime',
+       'public.publish_timetable_version(bigint,bigint,bigint,bigint,date,text,bigint,text,bytea,bytea,timestamp with time zone,bytea)','EXECUTE')
+     OR has_function_privilege('school_timetable_publisher',
+       'public.publish_timetable_version(bigint,bigint,bigint,bigint,date,text,bigint,text,bytea,bytea,timestamp with time zone,bytea)','EXECUTE')
+     OR NOT EXISTS (
        SELECT 1 FROM pg_catalog.pg_proc p
         WHERE p.oid='public.publish_timetable_version_with_lifecycle(bigint,bigint,bigint,bigint,date,text,bigint,text,bytea,bytea,timestamp with time zone,bytea)'::regprocedure
           AND p.prosecdef
@@ -853,6 +857,11 @@ ALTER FUNCTION public.publish_timetable_version_with_lifecycle(BIGINT,BIGINT,BIG
   SET search_path=pg_catalog,public;
 REVOKE ALL ON FUNCTION public.publish_timetable_version_with_lifecycle(BIGINT,BIGINT,BIGINT,BIGINT,DATE,TEXT,BIGINT,TEXT,BYTEA,BYTEA,TIMESTAMPTZ,BYTEA)
   FROM PUBLIC,school_runtime,school_timetable_publisher;
+-- Prevent callers from bypassing the lifecycle append wrapper. The
+-- SECURITY DEFINER wrapper invokes this legacy atomic writer as school_owner.
+REVOKE ALL ON FUNCTION public.publish_timetable_version(BIGINT,BIGINT,BIGINT,BIGINT,DATE,TEXT,BIGINT,TEXT,BYTEA,BYTEA,TIMESTAMPTZ,BYTEA)
+  FROM PUBLIC,school_runtime,school_timetable_publisher;
+
 GRANT EXECUTE ON FUNCTION public.publish_timetable_version_with_lifecycle(BIGINT,BIGINT,BIGINT,BIGINT,DATE,TEXT,BIGINT,TEXT,BYTEA,BYTEA,TIMESTAMPTZ,BYTEA)
   TO school_timetable_publisher;
 
