@@ -346,3 +346,10 @@ No tests, CI, SQL rehearsal, migration, local DB mutation or deployment has been
 - Corrected the deterministic barrier to capture the first writer PID blocked by the held advisory mutex, then capture the second writer PID blocked by the first writer, and verify the complete PostgreSQL lock-wait chain back to the barrier before release. The existing two-advisory-waiters assertion was removed.
 - Added the missing errors import required by the new waiter-PID polling helper.
 - This is source review only. No Go compilation/test, PostgreSQL connection, migration or DB operation was performed.
+
+
+### V178 lock-order compile checkpoint — 2026-12-24
+
+- User ran the targeted repository test command with `RUN_POSTGRES_INTEGRATION_TESTS=0`; Go returned `ok`, validating compilation and the opt-out path only. The PostgreSQL-backed delete-first / worker-first subtests did not execute.
+- The deterministic lock chain now reflects the actual lock order: first writer waits on the session advisory barrier; second writer waits on the first writer; PostgreSQL confirms the transitive blocking chain before the barrier is released.
+- Do not count this as race acceptance. Real execution still requires an already-migrated isolated `school_management_test` database and dedicated `school_timetable_publisher` login. Operational `school_management` remains out of scope without separate explicit approval.
