@@ -12430,3 +12430,10 @@ This checkpoint supersedes earlier lifecycle entries above that list timetable r
 - **NOT WIRED:** No owner-only append functions, signed SQL verifier, publish/withdraw transaction, resolver, worker, backend API or frontend action uses the new stream yet. Existing V130/V152/V153 publish path is unchanged. Do not apply V169 to the local DB or enable Published-to-Draft UI yet.
 - **VALIDATION:** SQL migration has not been executed or integration-tested; Go tests, CI and deployment were not run. No local database or timetable data changed.
 - **NEXT:** add migration-level schema/privilege assertions and SQL canonical withdrawal verifier, then coordinate the publish writer to append to the same lifecycle stream before wiring withdrawal.
+
+## V169 SCHEMA REVIEW HARDENING (2026-12-24)
+
+- Added a composite FK from each withdrawal nonce's expected lifecycle head to an event in the same school, plus the matching publication/school ownership FK for nonce and lifecycle-event rows. This prevents a signed withdrawal from naming another school's lifecycle head or a publication owned by another school.
+- Corrected the migration's least-privilege assertion to require (rather than reject) the intended lifecycle-event SELECT grants for runtime and publisher. Direct writes and TRUNCATE remain denied.
+- **COMMITS:** privilege assertion fix `4d415f83ba909fee3c654e7ef6e88d19100bbe20`; expected-head ownership FK `5d6267ffbfc452533aafbb01ecea65397ee49c25`.
+- **VALIDATION LIMIT:** Migration source reviewed after edits, but PostgreSQL execution/rehearsal has not occurred. Do not run this migration locally yet; the SQL verifier, append functions and coordinated publish/resolver cutover are still pending.
