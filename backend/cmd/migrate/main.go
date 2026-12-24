@@ -52,9 +52,13 @@ func migrationDatabaseURL(cfg config.Config, migrationRole string) (*url.URL, er
 
 func main() {
 	steps := flag.Int("steps", 0, "apply at most this many migrations; zero applies all pending migrations")
+	recoverV169Dirty := flag.Bool("recover-v169-dirty", false, "reset only the verified local V169 dirty marker to version 168")
 	flag.Parse()
 	if *steps < 0 {
 		log.Fatal("-steps must be zero or a positive integer")
+	}
+	if *recoverV169Dirty && *steps != 0 {
+		log.Fatal("-recover-v169-dirty cannot be combined with -steps")
 	}
 
 	cfg := config.Load()
@@ -87,6 +91,30 @@ func main() {
 			log.Println("Migration database close error:", databaseErr)
 		}
 	}()
+
+	if *recoverV169Dirty {
+		host := strings.ToLower(strings.TrimSpace(cfg.DBHost))
+		if cfg.DBName != "school_management" ||
+			(cfg.DBPort != "5432") ||
+			(host != "127.0.0.1" && host != "localhost" && host != "::1") {
+			log.Fatal("-recover-v169-dirty is restricted to local school_management on port 5432")
+		}
+		if strings.TrimSpace(os.Getenv("DB_MIGRATION_ROLE")) != "school_owner" {
+			log.Fatal("-recover-v169-dirty requires DB_MIGRATION_ROLE=school_owner")
+		}
+		version, dirty, versionErr := m.Version()
+		if versionErr != nil {
+			log.Fatal("Could not inspect migration state: ", versionErr)
+		}
+		if version != 169 || !dirty {
+			log.Fatalf("V169 recovery refused: expected version=169 dirty=true, found version=%d dirty=%t", version, dirty)
+		}
+		if forceErr := m.Force(168); forceErr != nil {
+			log.Fatal("Could not reset verified V169 dirty marker to version 168: ", forceErr)
+		}
+		fmt.Fprintln(os.Stdout, "Verified local V169 dirty marker reset to version 168; no migration SQL was executed")
+		return
+	}
 
 	if *steps > 0 {
 		err = m.Steps(*steps)
