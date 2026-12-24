@@ -31,7 +31,7 @@ DROP FUNCTION IF EXISTS public.publish_timetable_version_with_lifecycle(BIGINT,B
 -- Restore the pre-V169 V129 permission boundary when rolling back before
 -- signed lifecycle evidence exists.
 GRANT EXECUTE ON FUNCTION public.publish_timetable_version(BIGINT,BIGINT,BIGINT,BIGINT,DATE,TEXT,BIGINT,TEXT,BYTEA,BYTEA,TIMESTAMPTZ,BYTEA)
-  TO school_runtime;
+  TO school_timetable_publisher;
 DROP FUNCTION IF EXISTS public.withdraw_timetable_publication(TEXT,BYTEA,BYTEA,TIMESTAMPTZ,BYTEA,BIGINT,BIGINT,BIGINT,BIGINT,DATE,TEXT,BIGINT);
 DROP FUNCTION IF EXISTS public.reject_timetable_publication_lifecycle_mutation();
 DROP TABLE IF EXISTS public.timetable_publication_lifecycle_events;
