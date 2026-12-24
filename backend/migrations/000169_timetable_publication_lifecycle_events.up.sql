@@ -167,6 +167,240 @@ SELECT pg_catalog.setval(
   EXISTS (SELECT 1 FROM public.timetable_publication_lifecycle_events)
 );
 
+-- Verify and atomically consume a withdrawal-only HMAC assertion. This
+-- function is called inside the same transaction as the lifecycle withdrawal
+-- event and timetable status transition.
+CREATE OR REPLACE FUNCTION public.consume_timetable_publication_withdrawal_assertion(
+  p_key_id TEXT,
+  p_key BYTEA,
+  p_signature BYTEA,
+  p_issued_at TIMESTAMPTZ,
+  p_nonce BYTEA,
+  p_actor_principal_id BIGINT,
+  p_school_id BIGINT,
+  p_timetable_version_id BIGINT,
+  p_publication_id BIGINT,
+  p_effective_school_date DATE,
+  p_reason TEXT,
+  p_expected_lifecycle_head_id BIGINT
+)
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path=pg_catalog,public
+AS $v169_withdraw_assertion$
+DECLARE
+  v_fingerprint BYTEA;
+  v_verify_until TIMESTAMPTZ;
+  v_signing_enabled BOOLEAN;
+  v_payload TEXT := '';
+  v_field TEXT;
+  v_expected BYTEA;
+  v_signature_matches BOOLEAN := TRUE;
+  v_byte_index INTEGER;
+  v_actual_head_id BIGINT;
+  v_actual_head_publication_id BIGINT;
+  v_actual_head_type TEXT;
+  v_publication_effective_from DATE;
+BEGIN
+  IF p_key_id IS NULL OR p_key_id !~ '^[A-Za-z0-9_.-]{1,64}
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path=pg_catalog,public
+AS $v169_append_only$
+BEGIN
+  RAISE EXCEPTION 'timetable publication lifecycle evidence is append-only'
+    USING ERRCODE='55000';
+END;
+$v169_append_only$;
+
+ALTER FUNCTION public.reject_timetable_publication_lifecycle_mutation() OWNER TO school_owner;
+ALTER FUNCTION public.reject_timetable_publication_lifecycle_mutation() SECURITY DEFINER;
+ALTER FUNCTION public.reject_timetable_publication_lifecycle_mutation() SET search_path=pg_catalog,public;
+REVOKE ALL ON FUNCTION public.reject_timetable_publication_lifecycle_mutation() FROM PUBLIC,school_runtime,school_timetable_publisher;
+
+CREATE TRIGGER trg_guard_timetable_publication_lifecycle_append_only
+BEFORE UPDATE OR DELETE ON public.timetable_publication_lifecycle_events
+FOR EACH ROW EXECUTE FUNCTION public.reject_timetable_publication_lifecycle_mutation();
+CREATE TRIGGER trg_guard_timetable_publication_withdrawal_nonce_append_only
+BEFORE UPDATE OR DELETE ON public.timetable_publication_withdrawal_assertion_nonces
+FOR EACH ROW EXECUTE FUNCTION public.reject_timetable_publication_lifecycle_mutation();
+CREATE TRIGGER trg_guard_timetable_publication_lifecycle_truncate
+BEFORE TRUNCATE ON public.timetable_publication_lifecycle_events
+FOR EACH STATEMENT EXECUTE FUNCTION public.reject_timetable_publication_lifecycle_mutation();
+CREATE TRIGGER trg_guard_timetable_publication_withdrawal_nonce_truncate
+BEFORE TRUNCATE ON public.timetable_publication_withdrawal_assertion_nonces
+FOR EACH STATEMENT EXECUTE FUNCTION public.reject_timetable_publication_lifecycle_mutation();
+
+REVOKE ALL ON TABLE public.timetable_publication_lifecycle_events FROM PUBLIC,school_runtime,school_timetable_publisher;
+REVOKE ALL ON TABLE public.timetable_publication_withdrawal_assertion_nonces FROM PUBLIC,school_runtime,school_timetable_publisher;
+GRANT SELECT ON TABLE public.timetable_publication_lifecycle_events TO school_runtime,school_timetable_publisher;
+
+DO $v169_assert$
+BEGIN
+  IF (SELECT count(*) FROM public.timetable_publication_lifecycle_events)
+       <> (SELECT count(*) FROM public.timetable_publications)
+     OR EXISTS (
+       SELECT 1 FROM public.timetable_publication_lifecycle_events e
+       LEFT JOIN public.timetable_publication_lifecycle_events prior
+         ON prior.id=e.predecessor_event_id AND prior.school_id=e.school_id
+       WHERE e.predecessor_event_id IS NOT NULL AND prior.id IS NULL
+     )
+     OR EXISTS (
+       SELECT 1 FROM public.timetable_publication_lifecycle_events
+        GROUP BY school_id HAVING count(*) FILTER (WHERE predecessor_event_id IS NULL)<>1
+     ) THEN
+    RAISE EXCEPTION 'V169 lifecycle event backfill or predecessor chain verification failed';
+  END IF;
+  IF NOT has_table_privilege('school_runtime','public.timetable_publication_lifecycle_events','SELECT')
+     OR NOT has_table_privilege('school_timetable_publisher','public.timetable_publication_lifecycle_events','SELECT')
+     OR has_table_privilege('school_runtime','public.timetable_publication_lifecycle_events','INSERT')
+     OR has_table_privilege('school_timetable_publisher','public.timetable_publication_lifecycle_events','INSERT')
+     OR has_table_privilege('school_runtime','public.timetable_publication_lifecycle_events','TRUNCATE')
+     OR has_table_privilege('school_timetable_publisher','public.timetable_publication_lifecycle_events','TRUNCATE')
+     OR has_table_privilege('school_runtime','public.timetable_publication_withdrawal_assertion_nonces','SELECT')
+     OR has_table_privilege('school_timetable_publisher','public.timetable_publication_withdrawal_assertion_nonces','INSERT')
+     OR has_table_privilege('school_runtime','public.timetable_publication_withdrawal_assertion_nonces','TRUNCATE')
+     OR has_table_privilege('school_timetable_publisher','public.timetable_publication_withdrawal_assertion_nonces','TRUNCATE') THEN
+    RAISE EXCEPTION 'V169 lifecycle evidence least-privilege boundary is invalid';
+  END IF;
+END;
+$v169_assert$;
+
+COMMENT ON TABLE public.timetable_publication_lifecycle_events IS
+'Append-only episode lifecycle stream. V152 lineage remains immutable historical evidence; this stream is the post-cutover school lifecycle head.';
+COMMENT ON TABLE public.timetable_publication_withdrawal_assertion_nonces IS
+'Durable one-time withdrawal HMAC nonce ledger. Rows are append-only and retained for replay prevention.';
+
+     OR p_key IS NULL OR octet_length(p_key)<32
+     OR p_signature IS NULL OR octet_length(p_signature)<>32
+     OR p_issued_at IS NULL OR date_trunc('second',p_issued_at)<>p_issued_at
+     OR p_nonce IS NULL OR octet_length(p_nonce)<>32
+     OR p_nonce=decode(repeat('00',32),'hex')
+     OR p_actor_principal_id IS NULL OR p_actor_principal_id<=0
+     OR p_school_id IS NULL OR p_school_id<=0
+     OR p_timetable_version_id IS NULL OR p_timetable_version_id<=0
+     OR p_publication_id IS NULL OR p_publication_id<=0
+     OR p_effective_school_date IS NULL
+     OR (p_expected_lifecycle_head_id IS NOT NULL AND p_expected_lifecycle_head_id<=0)
+     OR p_reason IS NULL
+     OR octet_length(convert_to(btrim(p_reason),'UTF8')) NOT BETWEEN 1 AND 500 THEN
+    RAISE EXCEPTION 'invalid timetable publication withdrawal assertion' USING ERRCODE='PZ001';
+  END IF;
+
+  SELECT key_fingerprint,signing_enabled,verify_until
+    INTO v_fingerprint,v_signing_enabled,v_verify_until
+    FROM public.timetable_publication_signing_keys
+   WHERE key_id=p_key_id
+   FOR SHARE;
+  IF NOT FOUND OR v_fingerprint IS DISTINCT FROM public.digest(p_key,'sha256')
+     OR (NOT v_signing_enabled AND (v_verify_until IS NULL OR v_verify_until<=statement_timestamp())) THEN
+    RAISE EXCEPTION 'invalid timetable publication withdrawal assertion' USING ERRCODE='PZ001';
+  END IF;
+
+  IF p_issued_at<statement_timestamp()-INTERVAL '2 minutes'
+     OR p_issued_at>statement_timestamp()+INTERVAL '30 seconds' THEN
+    RAISE EXCEPTION 'invalid timetable publication withdrawal assertion' USING ERRCODE='PZ001';
+  END IF;
+
+  SELECT publication.effective_from
+    INTO v_publication_effective_from
+    FROM public.timetable_publications publication
+    JOIN public.timetable_versions version
+      ON version.id=publication.timetable_version_id
+     AND version.school_id=publication.school_id
+   WHERE publication.id=p_publication_id
+     AND publication.school_id=p_school_id
+     AND publication.timetable_version_id=p_timetable_version_id
+     AND version.id=p_timetable_version_id
+   FOR SHARE OF publication,version;
+  IF NOT FOUND OR p_effective_school_date<v_publication_effective_from THEN
+    RAISE EXCEPTION 'invalid timetable publication withdrawal assertion' USING ERRCODE='PZ001';
+  END IF;
+
+  -- The expected head is the current event with no successor, not MAX(id).
+  SELECT event.id,event.publication_id,event.event_type
+    INTO v_actual_head_id,v_actual_head_publication_id,v_actual_head_type
+    FROM public.timetable_publication_lifecycle_events event
+   WHERE event.school_id=p_school_id
+     AND NOT EXISTS (
+       SELECT 1 FROM public.timetable_publication_lifecycle_events successor
+        WHERE successor.school_id=event.school_id
+          AND successor.predecessor_event_id=event.id
+     )
+   FOR SHARE;
+  IF v_actual_head_id IS DISTINCT FROM p_expected_lifecycle_head_id
+     OR v_actual_head_publication_id IS DISTINCT FROM p_publication_id
+     OR v_actual_head_type IS DISTINCT FROM 'published' THEN
+    RAISE EXCEPTION 'timetable publication lifecycle changed; reload withdrawal preview'
+      USING ERRCODE='40001';
+  END IF;
+
+  FOREACH v_field IN ARRAY ARRAY[
+    'SMS-TIMETABLE-WITHDRAW-AUTH-V1',
+    p_key_id,
+    'withdraw_timetable_publication',
+    'timetable.manage',
+    p_actor_principal_id::TEXT,
+    p_school_id::TEXT,
+    p_timetable_version_id::TEXT,
+    p_publication_id::TEXT,
+    to_char(p_effective_school_date,'YYYY-MM-DD'),
+    btrim(p_reason)
+  ] LOOP
+    v_payload:=v_payload||octet_length(convert_to(v_field,'UTF8'))::TEXT||':'||v_field;
+  END LOOP;
+  IF p_expected_lifecycle_head_id IS NULL THEN
+    v_payload:=v_payload||'-1:';
+  ELSE
+    v_field:=p_expected_lifecycle_head_id::TEXT;
+    v_payload:=v_payload||octet_length(convert_to(v_field,'UTF8'))::TEXT||':'||v_field;
+  END IF;
+  v_field:=extract(epoch FROM p_issued_at)::BIGINT::TEXT;
+  v_payload:=v_payload||octet_length(convert_to(v_field,'UTF8'))::TEXT||':'||v_field;
+  v_field:=encode(p_nonce,'hex');
+  v_payload:=v_payload||octet_length(convert_to(v_field,'UTF8'))::TEXT||':'||v_field;
+
+  v_expected:=public.hmac(convert_to(v_payload,'UTF8'),p_key,'sha256');
+  FOR v_byte_index IN 0..31 LOOP
+    IF get_byte(v_expected,v_byte_index)<>get_byte(p_signature,v_byte_index) THEN
+      v_signature_matches:=FALSE;
+    END IF;
+  END LOOP;
+  IF NOT v_signature_matches THEN
+    RAISE EXCEPTION 'invalid timetable publication withdrawal assertion' USING ERRCODE='PZ001';
+  END IF;
+
+  INSERT INTO public.timetable_publication_withdrawal_assertion_nonces(
+    nonce,key_id,issued_at,actor_principal_id,school_id,timetable_version_id,
+    publication_id,expected_lifecycle_head_id
+  ) VALUES (
+    p_nonce,p_key_id,p_issued_at,p_actor_principal_id,p_school_id,p_timetable_version_id,
+    p_publication_id,p_expected_lifecycle_head_id
+  );
+EXCEPTION
+  WHEN unique_violation THEN
+    RAISE EXCEPTION 'invalid timetable publication withdrawal assertion' USING ERRCODE='PZ001';
+END;
+$v169_withdraw_assertion$;
+
+ALTER FUNCTION public.consume_timetable_publication_withdrawal_assertion(
+  TEXT,BYTEA,BYTEA,TIMESTAMPTZ,BYTEA,BIGINT,BIGINT,BIGINT,BIGINT,DATE,TEXT,BIGINT
+) OWNER TO school_owner;
+ALTER FUNCTION public.consume_timetable_publication_withdrawal_assertion(
+  TEXT,BYTEA,BYTEA,TIMESTAMPTZ,BYTEA,BIGINT,BIGINT,BIGINT,BIGINT,DATE,TEXT,BIGINT
+) SECURITY DEFINER;
+ALTER FUNCTION public.consume_timetable_publication_withdrawal_assertion(
+  TEXT,BYTEA,BYTEA,TIMESTAMPTZ,BYTEA,BIGINT,BIGINT,BIGINT,BIGINT,DATE,TEXT,BIGINT
+) SET search_path=pg_catalog,public;
+REVOKE ALL ON FUNCTION public.consume_timetable_publication_withdrawal_assertion(
+  TEXT,BYTEA,BYTEA,TIMESTAMPTZ,BYTEA,BIGINT,BIGINT,BIGINT,BIGINT,DATE,TEXT,BIGINT
+) FROM PUBLIC,school_runtime,school_timetable_publisher;
+GRANT EXECUTE ON FUNCTION public.consume_timetable_publication_withdrawal_assertion(
+  TEXT,BYTEA,BYTEA,TIMESTAMPTZ,BYTEA,BIGINT,BIGINT,BIGINT,BIGINT,DATE,TEXT,BIGINT
+) TO school_timetable_publisher;
+
 CREATE OR REPLACE FUNCTION public.reject_timetable_publication_lifecycle_mutation()
 RETURNS TRIGGER
 LANGUAGE plpgsql
