@@ -635,7 +635,7 @@ func TestDeleteTimetableVersionRemovesOnlySelectedVersionPostgresIntegration(t *
 }
 
 
-func TestDeletePublishedTimetableVersionRequiresSignedLifecycleEvidenceV178PostgresIntegration(t *testing.T) {
+func TestDeletePublishedTimetableVersionWithdrawsAndTombstonesAtomicallyV178PostgresIntegration(t *testing.T) {
 	fixture := newStaffLeaveIntegrationFixture(t)
 	repo := newTimetablePublicationIntegrationRepository(t, fixture.ctx, fixture.pool)
 	var yearStart, yearEnd string
@@ -694,6 +694,15 @@ func TestDeletePublishedTimetableVersionRequiresSignedLifecycleEvidenceV178Postg
 		t.Fatalf("insert publication lineage row: %v", err)
 	}
 	if _, err := tx.Exec(fixture.ctx, `
+		INSERT INTO public.timetable_publication_lifecycle_events(
+			school_id,event_type,publication_id,predecessor_event_id,effective_school_date,
+			actor_principal_id,reason,recorded_at,provenance
+		) VALUES($1,'published',$2,NULL,$3::date,$4,'Published-delete integration fixture',
+		         statement_timestamp(),'migration_backfill')
+	`, fixture.schoolID, publicationID, yearStart, fixture.adminPrincipalID); err != nil {
+		t.Fatalf("insert migration-provenance lifecycle publish event: %v", err)
+	}
+	if _, err := tx.Exec(fixture.ctx, `
 		UPDATE public.timetable_versions SET status='published',updated_by_principal_id=$1,updated_at=statement_timestamp()
 		 WHERE id=$2 AND school_id=$3 AND status='draft'
 	`, fixture.adminPrincipalID, version.ID, fixture.schoolID); err != nil {
@@ -701,19 +710,31 @@ func TestDeletePublishedTimetableVersionRequiresSignedLifecycleEvidenceV178Postg
 	}
 	if err := tx.Commit(fixture.ctx); err != nil { t.Fatalf("commit published-delete guard fixture: %v", err) }
 
-	if err := repo.DeleteTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, version.ID); !errors.Is(err, ErrTimetableNotFound) {
-		t.Fatalf("delete without signed lifecycle event error=%v, want ErrTimetableNotFound", err)
+	if err := repo.DeleteTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, version.ID); err != nil {
+		t.Fatalf("delete Published timetable through signed withdrawal + tombstone transaction: %v", err)
 	}
 	var status string
-	var tombstones int
+	var tombstones, publicationRows, lifecycleEvents, deleteAudits int
 	if err := fixture.pool.QueryRow(fixture.ctx, `
-		SELECT v.status,(SELECT count(*) FROM public.timetable_version_archives a
-		 WHERE a.school_id=v.school_id AND a.timetable_version_id=v.id AND a.removal_action='deleted')
+		SELECT v.status,
+		       (SELECT count(*) FROM public.timetable_version_archives a
+		         WHERE a.school_id=v.school_id AND a.timetable_version_id=v.id AND a.removal_action='deleted'),
+		       (SELECT count(*) FROM public.timetable_publications p
+		         WHERE p.school_id=v.school_id AND p.timetable_version_id=v.id),
+		       (SELECT count(*) FROM public.timetable_publication_lifecycle_events e
+		         JOIN public.timetable_publications p ON p.id=e.publication_id AND p.school_id=e.school_id
+		         WHERE p.school_id=v.school_id AND p.timetable_version_id=v.id),
+		       (SELECT count(*) FROM public.audit_events a
+		         WHERE a.school_id=v.school_id AND a.action='school.timetable.version.deleted'
+		           AND a.resource_type='timetable_version' AND a.resource_id=v.id::text)
 		FROM public.timetable_versions v WHERE v.school_id=$1 AND v.id=$2
-	`, fixture.schoolID, version.ID).Scan(&status, &tombstones); err != nil {
-		t.Fatalf("verify rejected Published delete remains intact: %v", err)
+	`, fixture.schoolID, version.ID).Scan(&status, &tombstones, &publicationRows, &lifecycleEvents, &deleteAudits); err != nil {
+		t.Fatalf("verify Published deletion retained history: %v", err)
 	}
-	if status!="published" || tombstones!=0 { t.Fatalf("rejected delete left status=%q tombstones=%d; want Published and zero tombstones",status,tombstones) }
+	if status!="draft" || tombstones!=1 || publicationRows!=1 || lifecycleEvents!=2 || deleteAudits!=1 {
+		t.Fatalf("Published deletion state status=%q tombstones=%d publications=%d lifecycle_events=%d delete_audits=%d; want draft,1,1,2,1",
+			status,tombstones,publicationRows,lifecycleEvents,deleteAudits)
+	}
 }
 
 func TestTimetableVersionDeleteCreatesHistoryPreservingTombstoneV178PostgresIntegration(t *testing.T) {
