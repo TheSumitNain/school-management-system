@@ -29,6 +29,8 @@ type timetableListEntriesTestService struct {
 	gotCreateVersion repository.CreateTimetableVersionInput
 	gotPublicationYearID int64
 	gotPublicationVersionID int64
+	gotWithdrawVersionID int64
+	gotWithdrawReason string
 	gotImpactInput repository.TimetablePublicationImpactInput
 	gotPublishInput repository.PublishTimetableVersionInput
 	gotResolvedYearID int64
@@ -49,6 +51,10 @@ func (s *timetableListEntriesTestService) ListVersions(_ context.Context, actor,
 func (s *timetableListEntriesTestService) CreateVersion(_ context.Context, actor, school int64, input repository.CreateTimetableVersionInput) (*repository.TimetableVersion, error) {
 	s.gotActor, s.gotSchool, s.gotCreateVersion = actor, school, input
 	return &repository.TimetableVersion{ID: 502, AcademicYearID: input.AcademicYearID, ScopeType: input.ScopeType, DayScopeType: input.DayScopeType, WeekdayMask: input.WeekdayMask, RevisionNumber: 1, Status: "draft", Name: input.Name}, nil
+}
+func (s *timetableListEntriesTestService) MoveVersionToDraft(_ context.Context, actor, school, version int64) (int64, error) {
+	s.gotActor, s.gotSchool, s.gotWithdrawVersionID = actor, school, version
+	return 801, nil
 }
 func (s *timetableListEntriesTestService) PublicationImpact(_ context.Context, actor, school, version int64, input repository.TimetablePublicationImpactInput) (*repository.TimetablePublicationImpactSnapshot, error) {
 	s.gotActor, s.gotSchool, s.gotPublicationYearID, s.gotPublicationVersionID, s.gotImpactInput = actor, school, 0, version, input
@@ -882,5 +888,42 @@ func TestTimetableCurrentYearReadMiddleware(t *testing.T) {
 				t.Fatalf("status = %d, want %d: %s", recorder.Code, testCase.wantStatus, recorder.Body.String())
 			}
 		})
+	}
+}
+
+func TestTimetableMoveVersionToDraftUsesAuthenticatedSchoolAndVersion(t *testing.T) {
+	service := &timetableListEntriesTestService{}
+	handler := NewTimetableHandler(service)
+	ctx, recorder := newTimetableListEntriesTestContext("")
+	ctx.Request = httptest.NewRequest(http.MethodPost, "/school/timetable/versions/501/move-to-draft", nil)
+	ctx.Params = gin.Params{{Key:"versionID", Value:"501"}}
+
+	handler.MoveVersionToDraft(ctx)
+
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d: %s", recorder.Code, http.StatusOK, recorder.Body.String())
+	}
+	if service.gotActor != 41 || service.gotSchool != 7 || service.gotWithdrawVersionID != 501 {
+		t.Fatalf("unexpected withdrawal scope: actor=%d school=%d version=%d", service.gotActor, service.gotSchool, service.gotWithdrawVersionID)
+	}
+	if !strings.Contains(recorder.Body.String(), "lifecycle_event_id") {
+		t.Fatalf("expected lifecycle event receipt: %s", recorder.Body.String())
+	}
+}
+
+func TestTimetableMoveVersionToDraftRejectsInvalidVersionID(t *testing.T) {
+	service := &timetableListEntriesTestService{}
+	handler := NewTimetableHandler(service)
+	ctx, recorder := newTimetableListEntriesTestContext("")
+	ctx.Request = httptest.NewRequest(http.MethodPost, "/school/timetable/versions/nope/move-to-draft", nil)
+	ctx.Params = gin.Params{{Key:"versionID", Value:"nope"}}
+
+	handler.MoveVersionToDraft(ctx)
+
+	if recorder.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want %d: %s", recorder.Code, http.StatusBadRequest, recorder.Body.String())
+	}
+	if service.gotWithdrawVersionID != 0 {
+		t.Fatal("service must not run for an invalid version ID")
 	}
 }
