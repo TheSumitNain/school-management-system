@@ -492,8 +492,8 @@ export function TimetableManagementPage({ permissions }: Props) {
       let result = await getTimetableVersions(yearID);
       let available = result.versions ?? [];
 
-      // Do not create hidden revisions when opening Versions. A Published timetable
-      // is moved to Draft explicitly on the same record through signed withdrawal.
+      // Opening Versions is read-only. A Published timetable moves to Draft
+      // explicitly on the same record through signed withdrawal.
       setVersions(available);
       void refreshAllVersionReadiness(available);
       const initial = available.find(version => version.status === "draft")
