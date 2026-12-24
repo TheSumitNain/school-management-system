@@ -73,7 +73,7 @@ func TestPrepareTimetablePublicationAppendRejectsRepublishWhileLaterPublicationI
 		publicationRepublishCandidate(10, "2026-12-26", "2026-12-31"),
 		"2026-01-01", "2027-01-01",
 	)
-	if err == nil { t.Fatal("republish of a version that is not the current chain tip was accepted") }
+	if err == nil { t.Fatal("republish while a later publication window is still active was accepted") }
 }
 
 func TestPrepareTimetablePublicationAppendRejectsSameDaySuccessorWithoutWithdrawal(t *testing.T) {
