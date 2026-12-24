@@ -1,3 +1,14 @@
+## CURRENT STATUS — Single substitution target snapshot cutover (2026-12-24)
+
+- resolveOperationalTimetableEntryReference now resolves the publication episode for the cover date and obtains the exact allocation tuple from that episode's immutable content snapshot. It no longer trusts mutable entry/period/teacher/subject fields for a published target.
+- A stale entry ID absent from the selected episode, a weekday mismatch, or a true post-publication expiry/withdrawal gap is rejected. Legacy NULL-version entries remain eligible only before the first publication episode.
+- The current entry row is used only to establish school/academic-year lookup scope and to support the pre-publication legacy baseline; the published allocation facts are sourced from V172 snapshot JSON via the V173 reader.
+- Updated the consumer audit: recurring Weekly Timetable, date-scoped week/workload, and single substitution target are snapshot-backed. Substitution cover-list validation and SQL operational predicate remain pending.
+- NEXT: make ListMyTimetableSubstitutionCovers validate each dated cover against the exact publication snapshot while preserving immutable substitution audit snapshot display fields. Then cut over the SQL operational predicate.
+- VALIDATION / SAFETY: Source-only GitHub changes. No Go tests, CI, migration rehearsal, local migration, DB mutation, timetable change, API/UI exposure, or deployment. V169–V173 remain unapplied locally; local DB untouched.
+- COMMITS: single target resolver 7a8493c7; import 6c7a9fd0; semantics comment 525b8201; consumer audit 59e86292.
+
+---
 ## CURRENT STATUS — Date-scoped operational week/workload snapshot cutover (2026-12-24)
 
 - Date-scoped operational selections now retain both publication_id and timetable_version_id for each section/local-date pair. Each unique selected publication episode is loaded once through the V173 reader and mapped from its immutable V172 snapshot.
