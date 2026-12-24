@@ -243,3 +243,11 @@ No tests, CI, SQL rehearsal, migration, local DB mutation or deployment has been
 - Added worker classification test source for this terminal overlap case. NOT run.
 - NEXT: verify persisted failure/alert surfacing for this terminal reason, then prepare validation approval checklist. No tests/build/CI/SQL/migrations/DB mutations performed; local DB remains V139.
 
+
+### Auto-publish overlap failure visibility and validation gate
+
+- Confirmed persistent V156 failure alerts surface the schedule's `last_error`; the terminal overlap error is stored by the worker and appears in the durable school-admin alert with timetable name and conflicting date window.
+- Shared API client preserves backend messages; existing publish/schedule UI displays them inline and via toast.
+- Validation is gated: after explicit approval, focused Go unit/handler tests first; then targeted repository integration tests on the approved local DB only after backup/preflight; frontend typecheck/build; affected Playwright flows if needed; CI only after local checks and separate approval. No production/deploy.
+- No validation or DB operation has been performed. Local DB remains V139.
+
