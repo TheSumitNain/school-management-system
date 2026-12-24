@@ -109,6 +109,11 @@ CREATE TABLE public.timetable_publication_lifecycle_events (
   )
 );
 
+ALTER TABLE public.timetable_publication_withdrawal_assertion_nonces
+  ADD CONSTRAINT fk_timetable_publication_withdrawal_nonce_expected_head
+  FOREIGN KEY (expected_lifecycle_head_id,school_id)
+  REFERENCES public.timetable_publication_lifecycle_events(id,school_id) ON DELETE RESTRICT;
+
 CREATE UNIQUE INDEX ux_timetable_publication_lifecycle_root
   ON public.timetable_publication_lifecycle_events(school_id)
   WHERE predecessor_event_id IS NULL;
