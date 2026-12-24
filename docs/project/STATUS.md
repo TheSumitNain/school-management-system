@@ -1,3 +1,14 @@
+## CURRENT STATUS — Substitution cover-list snapshot validation (2026-12-24)
+
+- ListMyTimetableSubstitutionCovers now treats substitution audit snapshot columns as the display source, while independently validating each candidate cover against the exact publication episode selected for its cover date.
+- Validation confirms the snapshot allocation exists, its weekday matches the cover date, the original teacher matches, and the period ID matches the period recorded on the substitution. Stale/non-operational covers are excluded before total count and pagination.
+- Removed the mutable-row SQL operational predicate from this Go cover-list reader. The shared SQL predicate and V60/V127 dependent guards are still pending a secure publication-snapshot membership implementation.
+- Updated the consumer audit: recurring weekly, date-scoped week/workload, single substitution target, and cover-list validation now use immutable publication snapshots.
+- NEXT: design and implement a SECURITY DEFINER SQL predicate that resolves publication_id and checks the exact snapshot allocation membership; then migrate the V60/V127 guards and remaining SQL consumers.
+- VALIDATION / SAFETY: Source-only GitHub changes. No Go tests, CI, migration rehearsal, local migration, DB mutation, timetable change, API/UI exposure, or deployment. V169–V173 remain unapplied locally; local DB untouched.
+- COMMITS: cover-list validation 2ae76c96; consumer audit 6f396d4e.
+
+---
 ## CURRENT STATUS — Single substitution target snapshot cutover (2026-12-24)
 
 - resolveOperationalTimetableEntryReference now resolves the publication episode for the cover date and obtains the exact allocation tuple from that episode's immutable content snapshot. It no longer trusts mutable entry/period/teacher/subject fields for a published target.
