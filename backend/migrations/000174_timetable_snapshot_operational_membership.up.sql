@@ -119,20 +119,20 @@ BEGIN
       JOIN public.timetable_versions version
         ON version.id=publication.timetable_version_id AND version.school_id=publication.school_id
        AND version.academic_year_id=publication.academic_year_id
-      LEFT JOIN public.timetable_publication_configured_windows window
-        ON window.publication_id=publication.id AND window.school_id=publication.school_id
+      LEFT JOIN public.timetable_publication_configured_windows configured_window
+        ON configured_window.publication_id=publication.id AND configured_window.school_id=publication.school_id
      WHERE publication.school_id=p_school_id
        AND (publication.scope_type<>'school_default' OR publication.section_id IS NOT NULL
          OR publication.day_scope_type<>'all_week' OR publication.weekday_mask<>127
-         OR window.configured_start_date IS NULL OR window.configured_end_date IS NULL
-         OR window.configured_start_date>publication.effective_from
-         OR publication.effective_from>window.configured_end_date)
+         OR configured_window.configured_start_date IS NULL OR configured_window.configured_end_date IS NULL
+         OR configured_window.configured_start_date>publication.effective_from
+         OR publication.effective_from>configured_window.configured_end_date)
   ) THEN
-    RAISE EXCEPTION 'school-wide timetable publication ledger contains an invalid scope or configured date window'
+    RAISE EXCEPTION 'school-wide timetable publication ledger contains an invalid scope or configured date configured_window'
       USING ERRCODE='23514';
   END IF;
 
-  SELECT publication.id,window.configured_end_date
+  SELECT publication.id,configured_window.configured_end_date
     INTO v_selected_publication_id,v_selected_end_date
     FROM public.timetable_publication_lifecycle_events event
     JOIN public.timetable_publications publication
@@ -140,8 +140,8 @@ BEGIN
     JOIN public.timetable_versions version
       ON version.id=publication.timetable_version_id AND version.school_id=publication.school_id
      AND version.academic_year_id=publication.academic_year_id
-    JOIN public.timetable_publication_configured_windows window
-      ON window.publication_id=publication.id AND window.school_id=publication.school_id
+    JOIN public.timetable_publication_configured_windows configured_window
+      ON configured_window.publication_id=publication.id AND configured_window.school_id=publication.school_id
    WHERE event.school_id=p_school_id AND event.event_type='published'
      AND publication.academic_year_id=p_academic_year_id
      AND event.effective_school_date<=p_operational_date
