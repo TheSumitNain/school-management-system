@@ -17,7 +17,7 @@ BEGIN
       ON version.id=publication.timetable_version_id
      AND version.school_id=publication.school_id
      AND version.academic_year_id=publication.academic_year_id
-    WHERE publication.start_date IS NULL OR publication.end_date IS NULL
+    WHERE version.start_date IS NULL OR version.end_date IS NULL
   ) THEN
     RAISE EXCEPTION 'V170 blocked: existing published timetable has no complete configured date window';
   END IF;
