@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sort"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -947,7 +948,7 @@ func (r *AcademicRepository) PreviewTeacherSubjectAssignmentDependencies(
 	if err != nil {
 		return nil, academicWriteError(err)
 	}
-	yearStart, yearEndExclusive, publications, lifecycleEvents, err := loadTimetablePublicationSnapshot(
+	_, _, publications, lifecycleEvents, err := loadTimetablePublicationSnapshot(
 		ctx, tx, schoolID, preview.AcademicYearID, preview.SectionID,
 	)
 	if err != nil { return nil, err }
@@ -1072,6 +1073,7 @@ func (r *AcademicRepository) PreviewTeacherSubjectAssignmentDependencies(
 			FROM public.staff_substitutions
 			WHERE school_id=$1 AND timetable_entry_id=ANY($2::bigint[])
 			  AND status='active' AND cover_date >= $3::date
+			  AND public.v135_timetable_entry_is_operational_on_date(school_id,timetable_entry_id,cover_date)
 			GROUP BY timetable_entry_id
 		`, schoolID, entryIDs, today)
 		if countErr != nil { return nil, fmt.Errorf("load assignment dependency blocking substitution counts: %w", countErr) }
