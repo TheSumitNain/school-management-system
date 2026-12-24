@@ -208,6 +208,7 @@ DECLARE
   v_publication_effective_from DATE;
   v_lock_key BIGINT;
   v_database_oid OID;
+  v_school_timezone TEXT;
 BEGIN
   IF p_key_id IS NULL OR p_key_id !~ '^[A-Za-z0-9_.-]{1,64}
 RETURNS TRIGGER
@@ -319,6 +320,16 @@ COMMENT ON TABLE public.timetable_publication_withdrawal_assertion_nonces IS
   IF p_issued_at<statement_timestamp()-INTERVAL '2 minutes'
      OR p_issued_at>statement_timestamp()+INTERVAL '30 seconds' THEN
     RAISE EXCEPTION 'invalid timetable publication withdrawal assertion' USING ERRCODE='PZ001';
+  END IF;
+
+  SELECT school.timezone INTO v_school_timezone
+    FROM public.schools school
+   WHERE school.id=p_school_id
+   FOR SHARE;
+  IF NOT FOUND OR v_school_timezone IS NULL
+     OR p_effective_school_date<>(statement_timestamp() AT TIME ZONE v_school_timezone)::DATE THEN
+    RAISE EXCEPTION 'withdrawal must take effect on the current school-local date'
+      USING ERRCODE='22023';
   END IF;
 
   IF NOT EXISTS (
