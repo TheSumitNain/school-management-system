@@ -116,12 +116,18 @@ func decodeTimetablePublicationContentProjection(snapshot TimetablePublicationCo
 			TimingSetID *int64 `json:"timing_set_id"`
 		}
 		decodeErr := json.Unmarshal(raw, &row)
-		if decodeErr != nil || row.ISOWeekday < 1 || row.ISOWeekday > 7 || (row.DayState != "working" && row.DayState != "off") {
+		if decodeErr != nil || row.ISOWeekday < 1 || row.ISOWeekday > 7 || (row.DayState != "working" && row.DayState != "non_working") {
 			return nil, fmt.Errorf("publication snapshot contains an invalid weekday at index %d (iso_weekday=%d day_state=%q raw=%s decode_error=%v)", index, row.ISOWeekday, row.DayState, string(raw), decodeErr)
 		}
 		if _, exists := weekdaySeen[row.ISOWeekday]; exists { return nil, fmt.Errorf("publication snapshot contains duplicate weekday %d", row.ISOWeekday) }
 		weekdaySeen[row.ISOWeekday] = struct{}{}
-		result.Weekdays = append(result.Weekdays, TimetablePublicationWeekdaySnapshot{ISOWeekday: row.ISOWeekday, DayState: row.DayState, TimingSetID: row.TimingSetID, Raw: raw})
+		// The persisted domain value is "non_working"; the operational projection
+		// uses "off" internally. Preserve the original immutable JSON in Raw.
+		projectedDayState := row.DayState
+		if projectedDayState == "non_working" {
+			projectedDayState = "off"
+		}
+		result.Weekdays = append(result.Weekdays, TimetablePublicationWeekdaySnapshot{ISOWeekday: row.ISOWeekday, DayState: projectedDayState, TimingSetID: row.TimingSetID, Raw: raw})
 	}
 	timingSetIDs := make(map[int64]struct{}, len(shape.TimingSets))
 	for _, raw := range shape.TimingSets {
