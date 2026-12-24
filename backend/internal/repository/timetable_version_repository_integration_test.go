@@ -649,6 +649,26 @@ func TestDeletePublishedTimetableVersionRequiresSignedLifecycleEvidenceV178Postg
 	})
 	if err != nil { t.Fatalf("create published-delete guard version: %v", err) }
 
+	timingSet, err := repo.CreateTimetableTimingSet(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID,
+		fixture.academicYearID, version.ID, "Published guard timing", 1)
+	if err != nil { t.Fatalf("create published guard timing set: %v", err) }
+	updates := make([]TimetableVersionWeekdayUpdate, 0, 7)
+	for day := 1; day <= 7; day++ {
+		if day == 1 {
+			setID := timingSet.ID
+			updates = append(updates, TimetableVersionWeekdayUpdate{ISOWeekday: day, DayState: "working", TimingSetID: &setID})
+		} else {
+			updates = append(updates, TimetableVersionWeekdayUpdate{ISOWeekday: day, DayState: "non_working"})
+		}
+	}
+	if _, err := repo.SetTimetableVersionWeekdays(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, fixture.academicYearID, version.ID, updates); err != nil {
+		t.Fatalf("configure published guard weekdays: %v", err)
+	}
+	if _, err := repo.SaveTimetableTimingSetPeriod(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, 0,
+		fixture.academicYearID, version.ID, timingSet.ID, 1, "Guard period", "09:00", "09:40", false); err != nil {
+		t.Fatalf("create published guard period: %v", err)
+	}
+
 	tx, err := fixture.pool.Begin(fixture.ctx)
 	if err != nil { t.Fatalf("begin published-delete guard fixture: %v", err) }
 	defer func(){ _ = tx.Rollback(fixture.ctx) }()
