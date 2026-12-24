@@ -42,9 +42,9 @@ BEGIN
     WHERE snapshot.publication_id IS NULL
   ) OR EXISTS (
     SELECT 1 FROM public.timetable_publications publication
-    LEFT JOIN public.timetable_publication_configured_windows window
-      ON window.publication_id=publication.id AND window.school_id=publication.school_id
-    WHERE window.publication_id IS NULL
+    LEFT JOIN public.timetable_publication_configured_windows configured_window
+      ON configured_window.publication_id=publication.id AND configured_window.school_id=publication.school_id
+    WHERE configured_window.publication_id IS NULL
   ) OR EXISTS (
     SELECT 1 FROM public.timetable_publications publication
     LEFT JOIN public.timetable_publication_school_lineage lineage
