@@ -2,6 +2,7 @@ package main
 
 import (
 	"flag"
+	"database/sql"
 	"fmt"
 	"log"
 	"net"
@@ -16,6 +17,7 @@ import (
 	"github.com/golang-migrate/migrate/v4"
 	_ "github.com/golang-migrate/migrate/v4/database/postgres"
 	_ "github.com/golang-migrate/migrate/v4/source/file"
+	_ "github.com/lib/pq"
 )
 
 var migrationRolePattern = regexp.MustCompile(`^[a-z_][a-z0-9_$]{0,62}$`)
@@ -53,12 +55,16 @@ func migrationDatabaseURL(cfg config.Config, migrationRole string) (*url.URL, er
 func main() {
 	steps := flag.Int("steps", 0, "apply at most this many migrations; zero applies all pending migrations")
 	recoverV169Dirty := flag.Bool("recover-v169-dirty", false, "reset only the verified local V169 dirty marker to version 168")
+	recoverV181Dirty := flag.Bool("recover-v181-dirty", false, "reset only the verified local V181 dirty marker to version 180 when V181 changes are absent")
 	flag.Parse()
 	if *steps < 0 {
 		log.Fatal("-steps must be zero or a positive integer")
 	}
-	if *recoverV169Dirty && *steps != 0 {
-		log.Fatal("-recover-v169-dirty cannot be combined with -steps")
+	if (*recoverV169Dirty || *recoverV181Dirty) && *steps != 0 {
+		log.Fatal("dirty recovery flags cannot be combined with -steps")
+	}
+	if *recoverV169Dirty && *recoverV181Dirty {
+		log.Fatal("only one dirty recovery flag may be used at a time")
 	}
 
 	cfg := config.Load()
@@ -113,6 +119,29 @@ func main() {
 			log.Fatal("Could not reset verified V169 dirty marker to version 168: ", forceErr)
 		}
 		fmt.Fprintln(os.Stdout, "Verified local V169 dirty marker reset to version 168; no migration SQL was executed")
+		return
+	}
+
+	if *recoverV181Dirty {
+		host := strings.ToLower(strings.TrimSpace(cfg.DBHost))
+		if cfg.DBName != "school_management" || cfg.DBPort != "5432" || (host != "127.0.0.1" && host != "localhost" && host != "::1") {
+			log.Fatal("-recover-v181-dirty is restricted to local school_management on port 5432")
+		}
+		if strings.TrimSpace(os.Getenv("DB_MIGRATION_ROLE")) != "school_owner" {
+			log.Fatal("-recover-v181-dirty requires DB_MIGRATION_ROLE=school_owner")
+		}
+		version, dirty, versionErr := m.Version()
+		if versionErr != nil { log.Fatal("Could not inspect migration state: ", versionErr) }
+		if version != 181 || !dirty { log.Fatalf("V181 recovery refused: expected version=181 dirty=true, found version=%d dirty=%t", version, dirty) }
+		verifyDB, openErr := sql.Open("postgres", dbURL.String())
+		if openErr != nil { log.Fatal("Could not open V181 recovery verification connection: ", openErr) }
+		defer verifyDB.Close()
+		var safe bool
+		verifyErr := verifyDB.QueryRow(`SELECT current_database()='school_management' AND current_user='school_owner' AND to_regprocedure('public.draft_superseded_timetable_version()') IS NULL AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_trigger WHERE tgname='trg_draft_superseded_timetable_version' AND NOT tgisinternal) AND position('superseding_event' IN pg_catalog.pg_get_functiondef('public.guard_v117_published_timetable_content()'::regprocedure))=0 AND position('withdrawal.effective_school_date=GREATEST' IN pg_catalog.pg_get_functiondef('public.guard_v117_published_timetable_content()'::regprocedure))=0 AND position('p_effective_school_date<>GREATEST' IN pg_catalog.pg_get_functiondef('public.consume_timetable_publication_withdrawal_assertion(text,bytea,bytea,timestamp with time zone,bytea,bigint,bigint,bigint,bigint,date,text,bigint)'::regprocedure))=0`).Scan(&safe)
+		if verifyErr != nil { log.Fatal("Could not verify V181 rollback state: ", verifyErr) }
+		if !safe { log.Fatal("V181 recovery refused: database does not match the verified pre-V181 catalog state") }
+		if forceErr := m.Force(180); forceErr != nil { log.Fatal("Could not reset verified V181 dirty marker to version 180: ", forceErr) }
+		fmt.Fprintln(os.Stdout, "Verified local V181 changes are absent; dirty marker reset to version 180. No migration SQL was executed.")
 		return
 	}
 
