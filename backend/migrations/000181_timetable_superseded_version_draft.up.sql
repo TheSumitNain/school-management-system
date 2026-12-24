@@ -114,7 +114,7 @@ BEGIN
   );
   IF v_updated=v_definition
      OR position('superseding_event' IN v_updated)=0
-     OR position('AND (' || chr(10) || '           EXISTS' IN v_updated)>0 THEN
+     OR position('      IF TG_OP=''UPDATE''' IN v_updated)=0 THEN
     RAISE EXCEPTION 'V181 could not safely add the independent published-successor guard branch';
   END IF;
   EXECUTE v_updated;
