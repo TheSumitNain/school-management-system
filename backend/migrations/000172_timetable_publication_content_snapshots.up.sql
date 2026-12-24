@@ -9,6 +9,13 @@ BEGIN
 END;
 $v172_owner_check$;
 
+-- The publication ID is globally unique, but PostgreSQL requires an exact
+-- unique key for the scoped composite FK used by immutable snapshots.
+-- This redundant key is safe because id is already the primary key.
+ALTER TABLE public.timetable_publications
+ ADD CONSTRAINT uq_timetable_publications_id_school_academic_year
+ UNIQUE (id,school_id,academic_year_id);
+
 CREATE TABLE public.timetable_publication_content_snapshots (
  publication_id BIGINT PRIMARY KEY,
  school_id BIGINT NOT NULL,
