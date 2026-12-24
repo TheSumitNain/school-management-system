@@ -80,6 +80,7 @@ func nextTimetableEntryOccurrenceAfter(
 // school-local occurrence; superseded and out-of-year rows remain untouched.
 func timetableEntryVersionIsSelectedAfterAssignmentEnd(
 	publications []TimetablePublication,
+	events []TimetablePublicationLifecycleEvent,
 	schoolID, academicYearID, sectionID, linkedVersionID int64,
 	assignmentEnd, academicYearStart, academicYearEndExclusive string,
 	isoWeekday int,
@@ -96,8 +97,8 @@ func timetableEntryVersionIsSelectedAfterAssignmentEnd(
 	if !inYear {
 		return false, "", nil
 	}
-	selected, err := ResolveTimetablePublicationForDate(
-		publications, schoolID, academicYearID, sectionID,
+	selected, err := ResolveTimetablePublicationForDateFromLifecycle(
+		publications, events, schoolID, academicYearID, sectionID,
 		occurrence, academicYearStart, academicYearEndExclusive,
 	)
 	if err != nil {
