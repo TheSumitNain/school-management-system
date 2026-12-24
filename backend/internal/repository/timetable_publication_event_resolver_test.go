@@ -7,9 +7,9 @@ func lifecycleEvent(id, schoolID int64, kind string, publicationID int64, predec
 }
 
 func TestResolveTimetablePublicationForDateFromLifecycleSupportsSameVersionEpisodes(t *testing.T) {
-	first:=publication(10,77,"school_default",nil,"all_week",127,0,"2026-04-01")
+	first:=publication(10,1,"school_default",nil,"all_week",127,0,"2026-04-01")
 	first.EndDate="2027-03-31"
-	second:=publication(11,77,"school_default",nil,"all_week",127,0,"2026-10-01")
+	second:=publication(11,1,"school_default",nil,"all_week",127,0,"2026-10-01")
 	second.EndDate="2027-03-31"
 	withdrawn:=lifecycleEvent(2,1,"withdrawn",10,func()*int64{v:=int64(1);return &v}(),"2026-08-15")
 	publishedAgain:=lifecycleEvent(3,1,"published",11,func()*int64{v:=int64(2);return &v}(),"2026-10-01")
@@ -31,8 +31,8 @@ func TestResolveTimetablePublicationForDateFromLifecycleSupportsSameVersionEpiso
 }
 
 func TestResolveLatestTimetablePublicationFromLifecycleDoesNotFallback(t *testing.T) {
-	first:=publication(10,77,"school_default",nil,"all_week",127,0,"2026-04-01")
-	second:=publication(11,77,"school_default",nil,"all_week",127,0,"2026-10-01")
+	first:=publication(10,1,"school_default",nil,"all_week",127,0,"2026-04-01")
+	second:=publication(11,1,"school_default",nil,"all_week",127,0,"2026-10-01")
 	one:=int64(1); two:=int64(2)
 	events:=[]TimetablePublicationLifecycleEvent{
 		lifecycleEvent(1,1,"published",10,nil,"2026-04-01"),
@@ -49,7 +49,7 @@ func TestResolveLatestTimetablePublicationFromLifecycleDoesNotFallback(t *testin
 }
 
 func TestLifecycleResolverRejectsForksAndOrphanWithdrawals(t *testing.T) {
-	p:=publication(10,77,"school_default",nil,"all_week",127,0,"2026-04-01")
+	p:=publication(10,1,"school_default",nil,"all_week",127,0,"2026-04-01")
 	p.EndDate="2027-03-31"
 	one:=int64(1)
 	cases:=[]struct{name string;events []TimetablePublicationLifecycleEvent}{
