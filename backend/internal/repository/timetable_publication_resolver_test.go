@@ -1,6 +1,7 @@
 package repository
 
 import (
+	"errors"
 	"reflect"
 	"strings"
 	"testing"
@@ -193,8 +194,21 @@ func TestPrepareTimetablePublicationAppendUsesInclusivePublishedDateWindows(t *t
 	if _, err := PrepareTimetablePublicationAppend(
 		[]TimetablePublication{previous}, []TimetablePublicationLifecycleEvent{publishedEvent},
 		candidate, "2026-04-01", "2027-04-01",
-	); err == nil || !strings.Contains(err.Error(), "overlaps active publication") {
-		t.Fatalf("same-day inclusive End Date overlap error=%v; want active-publication overlap", err)
+	); err == nil {
+		t.Fatal("same-day inclusive End Date overlap was accepted")
+	} else {
+		var overlap *TimetablePublicationOverlapError
+		if !errors.As(err, &overlap) {
+			t.Fatalf("overlap error type=%T (%v); want structured overlap error", err, err)
+		}
+		if overlap.PublicationID != previous.ID || overlap.TimetableVersionID != previous.TimetableVersionID ||
+			overlap.EffectiveFrom != "2026-08-31" || overlap.ConflictingStartDate != "2026-04-01" ||
+			overlap.ConflictingEndDate != "2026-08-31" || !errors.Is(err, ErrTimetablePublicationConflict) {
+			t.Fatalf("structured overlap details=%+v; want publication/date details and conflict sentinel", overlap)
+		}
+		if !strings.Contains(err.Error(), "2026-08-31") {
+			t.Fatalf("overlap message omits inclusive conflicting date: %v", err)
+		}
 	}
 
 	candidate.EffectiveFrom = "2026-09-01"
