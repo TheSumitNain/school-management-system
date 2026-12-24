@@ -504,12 +504,10 @@ func PrepareTimetablePublicationAppend(
 			return nil, fmt.Errorf("publication lifecycle contains an unknown event type")
 		}
 	}
-	headEventID := int64(0)
 	headCount := 0
 	for _, event := range lifecycleEvents {
 		if event.SchoolID != candidate.SchoolID { continue }
 		if _, hasSuccessor := successorEventIDs[event.ID]; hasSuccessor { continue }
-		headEventID = event.ID
 		headCount++
 	}
 	if (eventCount == 0 && schoolPublicationCount > 0) ||
@@ -573,18 +571,8 @@ func PrepareTimetablePublicationAppend(
 		globalPredecessorID = &id
 	}
 
-	if globalPredecessorID != nil {
-		if withdrawalEventID, withdrawn := withdrawalEventIDs[*globalPredecessorID]; withdrawn {
-			if withdrawalEventID != headEventID { return nil, ErrTimetablePublicationConflict }
-		} else if publishedEventIDs[*globalPredecessorID] != headEventID {
-			return nil, ErrTimetablePublicationConflict
-		}
-	}
 	if candidatePreviousPublicationID > 0 {
-		if globalPredecessorID == nil || *globalPredecessorID != candidatePreviousPublicationID {
-			return nil, ErrTimetablePublicationConflict
-		}
-		if withdrawalEventIDs[candidatePreviousPublicationID] != headEventID {
+		if _, withdrawn := withdrawalEventIDs[candidatePreviousPublicationID]; !withdrawn {
 			return nil, ErrTimetablePublicationConflict
 		}
 	}
