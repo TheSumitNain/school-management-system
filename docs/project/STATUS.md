@@ -1,3 +1,13 @@
+## CURRENT STATUS — V178 publisher-only tombstone boundary (2026-12-24)
+
+- Static Go-to-SQL review confirmed `DeleteTimetableVersion` performs authorization and the signed Published withdrawal + tombstone transaction through the separately configured `publicationDB` connection. That connection is explicitly the restricted timetable-publisher identity.
+- Found and corrected a privilege mismatch in V178: the internal tombstone helper and audited wrapper had also been executable by `school_runtime`, despite deletion using the publisher connection. V178 now revokes helper execution from PUBLIC/runtime/publisher, grants the audited wrapper only to `school_timetable_publisher`, and asserts runtime cannot execute either function while publisher can execute only the wrapper.
+- Updated the repository constructor comment to accurately describe the publisher connection's lifecycle scope (publish, withdrawal and history-preserving deletion).
+- Source-only GitHub changes. Migration has NOT been applied or parsed/executed by PostgreSQL; no DB, tests, CI, migration, timetable data or deployment operation was performed.
+- NEXT: continue non-mutating V178 fixture/lock-order and role-contract review, then use the separately approved validation gate. Local DB remains V139; V168–V178 remain unapplied.
+
+---
+
 ## CURRENT STATUS — Frontend production validation (2026-12-24)
 
 - User ran frontend validation on Node v22.19.0 / npm 10.9.0.
