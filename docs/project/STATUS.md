@@ -1,3 +1,15 @@
+## CURRENT STATUS — Timetable lifecycle API/client wiring final source audit (2026-12-24)
+
+- Rechecked the latest branch rather than relying on prior excerpts. Frontend helpers match registered routes and HTTP verbs: Create POST, Update PATCH, Move to Draft POST, Delete DELETE, Publish POST, and Auto-publish schedule POST.
+- Confirmed Update/Move-to-Draft/Delete routes are all behind timetable authentication and `timetable.manage`; handler paths retain authenticated actor/school scoping and fail closed when mutation service capabilities are absent.
+- Confirmed the Timetable Management page imports and invokes the same-record Update, Move-to-Draft and Delete helpers. Successful Move-to-Draft refreshes the Versions list and reloads the selected version configuration. Delete performs a full page reload after success, intentionally clearing selected-version/configuration state; no unsafe partial state update was introduced.
+- Static scan of the current `TimetableManagementPage.tsx` found no unbound `day` identifier matching the previously reported runtime location. This is not a substitute for typecheck or browser execution.
+- No additional production code change was justified by this audit; no completed handler tests were duplicated.
+- NEXT: source-only lifecycle audit is complete. The remaining work is the separately approved validation sequence: focused Go tests, migration preflight/rehearsal and DB-backed integration tests on the approved local DB, frontend typecheck/build, then affected browser/manual acceptance. Do not execute these without explicit approval.
+- VALIDATION / SAFETY: no tests/build/CI/Playwright/SQL/migrations/DB operations were run. Local DB remains V139; V168–V178 remain unapplied locally. No production/deployment action.
+
+---
+
 ## CURRENT STATUS — Timetable lifecycle route and fail-closed contract audit (2026-12-24)
 
 - Confirmed the registered lifecycle routes use `PATCH /school/timetable/versions/:versionID` for Update, `DELETE /school/timetable/versions/:versionID` for Delete, and `POST .../move-to-draft` for withdrawal. All are behind timetable authentication and `timetable.manage` permission. No clone/revision route is registered.
