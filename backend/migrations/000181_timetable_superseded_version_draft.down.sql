@@ -28,11 +28,12 @@ BEGIN
   );
   v_updated := replace(
     v_updated,
-    'OR v_school_timezone IS NULL THEN',
-    'OR v_school_timezone IS NULL OR p_effective_school_date<>(statement_timestamp() AT TIME ZONE v_school_timezone)::DATE THEN'
+    'OR v_school_timezone IS NULL' || chr(10) || '     THEN',
+    'OR v_school_timezone IS NULL' || chr(10) || '     OR p_effective_school_date<>(statement_timestamp() AT TIME ZONE v_school_timezone)::DATE THEN'
   );
   IF v_updated=v_definition
-     OR position('p_effective_school_date<>GREATEST' IN v_updated)>0 THEN
+     OR position('p_effective_school_date<>GREATEST' IN v_updated)>0
+     OR position('p_effective_school_date<>(statement_timestamp() AT TIME ZONE v_school_timezone)::DATE' IN v_updated)=0 THEN
     RAISE EXCEPTION 'V181 down could not safely restore the withdrawal assertion date rule';
   END IF;
   EXECUTE v_updated;
