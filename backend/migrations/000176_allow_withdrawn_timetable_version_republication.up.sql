@@ -20,8 +20,19 @@ BEGIN
     LEFT JOIN public.timetable_publication_configured_windows window
       ON window.publication_id=publication.id AND window.school_id=publication.school_id
     WHERE window.publication_id IS NULL
+  ) OR EXISTS (
+    SELECT 1 FROM public.timetable_publications publication
+    LEFT JOIN public.timetable_publication_school_lineage lineage
+      ON lineage.publication_id=publication.id AND lineage.school_id=publication.school_id
+    WHERE lineage.publication_id IS NULL
+  ) OR EXISTS (
+    SELECT 1 FROM public.timetable_publications publication
+    LEFT JOIN public.timetable_publication_lifecycle_events published
+      ON published.publication_id=publication.id AND published.school_id=publication.school_id
+     AND published.event_type='published'
+    WHERE published.id IS NULL
   ) THEN
-    RAISE EXCEPTION 'V176 found a publication missing immutable content or configured-window evidence';
+    RAISE EXCEPTION 'V176 found a publication missing immutable content, configured-window, lineage, or lifecycle evidence';
   END IF;
 END;
 $v176_preflight$;
