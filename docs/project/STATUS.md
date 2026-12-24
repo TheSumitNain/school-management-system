@@ -1,3 +1,15 @@
+## CURRENT STATUS — Recurring Weekly Timetable snapshot cutover (2026-12-24)
+
+- Replaced recurring Weekly Timetable's mutable version-child queries with the selected publication episode's V173/V172 snapshot path. It now loads by publication_id, validates the typed projection, and maps immutable weekday/timing-set/period/allocation facts plus teacher, subject, section, and class labels into the existing response DTOs.
+- Added a dedicated snapshot mapper. Period rows are expanded across each working weekday that references their timing set; allocations retain the published teacher/subject/section/assignment tuple and immutable period clock/name. Dynamic substitution-history indicators are still read live, as required.
+- Preserved the existing API response shape and section filter. No timetable child-row joins remain in the recurring reader after episode selection.
+- Added mapper unit-test source for recurring period mapping and clock conversion. Tests have not been executed.
+- Updated TIMETABLE_PUBLICATION_SNAPSHOT_CONSUMER_AUDIT.md: recurring Weekly Timetable is the first completed snapshot-backed consumer; date-scoped week/workload and substitution readers remain pending.
+- NEXT: carry publication IDs through each date-scoped section/day selection and replace mutable period/entry joins in operational week/workload with the matching publication snapshots. Keep no-publication gaps empty and preserve the legacy baseline only before the first published episode.
+- VALIDATION / SAFETY: Source-only GitHub changes. No Go tests, CI, migration rehearsal, local migration, DB mutation, timetable change, API/UI exposure, or deployment. V169–V173 remain unapplied locally; local DB untouched.
+- COMMITS: recurring reader 15367a1a; snapshot mapper b3813c03; mapper tests 5334ae96 / 4eeaddd2; consumer audit bf5ecd39.
+
+---
 ## CURRENT STATUS — Typed publication snapshot projection (2026-12-24)
 
 - Added `timetable_publication_content_projection.go` with typed weekday, timing-set, period, and allocation projection models while retaining each raw JSON row losslessly.
