@@ -154,11 +154,11 @@ func listRecurringPublishedTimetableWeek(
 			return nil, ErrTimetableNotFound
 		}
 	}
-	publications, err := loadTimetablePublicationLedger(ctx, queryer, schoolID, academicYearID)
+	publications, events, err := loadTimetablePublicationLifecycleSnapshot(ctx, queryer, schoolID)
 	if err != nil {
 		return nil, err
 	}
-	selected, err := ResolveLatestTimetablePublication(publications, schoolID, academicYearID)
+	selected, err := ResolveLatestTimetablePublicationFromLifecycle(publications, events, schoolID, academicYearID)
 	if err != nil {
 		return nil, err
 	}
@@ -316,12 +316,17 @@ func listOperationalTimetableWeek(
 			if operationalDate.Before(yearStart) || !operationalDate.Before(yearEndExclusive) { continue }
 			dateText := operationalDate.Format("2006-01-02")
 			isoWeekday := int32((int(operationalDate.Weekday())+6)%7 + 1)
-			selected, err := ResolveTimetablePublicationForDate(
-				publications, schoolID, academicYearID, sectionID,
+			selected, err := ResolveTimetablePublicationForDateFromLifecycle(
+				publications, events, schoolID, academicYearID, sectionID,
 				dateText, yearStartText, yearEndExclusiveText,
 			)
 			if err != nil { return nil, err }
 			versionID := int64(0)
+			if len(events) > 0 {
+				// A lifecycle stream exists, so nil means a real no-timetable
+				// gap/expiry/withdrawal. Never restore the legacy baseline.
+				versionID = -1
+			}
 			if selected != nil {
 				versionID = selected.TimetableVersionID
 				result.HasPublishedTimetable = true
