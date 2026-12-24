@@ -73,6 +73,7 @@ type TimetableEntry struct {
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 	TimetableVersionID *int64 `json:"timetable_version_id,omitempty"`
+	publicationEpisodeID int64
 }
 
 var ErrTimetableAutoPublishOverlap = errors.New("auto-publish timetable date range overlaps another timetable")
