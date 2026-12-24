@@ -140,10 +140,7 @@ export function TimetableManagementPage({ permissions }: Props) {
   const [deleteVersionTarget, setDeleteVersionTarget] = useState<TimetableVersion | null>(null);
   const [deleteVersionSaving, setDeleteVersionSaving] = useState(false);
   const [deleteVersionError, setDeleteVersionError] = useState("");
-  const [moveToDraftTarget, setMoveToDraftTarget] = useState<TimetableVersion | null>(null);
-  const [moveToDraftSaving, setMoveToDraftSaving] = useState(false);
-  const [moveToDraftError, setMoveToDraftError] = useState("");
-  const [editAfterMoveToDraft, setEditAfterMoveToDraft] = useState(false);
+  const [versionEditPreparing, setVersionEditPreparing] = useState(false);
   const [editingVersionID, setEditingVersionID] = useState<number | null>(null);
   const [selectedVersionID, setSelectedVersionID] = useState(0);
   const [timingSets, setTimingSets] = useState<TimetableTimingSet[]>([]);
@@ -573,19 +570,35 @@ export function TimetableManagementPage({ permissions }: Props) {
 
 
   async function openVersionSettingsEditor(version: TimetableVersion) {
-    if (version.status !== "draft") return;
+    if (versionEditPreparing || versionSaving || configurationSaving) return;
+    setVersionEditPreparing(true);
     try {
-      const calendar = await getTimetableVersionWeekdays(yearID, version.id);
+      let editableVersion = version;
+      if (version.status === "published") {
+        // Editing the currently published record withdraws that publication
+        // atomically before opening the editor. No confirmation step or clone.
+        const result = await moveTimetableVersionToDraft(version.id);
+        const versionsResult = await getTimetableVersions(yearID);
+        const refreshed = versionsResult.versions ?? [];
+        setVersions(refreshed);
+        const updated = refreshed.find(item => item.id === version.id);
+        if (!updated || updated.status !== "draft") {
+          throw new Error("The timetable was withdrawn, but its editable Draft state could not be confirmed. Refresh Versions and try again.");
+        }
+        editableVersion = updated;
+        notifyToast("success", result.message || "Timetable is ready to edit.");
+      }
+      const calendar = await getTimetableVersionWeekdays(yearID, editableVersion.id);
       const configuredWeekdays = calendar.weekdays ?? [];
       const workingDays = configuredWeekdays.filter(day => day.day_state === "working").map(day => day.iso_weekday).sort((a, b) => a - b);
       setVersionWeekdays(configuredWeekdays);
       setVersionWorkingDays(workingDays);
-      setEditingVersionID(version.id);
+      setEditingVersionID(editableVersion.id);
       const draft = {
-        name: version.name,
-        start_date: version.start_date ?? "",
-        end_date: version.end_date ?? "",
-        auto_publish: version.auto_publish,
+        name: editableVersion.name,
+        start_date: editableVersion.start_date ?? "",
+        end_date: editableVersion.end_date ?? "",
+        auto_publish: editableVersion.auto_publish,
       };
       setVersionDraft(draft);
       setVersionInitialSnapshot(JSON.stringify({ ...draft, workingDays }));
@@ -593,32 +606,8 @@ export function TimetableManagementPage({ permissions }: Props) {
       setCreateVersionDialogOpen(true);
     } catch (reason) {
       notifyToast("error", errorText(reason));
-    }
-  }
-
-  async function confirmMoveTimetableToDraft() {
-    if (!moveToDraftTarget || moveToDraftSaving) return;
-    setMoveToDraftSaving(true);
-    setMoveToDraftError("");
-    try {
-      const result = await moveTimetableVersionToDraft(moveToDraftTarget.id);
-      const versionsResult = await getTimetableVersions(yearID);
-      const refreshed = versionsResult.versions ?? [];
-      setVersions(refreshed);
-      setMoveToDraftTarget(null);
-      notifyToast("success", result.message || "Timetable moved to Draft.");
-      const updated = refreshed.find(item => item.id === moveToDraftTarget.id);
-      if (updated) {
-        await loadVersionConfiguration(updated);
-        if (editAfterMoveToDraft) await openVersionSettingsEditor(updated);
-      }
-      setEditAfterMoveToDraft(false);
-    } catch (reason) {
-      const message = errorText(reason);
-      setMoveToDraftError(message);
-      notifyToast("error", message);
     } finally {
-      setMoveToDraftSaving(false);
+      setVersionEditPreparing(false);
     }
   }
 
@@ -1385,22 +1374,12 @@ export function TimetableManagementPage({ permissions }: Props) {
                 const expanded = selectedVersionID === version.id;
                 return <article key={version.id} className={"timetable-version-list-item" + (expanded ? " is-expanded" : "")}>
                   <div className="timetable-version-list-header">
-                    <span className="timetable-version-list-main"><b>{version.name} {version.status === "published" ? <span className="timetable-version-draft-badge is-published">Published</span> : <span className={"timetable-version-draft-badge" + (versionReadinessByID[version.id] ? " is-ready" : "")}>{versionReadinessByID[version.id] ? "Ready to Publish" : "Draft"}</span>}{version.auto_publish && <span className="timetable-version-auto-publish-badge is-on">Auto-publish on</span>}</b><span>{version.start_date && version.end_date ? formatVersionDate(version.start_date) + " – " + formatVersionDate(version.end_date) : "Dates not configured"}</span></span>
+                    <span className="timetable-version-list-main"><b>{version.name} {version.status === "published" ? <span className="timetable-version-draft-badge is-published">Published</span> : <span className="timetable-version-draft-badge">Draft</span>}{version.auto_publish && <span className="timetable-version-auto-publish-badge is-on">Auto-publish on</span>}</b><span>{version.start_date && version.end_date ? formatVersionDate(version.start_date) + " – " + formatVersionDate(version.end_date) : "Dates not configured"}</span></span>
                     <div className="timetable-version-card-actions">
-                      {version.status === "published" && <button type="button" className="timetable-secondary" onClick={() => { setEditAfterMoveToDraft(false); setMoveToDraftError(""); setMoveToDraftTarget(version); }} disabled={moveToDraftSaving || versionSaving || configurationSaving || publicationSaving}>Move to Draft</button>}
                       <button type="button" className="timetable-secondary is-danger" onClick={() => { setDeleteVersionError(""); setDeleteVersionTarget(version); }} disabled={deleteVersionSaving || versionSaving || configurationSaving || publicationSaving} title={version.status === "published" ? "Withdraw this timetable and remove it from the Versions list while retaining its history." : "Remove this timetable from the Versions list while retaining its history."}><Trash2 size={14} aria-hidden="true"/> Delete</button>
                       <button type="button" className="timetable-secondary"
-                        disabled={versionSaving || configurationSaving || moveToDraftSaving}
-                        title={version.status === "published" ? "Move this timetable to Draft before editing its settings." : undefined}
-                        onClick={() => {
-                          if (version.status === "published") {
-                            setEditAfterMoveToDraft(true);
-                            setMoveToDraftError("");
-                            setMoveToDraftTarget(version);
-                            return;
-                          }
-                          void openVersionSettingsEditor(version);
-                        }}>Edit settings</button>
+                        disabled={versionSaving || configurationSaving || versionEditPreparing}
+                        onClick={() => void openVersionSettingsEditor(version)}>Edit settings</button>
                       <button type="button" className="timetable-version-expand-toggle" aria-label={expanded ? "Collapse timetable" : "Expand timetable"} aria-expanded={expanded} aria-controls={expanded ? `timetable-version-configuration-${version.id}` : undefined} onClick={() => expanded ? setSelectedVersionID(0) : void loadVersionConfiguration(version)} disabled={configurationLoading && !expanded}>
                         {expanded ? <ChevronUp size={18} aria-hidden="true"/> : <ChevronDown size={18} aria-hidden="true"/>}
                       </button>
@@ -1551,14 +1530,6 @@ export function TimetableManagementPage({ permissions }: Props) {
           <p className="timetable-modal-summary">{deleteVersionTarget?.status === "published" ? "This published timetable will first be withdrawn, so it will stop applying immediately. The timetable and publication history, periods, allocations, substitution history and uncovered-period history will be retained for records. Pending Auto-publish will be cancelled." : "This timetable will be removed from the list. Its periods, allocations, publication evidence, substitution history and uncovered-period history will be retained. Pending Auto-publish will be cancelled."} This action cannot be undone.</p>
           {deleteVersionError && <p className="timetable-modal-error" role="alert">{deleteVersionError}</p>}
           <div className="app-modal-actions"><button type="button" className="app-modal-cancel" onClick={() => setDeleteVersionTarget(null)} disabled={deleteVersionSaving}>Cancel</button><button type="button" className="app-modal-confirm is-danger" onClick={() => void confirmDeleteTimetableVersion()} disabled={deleteVersionSaving || !deleteVersionTarget}>{deleteVersionSaving ? "Deleting…" : "Delete timetable"}</button></div>
-        </div>
-      </Modal>
-      <Modal className="timetable-modal timetable-publication-confirm-dialog" open={Boolean(moveToDraftTarget)} title="Move timetable to Draft?" description={moveToDraftTarget ? `Withdraw “${moveToDraftTarget.name}” from its published date range?` : undefined} onClose={() => { if (!moveToDraftSaving) { setMoveToDraftTarget(null); setMoveToDraftError(""); setEditAfterMoveToDraft(false); } }} closeDisabled={moveToDraftSaving}>
-        <div className="timetable-publication-replacement">
-          <section><b>{moveToDraftTarget?.name}</b><p>{moveToDraftTarget?.start_date && moveToDraftTarget?.end_date ? `${formatVersionDate(moveToDraftTarget.start_date)} – ${formatVersionDate(moveToDraftTarget.end_date)}` : "Date range not configured"}</p></section>
-          <p className="timetable-modal-summary">This timetable will stop applying immediately. Its periods, weekdays, allocations, date range and publication history will be preserved. Future substitute covers linked to it will be cancelled but kept in substitution history. You can edit this same timetable and publish it again later. No other timetable will automatically fill these dates.</p>
-          {moveToDraftError && <p className="timetable-modal-error" role="alert">{moveToDraftError}</p>}
-          <div className="app-modal-actions"><button type="button" className="app-modal-cancel" onClick={() => { setMoveToDraftTarget(null); setEditAfterMoveToDraft(false); }} disabled={moveToDraftSaving}>Cancel</button><button type="button" className="app-modal-confirm" onClick={() => void confirmMoveTimetableToDraft()} disabled={moveToDraftSaving || !moveToDraftTarget}>{moveToDraftSaving ? "Moving…" : "Move to Draft"}</button></div>
         </div>
       </Modal>
       <Modal className="timetable-modal timetable-publication-confirm-dialog" open={publicationConfirmOpen} title="Publish timetable?" description="One published timetable applies to all classes and sections." onClose={() => { if (!publicationSaving) setPublicationConfirmOpen(false); }} closeDisabled={publicationSaving}>
