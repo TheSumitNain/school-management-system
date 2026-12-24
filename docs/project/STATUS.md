@@ -1,3 +1,16 @@
+## CURRENT STATUS — V170 lifecycle-aware operational predicate (2026-12-24)
+
+- Added V170 up/down migrations replacing the shared `v135_timetable_entry_is_operational_on_date(...)` SQL predicate with lifecycle-aware episode selection.
+- The predicate validates the V169 event chain is rooted and fully reachable, selects the latest published episode effective on the requested date, checks only that episode's withdrawal boundary, and returns no timetable after withdrawal/expiry rather than restoring a predecessor or legacy baseline.
+- Mutable `timetable_versions.status` is no longer used to invalidate historical publication episodes in this SQL predicate. This is required for same-record Published → Draft while preserving event history.
+- Migration preflight verifies V169 lifecycle/publication tables and event ownership references; postflight asserts SECURITY DEFINER ownership and fixed search_path. Down migration restores the V154 predicate.
+- Corrected V169 pure-Go lifecycle resolver fixtures so publication school IDs match event school IDs.
+- **NOT A FULL CUTOVER:** recurring Weekly Timetable and date-scoped Go selection paths still include legacy publication-ledger resolution. Same-version republish remains blocked by V128/V129. Impact loader and operational week selection still require lifecycle event wiring. No withdrawal API/UI exposure.
+- **VALIDATION / SAFETY:** source-only. Go tests and PostgreSQL migration/integration tests not run. No local migration, database write, API/UI exposure, or deployment. V170 depends on V169 and both remain unapplied.
+- **COMMITS:** V170 up `60bd67c7`; V170 down `dde3e13d`; SQL assertion alias correction `a7e0400d`; Go fixture correction `a187ebb6`.
+
+---
+
 ## CURRENT STATUS — V169 event-stream episode resolver foundation (2026-12-24)
 
 - Added a separate pure-Go resolver over the V169 school-wide predecessor event stream. It selects publication episodes by configured effective date, supports multiple immutable publication rows for the same timetable version, and applies inclusive withdrawal boundaries without falling back to a prior timetable.
