@@ -566,9 +566,9 @@ func loadTimetablePublicationLifecycleSnapshot(
 	return publications, events, nil
 }
 
-// loadTimetablePublicationSnapshot reads the academic-year bounds, validates
-// the section and every publication version state, then loads the complete
-// append-only ledger. The caller owns the transaction/authorization boundary.
+// loadTimetablePublicationSnapshot reads the academic-year bounds and section,
+// then loads the immutable lifecycle snapshot through the V171 reader. The caller
+// owns the transaction/authorization boundary.
 func loadTimetablePublicationSnapshot(
 	ctx context.Context,
 	queryer timetablePublicationQueryer,
@@ -608,8 +608,8 @@ func loadTimetablePublicationSnapshot(
 	return academicYearStart, academicYearEndExclusive, publications, events, nil
 }
 
-// ResolvePublishedTimetableForDate loads and resolves the complete immutable
-// publication ledger for one school/year and school-local calendar date.
+// ResolvePublishedTimetableForDate loads and resolves the lifecycle episode
+// stream for one school/year and school-local calendar date.
 func (r *AcademicRepository) ResolvePublishedTimetableForDate(
 	ctx context.Context,
 	actorID, schoolID, academicYearID, sectionID int64,
