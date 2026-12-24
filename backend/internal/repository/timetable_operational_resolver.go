@@ -177,28 +177,37 @@ func listRecurringPublishedTimetableWeek(
 	if !academicYearExists {
 		return nil, ErrTimetableNotFound
 	}
-	if sectionFilter > 0 {
+	resolverSectionID := sectionFilter
+	if resolverSectionID == 0 {
+		if err := queryer.QueryRow(ctx, `
+			SELECT COALESCE((SELECT id FROM public.sections
+			 WHERE school_id=$1 AND academic_year_id=$2 ORDER BY id LIMIT 1),0)
+		`, schoolID, academicYearID).Scan(&resolverSectionID); err != nil {
+			return nil, fmt.Errorf("select recurring timetable resolver section: %w", err)
+		}
+		if resolverSectionID == 0 { return result, nil }
+	} else {
 		var sectionExists bool
 		if err := queryer.QueryRow(ctx, `
 			SELECT EXISTS (SELECT 1 FROM public.sections WHERE id=$1 AND school_id=$2 AND academic_year_id=$3)
-		`, sectionFilter, schoolID, academicYearID).Scan(&sectionExists); err != nil {
+		`, resolverSectionID, schoolID, academicYearID).Scan(&sectionExists); err != nil {
 			return nil, fmt.Errorf("verify recurring timetable section: %w", err)
 		}
-		if !sectionExists {
-			return nil, ErrTimetableNotFound
-		}
+		if !sectionExists { return nil, ErrTimetableNotFound }
 	}
-	publications, events, err := loadTimetablePublicationLifecycleSnapshot(ctx, queryer, schoolID)
-	if err != nil {
-		return nil, err
-	}
-	selected, err := ResolveLatestTimetablePublicationFromLifecycle(publications, events, schoolID, academicYearID)
-	if err != nil {
-		return nil, err
-	}
-	if selected == nil {
-		return result, nil
-	}
+	_, schoolToday, calendarErr := attendanceCalendarSnapshot(ctx, time.Now().UTC())
+	if calendarErr != nil { return nil, calendarErr }
+	yearStart, yearEndExclusive, publications, events, err := loadTimetablePublicationSnapshot(
+		ctx, queryer, schoolID, academicYearID, resolverSectionID,
+	)
+	if err != nil { return nil, err }
+	if schoolToday < yearStart || schoolToday >= yearEndExclusive { return result, nil }
+	selected, err := ResolveTimetablePublicationForDateFromLifecycle(
+		publications, events, schoolID, academicYearID, resolverSectionID,
+		schoolToday, yearStart, yearEndExclusive,
+	)
+	if err != nil { return nil, err }
+	if selected == nil { return result, nil }
 	snapshot, err := loadTimetablePublicationContentSnapshot(ctx, queryer, schoolID, selected.ID)
 	if err != nil {
 		return nil, fmt.Errorf("load recurring timetable publication content: %w", err)
@@ -462,9 +471,8 @@ func (r *AcademicRepository) ListOperationalTimetableWeek(
 			return nil, ErrTimetableAccessDenied
 		}
 	}
-	// Weekly Timetable is a recurring pattern view, independent of calendar dates.
-	// Keep the date-effective resolver below for workload reporting and other
-	// explicitly date-scoped operational consumers.
+	// Weekly Timetable shows the recurring pattern of the publication effective
+	// today. It must not keep showing a future or expired publication episode.
 	result, err := listRecurringPublishedTimetableWeek(ctx, tx, schoolID, academicYearID, sectionID)
 	if err != nil {
 		return nil, err
