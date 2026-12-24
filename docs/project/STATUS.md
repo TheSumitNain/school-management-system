@@ -1,3 +1,14 @@
+## CURRENT STATUS — V175 signed Published-to-Draft authorization (2026-12-24)
+
+- Added V175 up/down migrations replacing only the V117 published-version trigger function. Published → Draft is now permitted in source only when the update changes the four approved metadata fields and is backed by the exact signed, consumed withdrawal assertion nonce and append-only lifecycle withdrawal event.
+- The authorization requires matching school/version/academic year/publication/actor/key/issued-at/nonce/expected predecessor head, the withdrawal event to follow its publication event and remain the current school lifecycle chain head, and the target publication to be the latest published episode for that version.
+- All other Published-version updates/deletes remain blocked. Child weekdays, timing sets, periods, and allocations remain immutable. No trigger is disabled and no runtime/publisher broad bypass is granted. Down migration restores the original V117 blanket guard.
+- Added V175 rules to TIMETABLE_V169_MIGRATION_CONTRACT.md. Same-version republish is still blocked by V128/V129 and must not be enabled until immutable snapshot readers and publication episode constraints are fully reconciled.
+- NEXT: final source audit of timetable API/report/export callsites, then design the V128/V129 same-version republish migration only after checking every FK, publication uniqueness rule, writer assertion, and read model. Migration rehearsal and Go/SQL tests are still pending; do not apply any migration locally.
+- VALIDATION / SAFETY: Source-only GitHub changes. No Go tests, SQL tests, CI, migration rehearsal, local migration, DB mutation, timetable change, API/UI exposure, or deployment. V169–V175 remain unapplied locally; local DB untouched.
+- COMMITS: V175 up 03d21511; down a1ae0c28; latest-episode authorization d09daf9c; timestamp-order correction e5f45e36; contract a0d2e647.
+
+---
 ## CURRENT STATUS — Weekly Timetable current-date effectiveness fix (2026-12-24)
 
 - listRecurringPublishedTimetableWeek no longer uses the latest published lifecycle event without checking its configured window. It now resolves the publication effective on the school's current local date, using the immutable configured Start/End window and inclusive withdrawal boundary.
