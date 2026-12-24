@@ -988,6 +988,40 @@ func TestTimetableUpdateVersionRejectsInvalidIDAndPayloadBeforeService(t *testin
 	}
 }
 
+func TestTimetableVersionMutationReturnsUnavailableWhenServiceCapabilityMissing(t *testing.T) {
+	for _, tc := range []struct {
+		name, method, path string
+		handler func(*TimetableHandler, *gin.Context)
+	}{
+		{
+			name: "update",
+			method: http.MethodPut,
+			path: "/school/timetable/versions/501",
+			handler: (*TimetableHandler).UpdateVersion,
+		},
+		{
+			name: "delete",
+			method: http.MethodDelete,
+			path: "/school/timetable/versions/501",
+			handler: (*TimetableHandler).DeleteVersion,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			handler := NewTimetableHandler(&timetableListEntriesTestService{})
+			ctx, recorder := newTimetableListEntriesTestContext("")
+			ctx.Request = httptest.NewRequest(tc.method, tc.path, strings.NewReader(`{"academic_year_id":2027}`))
+			ctx.Request.Header.Set("Content-Type", "application/json")
+			ctx.Params = gin.Params{{Key: "versionID", Value: "501"}}
+
+			tc.handler(handler, ctx)
+
+			if recorder.Code != http.StatusServiceUnavailable {
+				t.Fatalf("status = %d, want %d: %s", recorder.Code, http.StatusServiceUnavailable, recorder.Body.String())
+			}
+		})
+	}
+}
+
 func TestTimetableDeleteVersionUsesAuthenticatedSchoolAndVersion(t *testing.T) {
 	service := &timetableDeleteVersionTestService{timetableListEntriesTestService: &timetableListEntriesTestService{}}
 	handler := NewTimetableHandler(service)
