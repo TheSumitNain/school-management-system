@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"sort"
 	"time"
@@ -214,6 +215,24 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 
 	plan, err := PrepareTimetablePublicationAppend(publications, lifecycleEvents, candidate, yearStart, yearEnd)
 	if err != nil {
+		var overlap *TimetablePublicationOverlapError
+		if errors.As(err, &overlap) {
+			for _, publication := range existingPublications {
+				if publication.ID != overlap.PublicationID { continue }
+				content, contentErr := loadTimetablePublicationContentSnapshot(ctx, r.db, schoolID, publication.ID)
+				if contentErr != nil {
+					return nil, fmt.Errorf("load overlapping timetable name snapshot: %w", contentErr)
+				}
+				var versionSnapshot struct {
+					Version struct { Name string `json:"name"` } `json:"version"`
+				}
+				if decodeErr := json.Unmarshal(content.Content, &versionSnapshot); decodeErr != nil {
+					return nil, fmt.Errorf("decode overlapping timetable name snapshot: %w", decodeErr)
+				}
+				overlap.TimetableName = versionSnapshot.Version.Name
+				break
+			}
+		}
 		return nil, err
 	}
 	var currentPublication *TimetablePublicationCurrentSummary
