@@ -567,9 +567,9 @@ func loadTimetablePublicationSnapshot(
 	ctx context.Context,
 	queryer timetablePublicationQueryer,
 	schoolID, academicYearID, sectionID int64,
-) (string, string, []TimetablePublication, error) {
+) (string, string, []TimetablePublication, []TimetablePublicationLifecycleEvent, error) {
 	if queryer == nil || schoolID <= 0 || academicYearID <= 0 || sectionID <= 0 {
-		return "", "", nil, ErrInvalidTimetableInput
+		return "", "", nil, nil, ErrInvalidTimetableInput
 	}
 
 	var academicYearStart, academicYearEndExclusive string
@@ -579,7 +579,7 @@ func loadTimetablePublicationSnapshot(
 		FROM public.academic_years
 		WHERE id = $1 AND school_id = $2
 	`, academicYearID, schoolID).Scan(&academicYearStart, &academicYearEndExclusive); err != nil {
-		return "", "", nil, timetableWriteError(err)
+		return "", "", nil, nil, timetableWriteError(err)
 	}
 
 	var sectionExists bool
@@ -589,17 +589,17 @@ func loadTimetablePublicationSnapshot(
 			WHERE id = $1 AND school_id = $2 AND academic_year_id = $3
 		)
 	`, sectionID, schoolID, academicYearID).Scan(&sectionExists); err != nil {
-		return "", "", nil, fmt.Errorf("verify timetable resolver section scope: %w", err)
+		return "", "", nil, nil, fmt.Errorf("verify timetable resolver section scope: %w", err)
 	}
 	if !sectionExists {
-		return "", "", nil, ErrTimetableNotFound
+		return "", "", nil, nil, ErrTimetableNotFound
 	}
 
-	publications, err := loadTimetablePublicationLedger(ctx, queryer, schoolID, academicYearID)
+	publications, events, err := loadTimetablePublicationLifecycleSnapshot(ctx, queryer, schoolID)
 	if err != nil {
-		return "", "", nil, err
+		return "", "", nil, nil, err
 	}
-	return academicYearStart, academicYearEndExclusive, publications, nil
+	return academicYearStart, academicYearEndExclusive, publications, events, nil
 }
 
 // ResolvePublishedTimetableForDate loads and resolves the complete immutable
@@ -615,14 +615,14 @@ func (r *AcademicRepository) ResolvePublishedTimetableForDate(
 	if err := timetableAuthorize(ctx, r.db, actorID, schoolID, "timetable.read"); err != nil {
 		return nil, err
 	}
-	yearStart, yearEndExclusive, publications, err := loadTimetablePublicationSnapshot(
+	yearStart, yearEndExclusive, publications, events, err := loadTimetablePublicationSnapshot(
 		ctx, r.db, schoolID, academicYearID, sectionID,
 	)
 	if err != nil {
 		return nil, err
 	}
-	return ResolveTimetablePublicationForDate(
-		publications, schoolID, academicYearID, sectionID,
+	return ResolveTimetablePublicationForDateFromLifecycle(
+		publications, events, schoolID, academicYearID, sectionID,
 		schoolLocalDate, yearStart, yearEndExclusive,
 	)
 }
@@ -672,14 +672,14 @@ func (r *AcademicRepository) ListPublishedTimetableEntriesForDate(
 		}
 	}
 
-	yearStart, yearEndExclusive, publications, err := loadTimetablePublicationSnapshot(
+	yearStart, yearEndExclusive, publications, events, err := loadTimetablePublicationSnapshot(
 		ctx, tx, schoolID, academicYearID, sectionID,
 	)
 	if err != nil {
 		return nil, err
 	}
-	publication, err := ResolveTimetablePublicationForDate(
-		publications, schoolID, academicYearID, sectionID, schoolLocalDate,
+	publication, err := ResolveTimetablePublicationForDateFromLifecycle(
+		publications, events, schoolID, academicYearID, sectionID, schoolLocalDate,
 		yearStart, yearEndExclusive,
 	)
 	if err != nil {
