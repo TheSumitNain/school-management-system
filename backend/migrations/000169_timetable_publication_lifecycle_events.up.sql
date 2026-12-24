@@ -729,7 +729,8 @@ BEGIN
   ) RETURNING id INTO v_event_id;
 
   UPDATE public.timetable_versions
-     SET status='draft',updated_by_principal_id=p_actor_principal_id,
+     SET status='draft',auto_publish=FALSE,
+         updated_by_principal_id=p_actor_principal_id,
          updated_at=statement_timestamp()
    WHERE id=p_timetable_version_id
      AND school_id=p_school_id
