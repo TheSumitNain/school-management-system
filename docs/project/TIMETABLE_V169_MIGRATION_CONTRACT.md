@@ -140,3 +140,11 @@ Deletion must call the same withdrawal semantics before audited tombstoning/remo
 - Do not delete staff substitution or uncovered-period history.
 - Do not enable frontend Draft transition until all database and resolver consumers are lifecycle-aware.
 - No migration is authorized for local application by this design document.
+
+## Implemented atomic withdrawal transaction boundary
+
+V169 now defines `withdraw_timetable_publication(...)` as a publisher-only `SECURITY DEFINER` wrapper. It calls the private HMAC verifier/nonce consumer, locks and validates the target same-school Published timetable episode, invalidates both scheduled and processing Auto-publish leases, appends the withdrawal event against the signed expected lifecycle head, transitions the same timetable version to Draft, turns Auto-publish OFF, writes audit evidence, and returns the lifecycle event ID. All effects roll back together on any failure.
+
+The repository entry point `AcademicRepository.WithdrawTimetablePublication` performs live `timetable.manage` authorization and takes the established timezone-row then school-schedule-mutex locks before signing and invoking the wrapper. It is not yet exposed through the HTTP handler or UI. This is deliberate: the existing publish wrapper still appends only to V152 lineage. Withdrawal must not be enabled until the signed publish wrapper appends its `published` event to V169 in the same transaction, and resolver consumers read the lifecycle stream.
+
+The withdrawal transition also switches Auto-publish OFF so the status change cannot leave an automatic publication intent attached to the now-Draft record. The schedule cancellation helper invalidates processing leases under the same mutex, preventing a stale worker from publishing after withdrawal.
