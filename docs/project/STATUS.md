@@ -1,3 +1,15 @@
+## CURRENT STATUS — V169–V176 migration consistency audit (2026-12-24)
+
+- Static source audit found that V169's up migration created the same four append-only guard triggers twice. PostgreSQL would reject the second CREATE TRIGGER because each trigger name already exists on its target table, stopping the migration before its final assertions.
+- Removed the redundant late guard-function/trigger/grant block. The original append-only function, four triggers, table grants, and final assertions remain intact. A follow-up scan confirms there are no duplicate CREATE TRIGGER names within V169–V176 migration files.
+- Reviewed V175's narrow Published → Draft trigger exception against V169's withdrawal UPDATE: the exact four allowed metadata fields match (status, auto_publish=false, updated_by_principal_id, updated_at); the event must be signed, nonce-backed, current chain head, and latest episode for the version. Child content remains guarded.
+- Reviewed V176's uniqueness changes and rollback: only the one-version/one-publication and same-date uniqueness constraints are relaxed; school-wide predecessor serialization, active-window overlap checks, signed-withdrawal proof for same-version republish, immutable episode snapshots, and rollback duplicate preflight remain.
+- NEXT: continue the SQL signature/privilege/trigger-order and Go-to-SQL call-contract audit across V169–V176; then prepare a deterministic migration rehearsal and test plan. No local migration or tests without approval.
+- VALIDATION / SAFETY: Source-only GitHub edits. Static text/duplicate-name inspection only; no SQL execution, Go tests, CI, migration rehearsal, local DB migration, DB mutation, timetable change, API/UI exposure, or deployment. V169–V176 remain unapplied locally; local DB untouched.
+- COMMITS: V169 duplicate guard-trigger cleanup e41a34b5.
+
+---
+
 ## CURRENT STATUS — V176 safe same-version republish (2026-12-24)
 
 - Added V176 up/down migrations. V176 removes the one-publication-per-version constraint plus the two same-school/same-date unique indexes; it does not update or reuse any existing publication row.
