@@ -426,8 +426,8 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 			return nil, fmt.Errorf("scan hypothetical candidate timetable entry: %w", err)
 		}
 		item.TimetableVersionID = &entryVersionID
-		snapshot.Entries = append(snapshot.Entries, item)
 		item.publicationEpisodeID = candidatePublicationID
+		snapshot.Entries = append(snapshot.Entries, item)
 	}
 	if err := candidateRows.Err(); err != nil { candidateRows.Close(); return nil, fmt.Errorf("iterate candidate timetable entries: %w", err) }
 	candidateRows.Close()
