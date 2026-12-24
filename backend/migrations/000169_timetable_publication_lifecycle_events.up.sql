@@ -210,137 +210,7 @@ DECLARE
   v_database_oid OID;
   v_school_timezone TEXT;
 BEGIN
-  IF p_key_id IS NULL OR p_key_id !~ '^[A-Za-z0-9_.-]{1,64}
-RETURNS TRIGGER
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path=pg_catalog,public
-AS $v169_append_only$
-BEGIN
-  RAISE EXCEPTION 'timetable publication lifecycle evidence is append-only'
-    USING ERRCODE='55000';
-END;
-$v169_append_only$;
-
-ALTER FUNCTION public.reject_timetable_publication_lifecycle_mutation() OWNER TO school_owner;
-ALTER FUNCTION public.reject_timetable_publication_lifecycle_mutation() SECURITY DEFINER;
-ALTER FUNCTION public.reject_timetable_publication_lifecycle_mutation() SET search_path=pg_catalog,public;
-REVOKE ALL ON FUNCTION public.reject_timetable_publication_lifecycle_mutation() FROM PUBLIC,school_runtime,school_timetable_publisher;
-
-CREATE TRIGGER trg_guard_timetable_publication_lifecycle_append_only
-BEFORE UPDATE OR DELETE ON public.timetable_publication_lifecycle_events
-FOR EACH ROW EXECUTE FUNCTION public.reject_timetable_publication_lifecycle_mutation();
-CREATE TRIGGER trg_guard_timetable_publication_withdrawal_nonce_append_only
-BEFORE UPDATE OR DELETE ON public.timetable_publication_withdrawal_assertion_nonces
-FOR EACH ROW EXECUTE FUNCTION public.reject_timetable_publication_lifecycle_mutation();
-CREATE TRIGGER trg_guard_timetable_publication_lifecycle_truncate
-BEFORE TRUNCATE ON public.timetable_publication_lifecycle_events
-FOR EACH STATEMENT EXECUTE FUNCTION public.reject_timetable_publication_lifecycle_mutation();
-CREATE TRIGGER trg_guard_timetable_publication_withdrawal_nonce_truncate
-BEFORE TRUNCATE ON public.timetable_publication_withdrawal_assertion_nonces
-FOR EACH STATEMENT EXECUTE FUNCTION public.reject_timetable_publication_lifecycle_mutation();
-
-REVOKE ALL ON TABLE public.timetable_publication_lifecycle_events FROM PUBLIC,school_runtime,school_timetable_publisher;
-REVOKE ALL ON TABLE public.timetable_publication_withdrawal_assertion_nonces FROM PUBLIC,school_runtime,school_timetable_publisher;
-GRANT SELECT ON TABLE public.timetable_publication_lifecycle_events TO school_runtime,school_timetable_publisher;
-
-DO $v169_assert$
-BEGIN
-  IF has_function_privilege('school_runtime',
-       'public.publish_timetable_version(bigint,bigint,bigint,bigint,date,text,bigint,text,bytea,bytea,timestamp with time zone,bytea)','EXECUTE')
-     OR has_function_privilege('school_timetable_publisher',
-       'public.publish_timetable_version(bigint,bigint,bigint,bigint,date,text,bigint,text,bytea,bytea,timestamp with time zone,bytea)','EXECUTE')
-     OR NOT EXISTS (
-       SELECT 1 FROM pg_catalog.pg_proc p
-        WHERE p.oid='public.publish_timetable_version_with_lifecycle(bigint,bigint,bigint,bigint,date,text,bigint,text,bytea,bytea,timestamp with time zone,bytea)'::regprocedure
-          AND p.prosecdef
-          AND pg_catalog.pg_get_userbyid(p.proowner)='school_owner'
-          AND COALESCE(array_to_string(p.proconfig,','),'') LIKE '%search_path=pg_catalog, public%'
-     )
-     OR NOT has_function_privilege('school_timetable_publisher',
-       'public.publish_timetable_version_with_lifecycle(bigint,bigint,bigint,bigint,date,text,bigint,text,bytea,bytea,timestamp with time zone,bytea)','EXECUTE')
-     OR has_function_privilege('school_runtime',
-       'public.publish_timetable_version_with_lifecycle(bigint,bigint,bigint,bigint,date,text,bigint,text,bytea,bytea,timestamp with time zone,bytea)','EXECUTE') THEN
-    RAISE EXCEPTION 'V169 signed publish lifecycle wrapper security boundary is invalid';
-  END IF;
-  IF NOT EXISTS (
-       SELECT 1 FROM pg_catalog.pg_proc p
-        WHERE p.oid='public.withdraw_timetable_publication(text,bytea,bytea,timestamp with time zone,bytea,bigint,bigint,bigint,bigint,date,text,bigint)'::regprocedure
-          AND p.prosecdef
-          AND pg_catalog.pg_get_userbyid(p.proowner)='school_owner'
-          AND COALESCE(array_to_string(p.proconfig,','),'') LIKE '%search_path=pg_catalog, public%'
-     )
-     OR NOT has_function_privilege('school_timetable_publisher',
-       'public.withdraw_timetable_publication(text,bytea,bytea,timestamp with time zone,bytea,bigint,bigint,bigint,bigint,date,text,bigint)','EXECUTE')
-     OR has_function_privilege('school_runtime',
-       'public.withdraw_timetable_publication(text,bytea,bytea,timestamp with time zone,bytea,bigint,bigint,bigint,bigint,date,text,bigint)','EXECUTE')
-     OR (SELECT count(*) FROM public.timetable_publication_lifecycle_events)
-       <> (SELECT count(*) FROM public.timetable_publications)
-     OR EXISTS (
-       SELECT 1 FROM public.timetable_publication_lifecycle_events e
-       LEFT JOIN public.timetable_publication_lifecycle_events prior
-         ON prior.id=e.predecessor_event_id AND prior.school_id=e.school_id
-       WHERE e.predecessor_event_id IS NOT NULL AND prior.id IS NULL
-     )
-     OR EXISTS (
-       SELECT 1 FROM public.timetable_publication_lifecycle_events
-        GROUP BY school_id HAVING count(*) FILTER (WHERE predecessor_event_id IS NULL)<>1
-     ) THEN
-    RAISE EXCEPTION 'V169 lifecycle event backfill or predecessor chain verification failed';
-  END IF;
-  IF NOT EXISTS (
-       SELECT 1 FROM pg_catalog.pg_proc p
-        WHERE p.oid='public.assert_timetable_publication_schedule_lease(bigint,uuid,bigint,bigint)'::regprocedure
-          AND p.prosecdef
-          AND pg_catalog.pg_get_userbyid(p.proowner)='school_owner'
-          AND COALESCE(array_to_string(p.proconfig,','),'') LIKE '%search_path=pg_catalog, public%'
-     )
-     OR NOT has_function_privilege('school_timetable_publisher',
-       'public.assert_timetable_publication_schedule_lease(bigint,uuid,bigint,bigint)','EXECUTE')
-     OR has_function_privilege('school_runtime',
-       'public.assert_timetable_publication_schedule_lease(bigint,uuid,bigint,bigint)','EXECUTE')
-     OR NOT EXISTS (
-       SELECT 1 FROM pg_catalog.pg_proc p
-        WHERE p.oid='public.cancel_timetable_publication_schedules_for_withdrawal(bigint,bigint,bigint)'::regprocedure
-          AND p.prosecdef
-          AND pg_catalog.pg_get_userbyid(p.proowner)='school_owner'
-          AND COALESCE(array_to_string(p.proconfig,','),'') LIKE '%search_path=pg_catalog, public%'
-     )
-     OR has_function_privilege('school_runtime',
-       'public.cancel_timetable_publication_schedules_for_withdrawal(bigint,bigint,bigint)','EXECUTE')
-     OR has_function_privilege('school_timetable_publisher',
-       'public.cancel_timetable_publication_schedules_for_withdrawal(bigint,bigint,bigint)','EXECUTE')
-     OR NOT EXISTS (
-       SELECT 1 FROM pg_catalog.pg_proc p
-        WHERE p.oid='public.consume_timetable_publication_withdrawal_assertion(text,bytea,bytea,timestamp with time zone,bytea,bigint,bigint,bigint,bigint,date,text,bigint)'::regprocedure
-          AND p.prosecdef
-          AND pg_catalog.pg_get_userbyid(p.proowner)='school_owner'
-          AND COALESCE(array_to_string(p.proconfig,','),'') LIKE '%search_path=pg_catalog, public%'
-     )
-     OR has_function_privilege('school_timetable_publisher',
-       'public.consume_timetable_publication_withdrawal_assertion(text,bytea,bytea,timestamp with time zone,bytea,bigint,bigint,bigint,bigint,date,text,bigint)','EXECUTE')
-     OR has_function_privilege('school_runtime',
-       'public.consume_timetable_publication_withdrawal_assertion(text,bytea,bytea,timestamp with time zone,bytea,bigint,bigint,bigint,bigint,date,text,bigint)','EXECUTE')
-     OR NOT has_table_privilege('school_runtime','public.timetable_publication_lifecycle_events','SELECT')
-     OR NOT has_table_privilege('school_timetable_publisher','public.timetable_publication_lifecycle_events','SELECT')
-     OR has_table_privilege('school_runtime','public.timetable_publication_lifecycle_events','INSERT')
-     OR has_table_privilege('school_timetable_publisher','public.timetable_publication_lifecycle_events','INSERT')
-     OR has_table_privilege('school_runtime','public.timetable_publication_lifecycle_events','TRUNCATE')
-     OR has_table_privilege('school_timetable_publisher','public.timetable_publication_lifecycle_events','TRUNCATE')
-     OR has_table_privilege('school_runtime','public.timetable_publication_withdrawal_assertion_nonces','SELECT')
-     OR has_table_privilege('school_timetable_publisher','public.timetable_publication_withdrawal_assertion_nonces','INSERT')
-     OR has_table_privilege('school_runtime','public.timetable_publication_withdrawal_assertion_nonces','TRUNCATE')
-     OR has_table_privilege('school_timetable_publisher','public.timetable_publication_withdrawal_assertion_nonces','TRUNCATE') THEN
-    RAISE EXCEPTION 'V169 lifecycle evidence least-privilege boundary is invalid';
-  END IF;
-END;
-$v169_assert$;
-
-COMMENT ON TABLE public.timetable_publication_lifecycle_events IS
-'Append-only episode lifecycle stream. V152 lineage remains immutable historical evidence; this stream is the post-cutover school lifecycle head.';
-COMMENT ON TABLE public.timetable_publication_withdrawal_assertion_nonces IS
-'Durable one-time withdrawal HMAC nonce ledger. Rows are append-only and retained for replay prevention.';
-
+  IF p_key_id IS NULL OR p_key_id !~ '^[A-Za-z0-9_.-]{1,64}$'
      OR p_key IS NULL OR octet_length(p_key)<32
      OR p_signature IS NULL OR octet_length(p_signature)<>32
      OR p_issued_at IS NULL OR date_trunc('second',p_issued_at)<>p_issued_at
@@ -866,6 +736,137 @@ GRANT EXECUTE ON FUNCTION public.publish_timetable_version_with_lifecycle(BIGINT
   TO school_timetable_publisher;
 
 
+
+CREATE OR REPLACE FUNCTION public.reject_timetable_publication_lifecycle_mutation()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path=pg_catalog,public
+AS $v169_append_only$
+BEGIN
+  RAISE EXCEPTION 'timetable publication lifecycle evidence is append-only'
+    USING ERRCODE='55000';
+END;
+$v169_append_only$;
+
+ALTER FUNCTION public.reject_timetable_publication_lifecycle_mutation() OWNER TO school_owner;
+ALTER FUNCTION public.reject_timetable_publication_lifecycle_mutation() SECURITY DEFINER;
+ALTER FUNCTION public.reject_timetable_publication_lifecycle_mutation() SET search_path=pg_catalog,public;
+REVOKE ALL ON FUNCTION public.reject_timetable_publication_lifecycle_mutation() FROM PUBLIC,school_runtime,school_timetable_publisher;
+
+CREATE TRIGGER trg_guard_timetable_publication_lifecycle_append_only
+BEFORE UPDATE OR DELETE ON public.timetable_publication_lifecycle_events
+FOR EACH ROW EXECUTE FUNCTION public.reject_timetable_publication_lifecycle_mutation();
+CREATE TRIGGER trg_guard_timetable_publication_withdrawal_nonce_append_only
+BEFORE UPDATE OR DELETE ON public.timetable_publication_withdrawal_assertion_nonces
+FOR EACH ROW EXECUTE FUNCTION public.reject_timetable_publication_lifecycle_mutation();
+CREATE TRIGGER trg_guard_timetable_publication_lifecycle_truncate
+BEFORE TRUNCATE ON public.timetable_publication_lifecycle_events
+FOR EACH STATEMENT EXECUTE FUNCTION public.reject_timetable_publication_lifecycle_mutation();
+CREATE TRIGGER trg_guard_timetable_publication_withdrawal_nonce_truncate
+BEFORE TRUNCATE ON public.timetable_publication_withdrawal_assertion_nonces
+FOR EACH STATEMENT EXECUTE FUNCTION public.reject_timetable_publication_lifecycle_mutation();
+
+REVOKE ALL ON TABLE public.timetable_publication_lifecycle_events FROM PUBLIC,school_runtime,school_timetable_publisher;
+REVOKE ALL ON TABLE public.timetable_publication_withdrawal_assertion_nonces FROM PUBLIC,school_runtime,school_timetable_publisher;
+GRANT SELECT ON TABLE public.timetable_publication_lifecycle_events TO school_runtime,school_timetable_publisher;
+
+DO $v169_assert$
+BEGIN
+  IF has_function_privilege('school_runtime',
+       'public.publish_timetable_version(bigint,bigint,bigint,bigint,date,text,bigint,text,bytea,bytea,timestamp with time zone,bytea)','EXECUTE')
+     OR has_function_privilege('school_timetable_publisher',
+       'public.publish_timetable_version(bigint,bigint,bigint,bigint,date,text,bigint,text,bytea,bytea,timestamp with time zone,bytea)','EXECUTE')
+     OR NOT EXISTS (
+       SELECT 1 FROM pg_catalog.pg_proc p
+        WHERE p.oid='public.publish_timetable_version_with_lifecycle(bigint,bigint,bigint,bigint,date,text,bigint,text,bytea,bytea,timestamp with time zone,bytea)'::regprocedure
+          AND p.prosecdef
+          AND pg_catalog.pg_get_userbyid(p.proowner)='school_owner'
+          AND COALESCE(array_to_string(p.proconfig,','),'') LIKE '%search_path=pg_catalog, public%'
+     )
+     OR NOT has_function_privilege('school_timetable_publisher',
+       'public.publish_timetable_version_with_lifecycle(bigint,bigint,bigint,bigint,date,text,bigint,text,bytea,bytea,timestamp with time zone,bytea)','EXECUTE')
+     OR has_function_privilege('school_runtime',
+       'public.publish_timetable_version_with_lifecycle(bigint,bigint,bigint,bigint,date,text,bigint,text,bytea,bytea,timestamp with time zone,bytea)','EXECUTE') THEN
+    RAISE EXCEPTION 'V169 signed publish lifecycle wrapper security boundary is invalid';
+  END IF;
+  IF NOT EXISTS (
+       SELECT 1 FROM pg_catalog.pg_proc p
+        WHERE p.oid='public.withdraw_timetable_publication(text,bytea,bytea,timestamp with time zone,bytea,bigint,bigint,bigint,bigint,date,text,bigint)'::regprocedure
+          AND p.prosecdef
+          AND pg_catalog.pg_get_userbyid(p.proowner)='school_owner'
+          AND COALESCE(array_to_string(p.proconfig,','),'') LIKE '%search_path=pg_catalog, public%'
+     )
+     OR NOT has_function_privilege('school_timetable_publisher',
+       'public.withdraw_timetable_publication(text,bytea,bytea,timestamp with time zone,bytea,bigint,bigint,bigint,bigint,date,text,bigint)','EXECUTE')
+     OR has_function_privilege('school_runtime',
+       'public.withdraw_timetable_publication(text,bytea,bytea,timestamp with time zone,bytea,bigint,bigint,bigint,bigint,date,text,bigint)','EXECUTE')
+     OR (SELECT count(*) FROM public.timetable_publication_lifecycle_events)
+       <> (SELECT count(*) FROM public.timetable_publications)
+     OR EXISTS (
+       SELECT 1 FROM public.timetable_publication_lifecycle_events e
+       LEFT JOIN public.timetable_publication_lifecycle_events prior
+         ON prior.id=e.predecessor_event_id AND prior.school_id=e.school_id
+       WHERE e.predecessor_event_id IS NOT NULL AND prior.id IS NULL
+     )
+     OR EXISTS (
+       SELECT 1 FROM public.timetable_publication_lifecycle_events
+        GROUP BY school_id HAVING count(*) FILTER (WHERE predecessor_event_id IS NULL)<>1
+     ) THEN
+    RAISE EXCEPTION 'V169 lifecycle event backfill or predecessor chain verification failed';
+  END IF;
+  IF NOT EXISTS (
+       SELECT 1 FROM pg_catalog.pg_proc p
+        WHERE p.oid='public.assert_timetable_publication_schedule_lease(bigint,uuid,bigint,bigint)'::regprocedure
+          AND p.prosecdef
+          AND pg_catalog.pg_get_userbyid(p.proowner)='school_owner'
+          AND COALESCE(array_to_string(p.proconfig,','),'') LIKE '%search_path=pg_catalog, public%'
+     )
+     OR NOT has_function_privilege('school_timetable_publisher',
+       'public.assert_timetable_publication_schedule_lease(bigint,uuid,bigint,bigint)','EXECUTE')
+     OR has_function_privilege('school_runtime',
+       'public.assert_timetable_publication_schedule_lease(bigint,uuid,bigint,bigint)','EXECUTE')
+     OR NOT EXISTS (
+       SELECT 1 FROM pg_catalog.pg_proc p
+        WHERE p.oid='public.cancel_timetable_publication_schedules_for_withdrawal(bigint,bigint,bigint)'::regprocedure
+          AND p.prosecdef
+          AND pg_catalog.pg_get_userbyid(p.proowner)='school_owner'
+          AND COALESCE(array_to_string(p.proconfig,','),'') LIKE '%search_path=pg_catalog, public%'
+     )
+     OR has_function_privilege('school_runtime',
+       'public.cancel_timetable_publication_schedules_for_withdrawal(bigint,bigint,bigint)','EXECUTE')
+     OR has_function_privilege('school_timetable_publisher',
+       'public.cancel_timetable_publication_schedules_for_withdrawal(bigint,bigint,bigint)','EXECUTE')
+     OR NOT EXISTS (
+       SELECT 1 FROM pg_catalog.pg_proc p
+        WHERE p.oid='public.consume_timetable_publication_withdrawal_assertion(text,bytea,bytea,timestamp with time zone,bytea,bigint,bigint,bigint,bigint,date,text,bigint)'::regprocedure
+          AND p.prosecdef
+          AND pg_catalog.pg_get_userbyid(p.proowner)='school_owner'
+          AND COALESCE(array_to_string(p.proconfig,','),'') LIKE '%search_path=pg_catalog, public%'
+     )
+     OR has_function_privilege('school_timetable_publisher',
+       'public.consume_timetable_publication_withdrawal_assertion(text,bytea,bytea,timestamp with time zone,bytea,bigint,bigint,bigint,bigint,date,text,bigint)','EXECUTE')
+     OR has_function_privilege('school_runtime',
+       'public.consume_timetable_publication_withdrawal_assertion(text,bytea,bytea,timestamp with time zone,bytea,bigint,bigint,bigint,bigint,date,text,bigint)','EXECUTE')
+     OR NOT has_table_privilege('school_runtime','public.timetable_publication_lifecycle_events','SELECT')
+     OR NOT has_table_privilege('school_timetable_publisher','public.timetable_publication_lifecycle_events','SELECT')
+     OR has_table_privilege('school_runtime','public.timetable_publication_lifecycle_events','INSERT')
+     OR has_table_privilege('school_timetable_publisher','public.timetable_publication_lifecycle_events','INSERT')
+     OR has_table_privilege('school_runtime','public.timetable_publication_lifecycle_events','TRUNCATE')
+     OR has_table_privilege('school_timetable_publisher','public.timetable_publication_lifecycle_events','TRUNCATE')
+     OR has_table_privilege('school_runtime','public.timetable_publication_withdrawal_assertion_nonces','SELECT')
+     OR has_table_privilege('school_timetable_publisher','public.timetable_publication_withdrawal_assertion_nonces','INSERT')
+     OR has_table_privilege('school_runtime','public.timetable_publication_withdrawal_assertion_nonces','TRUNCATE')
+     OR has_table_privilege('school_timetable_publisher','public.timetable_publication_withdrawal_assertion_nonces','TRUNCATE') THEN
+    RAISE EXCEPTION 'V169 lifecycle evidence least-privilege boundary is invalid';
+  END IF;
+END;
+$v169_assert$;
+
+COMMENT ON TABLE public.timetable_publication_lifecycle_events IS
+'Append-only episode lifecycle stream. V152 lineage remains immutable historical evidence; this stream is the post-cutover school lifecycle head.';
+COMMENT ON TABLE public.timetable_publication_withdrawal_assertion_nonces IS
+'Durable one-time withdrawal HMAC nonce ledger. Rows are append-only and retained for replay prevention.';
 
 DO $v169_assert$
 BEGIN
