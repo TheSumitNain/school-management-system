@@ -463,3 +463,19 @@ V196 adds an actor-bound, opaque-UUID and content-revision-fenced metadata mutat
 - Repository, service and handler wiring plus a restricted-function integration assertion have been added.
 
 V196 and its down migration are source-only. No migration, Go test, build, CI, local database, or timetable data operation has been run. The endpoint is not yet frontend-connected. Remaining: workspace allocation mutations, readiness/impact preview, exact-date atomic Apply, and then full frontend integration. Do not remove the old Published-to-Draft frontend path until the workspace editor can fully replace it without exposing generic child-version writes.
+
+
+## V197 workspace allocation mutation checkpoint — 2026-12-25
+
+V197 adds actor-owned, opaque-workspace and content-revision-fenced allocation create/update/delete:
+
+- `POST /school/timetable/edit-workspaces/:workspaceID/allocations/mutate`
+- Create/update require class section, subject, active teacher, active matching teacher-subject assignment, period, weekday and optional room.
+- The database validates the selected period belongs to the staged child and to the timing set assigned to that working weekday. V118 trigger independently enforces the same version/weekday/timing-set invariant.
+- Existing FK and unique slot indexes continue to enforce school/year/class/subject/teacher-assignment scope and prevent duplicate class/teacher slots.
+- Delete preserves any allocation with substitution history; update is blocked while an active substitution references the allocation.
+- The mutation takes the shared school schedule mutex and V120 academic-year lock, checks workspace owner/state/expiry/revision, increments content_revision, and writes audit metadata atomically.
+- Runtime receives EXECUTE only; direct workspace registry reads and timetable_entries insert/update/delete remain denied.
+- Repository, service, handler, route, and restricted-function integration assertion are present.
+
+V197 is source-only and has NOT been executed. No Go tests/build, CI, migration, local DB, or timetable data operation was run. Remaining: readiness/impact preview and exact-date atomic Apply, then complete frontend integration for open/read/configuration/periods/allocations/discard/Apply.
