@@ -138,6 +138,9 @@ BEGIN
     IF v_existing.editor_principal_id<>p_actor_principal_id THEN
       RAISE EXCEPTION 'this Published timetable already has an active edit workspace' USING ERRCODE='55000';
     END IF;
+    IF v_existing.expires_at<=statement_timestamp() THEN
+      RAISE EXCEPTION 'this Published timetable edit workspace has expired; close it before opening a new workspace' USING ERRCODE='55000';
+    END IF;
     RETURN QUERY SELECT v_existing.id,v_existing.child_version_id,v_existing.source_publication_id,
                         v_existing.source_lifecycle_head_event_id,v_existing.content_revision,v_existing.expires_at;
     RETURN;
