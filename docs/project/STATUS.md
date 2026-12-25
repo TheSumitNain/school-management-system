@@ -13436,3 +13436,5 @@ Batch 1 follow-through (2026-12-24):
 - NEXT: workspace-specific timing-set CRUD, weekday edits and allocation CRUD using the same opaque-ID + expected-revision contract; then preview and atomic Apply.
 
 - V194 follow-up correction: workspace period mutations now acquire the exact existing `timetable-periods:{school}:{academic_year}` advisory lock used by generic period operations, in addition to the school schedule mutex. Invalid time strings are converted to a stable validation error before writes (commit 84fdd262039be92d543036904c602d0bf541b914).
+
+- V194 static-review follow-ups: timing-set row locking now uses an explicit `PERFORM ... FOR UPDATE` before period writes, and null operations / foreign timing-set IDs are rejected as input errors (commits 688a979afc70e39f15afd616a1cc6bde48ed5782 and db82190197aad0592e82fe26598411765844a840).
