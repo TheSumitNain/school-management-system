@@ -89,3 +89,36 @@ func TestPublishedEditWorkspaceOpenResponseDoesNotExposeChildVersionID(t *testin
 		t.Fatalf("workspace open response omitted its opaque ID or source reference: %s", encoded)
 	}
 }
+
+
+func TestWorkspaceScheduleAndSubstitutionGuardsInstalledPostgresIntegration(t *testing.T) {
+	fixture := newStaffLeaveIntegrationFixture(t)
+	var scheduleGuard, substitutionGuard bool
+	if err := fixture.pool.QueryRow(fixture.ctx, `
+		SELECT EXISTS (
+			SELECT 1 FROM pg_catalog.pg_trigger
+			 WHERE tgrelid='public.timetable_publication_schedules'::regclass
+			   AND tgname='trg_guard_timetable_workspace_publication_schedule'
+			   AND tgenabled='O' AND NOT tgisinternal
+		), EXISTS (
+			SELECT 1 FROM pg_catalog.pg_trigger
+			 WHERE tgrelid='public.staff_substitutions'::regclass
+			   AND tgname='trg_guard_staff_substitution_workspace_target'
+			   AND tgenabled='O' AND NOT tgisinternal
+		)
+	`).Scan(&scheduleGuard, &substitutionGuard); err != nil {
+		t.Fatalf("inspect workspace operational guards: %v", err)
+	}
+	if !scheduleGuard || !substitutionGuard {
+		t.Fatalf("workspace operational guards schedule=%t substitution=%t; both must be enabled", scheduleGuard, substitutionGuard)
+	}
+	var predicateBody string
+	if err := fixture.pool.QueryRow(fixture.ctx, `
+		SELECT pg_catalog.pg_get_functiondef('public.is_timetable_published_edit_workspace_child(bigint,bigint,bigint)'::regprocedure)
+	`).Scan(&predicateBody); err != nil {
+		t.Fatalf("read workspace-child predicate definition: %v", err)
+	}
+	if strings.Contains(predicateBody, "w.state") {
+		t.Fatalf("workspace-child predicate must continue hiding closed and expired children: %s", predicateBody)
+	}
+}
