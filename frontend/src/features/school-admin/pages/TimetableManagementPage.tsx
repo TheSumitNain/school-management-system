@@ -1371,7 +1371,7 @@ export function TimetableManagementPage({ permissions }: Props) {
                     <div className="timetable-version-card-actions">
                       <button type="button" className="timetable-secondary is-danger" onClick={() => { setDeleteVersionError(""); setDeleteVersionTarget(version); }} disabled={deleteVersionSaving || versionSaving || configurationSaving || publicationSaving || workspaceSourceVersionID === version.id} title={version.status === "published" ? "Withdraw this timetable and remove it from the Versions list while retaining its history." : "Remove this timetable from the Versions list while retaining its history."}><Trash2 size={14} aria-hidden="true"/> Delete</button>
                       <button type="button" className="timetable-secondary"
-                        disabled={versionSaving || configurationSaving || versionEditPreparing}
+                        disabled={versionSaving || configurationSaving || versionEditPreparing || (workspaceSourceVersionID !== 0 && workspaceSourceVersionID !== version.id)}
                         onClick={() => void openVersionSettingsEditor(version)}>Edit settings</button>
                       <button type="button" className="timetable-version-expand-toggle" aria-label={expanded ? "Collapse timetable" : "Expand timetable"} aria-expanded={expanded} aria-controls={expanded ? `timetable-version-configuration-${version.id}` : undefined} onClick={() => expanded ? setSelectedVersionID(0) : void loadVersionConfiguration(version)} disabled={configurationLoading && !expanded}>
                         {expanded ? <ChevronUp size={18} aria-hidden="true"/> : <ChevronDown size={18} aria-hidden="true"/>}
