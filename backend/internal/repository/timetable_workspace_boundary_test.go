@@ -175,3 +175,28 @@ func TestWorkspacePeriodMutationFunctionIsRestrictedAndRevisionFenced(t *testing
 		}
 	}
 }
+
+
+func TestWorkspaceConfigurationMutationFunctionIsRestrictedAndRevisionFenced(t *testing.T) {
+	fixture := newStaffLeaveIntegrationFixture(t)
+	var exists, runtimeExecute, publisherExecute, runtimeTableRead bool
+	var definition string
+	if err := fixture.pool.QueryRow(fixture.ctx, `
+		SELECT
+		  to_regprocedure('public.mutate_timetable_published_edit_workspace_configuration(bigint,bigint,uuid,bigint,text,bigint,text,integer,smallint,text,bigint)') IS NOT NULL,
+		  has_function_privilege('school_runtime','public.mutate_timetable_published_edit_workspace_configuration(bigint,bigint,uuid,bigint,text,bigint,text,integer,smallint,text,bigint)','EXECUTE'),
+		  has_function_privilege('school_timetable_publisher','public.mutate_timetable_published_edit_workspace_configuration(bigint,bigint,uuid,bigint,text,bigint,text,integer,smallint,text,bigint)','EXECUTE'),
+		  has_table_privilege('school_runtime','public.timetable_published_edit_workspaces','SELECT'),
+		  pg_catalog.pg_get_functiondef('public.mutate_timetable_published_edit_workspace_configuration(bigint,bigint,uuid,bigint,text,bigint,text,integer,smallint,text,bigint)'::regprocedure)
+	`).Scan(&exists,&runtimeExecute,&publisherExecute,&runtimeTableRead,&definition); err != nil {
+		t.Fatalf("inspect workspace configuration mutation routine: %v", err)
+	}
+	if !exists || !runtimeExecute || publisherExecute || runtimeTableRead {
+		t.Fatalf("workspace configuration mutation ACL: exists=%t runtime_execute=%t publisher_execute=%t runtime_table_read=%t",exists,runtimeExecute,publisherExecute,runtimeTableRead)
+	}
+	for _, required := range []string{"p_expected_revision","content_revision","expires_at","editor_principal_id","FOR UPDATE","school-schedule-write:","weekday_mask","timetable_periods"} {
+		if !strings.Contains(definition,required) {
+			t.Fatalf("workspace configuration mutation routine missing %q ownership/revision/scope/dependency guard",required)
+		}
+	}
+}
