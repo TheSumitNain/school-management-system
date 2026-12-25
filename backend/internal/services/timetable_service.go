@@ -441,3 +441,17 @@ func (s *TimetableService) MutatePublishedEditWorkspaceMetadata(
 	if !ok { return nil, 0, repository.ErrTimetableAccessDenied }
 	return repo.MutateTimetablePublishedEditWorkspaceMetadata(ctx, actorID, schoolID, workspaceID, expectedRevision, input)
 }
+
+type timetablePublishedEditWorkspaceAllocationRepository interface {
+	MutateTimetablePublishedEditWorkspaceAllocation(context.Context,int64,int64,string,int64,repository.TimetablePublishedEditWorkspaceAllocationInput) (json.RawMessage,int64,error)
+}
+
+func (s *TimetableService) MutatePublishedEditWorkspaceAllocation(
+	ctx context.Context, actorID, schoolID int64, workspaceID string, expectedRevision int64,
+	input repository.TimetablePublishedEditWorkspaceAllocationInput,
+) (json.RawMessage,int64,error) {
+	if s==nil || s.repository==nil { return nil,0,repository.ErrTimetableAccessDenied }
+	repo,ok:=s.repository.(timetablePublishedEditWorkspaceAllocationRepository)
+	if !ok { return nil,0,repository.ErrTimetableAccessDenied }
+	return repo.MutateTimetablePublishedEditWorkspaceAllocation(ctx,actorID,schoolID,workspaceID,expectedRevision,input)
+}
