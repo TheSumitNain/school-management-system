@@ -165,6 +165,99 @@ func validateV181Transaction(cfg config.Config, dbURL *url.URL, m *migrate.Migra
 			}
 		}
 
+
+		// Exercise the exact backfill UPDATE against each candidate while the
+		// rewritten guard is installed. Each row gets its own savepoint so a
+		// rejected trigger update can be reported without poisoning the outer
+		// rollback-only diagnostic transaction.
+		var probeDetails []string
+		probeRows, probeQueryErr := tx.Query(`
+			SELECT DISTINCT ON (version.id) version.id
+			  FROM public.timetable_versions version
+			  JOIN public.timetable_publications publication
+			    ON publication.timetable_version_id=version.id
+			   AND publication.school_id=version.school_id
+			  JOIN public.timetable_publication_lifecycle_events published_event
+			    ON published_event.publication_id=publication.id
+			   AND published_event.school_id=publication.school_id
+			   AND published_event.event_type='published'
+			  JOIN public.timetable_publication_lifecycle_events successor_event
+			    ON successor_event.predecessor_event_id=published_event.id
+			   AND successor_event.school_id=published_event.school_id
+			   AND successor_event.event_type='published'
+			  JOIN public.timetable_publications successor_publication
+			    ON successor_publication.id=successor_event.publication_id
+			   AND successor_publication.school_id=successor_event.school_id
+			 WHERE version.status='published'
+			   AND successor_publication.timetable_version_id<>version.id
+			 ORDER BY version.id,published_event.id DESC
+			 LIMIT 50
+		`)
+		if probeQueryErr != nil {
+			return fmt.Errorf("V181 SQL failed (%v); could not list exact backfill probe rows: %w", err, probeQueryErr)
+		}
+		var probeVersionIDs []int64
+		for probeRows.Next() {
+			var id int64
+			if scanErr := probeRows.Scan(&id); scanErr != nil {
+				probeRows.Close()
+				return fmt.Errorf("V181 SQL failed (%v); could not read backfill probe row: %w", err, scanErr)
+			}
+			probeVersionIDs = append(probeVersionIDs, id)
+		}
+		probeRowsErr := probeRows.Err()
+		probeRows.Close()
+		if probeRowsErr != nil {
+			return fmt.Errorf("V181 SQL failed (%v); reading backfill probe rows failed: %w", err, probeRowsErr)
+		}
+		for _, id := range probeVersionIDs {
+			if _, savepointErr := tx.Exec("SAVEPOINT v181_probe_row"); savepointErr != nil {
+				return fmt.Errorf("V181 SQL failed (%v); could not create row probe savepoint: %w", err, savepointErr)
+			}
+			_, updateErr := tx.Exec(`
+				UPDATE public.timetable_versions version
+				   SET status='draft',
+				       auto_publish=FALSE,
+				       updated_by_principal_id=candidate.actor_principal_id,
+				       updated_at=statement_timestamp()
+				  FROM (
+				    SELECT successor_event.actor_principal_id
+				      FROM public.timetable_publications publication
+				      JOIN public.timetable_publication_lifecycle_events published_event
+				        ON published_event.publication_id=publication.id
+				       AND published_event.school_id=publication.school_id
+				       AND published_event.event_type='published'
+				      JOIN public.timetable_publication_lifecycle_events successor_event
+				        ON successor_event.predecessor_event_id=published_event.id
+				       AND successor_event.school_id=published_event.school_id
+				       AND successor_event.event_type='published'
+				      JOIN public.timetable_publications successor_publication
+				        ON successor_publication.id=successor_event.publication_id
+				       AND successor_publication.school_id=successor_event.school_id
+				     WHERE publication.timetable_version_id=$1
+				       AND successor_publication.timetable_version_id<>$1
+				     ORDER BY published_event.id DESC
+				     LIMIT 1
+				  ) candidate
+				 WHERE version.id=$1
+				   AND version.status='published'
+			`, id)
+			if updateErr != nil {
+				probeDetails = append(probeDetails, fmt.Sprintf("version=%d actual_update=rejected error=%v", id, updateErr))
+			} else {
+				probeDetails = append(probeDetails, fmt.Sprintf("version=%d actual_update=accepted", id))
+			}
+			if _, rollbackErr := tx.Exec("ROLLBACK TO SAVEPOINT v181_probe_row"); rollbackErr != nil {
+				return fmt.Errorf("V181 SQL failed (%v); could not roll back row probe version %d: %w", err, id, rollbackErr)
+			}
+			if _, releaseErr := tx.Exec("RELEASE SAVEPOINT v181_probe_row"); releaseErr != nil {
+				return fmt.Errorf("V181 SQL failed (%v); could not release row probe version %d: %w", err, id, releaseErr)
+			}
+		}
+		if len(probeDetails) == 0 {
+			probeDetails = append(probeDetails, "no candidate rows found for exact UPDATE probe")
+		}
+
 		rows, diagnosticErr := tx.Query(`
 			WITH candidates AS (
 			  SELECT DISTINCT ON (version.id)
@@ -266,7 +359,7 @@ func validateV181Transaction(cfg config.Config, dbURL *url.URL, m *migrate.Migra
 		if len(details)==0 {
 			details=append(details,"no Published version has a direct published successor in the existing lifecycle chain; inspect other timetable_versions BEFORE UPDATE triggers")
 		}
-		return fmt.Errorf("V181 SQL failed inside rollback-only transaction (database changes rolled back): %w; guard rewrite diagnostic: %s; supersession diagnostics: %s",err,guardRewriteDiagnostic,strings.Join(details,"; "))
+		return fmt.Errorf("V181 SQL failed inside rollback-only transaction (database changes rolled back): %w; guard rewrite diagnostic: %s; exact backfill UPDATE probes: %s; supersession diagnostics: %s",err,guardRewriteDiagnostic,strings.Join(probeDetails,"; "),strings.Join(details,"; "))
 	}
 	if err := tx.Rollback(); err != nil {
 		return fmt.Errorf("rollback successful V181 validation transaction: %w", err)
