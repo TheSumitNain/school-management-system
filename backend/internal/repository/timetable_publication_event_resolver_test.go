@@ -191,3 +191,49 @@ func TestResolveTimetablePublicationForDateFromLifecycleAllowsMultipleClosedSame
 		t.Fatalf("got %+v, want final same-day publication 12", got)
 	}
 }
+
+func TestResolveTimetablePublicationForDateFromLifecycleExpiresAfterConfiguredEndDate(t *testing.T) {
+	first := publication(10, 1, "school_default", nil, "all_week", 127, 0, "2026-04-01")
+	first.EndDate = "2026-12-31"
+	next := publication(11, 1, "school_default", nil, "all_week", 127, 0, "2027-02-01")
+	next.EndDate = "2027-03-31"
+
+	events := []TimetablePublicationLifecycleEvent{
+		lifecycleEvent(1, 1, "published", 10, nil, "2026-04-01"),
+		lifecycleEvent(2, 1, "published", 11, func() *int64 { value := int64(1); return &value }(), "2027-02-01"),
+	}
+
+	cases := []struct {
+		name       string
+		date       string
+		wantID     int64
+		wantNil    bool
+	}{
+		{name: "configured end date remains inclusive", date: "2026-12-31", wantID: 10},
+		{name: "day after end date is an empty gap", date: "2027-01-01", wantNil: true},
+		{name: "future timetable starts on its configured date", date: "2027-02-01", wantID: 11},
+		{name: "no fallback to expired timetable before next start", date: "2027-01-31", wantNil: true},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := ResolveTimetablePublicationForDateFromLifecycle(
+				[]TimetablePublication{first, next}, events, 1, 7, 22,
+				tc.date, "2026-04-01", "2027-04-01",
+			)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tc.wantNil {
+				if got != nil {
+					t.Fatalf("got publication %+v, want no timetable", got)
+				}
+				return
+			}
+			if got == nil || got.ID != tc.wantID {
+				t.Fatalf("got publication %+v, want publication %d", got, tc.wantID)
+			}
+		})
+	}
+}
+
