@@ -252,6 +252,22 @@ func TestPrepareTimetablePublicationAppendRejectsInvalidCandidateAndChain(t *tes
 	}
 }
 
+func TestPrepareTimetablePublicationAppendDistinguishesAlreadyPublishedVersion(t *testing.T) {
+	candidate := TimetablePublicationCandidate{
+		VersionID: 9, SchoolID: 1, AcademicYearID: 7,
+		ScopeType: "school_default", DayScopeType: "all_week", WeekdayMask: 127,
+		VersionStatus: "published", IsReady: true,
+		EffectiveFrom: "2027-02-01", EndDate: "2027-03-31", Reason: "Retry publication",
+	}
+	_, err := PrepareTimetablePublicationAppend(nil, nil, candidate, "2026-04-01", "2027-04-01")
+	if !errors.Is(err, ErrTimetablePublicationVersionAlreadyPublished) {
+		t.Fatalf("published version error = %v; want ErrTimetablePublicationVersionAlreadyPublished", err)
+	}
+	if errors.Is(err, ErrTimetablePublicationConflict) {
+		t.Fatalf("already-published status must not be reported as a stale publication-chain conflict: %v", err)
+	}
+}
+
 func TestTimetablePublicationAffectedDatesUsesHalfOpenWeekdayScope(t *testing.T) {
 	dates, err := TimetablePublicationAffectedDates("2026-04-06", "2026-04-10", "selected_weekdays", 5)
 	if err != nil {
