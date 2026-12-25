@@ -818,8 +818,18 @@ func main() {
 			    SELECT 1 FROM public.timetable_published_edit_workspaces
 			     WHERE state='applied'
 			  )
-			  AND position('state<>''applied''' IN pg_catalog.pg_get_functiondef('public.is_timetable_published_edit_workspace_child(bigint,bigint,bigint)'::regprocedure))=0
-			  AND position('w.state<>''applied''' IN pg_catalog.pg_get_functiondef('public.list_timetable_versions(bigint,bigint)'::regprocedure))=0
+			  AND position(
+			    'state<>''applied''' IN pg_catalog.regexp_replace(
+			      pg_catalog.pg_get_functiondef('public.is_timetable_published_edit_workspace_child(bigint,bigint,bigint)'::regprocedure),
+			      '[[:space:]]+', '', 'g'
+			    )
+			  )=0
+			  AND position(
+			    'w.state<>''applied''' IN pg_catalog.regexp_replace(
+			      pg_catalog.pg_get_functiondef('public.list_timetable_versions(bigint,bigint)'::regprocedure),
+			      '[[:space:]]+', '', 'g'
+			    )
+			  )=0
 			  AND COALESCE(obj_description('public.is_timetable_published_edit_workspace_child(bigint,bigint,bigint)'::regprocedure,'pg_proc'),'') NOT LIKE '%After atomic Apply%'
 		`).Scan(&safe)
 		if verifyErr != nil {
