@@ -155,10 +155,15 @@ func ResolveTimetablePublicationForDateFromLifecycle(
 	type episode struct {
 		publication TimetablePublication
 		start       string
-		eventID     int64
+		eventOrder  int
 	}
 	episodes := make([]episode, 0)
-	for _, event := range ordered {
+	withdrawalOrder := make(map[int64]int, len(withdrawn))
+	for eventOrder, event := range ordered {
+		if event.EventType == "withdrawn" {
+			withdrawalOrder[event.PublicationID] = eventOrder
+			continue
+		}
 		if event.EventType != "published" {
 			continue
 		}
@@ -181,13 +186,14 @@ func ResolveTimetablePublicationForDateFromLifecycle(
 		if event.EffectiveSchoolDate != publication.EffectiveFrom {
 			return nil, fmt.Errorf("publication %d lifecycle date differs from immutable publication date", publication.ID)
 		}
-		episodes = append(episodes, episode{publication: publication, start: event.EffectiveSchoolDate, eventID: event.ID})
+		episodes = append(episodes, episode{publication: publication, start: event.EffectiveSchoolDate, eventOrder: eventOrder})
 	}
 	sort.Slice(episodes, func(i, j int) bool {
 		if episodes[i].start != episodes[j].start {
 			return episodes[i].start < episodes[j].start
 		}
-		return episodes[i].eventID < episodes[j].eventID
+		// Lifecycle order is the predecessor chain, not generated row IDs.
+		return episodes[i].eventOrder < episodes[j].eventOrder
 	})
 	var selected *episode
 	for i := range episodes {
@@ -195,8 +201,14 @@ func ResolveTimetablePublicationForDateFromLifecycle(
 		if current.start > date {
 			break
 		}
-		if i > 0 && episodes[i-1].start == current.start {
-			return nil, fmt.Errorf("active publication episodes share effective date %s", current.start)
+		if selected != nil && selected.start == current.start {
+			withdrawalDate, wasWithdrawn := withdrawn[selected.publication.ID]
+			withdrawalPosition, withdrawalExists := withdrawalOrder[selected.publication.ID]
+			if !wasWithdrawn || withdrawalDate > current.start ||
+				!withdrawalExists || withdrawalPosition >= current.eventOrder {
+				return nil, fmt.Errorf("same-day publication %d does not follow a valid prior withdrawal of publication %d",
+					current.publication.ID, selected.publication.ID)
+			}
 		}
 		selected = &current
 	}
