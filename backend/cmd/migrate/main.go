@@ -160,9 +160,9 @@ func validateV181Transaction(cfg config.Config, dbURL *url.URL, m *migrate.Migra
 					strings.Contains(rewrittenDefinition, "withdrawal.effective_school_date=GREATEST"),
 				)
 			}
-			if _, rollbackErr := tx.Exec("ROLLBACK TO SAVEPOINT v181_apply"); rollbackErr != nil {
-				return fmt.Errorf("V181 SQL failed (%v); could not roll back isolated guard rewrite: %w", err, rollbackErr)
-			}
+			// Keep the isolated rewritten guard installed while probing each exact
+			// backfill UPDATE below. The outer transaction is rollback-only, so
+			// the deferred tx.Rollback safely discards this diagnostic rewrite.
 		}
 
 
