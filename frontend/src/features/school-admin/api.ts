@@ -1166,3 +1166,16 @@ export function getStaffExperienceReport(params:{employmentType?:StaffExperience
   const suffix=query.toString();
   return api<{report:StaffExperienceReportPage}>(`/school/staff/experience-report${suffix?"?"+suffix:""}`,{signal});
 }
+
+export type MutatePublishedEditWorkspaceMetadataInput = {
+  expected_content_revision: number;
+  name: string;
+  start_date: string;
+  end_date: string;
+};
+export function mutatePublishedEditWorkspaceMetadata(workspaceID: string, input: MutatePublishedEditWorkspaceMetadataInput) {
+  return api<{ status: "success"; item: { name: string; start_date: string; end_date: string; auto_publish: boolean }; content_revision: number }>(
+    `/school/timetable/edit-workspaces/${encodeURIComponent(workspaceID)}/metadata`,
+    { method: "PATCH", body: JSON.stringify(input) },
+  );
+}
