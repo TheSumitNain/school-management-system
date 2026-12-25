@@ -33,12 +33,13 @@ $v186_workspace_child$;
 ALTER FUNCTION public.is_timetable_published_edit_workspace_child(BIGINT,BIGINT,BIGINT) OWNER TO school_owner;
 ALTER FUNCTION public.is_timetable_published_edit_workspace_child(BIGINT,BIGINT,BIGINT) SECURITY DEFINER;
 ALTER FUNCTION public.is_timetable_published_edit_workspace_child(BIGINT,BIGINT,BIGINT) SET search_path=pg_catalog,public;
-REVOKE ALL ON FUNCTION public.is_timetable_published_edit_workspace_child(BIGINT,BIGINT,BIGINT) FROM PUBLIC,school_timetable_publisher;
-GRANT EXECUTE ON FUNCTION public.is_timetable_published_edit_workspace_child(BIGINT,BIGINT,BIGINT) TO school_runtime;
+REVOKE ALL ON FUNCTION public.is_timetable_published_edit_workspace_child(BIGINT,BIGINT,BIGINT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.is_timetable_published_edit_workspace_child(BIGINT,BIGINT,BIGINT) TO school_runtime,school_timetable_publisher;
 
 DO $v186_assert$
 BEGIN
   IF NOT has_function_privilege('school_runtime','public.is_timetable_published_edit_workspace_child(bigint,bigint,bigint)','EXECUTE')
+     OR NOT has_function_privilege('school_timetable_publisher','public.is_timetable_published_edit_workspace_child(bigint,bigint,bigint)','EXECUTE')
      OR has_table_privilege('school_runtime','public.timetable_published_edit_workspaces','SELECT') THEN
     RAISE EXCEPTION 'V186 workspace-child predicate privilege assertions failed';
   END IF;
