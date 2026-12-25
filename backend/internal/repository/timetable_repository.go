@@ -293,7 +293,7 @@ func (r *AcademicRepository) ListTimetableVersionPeriods(ctx context.Context,act
  if r==nil||r.db==nil||actorID<=0||schoolID<=0||yearID<=0||versionID<=0{return nil,ErrInvalidTimetableInput}
  if err:=timetableAuthorize(ctx,r.db,actorID,schoolID,"timetable.read");err!=nil{return nil,err}
  var exists bool
- if err:=r.db.QueryRow(ctx,"SELECT EXISTS(SELECT 1 FROM public.timetable_versions v WHERE v.id=$1 AND v.school_id=$2 AND v.academic_year_id=$3 AND NOT EXISTS (SELECT 1 FROM public.timetable_published_edit_workspaces w WHERE w.school_id=v.school_id AND w.academic_year_id=v.academic_year_id AND w.child_version_id=v.id AND w.state='editing'))",versionID,schoolID,yearID).Scan(&exists);err!=nil{return nil,fmt.Errorf("verify timetable period version: %w",err)}
+ if err:=r.db.QueryRow(ctx,"SELECT EXISTS(SELECT 1 FROM public.timetable_versions v WHERE v.id=$1 AND v.school_id=$2 AND v.academic_year_id=$3 AND NOT public.is_timetable_published_edit_workspace_child(v.school_id,v.academic_year_id,v.id))",versionID,schoolID,yearID).Scan(&exists);err!=nil{return nil,fmt.Errorf("verify timetable period version: %w",err)}
  if !exists{return nil,ErrTimetableNotFound}
  rows,err:=r.db.Query(ctx,`SELECT p.id,p.school_id,p.academic_year_id,p.period_number,p.name,
   to_char(p.starts_at,'HH24:MI'),to_char(p.ends_at,'HH24:MI'),p.is_break,p.timing_set_id,p.created_at,p.updated_at
