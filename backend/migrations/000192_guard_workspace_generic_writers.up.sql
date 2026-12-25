@@ -34,12 +34,18 @@ BEGIN
     RAISE EXCEPTION 'generic timetable metadata update cannot target a Published edit workspace child' USING ERRCODE='55000';
   END IF;
   IF v_version.status <> 'draft' THEN $replacement$;
-    ELSIF v_signature LIKE '%create_timetable_timing_set%' OR v_signature LIKE '%update_timetable_timing_set%' THEN
+    ELSIF v_signature LIKE '%create_timetable_timing_set%' THEN
+      v_anchor:=$anchor$  IF NOT FOUND THEN RAISE EXCEPTION 'draft timetable version not found' USING ERRCODE='23503'; END IF;$anchor$;
+      v_replacement:=$replacement$  IF NOT FOUND THEN RAISE EXCEPTION 'draft timetable version not found' USING ERRCODE='23503'; END IF;
+  IF public.is_timetable_published_edit_workspace_child(p_school_id,p_academic_year_id,p_version_id) THEN
+    RAISE EXCEPTION 'generic timing-set mutation cannot target a Published edit workspace child' USING ERRCODE='55000';
+  END IF;$replacement$;
+    ELSIF v_signature LIKE '%update_timetable_timing_set%' THEN
       v_anchor:=$anchor$  IF NOT FOUND THEN
-    RAISE EXCEPTION 'draft timetable version not found' USING ERRCODE='23503';
+    RAISE EXCEPTION 'draft timetable version not found' USING ERRCODE = '23503';
   END IF;$anchor$;
       v_replacement:=$replacement$  IF NOT FOUND THEN
-    RAISE EXCEPTION 'draft timetable version not found' USING ERRCODE='23503';
+    RAISE EXCEPTION 'draft timetable version not found' USING ERRCODE = '23503';
   END IF;
   IF public.is_timetable_published_edit_workspace_child(p_school_id,p_academic_year_id,p_version_id) THEN
     RAISE EXCEPTION 'generic timing-set mutation cannot target a Published edit workspace child' USING ERRCODE='55000';
