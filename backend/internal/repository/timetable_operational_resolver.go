@@ -327,7 +327,7 @@ func listOperationalTimetableWeek(
 	// Load each selected immutable episode once. Version-owned operational facts
 	// are never reconstructed by joining mutable timetable child rows.
 	snapshotWeeks := make(map[int64]*OperationalTimetableWeek)
-	summarySet, summaryConflict := false, false
+	summarySet := false
 	for _, selection := range selections {
 		if selection.publicationID == 0 { continue }
 		if _, loaded := snapshotWeeks[selection.publicationID]; loaded { continue }
@@ -344,7 +344,6 @@ func listOperationalTimetableWeek(
 			summarySet = true
 		} else if result.Timetable != nil && result.Timetable.PublicationID != selection.publicationID {
 			result.Timetable = nil
-			summaryConflict = true
 		}
 		snapshotWeeks[selection.publicationID] = week
 	}
