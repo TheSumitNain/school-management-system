@@ -150,3 +150,28 @@ func TestRejectTimetableWorkspaceSourcePreventsGenericWithdrawal(t *testing.T) {
 		})
 	}
 }
+
+
+func TestWorkspacePeriodMutationFunctionIsRestrictedAndRevisionFenced(t *testing.T) {
+	fixture := newStaffLeaveIntegrationFixture(t)
+	var exists, runtimeExecute, publisherExecute, runtimeTableRead bool
+	var definition string
+	if err := fixture.pool.QueryRow(fixture.ctx, `
+		SELECT
+		  to_regprocedure('public.mutate_timetable_published_edit_workspace_period(bigint,bigint,uuid,bigint,text,bigint,bigint,integer,text,text,text,boolean)') IS NOT NULL,
+		  has_function_privilege('school_runtime','public.mutate_timetable_published_edit_workspace_period(bigint,bigint,uuid,bigint,text,bigint,bigint,integer,text,text,text,boolean)','EXECUTE'),
+		  has_function_privilege('school_timetable_publisher','public.mutate_timetable_published_edit_workspace_period(bigint,bigint,uuid,bigint,text,bigint,bigint,integer,text,text,text,boolean)','EXECUTE'),
+		  has_table_privilege('school_runtime','public.timetable_published_edit_workspaces','SELECT'),
+		  pg_catalog.pg_get_functiondef('public.mutate_timetable_published_edit_workspace_period(bigint,bigint,uuid,bigint,text,bigint,bigint,integer,text,text,text,boolean)'::regprocedure)
+	`).Scan(&exists,&runtimeExecute,&publisherExecute,&runtimeTableRead,&definition); err != nil {
+		t.Fatalf("inspect workspace period mutation routine: %v", err)
+	}
+	if !exists || !runtimeExecute || publisherExecute || runtimeTableRead {
+		t.Fatalf("workspace period mutation ACL: exists=%t runtime_execute=%t publisher_execute=%t runtime_table_read=%t",exists,runtimeExecute,publisherExecute,runtimeTableRead)
+	}
+	for _, required := range []string{"p_expected_revision","content_revision","expires_at","editor_principal_id","FOR UPDATE","school-schedule-write:"} {
+		if !strings.Contains(definition,required) {
+			t.Fatalf("workspace period mutation routine missing %q revision/ownership/serialization guard",required)
+		}
+	}
+}
