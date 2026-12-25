@@ -301,3 +301,15 @@ func TestWorkspaceApplyResultReaderIsActorBoundAndRestricted(t *testing.T) {
 		if !strings.Contains(strings.ToLower(definition),strings.ToLower(required)){t.Fatalf("Apply result reader missing %q",required)}
 	}
 }
+
+func TestAppliedWorkspaceChildIsReleasedFromNormalTimetableIsolation(t *testing.T) {
+	fixture:=newStaffLeaveIntegrationFixture(t)
+	var predicateDefinition,listDefinition string
+	if err:=fixture.pool.QueryRow(fixture.ctx,`
+		SELECT pg_catalog.pg_get_functiondef('public.is_timetable_published_edit_workspace_child(bigint,bigint,bigint)'::regprocedure),
+		       pg_catalog.pg_get_functiondef('public.list_timetable_versions(bigint,bigint)'::regprocedure)
+	`).Scan(&predicateDefinition,&listDefinition);err!=nil{t.Fatalf("inspect applied workspace child release: %v",err)}
+	for _,definition:=range []string{predicateDefinition,listDefinition}{
+		if !strings.Contains(strings.ToLower(definition),"state <> 'applied'"){t.Fatal("applied workspace child is not released from isolation")}
+	}
+}
