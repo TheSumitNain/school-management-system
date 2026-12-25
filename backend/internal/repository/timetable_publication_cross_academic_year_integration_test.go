@@ -173,6 +173,9 @@ func TestV152GlobalPublicationLineageCrossesAcademicYearBoundaryPostgresIntegrat
 	`,firstPublicationID,fixture.schoolID,firstStart);err!=nil {
 		t.Fatalf("insert global lineage root: %v",err)
 	}
+	if err:=appendTimetablePublicationLifecycleFixture(ctx,tx,fixture.schoolID,firstPublicationID);err!=nil {
+		t.Fatalf("append first-year publication lifecycle event: %v",err)
+	}
 	if _,err:=tx.Exec(ctx,`
 		UPDATE public.timetable_versions SET status='published',updated_by_principal_id=$2,updated_at=statement_timestamp()
 		WHERE id=$1 AND school_id=$3 AND status='draft'
@@ -196,6 +199,9 @@ func TestV152GlobalPublicationLineageCrossesAcademicYearBoundaryPostgresIntegrat
 		VALUES($1,$2,$3,$4::date)
 	`,secondPublicationID,fixture.schoolID,firstPublicationID,secondStart);err!=nil {
 		t.Fatalf("append next academic-year global predecessor: %v",err)
+	}
+	if err:=appendTimetablePublicationLifecycleFixture(ctx,tx,fixture.schoolID,secondPublicationID);err!=nil {
+		t.Fatalf("append next-year publication lifecycle event: %v",err)
 	}
 	if _,err:=tx.Exec(ctx,`
 		UPDATE public.timetable_versions SET status='published',updated_by_principal_id=$2,updated_at=statement_timestamp()

@@ -224,6 +224,9 @@ func (f *v134AssignmentEndFixture) addVersionedEntry(t *testing.T, successor boo
 			VALUES($1,$2,NULL,$3::date)`,firstPublicationID,f.schoolID,f.yearStart);err!=nil {
 			t.Fatalf("insert linked publication global root: %v",err)
 		}
+		if err:=appendTimetablePublicationLifecycleFixture(f.ctx,tx,f.schoolID,firstPublicationID);err!=nil {
+			t.Fatalf("append linked publication lifecycle event: %v",err)
+		}
 		if _,err:=tx.Exec(f.ctx,`UPDATE timetable_versions SET status='published',updated_by_principal_id=$2,updated_at=statement_timestamp() WHERE id=$1`,linkedVersionID,f.actorID);err!=nil {
 			t.Fatalf("publish linked version fixture: %v",err)
 		}
@@ -243,6 +246,9 @@ func (f *v134AssignmentEndFixture) addVersionedEntry(t *testing.T, successor boo
 			(publication_id,school_id,predecessor_publication_id,effective_from)
 			VALUES($1,$2,$3,$4::date)`,successorPublicationID,f.schoolID,firstPublicationID,successorDate);err!=nil {
 			t.Fatalf("insert successor global lineage: %v",err)
+		}
+		if err:=appendTimetablePublicationLifecycleFixture(f.ctx,tx,f.schoolID,successorPublicationID);err!=nil {
+			t.Fatalf("append successor publication lifecycle event: %v",err)
 		}
 		if _,err:=tx.Exec(f.ctx,`UPDATE timetable_versions SET status='published',updated_by_principal_id=$2,updated_at=statement_timestamp() WHERE id=$1`,successorVersionID,f.actorID);err!=nil {
 			t.Fatalf("publish successor version fixture: %v",err)

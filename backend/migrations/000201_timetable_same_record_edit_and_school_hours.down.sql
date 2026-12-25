@@ -1,3 +1,6 @@
+REVOKE SELECT (school_start_at,school_end_at)
+  ON public.timetable_versions FROM school_timetable_publisher;
+
 DO $v201_rollback_guard$
 BEGIN
   IF EXISTS (

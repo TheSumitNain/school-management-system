@@ -501,12 +501,13 @@ func (r *AcademicRepository) loadTimetablePublicationImpact(
 	candidateRows, err := r.db.Query(ctx, `
 		SELECT `+timetablePublicationImpactEntryColumns+`,te.timetable_version_id
 		FROM public.timetable_entries te
-		JOIN public.list_timetable_sections_for_scope($1,$2) s ON s.section_id=te.section_id
+		JOIN public.sections s ON s.id=te.section_id AND s.school_id=te.school_id AND s.academic_year_id=te.academic_year_id
+		JOIN public.classes c ON c.id=s.class_id AND c.school_id=s.school_id
 		JOIN public.subjects sub ON sub.id=te.subject_id AND sub.school_id=te.school_id
 		JOIN public.users u ON u.principal_id=te.teacher_principal_id AND u.school_id=te.school_id
 		JOIN public.timetable_periods p ON p.id=te.period_id AND p.school_id=te.school_id AND p.academic_year_id=te.academic_year_id
 		WHERE te.school_id=$1 AND te.academic_year_id=$2 AND te.timetable_version_id=$3
-		ORDER BY te.day_of_week,p.period_number,s.display_order,s.section_name,te.id
+		ORDER BY te.day_of_week,p.period_number,s.display_order,s.name,te.id
 	`, schoolID, academicYearID, candidate.VersionID)
 	if err != nil { return nil, fmt.Errorf("load hypothetical candidate timetable entries: %w", err) }
 	for candidateRows.Next() {

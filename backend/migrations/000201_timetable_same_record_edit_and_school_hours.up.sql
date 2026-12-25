@@ -13,6 +13,11 @@ COMMENT ON COLUMN public.timetable_versions.school_start_at IS
 COMMENT ON COLUMN public.timetable_versions.school_end_at IS
   'Dismissal bell / school end time shared by all working weekdays.';
 
+-- The publisher needs only these two additional, non-sensitive columns to
+-- revalidate the same timetable projection; all direct mutation remains denied.
+GRANT SELECT (school_start_at,school_end_at)
+  ON public.timetable_versions TO school_timetable_publisher;
+
 CREATE OR REPLACE FUNCTION public.set_timetable_version_school_hours(
   p_actor_principal_id BIGINT,
   p_school_id BIGINT,
@@ -557,6 +562,16 @@ BEGIN
      OR pg_catalog.has_table_privilege('school_timetable_publisher',
        'public.timetable_publication_content_snapshots','SELECT') THEN
     RAISE EXCEPTION 'V201 publisher snapshot read boundary is invalid';
+  END IF;
+  IF NOT pg_catalog.has_column_privilege('school_timetable_publisher',
+       'public.timetable_versions','school_start_at','SELECT')
+     OR NOT pg_catalog.has_column_privilege('school_timetable_publisher',
+       'public.timetable_versions','school_end_at','SELECT')
+     OR pg_catalog.has_column_privilege('school_timetable_publisher',
+       'public.timetable_versions','school_start_at','UPDATE')
+     OR pg_catalog.has_column_privilege('school_timetable_publisher',
+       'public.timetable_versions','school_end_at','UPDATE') THEN
+    RAISE EXCEPTION 'V201 publisher school-hours SELECT allowlist is invalid';
   END IF;
 END;
 $v201_assert$;
