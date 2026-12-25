@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
@@ -64,5 +65,27 @@ func TestRejectTimetableWorkspaceChildFailsClosedAndUsesRestrictedPredicate(t *t
 				t.Fatalf("predicate args=%v, want school/year/version 12/34/56",q.args)
 			}
 		})
+	}
+}
+
+
+func TestPublishedEditWorkspaceOpenResponseDoesNotExposeChildVersionID(t *testing.T) {
+	item := TimetablePublishedEditWorkspace{
+		ID: "a1b2c3d4-e5f6-4789-9012-3456789abcde",
+		SchoolID: 12,
+		AcademicYearID: 34,
+		SourceVersionID: 56,
+		SourcePublicationID: 78,
+		SourceLifecycleHeadEventID: 90,
+		ContentRevision: 1,
+		State: "editing",
+	}
+	encoded, err := json.Marshal(item)
+	if err != nil { t.Fatalf("marshal workspace response: %v", err) }
+	if strings.Contains(string(encoded), "child_version_id") {
+		t.Fatalf("workspace open response leaked internal child version ID: %s", encoded)
+	}
+	if !strings.Contains(string(encoded), item.ID) || !strings.Contains(string(encoded), "source_version_id") {
+		t.Fatalf("workspace open response omitted its opaque ID or source reference: %s", encoded)
 	}
 }
