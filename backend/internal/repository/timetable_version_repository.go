@@ -1086,3 +1086,84 @@ func (r *AcademicRepository) MutateTimetablePublishedEditWorkspaceMetadata(
 	if err := tx.Commit(ctx); err != nil { return nil, 0, fmt.Errorf("commit workspace metadata mutation: %w", err) }
 	return item, revision, nil
 }
+
+type TimetablePublishedEditWorkspaceAllocationInput struct {
+	Operation string
+	EntryID int64
+	SectionID int64
+	SubjectID int64
+	TeacherPrincipalID int64
+	TeacherSubjectAssignmentID int64
+	PeriodID int64
+	DayOfWeek int
+	Room *string
+}
+
+// MutateTimetablePublishedEditWorkspaceAllocation changes only the staged child allocation.
+func (r *AcademicRepository) MutateTimetablePublishedEditWorkspaceAllocation(
+	ctx context.Context, actorID, schoolID int64, workspaceID string, expectedRevision int64,
+	input TimetablePublishedEditWorkspaceAllocationInput,
+) (json.RawMessage, int64, error) {
+	if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 ||
+		strings.TrimSpace(workspaceID) == "" || expectedRevision <= 0 {
+		return nil, 0, ErrInvalidTimetableInput
+	}
+	if input.Operation != "create" && input.Operation != "update" && input.Operation != "delete" {
+		return nil, 0, ErrInvalidTimetableInput
+	}
+	if input.Operation == "create" || input.Operation == "update" {
+		if input.SectionID <= 0 || input.SubjectID <= 0 || input.TeacherPrincipalID <= 0 ||
+			input.TeacherSubjectAssignmentID <= 0 || input.PeriodID <= 0 || input.DayOfWeek < 1 || input.DayOfWeek > 7 {
+			return nil, 0, ErrInvalidTimetableInput
+		}
+		if input.Room != nil && (strings.TrimSpace(*input.Room) == "" || len(strings.TrimSpace(*input.Room)) > 80) {
+			return nil, 0, ErrInvalidTimetableInput
+		}
+	}
+	if (input.Operation == "update" || input.Operation == "delete") && input.EntryID <= 0 {
+		return nil, 0, ErrInvalidTimetableInput
+	}
+	if err := timetableAuthorize(ctx, r.db, actorID, schoolID, "timetable.manage"); err != nil { return nil, 0, err }
+	tx, err := r.db.Begin(ctx)
+	if err != nil { return nil, 0, fmt.Errorf("begin workspace allocation mutation: %w", err) }
+	defer func() { _ = tx.Rollback(ctx) }()
+	if err := lockAcademicScheduleWrite(ctx, tx, schoolID); err != nil { return nil, 0, err }
+	var allocation json.RawMessage
+	var revision int64
+	err = tx.QueryRow(ctx, `
+		SELECT allocation,content_revision
+		  FROM public.mutate_timetable_published_edit_workspace_allocation(
+		    $1,$2,$3::uuid,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13
+		  )
+	`, actorID, schoolID, strings.TrimSpace(workspaceID), expectedRevision,
+		input.Operation, workspaceNullablePositiveID(input.EntryID),
+		workspaceNullablePositiveID(input.SectionID), workspaceNullablePositiveID(input.SubjectID),
+		workspaceNullablePositiveID(input.TeacherPrincipalID), workspaceNullablePositiveID(input.TeacherSubjectAssignmentID),
+		workspaceNullablePositiveID(input.PeriodID), workspaceNullablePositiveInt(input.DayOfWeek),
+		workspaceNullableNonEmptyStringPtr(input.Room),
+	).Scan(&allocation, &revision)
+	if err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) {
+			switch pgErr.Code {
+			case "22P02","23514": return nil,0,ErrInvalidTimetableInput
+			case "42501": return nil,0,ErrTimetableAccessDenied
+			case "P0002": return nil,0,ErrTimetableNotFound
+			case "40001": return nil,0,ErrTimetableConflict
+			case "55000": return nil,0,fmt.Errorf("%w: %s",ErrTimetableRevisionBlocked,pgErr.Message)
+			case "23503": return nil,0,fmt.Errorf("%w: %s",ErrTimetablePeriodInUse,pgErr.Message)
+			case "23505": return nil,0,fmt.Errorf("%w: timetable slot or teacher is already allocated",ErrTimetableConflict)
+			}
+		}
+		return nil,0,fmt.Errorf("mutate Published edit workspace allocation: %w",timetableWriteError(err))
+	}
+	if err := tx.Commit(ctx); err != nil { return nil,0,fmt.Errorf("commit workspace allocation mutation: %w",err) }
+	return allocation,revision,nil
+}
+
+func workspaceNullableNonEmptyStringPtr(value *string) any {
+	if value == nil { return nil }
+	trimmed := strings.TrimSpace(*value)
+	if trimmed == "" { return nil }
+	return trimmed
+}
