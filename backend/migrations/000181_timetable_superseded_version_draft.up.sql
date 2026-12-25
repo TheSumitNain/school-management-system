@@ -283,6 +283,7 @@ BEGIN
          AND COALESCE(array_to_string(p.proconfig,','),'') LIKE '%search_path=pg_catalog, public, pg_temp%'
          AND pg_catalog.pg_get_functiondef(p.oid) LIKE '%superseding_event%'
          AND pg_catalog.pg_get_functiondef(p.oid) LIKE '%GREATEST%'
+         AND pg_catalog.pg_get_functiondef(p.oid) LIKE '%scope_key%'
     INTO v_guard_ok
     FROM pg_catalog.pg_proc p
    WHERE p.oid='public.guard_v117_published_timetable_content()'::regprocedure;
