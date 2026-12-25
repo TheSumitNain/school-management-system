@@ -177,3 +177,36 @@ A hidden draft workspace revision remains a candidate, not an approved final sch
 6. Apply must atomically validate the source head, staged content and exact displayed date, append the successor publication/snapshot, and close the workspace. A failed Apply must leave source publication, source status, source schedules and source alerts unchanged.
 
 No code, migration, test, local DB, schedule, alert, publication or timetable data was changed in this audit. The hidden workspace remains a design candidate; implementation is still blocked on the complete endpoint/lineage audit.
+
+
+## Direct version API, readiness/preview and substitution-history audit (2026-12-25)
+
+### Direct read APIs are not workspace-aware
+
+- The current version-specific read methods verify only that `(version_id, school_id, academic_year_id)` exists, then return timing sets, weekdays, periods, entries or readiness. They do not distinguish a normal user-facing version from a staged workspace revision, and do not bind access to the workspace creator/editor.
+- In particular, `ListTimetableTimingSets`, `ListTimetableVersionWeekdays`, `ListTimetableVersionPeriods`, `ListTimetableVersionEntries` and `GetTimetableVersionReadiness` all have this existence-only pattern. The readiness SQL function also evaluates any matching version ID without checking a workspace state.
+- These reads are not themselves a data-integrity bypass, but they leak hidden content and allow any otherwise-authorized timetable reader to inspect a workspace if its ID is known. Workspace ownership and lifecycle must be checked in the common version-scope resolver used by every direct read/write route.
+- The direct write routes are safer today because their SQL functions / repository guards require Draft status and exact school/year/version/timing-set ownership. That is not enough for workspace isolation: a workspace is itself Draft, so generic Draft CRUD would currently allow edits by any authorized timetable manager who knows its ID.
+- The existing version entry save/delete and timing-set/weekday/period mutation methods are all version-ID based. The workspace API should use a distinct workspace ID or a strict owner/session-bound resolver, not expose the workspace's internal version ID as a normal editable timetable ID.
+
+### Readiness and publication impact
+
+- V124 readiness is a pure content evaluator over any matching version row. It does not distinguish a staged workspace from a user-facing version.
+- The publication impact endpoint accepts a normal version ID and calls the shared impact loader. The final Publish/schedule path also uses that normal version ID. A workspace must have its own preview/apply service that validates the workspace owner, source publication ID, source lifecycle-head event, source content version and displayed effective date in one consistent locked snapshot.
+- Preview is advisory only. Apply must repeat every readiness, date-window, overlap, predecessor and source-head check under the same school schedule mutex; it must fail stale if the source publication/lifecycle head changed after preview.
+- Workspace internal version rows must not be accepted by generic Publish or Auto-publish endpoints, even if a caller forges a valid ID and effective date.
+
+### Substitution history and successor publication
+
+- V127/V135/V170 operational substitution guards permit a substitution target only when that exact recurring entry is selected by the immutable publication ledger for the cover date. Draft workspace entries therefore cannot receive substitutions before Apply; after Apply, the successor snapshot/ledger determines which entries are operational.
+- V177 cancels active future substitutions only when a `withdrawn` lifecycle event is appended. V181's successor-publication trigger changes the predecessor version row to Draft and preserves the old publication/snapshot, but it does not append a withdrawal event for that predecessor.
+- Therefore, the successor Apply path must explicitly account for future active substitutions tied to predecessor entries that cease to be operational on/after the successor's effective date. Do not silently delete history. The implementation must either append an appropriately audited cancellation transition for those future covers as part of the same Apply transaction, or prove through the existing substitution lifecycle that they are otherwise safely and visibly retired. Past covers and all substitution audit/history rows must remain unchanged.
+- Preserve the existing lock order and shared school schedule mutex while coordinating successor publication and substitution rows. Apply must not race a substitution insert against a source-head change.
+
+### Required workspace boundary
+
+- Workspace access must be owner/session scoped across all reads and writes; internal child version IDs must not be a bearer credential.
+- Generic version list, direct reads, CRUD, readiness, impact preview, Publish, Auto-publish scheduling/worker, alert refresh/list, delete/archive and substitution targeting must reject or hide workspace rows.
+- A successful Apply must atomically create/append the successor publication and immutable content snapshot, bind it to the exact displayed effective date/configured window, transition the predecessor through the existing V181 successor path, retire any affected future substitution covers with audited history, and close the workspace. A failure must leave the source publication, content, schedule, alerts and substitution history untouched.
+
+No source implementation, migration, test, database operation, timetable publication, schedule, alert or substitution row was changed during this audit.
