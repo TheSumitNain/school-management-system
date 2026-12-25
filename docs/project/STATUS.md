@@ -1,3 +1,15 @@
+## CURRENT STATUS — hidden workspace list/worker/alert isolation audit (2026-12-25)
+
+- User pulled documentation through `02a3cf3f8` successfully; working branch is current at that commit before this audit update.
+- Located the actual live list function: V165 defines `list_timetable_versions_with_state` over `list_timetable_versions`; the underlying list excludes archived rows only. There is no hidden workspace filter or logical-parent projection.
+- Confirmed V140 schedule creation accepts normal unpublished Draft versions; V149 metadata trigger can create/reschedule jobs; V141 due-worker claim does not filter workspace/archive state and hands claimed version IDs to normal Publish.
+- Confirmed V156 upcoming/failed alert generation joins all matching schedules and versions without workspace/archive filtering. Alert-list returns all unacknowledged school alerts; V158 preserves the approved persistent seven-day upcoming reminder behavior.
+- Design doc now records the concrete list/scheduler/alert isolation requirements. A normal Draft clone would leak into Versions, could be scheduled/claimed/published, and could generate alerts unless guarded at every layer.
+- No implementation, migration, tests, local DB operation, schedule/alert/publication change, or timetable data mutation performed. Untracked local artifacts remain untouched.
+- NEXT: continue auditing direct version GET, readiness, impact preview, period/entry reads, delete/substitution-history constraints, and publication-chain/overlap behavior before finalizing the workspace schema and Apply contract.
+
+---
+
 ## CURRENT STATUS — revision-path and hidden-workspace audit (2026-12-25)
 
 - User successfully pulled through `545035fc9`.
