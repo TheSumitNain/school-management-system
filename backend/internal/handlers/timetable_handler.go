@@ -34,6 +34,11 @@ type timetableVersionManagementService interface {
 
 
 
+
+type timetablePublishedEditWorkspaceDiscardService interface {
+	DiscardPublishedEditWorkspace(context.Context, int64, int64, string) (*repository.TimetablePublishedEditWorkspaceCloseResult, error)
+}
+
 type timetablePublishedEditWorkspaceSnapshotService interface {
 	ReadPublishedEditWorkspace(context.Context, int64, int64, string) (*repository.TimetablePublishedEditWorkspaceSnapshot, error)
 }
@@ -1028,4 +1033,26 @@ func (h *TimetableHandler) ReadPublishedEditWorkspace(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"status":"success","workspace":snapshot.Payload})
+}
+
+
+func (h *TimetableHandler) DiscardPublishedEditWorkspace(c *gin.Context) {
+	actor, schoolID, ok := h.ready(c)
+	if !ok { return }
+	workspaceID := strings.TrimSpace(c.Param("workspaceID"))
+	if !timetableWorkspaceUUIDPattern.MatchString(workspaceID) {
+		c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid timetable edit workspace ID"})
+		return
+	}
+	service, supported := h.service.(timetablePublishedEditWorkspaceDiscardService)
+	if !supported {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"status":"error","message":"Published timetable editing is unavailable"})
+		return
+	}
+	result, err := service.DiscardPublishedEditWorkspace(timetableOperationContext(c), actor, schoolID, workspaceID)
+	if err != nil {
+		timetableError(c, err, "Published timetable edit workspace")
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"status":"success","state":result.State,"closed_at":result.ClosedAt,"message":"Published timetable edit workspace closed. The Published timetable remains unchanged."})
 }
