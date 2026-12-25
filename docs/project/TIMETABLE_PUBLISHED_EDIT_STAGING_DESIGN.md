@@ -479,3 +479,19 @@ V197 adds actor-owned, opaque-workspace and content-revision-fenced allocation c
 - Repository, service, handler, route, and restricted-function integration assertion are present.
 
 V197 is source-only and has NOT been executed. No Go tests/build, CI, migration, local DB, or timetable data operation was run. Remaining: readiness/impact preview and exact-date atomic Apply, then complete frontend integration for open/read/configuration/periods/allocations/discard/Apply.
+
+
+## V198 replacement preview and atomic Apply — 2026-12-25
+
+The staged workspace now has backend endpoints for a safe replacement preview and Apply:
+
+- `POST /school/timetable/edit-workspaces/:workspaceID/preview-apply` accepts `expected_content_revision` and the exact user-selected `effective_from`. It reuses the publication impact planner with a hypothetical withdrawal of the source publication; it does not mutate the source or append lifecycle events.
+- The preview response is a deliberately restricted projection: it includes readiness, affected dates/sections/teachers/rooms, conflicts, blockers and warnings, but omits the internal child timetable version ID and publication append plan.
+- `POST /school/timetable/edit-workspaces/:workspaceID/apply` accepts the same revision/date and an optional reason. The repository opens one transaction on the dedicated timetable-publisher connection, authorizes the actor, takes the school schedule/timezone locks, rechecks the workspace identity/revision and staged child, and recomputes the replacement impact inside that transaction.
+- If clear, Apply appends the signed withdrawal for the source at the exact selected date, then appends the signed publication for the staged child at that same date. The existing V181 lifecycle transition moves the source to Draft only after the successor publication event is appended.
+- V198 closes the workspace only after verifying the withdrawal and successor publication events are linked directly in the immutable lifecycle stream, have the same selected effective date, and the source/child statuses are Draft/Published respectively. The workspace close and audit record are in the same transaction.
+- Any failure before commit rolls back both lifecycle events, status transitions and workspace closure. The source remains Published and the workspace remains editable.
+- V198 stores the applied withdrawal event, successor publication and exact effective date. An actor-bound result reader supports safe retry after a successful commit whose response was lost; it returns the existing result and never republishes.
+- Child timetable version ID is resolved only inside backend code and is not included in preview or Apply responses.
+
+V198 has NOT been executed. No Go tests/build, CI, migration, local DB, or timetable data operation was run. Before rollout, perform static review, then the explicitly approved local migration and focused integration validation. Frontend controls still need wiring to preview/apply and to the existing workspace revision state.
