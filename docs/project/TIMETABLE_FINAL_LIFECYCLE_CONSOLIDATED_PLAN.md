@@ -1,3 +1,19 @@
+## Product contract supersession — Published editing remains Published (2026-12-25)
+
+This section is the latest approved correction and supersedes any earlier statement in this document or historical plan that opening Edit must transition a Published timetable to Draft or withdraw its active publication.
+
+- Opening Edit on a Published timetable must leave the same user-facing timetable **Published** and operationally unchanged.
+- Do not call the current Published-to-Draft withdrawal route merely to open the editor.
+- Published content remains protected from direct mutation. Edits must be isolated in a staged workspace and must not appear in operational readers before a successful atomic apply.
+- Successful apply must validate the staged configuration and exact user-visible effective date, reject overlapping active windows, append a new immutable publication episode and content snapshot, and retain the user-facing Published status.
+- Failed apply, cancel, stale lifecycle head, or validation failure must leave the current active publication and its snapshot unchanged. Publication/lifecycle history is append-only.
+- The exact date displayed/confirmed to the user must be the date passed to publication/apply; no hidden effective-date substitution.
+- Detailed implementation boundary and open design decisions are in `TIMETABLE_PUBLISHED_EDIT_STAGING_DESIGN.md`.
+
+The previous Published-to-Draft flow remains in source as legacy behavior until the staged workspace and atomic apply workflow replace it. Do not remove database immutability guards or merely remove the frontend withdrawal call.
+
+---
+
 
 ### V178 advisory lock queue audit correction — 2026-12-24
 
