@@ -48,23 +48,41 @@ DO $v182_assert$
 DECLARE
   v_definition TEXT;
   v_lookup TEXT;
+  v_owner TEXT;
+  v_security_definer BOOLEAN;
+  v_search_path TEXT;
+  v_can_select BOOLEAN;
+  v_can_update BOOLEAN;
+  v_has_mutex BOOLEAN;
 BEGIN
-  SELECT pg_catalog.pg_get_functiondef(p.oid)
-    INTO v_definition
+  SELECT pg_catalog.pg_get_functiondef(p.oid),
+         pg_catalog.pg_get_userbyid(p.proowner),
+         p.prosecdef,
+         COALESCE(array_to_string(p.proconfig,','),'')
+    INTO v_definition,v_owner,v_security_definer,v_search_path
     FROM pg_catalog.pg_proc p
-   WHERE p.oid='public.publish_timetable_version_unverified(bigint,bigint,bigint,bigint,date,text,bigint)'::regprocedure
-     AND p.prosecdef
-     AND pg_catalog.pg_get_userbyid(p.proowner)='school_owner'
-     AND COALESCE(array_to_string(p.proconfig,','),'') LIKE '%search_path=pg_catalog, public, pg_temp%';
+   WHERE p.oid='public.publish_timetable_version_unverified(bigint,bigint,bigint,bigint,date,text,bigint)'::regprocedure;
 
   v_lookup := substring(v_definition FROM position('FROM public.academic_years ay' IN v_definition));
+  v_lookup := split_part(v_lookup, ';', 1);
+  SELECT has_table_privilege('school_owner','public.academic_years','SELECT'),
+         has_table_privilege('school_owner','public.academic_years','UPDATE'),
+         position('school schedule write mutex must be acquired before publishing a timetable version' IN v_definition)>0
+    INTO v_can_select,v_can_update,v_has_mutex;
+
   IF v_definition IS NULL
      OR position('FROM public.academic_years ay' IN v_definition)=0
-     OR position('FOR SHARE' IN split_part(v_lookup,'IF NOT FOUND',1))>0
-     OR NOT has_table_privilege('school_owner','public.academic_years','SELECT')
-     OR has_table_privilege('school_owner','public.academic_years','UPDATE')
-     OR position('school schedule write mutex must be acquired before publishing a timetable version' IN v_definition)=0 THEN
-    RAISE EXCEPTION 'V182 publication writer read-only academic-year or security-boundary assertion failed';
+     OR position('FOR SHARE' IN v_lookup)>0
+     OR v_owner IS DISTINCT FROM 'school_owner'
+     OR v_security_definer IS DISTINCT FROM TRUE
+     OR v_search_path NOT LIKE '%search_path=pg_catalog, public, pg_temp%'
+     OR NOT v_can_select
+     OR v_can_update
+     OR NOT v_has_mutex THEN
+    RAISE EXCEPTION 'V182 publication writer assertion failed (owner=%, security_definer=%, search_path=%, select=%, update=%, academic_lookup=%, academic_lock=%, mutex=%)',
+      v_owner,v_security_definer,v_search_path,v_can_select,v_can_update,
+      position('FROM public.academic_years ay' IN v_definition)>0,
+      position('FOR SHARE' IN v_lookup)>0,v_has_mutex;
   END IF;
 END;
 $v182_assert$;
