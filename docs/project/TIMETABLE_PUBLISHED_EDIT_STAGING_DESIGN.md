@@ -210,3 +210,30 @@ No code, migration, test, local DB, schedule, alert, publication or timetable da
 - A successful Apply must atomically create/append the successor publication and immutable content snapshot, bind it to the exact displayed effective date/configured window, transition the predecessor through the existing V181 successor path, retire any affected future substitution covers with audited history, and close the workspace. A failure must leave the source publication, content, schedule, alerts and substitution history untouched.
 
 No source implementation, migration, test, database operation, timetable publication, schedule, alert or substitution row was changed during this audit.
+
+
+## Publication Apply / same-day replacement contract audit (2026-12-25)
+
+### Current append planner and lifecycle resolver disagree on same-day replacement
+
+- `PrepareTimetablePublicationAppend` explicitly allows a candidate whose `EffectiveFrom` equals the global predecessor publication's effective date only when that predecessor has a withdrawal event effective on or before the candidate date.
+- The lifecycle operational resolver `ResolveTimetablePublicationForDateFromLifecycle` currently sorts published episodes by effective date and event ID, then rejects any two published episodes with the same effective date unconditionally. It does not first account for whether the earlier episode was withdrawn on that same date.
+- This means the append planner can approve a same-day replacement after a valid same-day withdrawal, while operational date resolution rejects the resulting event stream as “active publication episodes share effective date”. Preview and operational behavior can therefore disagree.
+- This matters directly to Published editing: to preserve the user's exact displayed Start Date, an atomic Apply may need to close the existing publication and publish the edited successor on that same displayed date. Do not silently shift the successor to tomorrow or another hidden date.
+- Resolve this by defining lifecycle event order for same-day episodes: allow a later published event on the same date only when every earlier same-date episode in that chain has a valid withdrawal effective on or before that date; select the final valid published episode in append-only event order. Continue rejecting duplicate same-day active episodes, forks, missing predecessors and withdrawals that occur after the next publication date. Add focused resolver/planner/impact/DB tests.
+
+### Current preview cannot model the required atomic replacement
+
+- `LoadTimetablePublicationImpact` currently loads the actual lifecycle events, runs `PrepareTimetablePublicationAppend`, and appends only a hypothetical `published` event at the current lifecycle head. It does not simulate a withdrawal of the current source publication before the hypothetical successor publication.
+- Consequently, a workspace preview for replacing an overlapping currently Published source will be blocked by the existing publication's configured End Date unless the source was already withdrawn separately. Separately withdrawing the source before Apply would violate the requirement that it remain Published and operational while the user is still editing, and would expose a partially-applied state if the user abandons the editor.
+- The workspace preview must model the exact atomic event sequence that Apply will persist: (1) validate source publication and lifecycle-head token, (2) append a signed withdrawal of that source effective on the exact user-visible replacement date, (3) append the successor Published event on that same date, (4) derive operational selection and impact from that hypothetical stream. No source mutation occurs during preview.
+- Apply must perform those lifecycle events, immutable publication/window/content snapshot append, predecessor status transition, substitution retirement, and workspace close in one transaction under the existing school schedule mutex. Any failure rolls everything back.
+
+### Date and history invariants
+
+- The successor publication's effective date must equal the date shown in the editor and used by the preview. No hidden +1-day adjustment or alternate server-side effective date is permitted.
+- The successor's configured Start Date–End Date must be the exact user-confirmed inclusive window. Its immutable publication configured-window snapshot must capture those same values.
+- The source publication remains unchanged and operational during editing; only successful Apply appends the signed withdrawal and successor publication. Its immutable content snapshot and all historical dates remain preserved.
+- A source-head mismatch, changed publication, changed workspace content revision, overlap, readiness failure, or stale preview token must reject Apply without partially withdrawing the source or changing its Published status.
+
+No implementation, migration, test, DB, publication, withdrawal, schedule, alert or substitution mutation was performed during this audit.
