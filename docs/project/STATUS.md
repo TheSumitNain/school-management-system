@@ -25,7 +25,7 @@
 - Disabled deleting the same Published source while its workspace editor is open, and prevented opening a second source workspace in the same page at the same time.
 - COMMITS: editor component 1acfde3683f80006b4a50e46d05e9e489358deb2; editor styles 141dd5f7323fe57485cd327a6d5025ce5166b894; component API/date follow-up 6ca4c7d304e42eaecea097c92a695354ce0782f0; Published Edit route 5e7152bc609c8c29bed03026f20da97ec18c43f7; action guard 4cbe53ecf837be5fbbe16a3a4849ba86a3e0478e; close/resume wiring f49e2dfbb06877927595cf9bc4a9929772be06ca and a0d3eda0ca5dfbb840d35b0cb782406cb5d22b65.
 - VALIDATION: source inspection only. No frontend typecheck/build, browser tests, Go tests, migrations, DB changes, or CI were run. V185–V200 remain unapplied. The editor requires the pending coordinated local migration set before it can be used against the local DB.
-- NEXT: perform focused static contract review of frontend payloads/response shapes and workspace edge cases; then, only with explicit approval, run the coordinated local migrations and focused backend/frontend validation. Do not run production/deploy operations.
+- NEXT: the focused static API contract review is complete. Await explicit user approval before running the coordinated local migrations and focused backend/frontend validation. Do not run production/deploy operations.
 
 ## V200 lifecycle ordering correction — 2026-12-25
 
