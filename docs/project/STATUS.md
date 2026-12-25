@@ -1,16 +1,13 @@
-## CURRENT STATUS — focused tests pass; Published edit staging audit (2026-12-25)
+## CURRENT STATUS — active Published edit workspace source audit (2026-12-25)
 
-- V183 is applied locally and clean; do not rerun it.
-- The already-Published candidate distinction is implemented on this branch. The user pulled through commit `7d9978f3d` and ran both focused tests successfully:
-  - `go test -count=1 ./internal/repository -run 'TestPrepareTimetablePublicationAppendDistinguishesAlreadyPublishedVersion'` — PASS.
-  - `go test -count=1 ./internal/handlers -run 'TestTimetableErrorDistinguishesAlreadyPublishedVersion'` — PASS.
-  - Both commands printed a Windows Go build-artifact `unlinkat ... process cannot access the file because it is being used by another process` cleanup warning after the successful test result. No rerun is required for these successful test results.
-- Latest approved behavior: editing a Published timetable must leave its user-facing status Published. The effective date displayed to the user must be the exact date used by publication/apply. This supersedes the earlier Published-to-Draft-on-edit flow.
-- Source audit confirms the current frontend still calls `moveTimetableVersionToDraft` before opening Published edit. V175 database guards intentionally reject direct edits to Published version metadata and child content. Removing only the frontend call or weakening those guards would expose unsafe/inconsistent live content.
-- V172/V173 immutable publication snapshots are available and operational readers use them. Published editing therefore requires an isolated staged-content workspace, with an atomic apply that appends a new immutable publication episode/snapshot while preserving the current live Published content until commit.
-- Detailed confirmed constraints, affected API routes, atomic commit contract, open design decisions and validation matrix: `docs/project/TIMETABLE_PUBLISHED_EDIT_STAGING_DESIGN.md`.
-- No migration, database mutation, production/deployment action, or Published-edit implementation was performed in this audit. Existing Published-to-Draft edit flow remains a known mismatch.
-- NEXT: audit all repository write/read methods, schema constraints and period/allocation ID handling to choose a normalized staging-table or payload-backed workspace design. Then implement the complete backend/API/frontend boundary as one coordinated change; do not simply remove the current withdrawal call or database guards.
+- Latest user pull completed successfully through `545035fc9`.
+- Both focused already-Published error tests passed on the user's local machine. Windows printed an executable cleanup `unlinkat` warning after each successful result; no repeat required.
+- Source audit confirms version-owned data spans `timetable_versions`, `timetable_timing_sets`, `timetable_version_weekdays`, `timetable_periods`, and `timetable_entries`; V117 immutability and schedule-mutex triggers protect these rows. V172/V173 immutable snapshots cover the complete publication episode.
+- Existing V167 inactive clone cannot be reused for active Published editing: it rejects active publications, shifts configured dates forward, archives the source, and clears source alerts.
+- Stronger next candidate is a hidden draft workspace revision cloned from the active Published source, with existing CRUD IDs/API reused, source status/snapshot untouched, exact dates retained, and internal workspace hidden from user-visible lists/readers. Atomic Apply must append a new immutable publication episode and preserve a single logical timetable identity.
+- Detailed source constraints and the proposed workspace boundary are appended to `docs/project/TIMETABLE_PUBLISHED_EDIT_STAGING_DESIGN.md`.
+- No code, migration, local DB, publication or user data changed in this audit.
+- NEXT: inspect V166/V167 archive/revision constraints and list/alert/auto-publish/readiness consumers; then specify stable logical identity and safe successor publication semantics before implementation.
 
 ---
 
