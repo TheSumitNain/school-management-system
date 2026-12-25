@@ -265,7 +265,7 @@ func TestV181PublishedGuardAddsIndependentSuccessorBranch(t *testing.T) {
 
 
 func TestV181GuardRowDiffInstrumentation(t *testing.T) {
-	definition := "CREATE FUNCTION guard() BEGIN\n      IF TG_OP='UPDATE' THEN RETURN NEW; END IF;\nEND"
+	definition := "CREATE FUNCTION guard() BEGIN\n      IF TG_OP='UPDATE' THEN RETURN NEW; END IF;\n      IF TG_OP='UPDATE' THEN RETURN NEW; END IF;\nEND"
 	got, err := instrumentV181GuardRowDiff(definition)
 	if err != nil {
 		t.Fatalf("instrument guard: %v", err)
