@@ -14,6 +14,18 @@ var ErrTimetablePublisherUnavailable = errors.New("timetable publisher database 
 var ErrTimetablePublicationDateOutsideConfiguredRange = errors.New("publication effective date is outside the timetable configured Start Date–End Date range")
 var ErrTimetablePublicationScheduleLeaseLost = errors.New("scheduled timetable publication lease was cancelled or superseded")
 
+
+type timetablePublishedEditApplyContextKey struct{}
+type timetablePublishedEditApplyContext struct { WorkspaceID string; SchoolID int64; AcademicYearID int64; ChildVersionID int64 }
+
+func withTimetablePublishedEditApplyContext(ctx context.Context, workspaceID string, schoolID, yearID, childVersionID int64) context.Context {
+	return context.WithValue(ctx,timetablePublishedEditApplyContextKey{},timetablePublishedEditApplyContext{WorkspaceID:workspaceID,SchoolID:schoolID,AcademicYearID:yearID,ChildVersionID:childVersionID})
+}
+func isTimetablePublishedEditApplyContext(ctx context.Context,schoolID,yearID,versionID int64) bool {
+	value,ok:=ctx.Value(timetablePublishedEditApplyContextKey{}).(timetablePublishedEditApplyContext)
+	return ok&&value.WorkspaceID!=""&&value.SchoolID==schoolID&&value.AcademicYearID==yearID&&value.ChildVersionID==versionID
+}
+
 type timetablePublicationScheduleLeaseContextKey struct{}
 
 type timetablePublicationScheduleLease struct {
@@ -147,7 +159,9 @@ func (r *AcademicRepository) publishTimetableVersionInTx(
 	`, versionID, schoolID).Scan(&academicYearID); err != nil {
 		return nil, timetableWriteError(err)
 	}
-	if err := rejectTimetableWorkspaceChild(ctx, tx, schoolID, academicYearID, versionID); err != nil { return nil, err }
+	if !isTimetablePublishedEditApplyContext(ctx,schoolID,academicYearID,versionID) {
+		if err := rejectTimetableWorkspaceChild(ctx,tx,schoolID,academicYearID,versionID); err != nil { return nil,err }
+	}
 	txRepository := NewAcademicRepository(tx)
 	impact, err := txRepository.LoadTimetablePublicationImpact(
 		ctx, actorID, schoolID, academicYearID, versionID,
