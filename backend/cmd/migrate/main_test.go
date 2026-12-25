@@ -387,7 +387,8 @@ func TestV182RestoresReadOnlyPublicationAcademicYearLookup(t *testing.T) {
 		"v_lookup_statement",
 		"v_updated",
 		"school schedule write mutex must be acquired before publishing a timetable version",
-		"has_table_privilege('school_owner','public.academic_years','UPDATE')",
+		"has_table_privilege('school_runtime','public.academic_years','UPDATE')",
+		"has_table_privilege('school_timetable_publisher','public.academic_years','UPDATE')",
 	} {
 		if !strings.Contains(upSQL, required) {
 			t.Errorf("V182 up migration is missing %q", required)
@@ -428,7 +429,8 @@ func TestV182ValidationIsLocalAndRollbackOnly(t *testing.T) {
 		"DB_MIGRATION_ROLE=school_owner",
 		"version != 181 || dirty",
 		"000182_restore_read_only_publish_academic_year_lookup.up.sql",
-		"has_table_privilege('school_owner','public.academic_years','UPDATE')",
+		"has_table_privilege('school_runtime','public.academic_years','UPDATE')",
+		"has_table_privilege('school_timetable_publisher','public.academic_years','UPDATE')",
 		"tx.Rollback()",
 		"validate-v182-transaction",
 	} {
