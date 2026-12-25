@@ -15,26 +15,27 @@ DO $v182_restore_read_only$
 DECLARE
   v_definition TEXT;
   v_updated TEXT;
+  v_lookup TEXT;
 BEGIN
   v_definition := pg_catalog.pg_get_functiondef(
     'public.publish_timetable_version_unverified(bigint,bigint,bigint,bigint,date,text,bigint)'::regprocedure
   );
 
-  -- pg_get_functiondef indentation can differ between supported PostgreSQL
-  -- minor versions. Match the exact academic-year predicate semantically,
-  -- while leaving every other row lock and publication guard untouched.
+  -- pg_get_functiondef indentation and operator spacing can differ between
+  -- supported PostgreSQL minor versions. Remove only the first FOR SHARE
+  -- belonging to the academic-year lookup; preserve every other lock.
   v_updated := regexp_replace(
     v_definition,
-    E'(FROM public\\.academic_years ay\\s+WHERE ay\\.id=p_academic_year_id AND ay\\.school_id=p_school_id\\s+AND ay\\.status\\s*<>\\s*''closed'')\\s+FOR SHARE;',
-    E'\\1;',
-    'g'
+    E'(FROM public\\.academic_years ay)(.*?)(FOR SHARE[[:space:]]*;)',
+    E'\\1\\2;',
+    's'
+  );
+  v_lookup := substring(
+    v_updated FROM position('FROM public.academic_years ay' IN v_updated)
   );
   IF v_updated=v_definition
      OR position('FROM public.academic_years ay' IN v_updated)=0
-     OR position('FOR SHARE' IN split_part(
-          substring(v_updated FROM position('FROM public.academic_years ay' IN v_updated)),
-          'IF NOT FOUND',1
-        ))>0 THEN
+     OR position('FOR SHARE' IN split_part(v_lookup,'IF NOT FOUND',1))>0 THEN
     RAISE EXCEPTION 'V182 could not safely restore the read-only academic-year lookup';
   END IF;
 
