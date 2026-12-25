@@ -76,9 +76,9 @@ BEGIN
     '         AND NEW.auto_publish IS FALSE' || chr(10) ||
     '         AND NEW.updated_by_principal_id IS NOT NULL' || chr(10) ||
     '         AND NEW.updated_at IS NOT NULL' || chr(10) ||
-    '         AND (to_jsonb(NEW)-ARRAY[''status'',''auto_publish'',''updated_by_principal_id'',''updated_at'']::TEXT[])' || chr(10) ||
+    '         AND (to_jsonb(NEW)-ARRAY[''status'',''auto_publish'',''updated_by_principal_id'',''updated_at'',''scope_key'']::TEXT[])' || chr(10) ||
     '             IS NOT DISTINCT FROM' || chr(10) ||
-    '             (to_jsonb(OLD)-ARRAY[''status'',''auto_publish'',''updated_by_principal_id'',''updated_at'']::TEXT[])' || chr(10) ||
+    '             (to_jsonb(OLD)-ARRAY[''status'',''auto_publish'',''updated_by_principal_id'',''updated_at'',''scope_key'']::TEXT[])' || chr(10) ||
     '         AND EXISTS (' || chr(10) ||
     '           SELECT 1' || chr(10) ||
     '             FROM public.timetable_publication_lifecycle_events superseding_event' || chr(10) ||
@@ -99,9 +99,16 @@ BEGIN
     '        RETURN NEW;' || chr(10) ||
     '      END IF;';
   v_updated := replace(v_updated,v_successor_branch,'');
+  -- Restore the pre-V181 comparison after removing scope_key from both branches.
+  v_updated := replace(
+    v_updated,
+    'ARRAY[''status'',''auto_publish'',''updated_by_principal_id'',''updated_at'',''scope_key'']::TEXT[]',
+    'ARRAY[''status'',''auto_publish'',''updated_by_principal_id'',''updated_at'']::TEXT[]'
+  );
   IF v_updated=v_definition
      OR position('superseding_event' IN v_updated)>0
-     OR position('withdrawal.effective_school_date=GREATEST' IN v_updated)>0 THEN
+     OR position('withdrawal.effective_school_date=GREATEST' IN v_updated)>0
+     OR position('scope_key' IN v_updated)>0 THEN
     RAISE EXCEPTION 'V181 down could not safely restore the published timetable immutability guard';
   END IF;
   EXECUTE v_updated;
