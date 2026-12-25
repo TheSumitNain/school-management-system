@@ -186,58 +186,92 @@ func (r *AcademicRepository) PublishTimetableVersion(
 // transaction. The caller must have authorized the actor and acquired the school
 // timetable write mutex; this lets deletion append withdrawal and tombstone atomically.
 func (r *AcademicRepository) withdrawTimetablePublicationInTx(
- ctx context.Context, tx pgx.Tx, actorID, schoolID, versionID int64, reason string,
-) (int64,error) {
- normalizedReason,err:=normalizeTimetablePublicationReason(reason)
- if err!=nil{return 0,err}
- var publicationID int64
- if err:=tx.QueryRow(ctx,`
-  SELECT publication_id
-    FROM public.lock_timetable_publication_for_withdrawal($1,$2)
- `,schoolID,versionID).Scan(&publicationID);err!=nil{
-  if errors.Is(err,pgx.ErrNoRows){return 0,ErrTimetableNotFound}
-  return 0,fmt.Errorf("load Published timetable episode for withdrawal: %w",err)
- }
- var effectiveDate string
- if err:=tx.QueryRow(ctx,`
-  SELECT GREATEST(
-           (statement_timestamp() AT TIME ZONE school.timezone)::date,
-           publication.effective_from
-         )::text
-    FROM public.schools school
-    JOIN public.timetable_publications publication
-      ON publication.school_id=school.id
-   WHERE school.id=$1
-     AND publication.id=$2
-     AND publication.timetable_version_id=$3
- `,schoolID,publicationID,versionID).Scan(&effectiveDate);err!=nil{return 0,timetableWriteError(err)}
- var expectedHeadID *int64
- var headID int64
- headErr:=tx.QueryRow(ctx,`
-  SELECT lifecycle_head_id
-    FROM public.read_timetable_publication_lifecycle_head($1)
- `,schoolID).Scan(&headID)
- if headErr==nil{expectedHeadID=&headID}else if !errors.Is(headErr,pgx.ErrNoRows){
-  return 0,fmt.Errorf("load timetable lifecycle head: %w",headErr)
- }
- nonce,err:=NewTimetablePublicationAssertionNonce();if err!=nil{return 0,err}
- issuedAt:=time.Now().UTC().Truncate(time.Second)
- assertion:=TimetablePublicationWithdrawalAssertion{
-  KeyID:r.publicationKeyID,ActorPrincipalID:actorID,SchoolID:schoolID,
-  TimetableVersionID:versionID,PublicationID:publicationID,
-  ExpectedLifecycleHeadID:expectedHeadID,EffectiveSchoolDate:effectiveDate,
-  Reason:normalizedReason,IssuedAt:issuedAt,Nonce:nonce,
- }
- _,signature,err:=SignTimetablePublicationWithdrawalAssertion(assertion,r.publicationSigningKey)
- if err!=nil{return 0,err}
- var eventID int64
- err=tx.QueryRow(ctx,`
-  SELECT public.withdraw_timetable_publication($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::date,$11,$12)
- `,assertion.KeyID,r.publicationSigningKey,signature,assertion.IssuedAt,
-  assertion.Nonce[:],actorID,schoolID,versionID,publicationID,effectiveDate,
-  normalizedReason,expectedHeadID).Scan(&eventID)
- if err!=nil{return 0,timetablePublicationWithdrawalWriteError(fmt.Errorf("withdraw timetable publication: %w",err))}
- return eventID,nil
+	ctx context.Context, tx pgx.Tx, actorID, schoolID, versionID int64, reason string,
+) (int64, error) {
+	return r.withdrawTimetablePublicationInTxAtDate(ctx, tx, actorID, schoolID, versionID, reason, "")
+}
+
+// withdrawTimetablePublicationInTxAtDate appends a signed withdrawal at the
+// exact supplied school-local date. An empty date preserves the legacy
+// Move-to-Draft behavior; Published-edit Apply supplies the same date used by
+// the successor publication. The database assertion enforces its lower bound.
+func (r *AcademicRepository) withdrawTimetablePublicationInTxAtDate(
+	ctx context.Context, tx pgx.Tx, actorID, schoolID, versionID int64, reason, selectedEffectiveDate string,
+) (int64, error) {
+	normalizedReason, err := normalizeTimetablePublicationReason(reason)
+	if err != nil {
+		return 0, err
+	}
+	var publicationID int64
+	if err := tx.QueryRow(ctx, `
+		SELECT publication_id
+		  FROM public.lock_timetable_publication_for_withdrawal($1,$2)
+	`, schoolID, versionID).Scan(&publicationID); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return 0, ErrTimetableNotFound
+		}
+		return 0, fmt.Errorf("load Published timetable episode for withdrawal: %w", err)
+	}
+	var requestedDate any
+	if selectedEffectiveDate != "" {
+		requestedDate = selectedEffectiveDate
+	}
+	var effectiveDate string
+	if err := tx.QueryRow(ctx, `
+		SELECT COALESCE(
+		         $4::date,
+		         GREATEST(
+		           (statement_timestamp() AT TIME ZONE school.timezone)::date,
+		           publication.effective_from
+		         )
+		       )::text
+		  FROM public.schools school
+		  JOIN public.timetable_publications publication
+		    ON publication.school_id=school.id
+		 WHERE school.id=$1
+		   AND publication.id=$2
+		   AND publication.timetable_version_id=$3
+	`, schoolID, publicationID, versionID, requestedDate).Scan(&effectiveDate); err != nil {
+		return 0, timetableWriteError(err)
+	}
+
+	var expectedHeadID *int64
+	var headID int64
+	headErr := tx.QueryRow(ctx, `
+		SELECT lifecycle_head_id
+		  FROM public.read_timetable_publication_lifecycle_head($1)
+	`, schoolID).Scan(&headID)
+	if headErr == nil {
+		expectedHeadID = &headID
+	} else if !errors.Is(headErr, pgx.ErrNoRows) {
+		return 0, fmt.Errorf("load timetable lifecycle head: %w", headErr)
+	}
+
+	nonce, err := NewTimetablePublicationAssertionNonce()
+	if err != nil {
+		return 0, err
+	}
+	issuedAt := time.Now().UTC().Truncate(time.Second)
+	assertion := TimetablePublicationWithdrawalAssertion{
+		KeyID: r.publicationKeyID, ActorPrincipalID: actorID, SchoolID: schoolID,
+		TimetableVersionID: versionID, PublicationID: publicationID,
+		ExpectedLifecycleHeadID: expectedHeadID, EffectiveSchoolDate: effectiveDate,
+		Reason: normalizedReason, IssuedAt: issuedAt, Nonce: nonce,
+	}
+	_, signature, err := SignTimetablePublicationWithdrawalAssertion(assertion, r.publicationSigningKey)
+	if err != nil {
+		return 0, err
+	}
+	var eventID int64
+	err = tx.QueryRow(ctx, `
+		SELECT public.withdraw_timetable_publication($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::date,$11,$12)
+	`, assertion.KeyID, r.publicationSigningKey, signature, assertion.IssuedAt,
+		assertion.Nonce[:], actorID, schoolID, versionID, publicationID, effectiveDate,
+		normalizedReason, expectedHeadID).Scan(&eventID)
+	if err != nil {
+		return 0, timetablePublicationWithdrawalWriteError(fmt.Errorf("withdraw timetable publication: %w", err))
+	}
+	return eventID, nil
 }
 
 // WithdrawTimetablePublication moves the same Published timetable record to Draft.
