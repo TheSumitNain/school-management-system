@@ -387,6 +387,7 @@ func (r *AcademicRepository) DeleteTimetableTimingSetPeriod(ctx context.Context,
 	if calendarErr != nil { return calendarErr }
 	if err := lockSchoolScheduleWriteAndVerifyTimezone(ctx, tx, schoolID, timezone); err != nil { return err }
 	if err := lockTimetablePeriodSet(ctx, tx, schoolID, yearID); err != nil { return err }
+	if err := rejectTimetableWorkspaceChild(ctx, tx, schoolID, yearID, versionID); err != nil { return err }
 
 	var lockedVersionID int64
 	err = tx.QueryRow(ctx, `SELECT v.id
