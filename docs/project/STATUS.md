@@ -1,3 +1,13 @@
+## CURRENT STATUS — V183 publisher lifecycle-reader permission fix (2026-12-25)
+
+- The exact post-V182 Publish API error is now identified: `permission denied for function read_timetable_publication_lifecycle_snapshot` (SQLSTATE 42501), raised while `PublishTimetableVersion` builds the publication impact using the restricted `school_timetable_publisher` connection.
+- V171 granted EXECUTE on this SECURITY DEFINER reader to `school_runtime` only. The publisher connection calls the same reader during the publication-impact transaction, so the grant was incomplete.
+- V183 adds EXECUTE for `school_timetable_publisher` on the existing owner-controlled SECURITY DEFINER reader only. It asserts owner, SECURITY DEFINER and fixed search_path; preserves runtime EXECUTE; and explicitly verifies publisher has no direct SELECT on lifecycle event/configured-window tables. No table grants or data changes.
+- Added V183 UP/DOWN migrations and focused migration source test. Source changes are on the branch; local database remains V182/false until the user pulls, tests, and applies one migration.
+- NEXT: pull branch, run `go test -count=1 ./cmd/migrate`, then apply exactly one migration with `go run ./cmd/migrate -steps 1` as `school_owner`. Verify 183/false and retry Publish once. No repeated retries, manual grants, or production/deployment operations.
+
+---
+
 ## CURRENT STATUS — V182 publish HTTP 500 correction (2026-12-25)
 
 - Root cause confirmed from the installed `public.publish_timetable_version_unverified(...)` definition: its academic-year lookup used `FOR SHARE`, which requires UPDATE privilege on `academic_years`. `school_owner` intentionally has SELECT=true and UPDATE=false. Do not grant UPDATE.
