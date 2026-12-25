@@ -1,3 +1,15 @@
+## BACKEND DESIGN AUDIT — same-version signed lifecycle path (2026-12-25)
+
+- V175 already permits a narrowly signed Published-to-Draft transition only when the exact active publication is withdrawn through the signed lifecycle boundary.
+- V176 permits a new immutable publication episode for the same timetable_version_id after a valid signed withdrawal. Its publisher writer requires Draft status; V181's successor trigger only demotes the predecessor when the predecessor and successor timetable_version_id differ. Therefore, in a single transaction, the same version can be withdrawn, temporarily become Draft for secured content writes, and be published again under the same ID; V181 will not downgrade that same version. Commit must be atomic so no intermediate Draft state is externally visible.
+- V172/V173 publication snapshots are immutable per publication episode and capture `to_jsonb(timetable_versions)`; a new publication episode for the same version ID preserves the prior snapshot and captures the updated content. This creates publication history, not a second timetable/version record.
+- Critical security constraint: `school_timetable_publisher` is a separate restricted connection; ordinary timetable content mutation paths use runtime DB transactions and several direct SQL operations. Do not attempt a cross-pool transaction, grant broad table DML to publisher/runtime, or expose the intermediate Draft state. A dedicated SECURITY DEFINER mutation boundary / atomic transaction path must authorize the actor, lock the school schedule, consume signed withdrawal/publication assertions, apply validated content mutations to the same version, append the new immutable publication snapshot, and commit together.
+- The active publication's exact school-local effective date must be used. For an already-effective timetable this is the current school-local date; configured window, future schedules, overlap, and substitution constraints must be checked. No hidden date substitutions.
+- V201 must also persist School Start and School End at timetable-version level (same across all weekdays), include them in immutable publication snapshots, and expose them through the operational-week response for the Weekly Timetable details card. Existing rows should not be assigned invented bell times; support an explicit unset state until an administrator configures them.
+- This is a design audit only. No V201 migration, backend mutation function, DB change, or app tests have been created/run yet.
+
+---
+
 ## IMPLEMENTATION PROGRESS — Versions year filter (2026-12-25)
 
 - Commit `881a5f9e8da880268085e224f42c0f086d3c28db`: added an Academic Year selector above the Versions cards and a Refresh action.
