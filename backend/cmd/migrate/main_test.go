@@ -265,6 +265,24 @@ func TestV181PublishedGuardAddsIndependentSuccessorBranch(t *testing.T) {
 }
 
 
+func TestV181SupersessionSkipsArchivedTimetables(t *testing.T) {
+	migrationPath := filepath.Join("..", "..", "migrations", "000181_timetable_superseded_version_draft.up.sql")
+	migration, err := os.ReadFile(migrationPath)
+	if err != nil {
+		t.Fatalf("read V181 up migration: %v", err)
+	}
+	source := string(migration)
+	for _, required := range []string{
+		"archived_version.timetable_version_id=v_previous_version_id",
+		"archived_version.timetable_version_id=version.id",
+		"FROM public.timetable_version_archives archived_version",
+	} {
+		if !strings.Contains(source, required) {
+			t.Errorf("V181 must exclude archived timetable versions from supersession: missing %q", required)
+		}
+	}
+}
+
 func TestV181GuardRowDiffInstrumentation(t *testing.T) {
 	definition := "CREATE FUNCTION guard() BEGIN\n      IF TG_OP='UPDATE' THEN RETURN NEW; END IF;\n      IF TG_OP='UPDATE' THEN RETURN NEW; END IF;\nEND"
 	got, err := instrumentV181GuardRowDiff(definition)
