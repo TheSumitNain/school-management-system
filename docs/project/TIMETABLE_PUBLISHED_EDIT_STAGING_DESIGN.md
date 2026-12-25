@@ -436,3 +436,16 @@ V195 adds `mutate_timetable_published_edit_workspace_configuration`, taking the 
 
 
 V195 also preserves the V118 weekday/allocation invariant: a weekday cannot be made non-working or moved to a different timing set while recurring allocations exist for that weekday. The user must first update/remove the affected allocations inside the workspace; changing the weekday assignment in place must not strand entries on a non-working day or mismatched timing set.
+
+
+## V195 backend wiring audit — 2026-12-25
+
+The V195 configuration mutation is now wired through the Go repository, service, handler and route:
+
+- `POST /school/timetable/edit-workspaces/:workspaceID/configuration/mutate`
+- The handler validates the opaque workspace UUID and expected content revision; actor and school come from the authenticated request context.
+- Repository calls the SECURITY DEFINER function inside a transaction after taking the shared school schedule mutex. SQLSTATE mapping covers invalid input, access denial, missing workspace, stale revision, dependency conflict and workspace-state blocking.
+- The function's column assumptions were checked against V116: timing-set creator/timestamp columns and weekday state/timing-set/updater/timestamp columns exist; `timetable_versions.weekday_mask` is SMALLINT; weekday rows use `day_state` values including `working` and `non_working`. V120's canonical period-overlap lock is the same academic-year advisory key used by V194/V195, in addition to the shared school schedule mutex.
+- V195's allocation-preservation guard is present: changing a weekday away from its current working/timing-set assignment is blocked while child allocations remain on that weekday.
+
+This does not make the workspace editor complete. The frontend currently does not call any workspace endpoint and still withdraws a Published timetable to Draft in `openVersionSettingsEditor`; that behavior violates the approved source-preserving edit contract. Do not remove that old flow until the replacement editor is complete enough to avoid editing the Published source through generic APIs. Remaining work: add workspace metadata/date-window mutation, allocation create/update/delete, workspace readiness/impact preview, exact-date atomic Apply, then connect the frontend to open/read/mutate/discard and Apply. Add focused handler/repository tests and run static/build validation before requesting local migration execution. No migration, DB, CI or timetable data operation was performed in this checkpoint.
