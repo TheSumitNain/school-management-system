@@ -29,7 +29,7 @@ BEGIN
     v_sig:=v_signature::regprocedure;
     v_definition:=pg_catalog.pg_get_functiondef(v_sig);
     IF v_signature LIKE '%update_timetable_version_draft%' THEN
-      v_anchor:=$anchor$  IF v_version.status <> 'draft' THEN $anchor$;
+      v_anchor:=$anchor$  IF v_version\.status <> 'draft' THEN[[:space:]]*$anchor$;
       v_replacement:=$replacement$  IF public.is_timetable_published_edit_workspace_child(p_school_id,p_academic_year_id,p_timetable_version_id) THEN
     RAISE EXCEPTION 'generic timetable metadata update cannot target a Published edit workspace child' USING ERRCODE='55000';
   END IF;
@@ -41,9 +41,7 @@ BEGIN
     RAISE EXCEPTION 'generic timing-set mutation cannot target a Published edit workspace child' USING ERRCODE='55000';
   END IF;$replacement$;
     ELSIF v_signature LIKE '%update_timetable_timing_set%' THEN
-      v_anchor:=$anchor$  IF NOT FOUND THEN
-    RAISE EXCEPTION 'draft timetable version not found' USING ERRCODE = '23503';
-  END IF;$anchor$;
+      v_anchor:=$anchor$[[:space:]]+IF NOT FOUND THEN[[:space:]]+RAISE EXCEPTION 'draft timetable version not found' USING ERRCODE[[:space:]]*=[[:space:]]*'23503';[[:space:]]+END IF;$anchor$;
       v_replacement:=$replacement$  IF NOT FOUND THEN
     RAISE EXCEPTION 'draft timetable version not found' USING ERRCODE = '23503';
   END IF;
@@ -57,7 +55,7 @@ BEGIN
     RAISE EXCEPTION 'generic weekday mutation cannot target a Published edit workspace child' USING ERRCODE='55000';
   END IF;$replacement$;
     END IF;
-    v_updated:=replace(v_definition,v_anchor,v_replacement);
+    v_updated:=pg_catalog.regexp_replace(v_definition,v_anchor,v_replacement,'g');
     IF v_updated=v_definition THEN
       RAISE EXCEPTION 'V192 could not add workspace-child guard to %',v_signature;
     END IF;
