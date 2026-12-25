@@ -121,21 +121,36 @@ BEGIN
         END IF;
     END LOOP;
 
-    -- V130/V133 publication routines have distinct contracts. V133 pins
-    -- pg_temp last for all SECURITY DEFINER publication functions.
+    -- V130/V133 retain the private signed append wrapper, while V169 routes
+    -- publication through the lifecycle wrapper and moves publisher EXECUTE there.
     SELECT pg_catalog.pg_get_userbyid(p.proowner),p.prosecdef,p.proconfig
       INTO actual_owner,actual_security_definer,actual_function_config
       FROM pg_catalog.pg_proc p
      WHERE p.oid = 'public.publish_timetable_version(bigint,bigint,bigint,bigint,date,text,bigint,text,bytea,bytea,timestamp with time zone,bytea)'::pg_catalog.regprocedure;
     IF NOT FOUND OR actual_owner IS DISTINCT FROM expected_owner OR NOT actual_security_definer THEN
-        RAISE EXCEPTION 'V130 signed publication wrapper owner or SECURITY DEFINER boundary is invalid';
+        RAISE EXCEPTION 'V130 private signed publication wrapper owner or SECURITY DEFINER boundary is invalid';
     END IF;
     IF NOT ('search_path=pg_catalog, public, pg_temp' = ANY(COALESCE(actual_function_config, ARRAY[]::TEXT[]))) THEN
-        RAISE EXCEPTION 'V133 signed publication wrapper must pin search_path to pg_catalog, public, pg_temp';
+        RAISE EXCEPTION 'V133 private signed publication wrapper must pin search_path to pg_catalog, public, pg_temp';
     END IF;
     IF has_function_privilege('school_runtime','public.publish_timetable_version(bigint,bigint,bigint,bigint,date,text,bigint,text,bytea,bytea,timestamp with time zone,bytea)','EXECUTE')
-       OR NOT has_function_privilege('school_timetable_publisher','public.publish_timetable_version(bigint,bigint,bigint,bigint,date,text,bigint,text,bytea,bytea,timestamp with time zone,bytea)','EXECUTE') THEN
-        RAISE EXCEPTION 'V130 signed publication wrapper grants are invalid';
+       OR has_function_privilege('school_timetable_publisher','public.publish_timetable_version(bigint,bigint,bigint,bigint,date,text,bigint,text,bytea,bytea,timestamp with time zone,bytea)','EXECUTE') THEN
+        RAISE EXCEPTION 'V169 private publication wrapper must be inaccessible to runtime and publisher';
+    END IF;
+
+    SELECT pg_catalog.pg_get_userbyid(p.proowner),p.prosecdef,p.proconfig
+      INTO actual_owner,actual_security_definer,actual_function_config
+      FROM pg_catalog.pg_proc p
+     WHERE p.oid = 'public.publish_timetable_version_with_lifecycle(bigint,bigint,bigint,bigint,date,text,bigint,text,bytea,bytea,timestamp with time zone,bytea)'::pg_catalog.regprocedure;
+    IF NOT FOUND OR actual_owner IS DISTINCT FROM expected_owner OR NOT actual_security_definer THEN
+        RAISE EXCEPTION 'V169 lifecycle publication wrapper owner or SECURITY DEFINER boundary is invalid';
+    END IF;
+    IF NOT ('search_path=pg_catalog, public' = ANY(COALESCE(actual_function_config, ARRAY[]::TEXT[]))) THEN
+        RAISE EXCEPTION 'V169 lifecycle publication wrapper must pin search_path to pg_catalog, public';
+    END IF;
+    IF has_function_privilege('school_runtime','public.publish_timetable_version_with_lifecycle(bigint,bigint,bigint,bigint,date,text,bigint,text,bytea,bytea,timestamp with time zone,bytea)','EXECUTE')
+       OR NOT has_function_privilege('school_timetable_publisher','public.publish_timetable_version_with_lifecycle(bigint,bigint,bigint,bigint,date,text,bigint,text,bytea,bytea,timestamp with time zone,bytea)','EXECUTE') THEN
+        RAISE EXCEPTION 'V169 lifecycle publication wrapper grants are invalid';
     END IF;
 
     SELECT pg_catalog.pg_get_userbyid(p.proowner),p.prosecdef,p.proconfig
