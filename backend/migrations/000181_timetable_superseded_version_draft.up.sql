@@ -112,8 +112,17 @@ BEGIN
     '        RETURN NEW;' || chr(10) ||
     '      END IF;'
   );
+  -- scope_key is a STORED generated column. PostgreSQL has not recomputed
+  -- NEW.scope_key yet in a BEFORE UPDATE trigger, so compare its source
+  -- section_id (which remains protected) rather than the transient NEW value.
+  v_updated := replace(
+    v_updated,
+    'ARRAY[''status'',''auto_publish'',''updated_by_principal_id'',''updated_at'']::TEXT[]',
+    'ARRAY[''status'',''auto_publish'',''updated_by_principal_id'',''updated_at'',''scope_key'']::TEXT[]'
+  );
   IF v_updated=v_definition
      OR position('superseding_event' IN v_updated)=0
+     OR position('scope_key' IN v_updated)=0
      OR position('      IF TG_OP=''UPDATE''' IN v_updated)=0 THEN
     RAISE EXCEPTION 'V181 could not safely add the independent published-successor guard branch';
   END IF;
