@@ -26,10 +26,6 @@ type Props = {
 };
 
 const dayNames = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-const todayISO = () => {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-};
 const errorMessage = (error: unknown) => error instanceof Error ? error.message : "The workspace request could not be completed.";
 
 export function PublishedEditWorkspaceEditor({ sourceVersionID, academicYearID, sections, assignments, onClosed, onClose }: Props) {
@@ -278,7 +274,7 @@ export function PublishedEditWorkspaceEditor({ sourceVersionID, academicYearID, 
   }
 
   if (loading) return <section className="timetable-workspace-editor"><p>Opening a private editing workspace…</p></section>;
-  if (!workspace) return <section className="timetable-workspace-editor" role="alert"><p>{error || "The editing workspace could not be opened."}</p><button type="button" onClick={() => onClosed("discarded")}>Close</button></section>;
+  if (!workspace) return <section className="timetable-workspace-editor" role="alert"><p>{error || "The editing workspace could not be opened."}</p><button type="button" onClick={onClose}>Close</button></section>;
 
   return <section className="timetable-workspace-editor" aria-label="Published timetable editing workspace">
     <header className="timetable-workspace-editor-heading">
