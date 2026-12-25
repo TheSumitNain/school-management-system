@@ -132,6 +132,31 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 	actorID, schoolID, academicYearID, versionID int64,
 	input TimetablePublicationImpactInput,
 ) (*TimetablePublicationImpactSnapshot, error) {
+	return r.loadTimetablePublicationImpact(ctx, actorID, schoolID, academicYearID, versionID, 0, 0, input)
+}
+
+// LoadTimetablePublicationReplacementImpact previews replacing a currently
+// Published source episode without mutating it. The hypothetical signed
+// withdrawal is appended only to the in-memory lifecycle stream before the
+// normal append planner and operational resolver run.
+func (r *AcademicRepository) LoadTimetablePublicationReplacementImpact(
+	ctx context.Context,
+	actorID, schoolID, academicYearID, versionID, sourceVersionID, sourcePublicationID int64,
+	input TimetablePublicationImpactInput,
+) (*TimetablePublicationImpactSnapshot, error) {
+	if sourceVersionID <= 0 || sourcePublicationID <= 0 || sourceVersionID == versionID {
+		return nil, ErrInvalidTimetableInput
+	}
+	return r.loadTimetablePublicationImpact(
+		ctx, actorID, schoolID, academicYearID, versionID, sourceVersionID, sourcePublicationID, input,
+	)
+}
+
+func (r *AcademicRepository) loadTimetablePublicationImpact(
+	ctx context.Context,
+	actorID, schoolID, academicYearID, versionID, sourceVersionID, sourcePublicationID int64,
+	input TimetablePublicationImpactInput,
+) (*TimetablePublicationImpactSnapshot, error) {
 	if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 || academicYearID <= 0 || versionID <= 0 {
 		return nil, ErrInvalidTimetableInput
 	}
@@ -212,6 +237,49 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 	}
 	existingPublications := append([]TimetablePublication(nil), publications...)
 	existingLifecycleEvents := append([]TimetablePublicationLifecycleEvent(nil), lifecycleEvents...)
+
+	if sourcePublicationID > 0 {
+		if input.EffectiveFrom < schoolToday {
+			return nil, ErrTimetablePublicationConflict
+		}
+		var sourceStatus string
+		if err := r.db.QueryRow(ctx, `
+			SELECT status FROM public.timetable_versions
+			 WHERE id=$1 AND school_id=$2
+		`, sourceVersionID, schoolID).Scan(&sourceStatus); err != nil {
+			return nil, timetableWriteError(err)
+		}
+		if sourceStatus != "published" {
+			return nil, ErrTimetablePublicationConflict
+		}
+		ordered, known, withdrawn, validateErr := validateTimetablePublicationLifecycleStream(
+			publications, lifecycleEvents, schoolID,
+		)
+		if validateErr != nil {
+			return nil, fmt.Errorf("validate Published source lifecycle before replacement preview: %w", validateErr)
+		}
+		sourcePublication, sourceExists := known[sourcePublicationID]
+		if !sourceExists || sourcePublication.TimetableVersionID != sourceVersionID ||
+			sourcePublication.AcademicYearID != academicYearID {
+			return nil, ErrTimetablePublicationConflict
+		}
+		if _, alreadyWithdrawn := withdrawn[sourcePublicationID]; alreadyWithdrawn {
+			return nil, ErrTimetablePublicationConflict
+		}
+		if len(ordered) == 0 {
+			return nil, ErrTimetablePublicationConflict
+		}
+		head := ordered[len(ordered)-1]
+		if head.EventType != "published" || head.PublicationID != sourcePublicationID {
+			return nil, ErrTimetablePublicationConflict
+		}
+		headID := head.ID
+		lifecycleEvents = append(lifecycleEvents, TimetablePublicationLifecycleEvent{
+			ID: int64(1<<63 - 3), SchoolID: schoolID, EventType: "withdrawn",
+			PublicationID: sourcePublicationID, PredecessorEventID: &headID,
+			EffectiveSchoolDate: input.EffectiveFrom,
+		})
+	}
 
 	plan, err := PrepareTimetablePublicationAppend(publications, lifecycleEvents, candidate, yearStart, yearEnd)
 	if err != nil {
@@ -592,6 +660,12 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 			{name: "active_substitution", table: "staff_substitutions", status: "active"},
 			{name: "open_uncovered_period", table: "staff_substitution_uncovered_periods", status: "open"},
 		} {
+			// The signed source withdrawal is part of replacement Apply and V177
+			// cancels these future active covers atomically. They are not preview
+			// blockers for this replacement-only path; uncovered periods remain.
+			if sourcePublicationID > 0 && kind.name == "active_substitution" {
+				continue
+			}
 			query := fmt.Sprintf(`
 				SELECT impact.cover_date::text,impact.timetable_entry_id,impact.section_id,record.id
 				FROM unnest($2::date[],$3::bigint[],$4::bigint[]) AS impact(cover_date,timetable_entry_id,section_id)
