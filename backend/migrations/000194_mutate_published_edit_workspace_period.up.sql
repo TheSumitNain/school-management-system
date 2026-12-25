@@ -57,7 +57,8 @@ BEGIN
     pg_catalog.hashtextextended('school-schedule-write:'||p_school_id::TEXT,0)
   );
   PERFORM pg_catalog.pg_advisory_xact_lock(
-    pg_catalog.hashtextextended('timetable-periods:'||p_school_id::TEXT||':'||
+    pg_catalog.hashtextextended(
+      p_school_id::TEXT||':'||
       (SELECT w.academic_year_id::TEXT FROM public.timetable_published_edit_workspaces w
         WHERE w.id=p_workspace_id AND w.school_id=p_school_id),0)
   );
