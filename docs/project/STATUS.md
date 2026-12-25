@@ -1,8 +1,9 @@
-## CURRENT STATUS — V181 exact backfill trigger probe (2026-12-25)
+## CURRENT STATUS — V181 rollback-only probe correction (2026-12-25)
 
-- The prior rollback-only rehearsal confirms the V181 guard rewrite is installed in isolation and the lifecycle successor predicates match for versions 8 and 9, but the full backfill UPDATE is still rejected by the Published guard. No V181 changes are persisted; local migration state remains 180/false.
-- Added a source-only diagnostic to `backend/cmd/migrate/main.go` (commit `f9244b1c`): after installing only the rewritten guard inside the rollback-only transaction, it executes the exact backfill UPDATE separately for each candidate version under a per-row savepoint, records accepted/rejected status and the PostgreSQL error, then rolls each probe back. The outer transaction still always rolls back. It does not create the supersession trigger or write audit/history rows.
-- NEXT: pull commit `f9244b1c`, run the focused V181 tests and rollback-only validator once, then use the exact per-version probe result to make the smallest justified migration correction. Do not apply V181, use dirty recovery, force migration metadata, delete lifecycle history, or disable triggers until the rollback-only rehearsal passes.
+- Found a diagnostic ordering bug in `backend/cmd/migrate/main.go`: after successfully re-running the isolated V181 published-guard rewrite, the validator rolled back that rewrite before executing the exact backfill UPDATE probes. Consequently, the probes exercised the original V180 guard rather than the rewritten V181 guard, so their rejection did not diagnose the V181 branch.
+- Corrected the validator to retain the isolated rewritten guard during per-version probes. The enclosing transaction remains rollback-only and the deferred transaction rollback discards the diagnostic rewrite and every probe.
+- Source commit: `c41c52be950f5d4f79098260278c024d7deb9015`.
+- NEXT: pull the commit, rerun the focused V181 tests and rollback-only validator once. Inspect the new exact UPDATE results before changing migration SQL or applying V181. Do not apply V181, use dirty recovery, force migration metadata, delete lifecycle history, or disable triggers until rollback-only validation passes.
 - No local database, migration, timetable data, production, or deployment operation was performed by this source update.
 
 ## CURRENT STATUS — V181 timetable in-place edit and supersession lifecycle (2026-12-24)
