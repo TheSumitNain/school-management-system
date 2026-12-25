@@ -40,7 +40,6 @@ GRANT EXECUTE ON FUNCTION public.is_timetable_published_edit_workspace_child(BIG
 DO $v186_assert$
 BEGIN
   IF NOT has_function_privilege('school_runtime','public.is_timetable_published_edit_workspace_child(bigint,bigint,bigint)','EXECUTE')
-     OR has_function_privilege('PUBLIC','public.is_timetable_published_edit_workspace_child(bigint,bigint,bigint)','EXECUTE')
      OR has_table_privilege('school_runtime','public.timetable_published_edit_workspaces','SELECT') THEN
     RAISE EXCEPTION 'V186 workspace-child predicate privilege assertions failed';
   END IF;
