@@ -15,6 +15,7 @@ import (
 	"school-management-system/internal/config"
 
 	"github.com/golang-migrate/migrate/v4"
+	"github.com/golang-migrate/migrate/v4/source"
 	_ "github.com/golang-migrate/migrate/v4/database/postgres"
 	_ "github.com/golang-migrate/migrate/v4/source/file"
 	_ "github.com/lib/pq"
@@ -568,14 +569,15 @@ func main() {
 	validateV182 := flag.Bool("validate-v182-transaction", false, "execute V182 against local school_management in a transaction that is always rolled back")
 	diagnoseMigrationState := flag.Bool("diagnose-migration-state", false, "compare golang-migrate state with the migration connection state without modifying the database")
 	diagnoseV192V193Catalog := flag.Bool("diagnose-v192-v193-catalog", false, "read-only verification of V192 writer guards and V193 catalog objects")
+	diagnoseMigrationSequence := flag.Bool("diagnose-migration-sequence", false, "read-only listing of migration source versions and the next version after 191")
 	flag.Parse()
 	if *steps < 0 {
 		log.Fatal("-steps must be zero or a positive integer")
 	}
-	if (*recoverV169Dirty || *recoverV181Dirty || *recoverV192Dirty || *validateV181 || *validateV182 || *diagnoseV192V193Catalog) && *steps != 0 {
+	if (*recoverV169Dirty || *recoverV181Dirty || *recoverV192Dirty || *validateV181 || *validateV182 || *diagnoseV192V193Catalog || *diagnoseMigrationSequence) && *steps != 0 {
 		log.Fatal("dirty recovery flags cannot be combined with -steps")
 	}
-	if (*validateV181 && (*recoverV169Dirty || *recoverV181Dirty || *recoverV192Dirty || *diagnoseMigrationState || *diagnoseV192V193Catalog || *validateV182)) || (*validateV182 && (*recoverV169Dirty || *recoverV181Dirty || *recoverV192Dirty || *diagnoseMigrationState || *diagnoseV192V193Catalog)) || (*diagnoseMigrationState && (*recoverV169Dirty || *recoverV181Dirty || *recoverV192Dirty || *diagnoseV192V193Catalog)) || (*diagnoseV192V193Catalog && (*recoverV169Dirty || *recoverV181Dirty || *recoverV192Dirty || *diagnoseMigrationState)) {
+	if (*validateV181 && (*recoverV169Dirty || *recoverV181Dirty || *recoverV192Dirty || *diagnoseMigrationState || *diagnoseV192V193Catalog || *diagnoseMigrationSequence || *validateV182)) || (*validateV182 && (*recoverV169Dirty || *recoverV181Dirty || *recoverV192Dirty || *diagnoseMigrationState || *diagnoseV192V193Catalog || *diagnoseMigrationSequence)) || (*diagnoseMigrationState && (*recoverV169Dirty || *recoverV181Dirty || *recoverV192Dirty || *diagnoseV192V193Catalog || *diagnoseMigrationSequence)) || (*diagnoseV192V193Catalog && (*recoverV169Dirty || *recoverV181Dirty || *recoverV192Dirty || *diagnoseMigrationState || *diagnoseMigrationSequence)) || (*diagnoseMigrationSequence && (*recoverV169Dirty || *recoverV181Dirty || *recoverV192Dirty || *diagnoseMigrationState || *diagnoseV192V193Catalog)) {
 		log.Fatal("V181 validation, diagnostics, and dirty recovery flags cannot be combined")
 	}
 	if (*recoverV169Dirty && *recoverV181Dirty) || (*recoverV169Dirty && *recoverV192Dirty) || (*recoverV181Dirty && *recoverV192Dirty) {
@@ -598,6 +600,41 @@ func main() {
 	// Keep Windows drive paths opaque (file:D:/...) so golang-migrate's file
 	// source restores the drive path before filepath.Abs handles it.
 	sourceURL := "file:" + migrationsPath
+
+	if *diagnoseMigrationSequence {
+		driver, openErr := source.Open(sourceURL)
+		if openErr != nil {
+			log.Fatal("Could not open migration source for sequence diagnostic: ", openErr)
+		}
+		defer driver.Close()
+		first, firstErr := driver.First()
+		if firstErr != nil {
+			log.Fatal("Could not read first migration version: ", firstErr)
+		}
+		fmt.Fprintf(os.Stdout, "Migration source: %s first_version=%d\\n", sourceURL, first)
+		version := first
+		for count := 0; count < 1000; count++ {
+			if version >= 180 {
+				fmt.Fprintf(os.Stdout, "Migration source version: %d\\n", version)
+			}
+			next, nextErr := driver.Next(version)
+			if nextErr != nil {
+				if version < 191 {
+					log.Fatal("Migration source ended before version 191: ", nextErr)
+				}
+				fmt.Fprintf(os.Stdout, "Migration source next after %d: unavailable (%v)\\n", version, nextErr)
+				break
+			}
+			if version == 191 {
+				fmt.Fprintf(os.Stdout, "Migration source next after 191: %d\\n", next)
+			}
+			if next <= version {
+				log.Fatalf("Migration source sequence is not increasing: current=%d next=%d", version, next)
+			}
+			version = next
+		}
+		return
+	}
 
 	m, err := migrate.New(sourceURL, dbURL.String())
 	if err != nil {
