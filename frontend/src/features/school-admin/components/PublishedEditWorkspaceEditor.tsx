@@ -79,7 +79,7 @@ export function PublishedEditWorkspaceEditor({ sourceVersionID, academicYearID, 
     () => assignments.filter(item => !item.revoked_at && !item.effective_to),
     [assignments],
   );
-  const availableSections = workspace?.version.scope_type === "section_override"
+  const availableSections = workspace && workspace.version.scope_type === "section_override"
     ? sections.filter(section => section.id === workspace.version.section_id)
     : sections;
   const availableAssignments = activeAssignments.filter(item => !allocationDraft.section_id || item.section_id === Number(allocationDraft.section_id));
@@ -189,7 +189,7 @@ export function PublishedEditWorkspaceEditor({ sourceVersionID, academicYearID, 
 
   function openAllocation(entry?: PublishedEditWorkspaceSnapshot["entries"][number], slot?: { day: number; periodID: number }) {
     setAllocationDraft({
-      id: entry?.id ?? 0, section_id: String(entry?.section_id ?? sections[0]?.id ?? ""),
+      id: entry?.id ?? 0, section_id: String(entry?.section_id ?? availableSections[0]?.id ?? ""),
       assignment_id: String(entry?.teacher_subject_assignment_id ?? ""),
       period_id: String(entry?.period_id ?? slot?.periodID ?? ""),
       day_of_week: String(entry?.day_of_week ?? slot?.day ?? 1), room: entry?.room ?? "",
@@ -392,7 +392,8 @@ export function PublishedEditWorkspaceEditor({ sourceVersionID, academicYearID, 
             </table>
           </div>;
         })}
-      </div>    </section>
+      </div>
+    </section>
 
     <section className="timetable-workspace-editor-section">
       <h4>Review and apply</h4>
