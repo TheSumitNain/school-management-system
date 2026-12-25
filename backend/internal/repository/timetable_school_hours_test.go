@@ -12,13 +12,13 @@ func TestNormalizeTimetableSchoolHours(t *testing.T) {
 		wantErr bool
 	}{
 		{name:"both unset",wantStart:"",wantEnd:""},
-		{name:"valid range",start:ptrString("08:15"),end:ptrString("14:10"),wantStart:"08:15",wantEnd:"14:10"},
-		{name:"trimmed values",start:ptrString(" 08:15 "),end:ptrString(" 14:10 "),wantStart:"08:15",wantEnd:"14:10"},
-		{name:"missing dismissal",start:ptrString("08:15"),wantErr:true},
-		{name:"missing first bell",end:ptrString("14:10"),wantErr:true},
-		{name:"same time",start:ptrString("08:15"),end:ptrString("08:15"),wantErr:true},
-		{name:"end before start",start:ptrString("14:10"),end:ptrString("08:15"),wantErr:true},
-		{name:"invalid format",start:ptrString("8:15"),end:ptrString("14:10"),wantErr:true},
+		{name:"valid range",start:timetableSchoolHoursTestPtrString("08:15"),end:timetableSchoolHoursTestPtrString("14:10"),wantStart:"08:15",wantEnd:"14:10"},
+		{name:"trimmed values",start:timetableSchoolHoursTestPtrString(" 08:15 "),end:timetableSchoolHoursTestPtrString(" 14:10 "),wantStart:"08:15",wantEnd:"14:10"},
+		{name:"missing dismissal",start:timetableSchoolHoursTestPtrString("08:15"),wantErr:true},
+		{name:"missing first bell",end:timetableSchoolHoursTestPtrString("14:10"),wantErr:true},
+		{name:"same time",start:timetableSchoolHoursTestPtrString("08:15"),end:timetableSchoolHoursTestPtrString("08:15"),wantErr:true},
+		{name:"end before start",start:timetableSchoolHoursTestPtrString("14:10"),end:timetableSchoolHoursTestPtrString("08:15"),wantErr:true},
+		{name:"invalid format",start:timetableSchoolHoursTestPtrString("8:15"),end:timetableSchoolHoursTestPtrString("14:10"),wantErr:true},
 	}
 	for _,test:=range tests {
 		t.Run(test.name,func(t *testing.T) {
@@ -35,4 +35,4 @@ func TestNormalizeTimetableSchoolHours(t *testing.T) {
 	}
 }
 
-func ptrString(value string) *string { return &value }
+func timetableSchoolHoursTestPtrString(value string) *string { return &value }
