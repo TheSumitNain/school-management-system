@@ -16,27 +16,32 @@ DECLARE
   v_definition TEXT;
   v_updated TEXT;
   v_lookup TEXT;
+  v_lock_token_count INTEGER;
 BEGIN
   v_definition := pg_catalog.pg_get_functiondef(
     'public.publish_timetable_version_unverified(bigint,bigint,bigint,bigint,date,text,bigint)'::regprocedure
   );
 
-  -- The academic-year SELECT is the only FOR SHARE in this function. Replace
-  -- that lock token without relying on pg_get_functiondef indentation.
+  -- Confirm the sole FOR SHARE belongs to the academic-year SELECT, then
+  -- remove only that lock token. This avoids formatter/alias differences.
   v_lookup := substring(
-    v_definition FROM position('FROM public.academic_years ay' IN v_definition)
+    v_definition FROM position('academic_years' IN v_definition)
   );
-  IF position('FROM public.academic_years ay' IN v_definition)=0
-     OR position('FOR SHARE' IN split_part(v_lookup,'IF NOT FOUND',1))=0 THEN
-    RAISE EXCEPTION 'V182 expected the academic-year lookup to contain its FOR SHARE lock';
+  v_lookup := split_part(v_lookup,'IF NOT FOUND',1);
+  v_lock_token_count := length(v_definition)-length(replace(v_definition,'FOR SHARE',''));
+  IF position('academic_years' IN v_definition)=0
+     OR position('FOR SHARE' IN v_lookup)=0
+     OR v_lock_token_count<>length('FOR SHARE') THEN
+    RAISE EXCEPTION 'V182 expected exactly one academic-year FOR SHARE lock';
   END IF;
 
-  v_updated := replace(v_definition,'FOR SHARE;',';');
+  v_updated := replace(v_definition,'FOR SHARE','');
   v_lookup := substring(
-    v_updated FROM position('FROM public.academic_years ay' IN v_updated)
+    v_updated FROM position('academic_years' IN v_updated)
   );
+  v_lookup := split_part(v_lookup,'IF NOT FOUND',1);
   IF v_updated=v_definition
-     OR position('FOR SHARE' IN split_part(v_lookup,'IF NOT FOUND',1))>0 THEN
+     OR position('FOR SHARE' IN v_lookup)>0 THEN
     RAISE EXCEPTION 'V182 could not safely restore the read-only academic-year lookup';
   END IF;
 
