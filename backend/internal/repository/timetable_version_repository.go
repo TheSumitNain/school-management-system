@@ -1167,3 +1167,87 @@ func workspaceNullableNonEmptyStringPtr(value *string) any {
 	if trimmed == "" { return nil }
 	return trimmed
 }
+
+type TimetablePublishedEditWorkspaceImpact struct {
+	VersionName string `json:"version_name"`
+	StartDate string `json:"start_date"`
+	EndDate string `json:"end_date"`
+	EffectiveFrom string `json:"effective_from"`
+	EffectiveUntilExclusive string `json:"effective_until_exclusive"`
+	AffectedDates []string `json:"affected_dates"`
+	AffectedSections []int64 `json:"affected_sections"`
+	AffectedTeachers []int64 `json:"affected_teachers"`
+	AffectedRooms []string `json:"affected_rooms"`
+	Conflicts []TimetablePublicationDateConflict `json:"conflicts"`
+	Blockers []TimetablePublicationOperationalBlocker `json:"blockers"`
+	Warnings []string `json:"warnings"`
+	CanApply bool `json:"can_apply"`
+	Readiness TimetableVersionReadiness `json:"readiness"`
+}
+
+type TimetablePublishedEditWorkspaceApplyInput struct {
+	ExpectedRevision int64
+	EffectiveFrom string
+	Reason string
+}
+
+type TimetablePublishedEditWorkspaceApplyResult struct {
+	State string `json:"state"`
+	SuccessorPublicationID int64 `json:"successor_publication_id"`
+	EffectiveDate string `json:"effective_date"`
+}
+
+func (r *AcademicRepository) LoadPublishedEditWorkspaceImpact(ctx context.Context, actorID, schoolID int64, workspaceID string, expectedRevision int64, effectiveFrom string) (*TimetablePublishedEditWorkspaceImpact,error) {
+	if r==nil||r.db==nil||actorID<=0||schoolID<=0||strings.TrimSpace(workspaceID)==""||expectedRevision<=0{return nil,ErrInvalidTimetableInput}
+	if _,err:=parseTimetablePublicationDate(effectiveFrom);err!=nil{return nil,ErrInvalidTimetableInput}
+	snapshot,err:=r.ReadTimetablePublishedEditWorkspace(ctx,actorID,schoolID,workspaceID);if err!=nil{return nil,err}
+	var workspace struct {
+		AcademicYearID int64 `json:"academic_year_id"`
+		SourceVersionID int64 `json:"source_version_id"`
+		SourcePublicationID int64 `json:"source_publication_id"`
+		ContentRevision int64 `json:"content_revision"`
+		Version struct{Name string `json:"name"`;StartDate string `json:"start_date"`;EndDate string `json:"end_date"`} `json:"version"`
+	}
+	if err:=json.Unmarshal(snapshot.Payload,&workspace);err!=nil{return nil,fmt.Errorf("decode Published edit workspace snapshot: %w",err)}
+	if workspace.ContentRevision!=expectedRevision{return nil,ErrTimetableConflict}
+	var childVersionID int64
+	if err:=r.db.QueryRow(ctx,`SELECT child_version_id FROM public.open_timetable_published_edit_workspace($1,$2,$3,$4)`,actorID,schoolID,workspace.AcademicYearID,workspace.SourceVersionID).Scan(&childVersionID);err!=nil{return nil,fmt.Errorf("resolve staged timetable for preview: %w",timetableWriteError(err))}
+	impact,err:=r.LoadTimetablePublicationReplacementImpact(ctx,actorID,schoolID,workspace.AcademicYearID,childVersionID,workspace.SourceVersionID,workspace.SourcePublicationID,TimetablePublicationImpactInput{EffectiveFrom:effectiveFrom,Reason:"Published timetable edit preview"})
+	if err!=nil{return nil,err}
+	return &TimetablePublishedEditWorkspaceImpact{VersionName:workspace.Version.Name,StartDate:workspace.Version.StartDate,EndDate:workspace.Version.EndDate,EffectiveFrom:impact.EffectiveFrom,EffectiveUntilExclusive:impact.EffectiveUntilExclusive,AffectedDates:impact.AffectedDates,AffectedSections:impact.AffectedSections,AffectedTeachers:impact.AffectedTeachers,AffectedRooms:impact.AffectedRooms,Conflicts:impact.Conflicts,Blockers:impact.Blockers,Warnings:impact.Warnings,CanApply:impact.CanPublish,Readiness:impact.Readiness},nil
+}
+
+func (r *AcademicRepository) ApplyPublishedEditWorkspace(ctx context.Context, actorID, schoolID int64, workspaceID string, input TimetablePublishedEditWorkspaceApplyInput) (*TimetablePublishedEditWorkspaceApplyResult,error) {
+	if r==nil||actorID<=0||schoolID<=0||strings.TrimSpace(workspaceID)==""||input.ExpectedRevision<=0{return nil,ErrInvalidTimetableInput}
+	if _,err:=parseTimetablePublicationDate(input.EffectiveFrom);err!=nil{return nil,ErrInvalidTimetableInput}
+	reason,err:=normalizeTimetablePublicationReason(input.Reason);if err!=nil{return nil,ErrInvalidTimetableInput}
+	if r.publicationDB==nil||r.publicationKeyID==""||len(r.publicationSigningKey)!=timetablePublicationAssertionKeyMinBytes{return nil,ErrTimetablePublisherUnavailable}
+	timezone,_,calendarErr:=attendanceCalendarSnapshot(ctx,time.Now().UTC());if calendarErr!=nil{return nil,calendarErr}
+	tx,err:=r.publicationDB.Begin(ctx);if err!=nil{return nil,fmt.Errorf("begin Published edit workspace Apply: %w",err)}
+	defer func(){_=tx.Rollback(ctx)}()
+	if err:=timetableAuthorize(ctx,tx,actorID,schoolID,"timetable.manage");err!=nil{return nil,err}
+	if err:=lockSchoolScheduleWriteAndVerifyTimezone(ctx,tx,schoolID,timezone);err!=nil{return nil,err}
+	var payload json.RawMessage
+	if err:=tx.QueryRow(ctx,`SELECT snapshot FROM public.read_timetable_published_edit_workspace($1,$2,$3::uuid)`,actorID,schoolID,strings.TrimSpace(workspaceID)).Scan(&payload);err!=nil{
+		if errors.Is(err,pgx.ErrNoRows){return nil,ErrTimetableNotFound};return nil,fmt.Errorf("read workspace for Apply: %w",err)
+	}
+	var workspace struct{AcademicYearID int64 `json:"academic_year_id"`;SourceVersionID int64 `json:"source_version_id"`;SourcePublicationID int64 `json:"source_publication_id"`;SourceLifecycleHeadEventID int64 `json:"source_lifecycle_head_event_id"`;ContentRevision int64 `json:"content_revision"`}
+	if err:=json.Unmarshal(payload,&workspace);err!=nil{return nil,fmt.Errorf("decode workspace for Apply: %w",err)}
+	if workspace.ContentRevision!=input.ExpectedRevision{return nil,ErrTimetableConflict}
+	var childVersionID,sourcePublicationID,sourceHeadID,revision int64
+	var expiresAt time.Time
+	if err:=tx.QueryRow(ctx,`SELECT child_version_id,source_publication_id,source_lifecycle_head_event_id,content_revision,expires_at FROM public.open_timetable_published_edit_workspace($1,$2,$3,$4)`,actorID,schoolID,workspace.AcademicYearID,workspace.SourceVersionID).Scan(&childVersionID,&sourcePublicationID,&sourceHeadID,&revision,&expiresAt);err!=nil{return nil,fmt.Errorf("resolve workspace child for Apply: %w",timetableWriteError(err))}
+	if sourcePublicationID!=workspace.SourcePublicationID||sourceHeadID!=workspace.SourceLifecycleHeadEventID||revision!=input.ExpectedRevision||!expiresAt.After(time.Now()){return nil,ErrTimetableConflict}
+	applyCtx:=withTimetablePublishedEditApplyContext(ctx,workspaceID,schoolID,workspace.AcademicYearID,childVersionID)
+	txRepository:=NewAcademicRepository(tx)
+	impact,err:=txRepository.LoadTimetablePublicationReplacementImpact(applyCtx,actorID,schoolID,workspace.AcademicYearID,childVersionID,workspace.SourceVersionID,workspace.SourcePublicationID,TimetablePublicationImpactInput{EffectiveFrom:input.EffectiveFrom,Reason:reason})
+	if err!=nil{return nil,err};if !impact.CanPublish{return nil,ErrTimetablePublicationBlocked}
+	withdrawalEventID,err:=r.withdrawTimetablePublicationInTxAtDate(applyCtx,tx,actorID,schoolID,workspace.SourceVersionID,"Published timetable replaced through its edit workspace.",input.EffectiveFrom);if err!=nil{return nil,err}
+	publication,err:=r.publishTimetableVersionInTx(applyCtx,tx,actorID,schoolID,childVersionID,PublishTimetableVersionInput{EffectiveFrom:input.EffectiveFrom,Reason:reason});if err!=nil{return nil,err}
+	result:=&TimetablePublishedEditWorkspaceApplyResult{State:"applied",SuccessorPublicationID:publication.ID,EffectiveDate:publication.EffectiveFrom}
+	var closedState string;var closedAt time.Time
+	if err:=tx.QueryRow(applyCtx,`SELECT workspace_state,closed_at FROM public.complete_timetable_published_edit_workspace_apply($1,$2,$3::uuid,$4,$5,$6,$7::date)`,actorID,schoolID,strings.TrimSpace(workspaceID),input.ExpectedRevision,withdrawalEventID,publication.ID,input.EffectiveFrom).Scan(&closedState,&closedAt);err!=nil{return nil,fmt.Errorf("complete Published edit workspace Apply: %w",timetableWriteError(err))}
+	result.State=closedState
+	if err:=tx.Commit(ctx);err!=nil{return nil,fmt.Errorf("commit Published edit workspace Apply: %w",err)}
+	return result,nil
+}
