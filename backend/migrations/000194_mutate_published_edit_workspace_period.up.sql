@@ -118,10 +118,12 @@ BEGIN
     IF v_starts_at>=v_ends_at THEN
       RAISE EXCEPTION 'period end time must be after start time' USING ERRCODE='23514';
     END IF;
-    IF NOT EXISTS(SELECT 1 FROM public.timetable_timing_sets ts
-       WHERE ts.id=p_timing_set_id AND ts.school_id=p_school_id
-         AND ts.academic_year_id=v_workspace.academic_year_id
-         AND ts.timetable_version_id=v_workspace.child_version_id FOR UPDATE) THEN
+    PERFORM 1 FROM public.timetable_timing_sets ts
+     WHERE ts.id=p_timing_set_id AND ts.school_id=p_school_id
+       AND ts.academic_year_id=v_workspace.academic_year_id
+       AND ts.timetable_version_id=v_workspace.child_version_id
+     FOR UPDATE;
+    IF NOT FOUND THEN
       RAISE EXCEPTION 'timing set does not belong to this workspace' USING ERRCODE='23503';
     END IF;
     IF p_operation='create' THEN
