@@ -495,3 +495,12 @@ The staged workspace now has backend endpoints for a safe replacement preview an
 - Child timetable version ID is resolved only inside backend code and is not included in preview or Apply responses.
 
 V198 has NOT been executed. No Go tests/build, CI, migration, local DB, or timetable data operation was run. Before rollout, perform static review, then the explicitly approved local migration and focused integration validation. Frontend controls still need wiring to preview/apply and to the existing workspace revision state.
+
+
+## V199: release applied successor into normal timetable lifecycle
+
+A static review found that the V185 list filter and V186 child predicate continued hiding/guarding a child after successful Apply. That would have left the new Published timetable invisible to Versions and operational readers after the workspace closed.
+
+V199 narrows both filters to non-applied workspace rows. The staged child remains hidden and guarded while editing, discarded or expired. After V198 commits state='applied', the exact successor version is released into the normal Versions list and ordinary Published timetable/substitution resolution. V199 down refuses rollback once an applied workspace exists so it cannot re-hide a live successor.
+
+V199 has NOT been executed. No migration or tests were run.
