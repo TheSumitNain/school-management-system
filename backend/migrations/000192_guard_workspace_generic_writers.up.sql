@@ -29,7 +29,7 @@ BEGIN
     v_sig:=v_signature::regprocedure;
     v_definition:=pg_catalog.pg_get_functiondef(v_sig);
     IF v_signature LIKE '%update_timetable_version_draft%' THEN
-      v_anchor:=$anchor$  IF v_version\.status <> 'draft' THEN[[:space:]]*$anchor$;
+      v_anchor:=$anchor$  IF v_version\.status <> 'draft' THEN$anchor$;
       v_replacement:=$replacement$  IF public.is_timetable_published_edit_workspace_child(p_school_id,p_academic_year_id,p_timetable_version_id) THEN
     RAISE EXCEPTION 'generic timetable metadata update cannot target a Published edit workspace child' USING ERRCODE='55000';
   END IF;
