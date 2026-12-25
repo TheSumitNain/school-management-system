@@ -611,22 +611,22 @@ func main() {
 		if firstErr != nil {
 			log.Fatal("Could not read first migration version: ", firstErr)
 		}
-		fmt.Fprintf(os.Stdout, "Migration source: %s first_version=%d\\n", sourceURL, first)
+		fmt.Fprintf(os.Stdout, "Migration source: %s first_version=%d\n", sourceURL, first)
 		version := first
 		for count := 0; count < 1000; count++ {
 			if version >= 180 {
-				fmt.Fprintf(os.Stdout, "Migration source version: %d\\n", version)
+				fmt.Fprintf(os.Stdout, "Migration source version: %d\n", version)
 			}
 			next, nextErr := driver.Next(version)
 			if nextErr != nil {
 				if version < 191 {
 					log.Fatal("Migration source ended before version 191: ", nextErr)
 				}
-				fmt.Fprintf(os.Stdout, "Migration source next after %d: unavailable (%v)\\n", version, nextErr)
+				fmt.Fprintf(os.Stdout, "Migration source next after %d: unavailable (%v)\n", version, nextErr)
 				break
 			}
 			if version == 191 {
-				fmt.Fprintf(os.Stdout, "Migration source next after 191: %d\\n", next)
+				fmt.Fprintf(os.Stdout, "Migration source next after 191: %d\n", next)
 			}
 			if next <= version {
 				log.Fatalf("Migration source sequence is not increasing: current=%d next=%d", version, next)
