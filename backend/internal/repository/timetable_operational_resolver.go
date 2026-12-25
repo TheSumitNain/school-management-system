@@ -452,8 +452,10 @@ func (r *AcademicRepository) ListOperationalTimetableWeek(
 		return nil, fmt.Errorf("begin operational timetable week read: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	if _, err := tx.Exec(ctx, "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"); err != nil {
-		return nil, fmt.Errorf("set operational timetable snapshot isolation: %w", err)
+	if _, callerOwnsTransaction := r.db.(pgx.Tx); !callerOwnsTransaction {
+		if _, err := tx.Exec(ctx, "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"); err != nil {
+			return nil, fmt.Errorf("set operational timetable snapshot isolation: %w", err)
+		}
 	}
 	if err := timetableAuthorize(ctx, tx, actorID, schoolID, "timetable.read"); err != nil {
 		return nil, err
@@ -509,8 +511,10 @@ func (r *AcademicRepository) ListOperationalTeacherWorkloadReport(
 		return nil, fmt.Errorf("begin operational teacher workload read: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	if _, err := tx.Exec(ctx, "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"); err != nil {
-		return nil, fmt.Errorf("set operational workload snapshot isolation: %w", err)
+	if _, callerOwnsTransaction := r.db.(pgx.Tx); !callerOwnsTransaction {
+		if _, err := tx.Exec(ctx, "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"); err != nil {
+			return nil, fmt.Errorf("set operational workload snapshot isolation: %w", err)
+		}
 	}
 	if err := timetableAuthorize(ctx, tx, actorID, schoolID, "timetable.read"); err != nil {
 		return nil, err
