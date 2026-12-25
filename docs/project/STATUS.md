@@ -13284,3 +13284,15 @@ Batch 1 follow-through (2026-12-24):
 - No source code, migration, tests or database operations performed.
 - COMMITS: signed date/atomic replacement audit 4b1e1655df579fcf2127720d7726a304ff255bea; status f63fedc239dd7dbc442241e27320804ddd2f9435; archive/workspace audit 752b49d107390335bd7b15930e67a99d995133e1; this status update pending commit.
 - NEXT: audit the complete archive/list/alert and workspace lifecycle surface, then implement forward-only schema/service changes together. No local migration or production/deployment operation until full validation and separate approval.
+
+
+## V165/V181 archive-state and workspace isolation clarification (2026-12-25)
+
+- Correction to the initial archive audit: V165 does create timetable_version_archives and the Versions list hides archived IDs. Its archive branch applies only to a version whose status is still Published and which already has a successor; it rejects the latest/current Published version. V165 rejects Draft versions that still have publication rows.
+- V181 changes superseded predecessor versions to Draft. The current Go delete path also withdraws a current Published version first, changing it to Draft. Both cases then hit V165's Draft + publication-history rejection. Thus the present DeleteTimetableVersion flow is incompatible with the V165 archive/delete state machine; it does not successfully create the intended archive for normal current or superseded Published versions. Do not bypass immutable V169 lifecycle FKs.
+- V165 Draft deletion detaches children by setting their source_version_id=NULL before deleting the parent. A future hidden workspace child could become a visible root if workspace identity is represented only by source_version_id. Workspace identity must be independently persisted and guarded; source deletion must explicitly close/clean workspace children rather than detach them.
+- V149 Auto-publish metadata trigger, V140 schedule creator, V141 due-job claim path, and V156 alert refresh/list do not enforce workspace exclusion. Workspace creation must force Auto-publish OFF, and DB/service guards must independently reject workspace rows in generic schedule, worker, alert, preview, publish and list paths.
+- Design clarification appended to docs/project/TIMETABLE_PUBLISHED_EDIT_STAGING_DESIGN.md.
+- No code, migration, tests or database operations performed.
+- COMMITS: archive audit 752b49d107390335bd7b15930e67a99d995133e1; status 1101cb1643c35ac508a4d2dd95bc804d971e9c51; V165 clarification 3b0f3f468bbea8238c51f8a3ef24828a4401fa96; this status update pending commit.
+- NEXT: convert the complete audit into a coherent implementation spec and implement a workspace marker/ownership lifecycle that is independent of source_version_id, with safe archive behavior and end-to-end exclusion. Keep migrations unapplied until coordinated source and tests are ready.
