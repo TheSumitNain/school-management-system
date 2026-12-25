@@ -512,6 +512,32 @@ export function TimetableManagementPage({ permissions }: Props) {
     }
   }
 
+  async function refreshVersions() {
+    if (!yearID || versionsLoading) return;
+    setVersionsLoading(true);
+    setVersionError("");
+    try {
+      const result = await getTimetableVersions(yearID);
+      const nextVersions = result.versions ?? [];
+      setVersions(nextVersions);
+      const selected = nextVersions.find(version => version.id === selectedVersionID);
+      if (selected) {
+        await loadVersionConfiguration(selected);
+      } else if (selectedVersionID !== 0) {
+        setSelectedVersionID(0);
+        setTimingSets([]);
+        setVersionWeekdays([]);
+        setVersionReadiness(null);
+        setVersionPeriods([]);
+        setVersionEntries([]);
+      }
+    } catch (reason) {
+      setVersionError(errorText(reason));
+    } finally {
+      setVersionsLoading(false);
+    }
+  }
+
   async function changeVersionsAcademicYear(nextYearID: number) {
     if (!nextYearID || nextYearID === yearID) return;
     setYearID(nextYearID);
@@ -1343,7 +1369,7 @@ export function TimetableManagementPage({ permissions }: Props) {
             <label>Academic year
               <Select ariaLabel="Versions academic year" value={String(yearID || "")} placeholder="Select academic year" onChange={value => void changeVersionsAcademicYear(Number(value))} options={activeYears.map(year => ({ value: String(year.id), label: year.name + (year.is_current ? " · Current" : "") }))} />
             </label>
-            <button type="button" className="timetable-refresh" onClick={() => void openVersionManager()} disabled={versionsLoading || !yearID}><RefreshCw size={16}/> Refresh</button>
+            <button type="button" className="timetable-refresh" onClick={() => void refreshVersions()} disabled={versionsLoading || !yearID}><RefreshCw size={16}/> Refresh</button>
           </div>
         </div>
         <header className="timetable-version-workspace-heading"><div><h2>Timetable versions</h2><p>{selectedYear ? "Academic year · " + selectedYear.name + ". " : "Select an academic year in Weekly timetable first. "}Set up working days, periods and class allocations, then publish the school timetable.</p></div><div className="timetable-version-workspace-actions"><button type="button" className="timetable-primary" onClick={() => { setVersionError(""); setVersionNameError(""); setVersionFieldErrors({}); setEditingVersionID(null); setVersionDraft({ name: "", start_date: "", end_date: "", auto_publish: false }); setVersionInitialSnapshot(""); setVersionWorkingDays([1, 2, 3, 4, 5, 6]); setCreateVersionDialogOpen(true); }} disabled={versionsLoading || !yearID}>+ Create timetable</button></div></header>
