@@ -577,3 +577,48 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
     expect(await workspace.evaluate(element => element.scrollWidth <= element.clientWidth + 1), `Version manager should fit at ${width}px`).toBe(true);
   }
 });
+
+
+test("Versions filters timetables by academic year and refresh keeps the selected year", async ({ page }) => {
+  const requestedYears: string[] = [];
+  await page.route("**/api/**", async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const path = url.pathname.replace(/^\\/api/, "");
+    const method = request.method();
+    if (path === "/auth/refresh") return route.fulfill({ status: 401, json: { message: "No active session" } });
+    if (path === "/auth/login" && method === "POST") return route.fulfill({ json: { access_token: "versions-year-filter-token", token_type: "Bearer", principal: { principal_id: 41, principal_type: "staff", status: "active", school_id: 10 } } });
+    if (path === "/auth/me") return route.fulfill({ json: { principal_id: 41, principal_type: "staff", school_id: 10, username: "school-admin", school_timezone: "Asia/Kolkata", school_timezone_configured: true, permissions: ["academic_years.read", "classes.read", "teacher_assignments.read", "timetable.read", "timetable.manage"] } });
+    if (path === "/school/academic-years" && method === "GET") return route.fulfill({ json: { academic_years: [
+      { id: 2026, name: "2026–27", starts_on: "2026-04-01", ends_on: "2027-03-31", status: "active", is_current: true },
+      { id: 2027, name: "2027–28", starts_on: "2027-04-01", ends_on: "2028-03-31", status: "planned", is_current: false },
+    ] } });
+    if (path === "/school/timetable/publication-alerts" && method === "GET") return route.fulfill({ json: { alerts: [] } });
+    if (path === "/school/timetable/operational-week" && method === "GET") return route.fulfill({ json: { timetable: { week_start: "2026-12-21", periods: [], entries: [], has_published_timetable: false } } });
+    if (path === "/school/sections" && method === "GET") return route.fulfill({ json: { sections: [] } });
+    if (path === "/school/teacher-assignments" && method === "GET") return route.fulfill({ json: { assignments: [] } });
+    if (path === "/school/timetable/versions" && method === "GET") {
+      requestedYears.push(url.searchParams.get("academic_year_id") ?? "");
+      return route.fulfill({ json: { versions: [] } });
+    }
+    return route.fulfill({ status: 404, json: { message: `No timetable fixture for ${method} ${path}.` } });
+  });
+
+  await page.goto("/");
+  await page.getByLabel("Username").fill("school-admin");
+  await page.getByLabel("Password").fill("E2E-only-password");
+  await page.getByRole("button", { name: /Continue/ }).click();
+  await page.evaluate(() => { window.history.pushState({}, "", "/timetable"); window.dispatchEvent(new PopStateEvent("popstate")); });
+  await expect(page.getByRole("heading", { level: 1, name: "Timetable" })).toBeVisible();
+  await page.getByRole("button", { name: "Versions", exact: true }).click();
+  const academicYear = page.getByRole("button", { name: "Versions academic year" });
+  await expect(academicYear).toBeVisible();
+  await expect(academicYear).toContainText("2026–27");
+  await academicYear.click();
+  await page.getByRole("option", { name: "2027–28" }).click();
+  await expect.poll(() => requestedYears).toEqual(["2026", "2027"]);
+  await expect(page.getByRole("button", { name: "Versions academic year" })).toContainText("2027–28");
+  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  await expect.poll(() => requestedYears).toEqual(["2026", "2027", "2027"]);
+  await expect(page.getByRole("button", { name: "Versions academic year" })).toContainText("2027–28");
+});
