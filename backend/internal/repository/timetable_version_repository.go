@@ -869,9 +869,9 @@ func (r *AcademicRepository) MutateTimetablePublishedEditWorkspacePeriod(
 		    $1,$2,$3::uuid,$4,$5,$6,$7,$8,$9,$10,$11,$12
 		  )
 	`, actorID, schoolID, strings.TrimSpace(workspaceID), expectedRevision,
-		operation, nullablePositiveID(periodID), nullablePositiveID(timingSetID),
-		nullablePositiveInt(number), nullableNonEmptyString(name), nullableNonEmptyString(startsAt),
-		nullableNonEmptyString(endsAt), isBreak).Scan(&period, &revision)
+		operation, workspaceNullablePositiveID(periodID), workspaceNullablePositiveID(timingSetID),
+		workspaceNullablePositiveInt(number), workspaceNullableNonEmptyString(name), workspaceNullableNonEmptyString(startsAt),
+		workspaceNullableNonEmptyString(endsAt), isBreak).Scan(&period, &revision)
 	if err != nil {
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) {
@@ -892,17 +892,17 @@ func (r *AcademicRepository) MutateTimetablePublishedEditWorkspacePeriod(
 	return period, revision, nil
 }
 
-func nullablePositiveID(value int64) any {
+func workspaceNullablePositiveID(value int64) any {
 	if value <= 0 { return nil }
 	return value
 }
 
-func nullablePositiveInt(value int) any {
+func workspaceNullablePositiveInt(value int) any {
 	if value <= 0 { return nil }
 	return value
 }
 
-func nullableNonEmptyString(value string) any {
+func workspaceNullableNonEmptyString(value string) any {
 	value = strings.TrimSpace(value)
 	if value == "" { return nil }
 	return value
