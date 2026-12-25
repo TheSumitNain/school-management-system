@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"encoding/json"
 
 	"school-management-system/internal/repository"
 )
@@ -134,6 +135,21 @@ func(s *TimetableService) DeleteEntry(ctx context.Context,actorID,schoolID,yearI
 	return s.repository.DeleteTimetableEntry(ctx,actorID,schoolID,yearID,id)
 }
 
+
+type timetablePublishedEditWorkspacePeriodRepository interface {
+	MutateTimetablePublishedEditWorkspacePeriod(context.Context, int64, int64, string, int64, string, int64, int64, int, string, string, string, bool) (json.RawMessage, int64, error)
+}
+
+func (s *TimetableService) MutatePublishedEditWorkspacePeriod(
+	ctx context.Context, actorID, schoolID int64, workspaceID string, expectedRevision int64,
+	operation string, periodID, timingSetID int64, number int, name, startsAt, endsAt string, isBreak bool,
+) (json.RawMessage, int64, error) {
+	if s == nil || s.repository == nil { return nil, 0, repository.ErrTimetableAccessDenied }
+	repo, ok := s.repository.(timetablePublishedEditWorkspacePeriodRepository)
+	if !ok { return nil, 0, repository.ErrTimetableAccessDenied }
+	return repo.MutateTimetablePublishedEditWorkspacePeriod(ctx, actorID, schoolID, workspaceID,
+		expectedRevision, operation, periodID, timingSetID, number, name, startsAt, endsAt, isBreak)
+}
 
 type timetableVersionRepository interface {
 	ListTimetableVersions(context.Context, int64, int64, int64) ([]repository.TimetableVersion, error)
