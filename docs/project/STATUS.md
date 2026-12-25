@@ -13450,3 +13450,12 @@ Batch 1 follow-through (2026-12-24):
 
 
 - V195 hardening follow-up: changing a weekday to non-working or switching its assigned timing set is rejected while recurring allocations still use the existing weekday/timing-set pair. This preserves the V118 entry-scope invariant; the same timing set can remain assigned without invalidating existing allocations.
+
+
+## RUNNING — V195 workspace configuration API wiring (2026-12-25)
+
+- Added repository method `MutateTimetablePublishedEditWorkspaceConfiguration`, with operation-specific input validation, timetable.manage authorization, school schedule mutex, expected-revision call and transaction commit.
+- Added service delegation, Gin handler and `POST /school/timetable/edit-workspaces/:workspaceID/configuration/mutate` route.
+- API accepts `timing_set_create`, `timing_set_update`, `timing_set_delete`, and `weekday_set`; response returns the changed item (null for delete) and new `content_revision`.
+- V195 now refuses to change a weekday's working state or timing-set assignment while recurring allocations exist for that weekday, preserving V118's weekday/timing-set allocation invariant.
+- Source changes are pushed, but no Go formatting/build/tests, PostgreSQL migration execution, runtime API test, or frontend integration has been performed. Frontend must use the opaque workspace UUID and always send the latest `expected_content_revision`; it must not send child version IDs.
