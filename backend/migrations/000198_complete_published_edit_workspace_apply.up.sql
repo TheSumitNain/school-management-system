@@ -113,6 +113,7 @@ BEGIN
        AND withdrawal.school_id=p_school_id
        AND withdrawal.event_type='withdrawn'
        AND withdrawal.publication_id=v_workspace.source_publication_id
+       AND withdrawal.predecessor_event_id=v_workspace.source_lifecycle_head_event_id
        AND withdrawal.effective_school_date=p_effective_date
        AND successor.id=p_successor_publication_id
        AND successor.timetable_version_id=v_workspace.child_version_id
