@@ -93,3 +93,101 @@ func TestTimetableLifecycleHasPublishedEpisodeOnOrBefore(t *testing.T) {
 		t.Fatal("expected invalid date to fail")
 	}
 }
+
+
+func TestResolveTimetablePublicationForDateFromLifecycleAllowsValidSameDayReplacement(t *testing.T) {
+	first := publication(10, 1, "school_default", nil, "all_week", 127, 0, "2026-04-01")
+	first.EndDate = "2027-03-31"
+	second := publication(11, 1, "school_default", nil, "all_week", 127, 0, "2026-04-01")
+	second.EndDate = "2027-03-31"
+	one, two := int64(1), int64(2)
+	events := []TimetablePublicationLifecycleEvent{
+		lifecycleEvent(1, 1, "published", 10, nil, "2026-04-01"),
+		lifecycleEvent(2, 1, "withdrawn", 10, &one, "2026-04-01"),
+		lifecycleEvent(3, 1, "published", 11, &two, "2026-04-01"),
+	}
+
+	got, err := ResolveTimetablePublicationForDateFromLifecycle(
+		[]TimetablePublication{first, second}, events, 1, 7, 22,
+		"2026-04-01", "2026-04-01", "2027-04-01",
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got == nil || got.ID != 11 {
+		t.Fatalf("got %+v, want same-day successor publication 11", got)
+	}
+}
+
+func TestResolveTimetablePublicationForDateFromLifecycleRejectsInvalidSameDayReplacement(t *testing.T) {
+	first := publication(10, 1, "school_default", nil, "all_week", 127, 0, "2026-04-01")
+	first.EndDate = "2027-03-31"
+	second := publication(11, 1, "school_default", nil, "all_week", 127, 0, "2026-04-01")
+	second.EndDate = "2027-03-31"
+	one, two := int64(1), int64(2)
+	cases := []struct {
+		name   string
+		events []TimetablePublicationLifecycleEvent
+	}{
+		{
+			name: "duplicate active same-day publication",
+			events: []TimetablePublicationLifecycleEvent{
+				lifecycleEvent(1, 1, "published", 10, nil, "2026-04-01"),
+				lifecycleEvent(2, 1, "published", 11, &one, "2026-04-01"),
+			},
+		},
+		{
+			name: "withdrawal appended after successor",
+			events: []TimetablePublicationLifecycleEvent{
+				lifecycleEvent(1, 1, "published", 10, nil, "2026-04-01"),
+				lifecycleEvent(2, 1, "published", 11, &one, "2026-04-01"),
+				lifecycleEvent(3, 1, "withdrawn", 10, &two, "2026-04-01"),
+			},
+		},
+		{
+			name: "withdrawal effective after successor date",
+			events: []TimetablePublicationLifecycleEvent{
+				lifecycleEvent(1, 1, "published", 10, nil, "2026-04-01"),
+				lifecycleEvent(2, 1, "withdrawn", 10, &one, "2026-04-02"),
+				lifecycleEvent(3, 1, "published", 11, &two, "2026-04-01"),
+			},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := ResolveTimetablePublicationForDateFromLifecycle(
+				[]TimetablePublication{first, second}, tc.events, 1, 7, 22,
+				"2026-04-01", "2026-04-01", "2027-04-01",
+			); err == nil {
+				t.Fatal("expected invalid same-day replacement to fail closed")
+			}
+		})
+	}
+}
+
+func TestResolveTimetablePublicationForDateFromLifecycleAllowsMultipleClosedSameDayEpisodes(t *testing.T) {
+	first := publication(10, 1, "school_default", nil, "all_week", 127, 0, "2026-04-01")
+	first.EndDate = "2027-03-31"
+	second := publication(11, 1, "school_default", nil, "all_week", 127, 0, "2026-04-01")
+	second.EndDate = "2027-03-31"
+	third := publication(12, 1, "school_default", nil, "all_week", 127, 0, "2026-04-01")
+	third.EndDate = "2027-03-31"
+	one, two, three, four := int64(1), int64(2), int64(3), int64(4)
+	events := []TimetablePublicationLifecycleEvent{
+		lifecycleEvent(1, 1, "published", 10, nil, "2026-04-01"),
+		lifecycleEvent(2, 1, "withdrawn", 10, &one, "2026-04-01"),
+		lifecycleEvent(3, 1, "published", 11, &two, "2026-04-01"),
+		lifecycleEvent(4, 1, "withdrawn", 11, &three, "2026-04-01"),
+		lifecycleEvent(5, 1, "published", 12, &four, "2026-04-01"),
+	}
+	got, err := ResolveTimetablePublicationForDateFromLifecycle(
+		[]TimetablePublication{first, second, third}, events, 1, 7, 22,
+		"2026-04-01", "2026-04-01", "2027-04-01",
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got == nil || got.ID != 12 {
+		t.Fatalf("got %+v, want final same-day publication 12", got)
+	}
+}
