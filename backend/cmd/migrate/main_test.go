@@ -410,3 +410,30 @@ func TestV182RestoresReadOnlyPublicationAcademicYearLookup(t *testing.T) {
 		}
 	}
 }
+
+
+func TestV182ValidationIsLocalAndRollbackOnly(t *testing.T) {
+	mainSource, err := os.ReadFile("main.go")
+	if err != nil {
+		t.Fatalf("read migration command source: %v", err)
+	}
+	source := string(mainSource)
+	for _, required := range []string{
+		"func validateV182Transaction(",
+		"cfg.DBName != \"school_management\"",
+		"cfg.DBPort != \"5432\"",
+		"DB_MIGRATION_ROLE=school_owner",
+		"version != 181 || dirty",
+		"000182_restore_read_only_publish_academic_year_lookup.up.sql",
+		"has_table_privilege('school_owner','public.academic_years','UPDATE')",
+		"tx.Rollback()",
+		"validate-v182-transaction",
+	} {
+		if !strings.Contains(source, required) {
+			t.Errorf("V182 rollback-only validation is missing %q", required)
+		}
+	}
+	if strings.Contains(source, "tx.Commit()") {
+		t.Error("V182 validation must never commit its transaction")
+	}
+}
