@@ -1,3 +1,13 @@
+## Frontend workspace integration checkpoint — 2026-12-25
+
+The Published Edit button now routes to a dedicated `PublishedEditWorkspaceEditor` rather than the generic version editor. The component opens/resumes the actor-bound workspace and reads its snapshot using the opaque workspace UUID. It does not receive or derive the hidden child timetable version ID.
+
+The component uses workspace-specific APIs for metadata/date range, weekday/timing-set configuration, timing-set CRUD, period CRUD, and allocation CRUD. Each successful mutation uses the current `content_revision` and reloads the snapshot so subsequent writes are fenced against stale state. It provides an exact-date replacement preview, displays blockers/conflicts/warnings, and sends the same visible effective date unchanged to Apply. It also supports explicit discard and closing/resuming an editing workspace.
+
+The parent page no longer calls `moveTimetableVersionToDraft` when Edit is selected on a Published version, and it no longer locally changes the Published source status. The source stays Published while the workspace is edited. Draft versions continue using the existing Draft editor. The same source cannot be deleted from the page while its workspace editor is open.
+
+This is a source-only frontend implementation checkpoint. No frontend typecheck/build, browser tests, backend Go tests, migration execution, local DB operation or CI has been run. V185–V200 remain unapplied. Before use, perform a focused API contract/static review, then request explicit approval for the coordinated local migrations and focused validation. No production/deployment operation is authorized.
+
 
 
 ## V200: defer source status transition until successor publication append
@@ -25,7 +35,7 @@ The latest product instruction supersedes the earlier Published-to-Draft-on-edit
 
 ## Confirmed source constraints
 
-1. `frontend/src/features/school-admin/pages/TimetableManagementPage.tsx`, `openVersionSettingsEditor`, calls `moveTimetableVersionToDraft(version.id)` before opening a Published version. It then locally changes status to Draft. This directly contradicts the latest product instruction.
+1. Historical finding at the time of the original audit: `openVersionSettingsEditor` called `moveTimetableVersionToDraft(version.id)`. The RUNNING frontend integration checkpoint at the top of this document records the correction: Published Edit now opens an isolated workspace and does not withdraw or locally downgrade the source.
 2. `backend/migrations/000175_signed_timetable_withdrawal_draft_transition.up.sql` narrows the Published-version exception to a signed Published-to-Draft transition. It does not permit editing content while Published.
 3. The V175 `guard_v117_published_timetable_content()` trigger rejects edits to Published version metadata and child content. It protects `timetable_versions`, `timetable_timing_sets`, `timetable_version_weekdays`, `timetable_periods`, and `timetable_entries`.
 4. The existing version-content APIs are directly bound to those version-owned tables:
