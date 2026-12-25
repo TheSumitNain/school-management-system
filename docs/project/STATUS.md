@@ -1,3 +1,12 @@
+## FOLLOW-UP — Published workspace frontend contract review (2026-12-25)
+
+- Compared the workspace editor request/response types with the actual Gin handler and SQL snapshot projection. Confirmed the open response UUID, snapshot shape, weekday timing-set field name, period/allocation payload keys, preview blockers, and discard/apply response wrappers.
+- Corrected preview conflict typing/rendering to match the backend conflict payload (`first_entry_id`, `second_entry_id`, `starts_at`, `ends_at`, `resource_types`) rather than assuming a conflict `kind`.
+- Mutations now invalidate any prior preview before attempting a write. Failed workspace opening can be closed without falsely reporting that staged edits were discarded.
+- Added close/resume behavior and guarded against deleting the source or opening another source editor while this workspace is mounted.
+- COMMITS: conflict contract alignment 3002eee8aa0de1cc72e6eb73f3731bb55d4bcb48 and cb146b44d7c4a31760d95372f0258a2bcfe4bb43; unavailable-workspace close fix c128a9182a7543cd6349633402719958c66ada21; preview invalidation beff8b0c475da1e653d306bae244637e0da88a7c; close/resume prop wiring 8d2196288bf7c2d84bd8fb5ee2a29ef82b2c7384; single-workspace action guard fdc13af955b357dd39135e4b07535e9127045475.
+- VALIDATION remains source inspection only. No frontend typecheck/build, browser tests, backend tests, migrations, local DB or CI were run.
+
 ## RUNNING — Published timetable workspace frontend integration (2026-12-25)
 
 - Added `PublishedEditWorkspaceEditor` as an isolated editor component. It opens/resumes the actor-bound workspace by source version + academic year, then reads the private snapshot by opaque workspace UUID. The hidden child version ID is never requested or exposed to the browser.
