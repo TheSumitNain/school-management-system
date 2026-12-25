@@ -82,3 +82,50 @@ The implementation must also define explicit cancel/discard behavior, stale work
 ## Current state
 
 This is a source audit and implementation contract only. No migration, DB operation, API change, frontend behavior change, or test was performed as part of this document. Existing Published-to-Draft edit flow remains in source and is still a known mismatch; do not use it as the final behavior.
+
+## Follow-up source audit — existing inactive clone is not reusable (2026-12-25)
+
+### Confirmed schema and API topology
+
+- V116 defines `timetable_versions`, `timetable_timing_sets`, `timetable_version_weekdays`, and append-only `timetable_publications`.
+- Version-owned periods are stored in the existing `timetable_periods` table and linked to a timing set through nullable `timing_set_id`.
+- Version-owned allocations are stored in the existing `timetable_entries` table and linked through nullable `timetable_version_id`.
+- V117 installs five published-content immutability triggers across version, timing-set, weekday, period and allocation tables, plus the shared schedule-write mutex.
+- V172 snapshot payload already contains all version metadata, configured window, seven weekdays, timing sets, periods and enriched allocation references. Snapshot capture requires seven weekdays and verifies every allocation was captured.
+- Existing editor APIs are version-ID based and return database IDs for timing sets, periods and entries. A staging implementation must preserve unambiguous IDs and enforce that every ID belongs to the editor's workspace, school and academic year.
+- The existing operational snapshot is immutable and tied to one publication episode; it is not a mutable editing buffer.
+
+### Existing inactive-clone workflow explicitly rejected for active editing
+
+V167's `create_timetable_revision_from_inactive` is not a safe shortcut for editing an active Published timetable. It:
+- requires the source version to be Published but inactive/superseded;
+- rejects a source if it has no successor publication;
+- computes a new Start Date after the latest school-wide published/scheduled window and automatically shifts the End Date;
+- archives the source version after cloning and removes associated publication alerts.
+
+Those behaviors are appropriate only for the existing inactive-revision workflow. They must not be reused or weakened to support active Published editing.
+
+### Architectural implication
+
+The source audit confirms that a JSON-only staging buffer would require a second implementation of all current CRUD operations and a robust temporary-ID mapping layer for timing sets, periods and allocations. That would be a large and avoidable compatibility risk.
+
+A hidden draft workspace revision is the stronger candidate for the next design iteration because it can reuse the existing version-owned relational tables, IDs, validation functions and editor APIs while leaving the Published source immutable. However, the existing V167 clone function is not that implementation. A new narrowly scoped workspace lifecycle would be required, with these guarantees:
+
+1. Create a hidden draft workspace from the active Published source under the school schedule mutex; copy all seven weekdays, timing sets, periods and allocations with explicit source-to-workspace ID mapping and count/integrity checks.
+2. Do not archive, withdraw, mutate, or change the status of the source Published version. Do not delete its alerts or publication history.
+3. Do not automatically shift Start Date or End Date. Workspace date values must exactly match the dates shown to the user unless the user explicitly edits them.
+4. Keep the workspace out of normal version lists, publication alerts and operational timetable readers. Bind it to source version ID, source publication/lifecycle head, school, academic year, creator/editor, and an expiry/cancel state.
+5. Route the existing editor's version-ID CRUD calls to the workspace ID while continuing to display the source timetable's Published status. Every API must verify the workspace/source binding.
+6. On Apply, atomically revalidate the source publication head, staged readiness, all foreign references, the exact user-confirmed effective date, date-window constraints, and overlap rules. Append a new publication episode against the workspace's immutable content snapshot; never mutate the old source snapshot.
+7. Preserve one stable user-facing timetable identity by grouping the internal workspace revision under its source timetable in version-list and lifecycle views. The internal revision must not appear as an extra timetable to the administrator.
+8. On success, close the workspace and update the logical timetable's current revision/publication pointer without changing the user-facing Published status. On cancel/expiry, discard only workspace-owned data; never delete source or publication evidence.
+9. Concurrency: only one open edit workspace per logical timetable, or explicit optimistic conflict resolution. Apply must fail closed if the source publication/lifecycle head changed after workspace creation.
+
+### Remaining blockers before implementation
+
+- Audit V167's archive table, V166/V167 revision uniqueness and the `list_timetable_versions_with_state` function to design hidden-workspace filtering and stable logical identity.
+- Audit every version-scoped GET and write path, including readiness, impact preview, auto-publish scheduling, alerts, period deletion/substitution-history constraints, and the operational snapshot readers.
+- Define how publication lineage and configured-window overlap logic treat a new internal revision as a successor episode of the same logical timetable rather than an unrelated overlapping timetable.
+- Define cleanup/expiry under least-privilege roles, idempotent Apply, and retry after an ambiguous network response.
+
+No implementation or database change was made in this follow-up audit.
