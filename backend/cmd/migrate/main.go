@@ -565,6 +565,7 @@ func main() {
 	recoverV169Dirty := flag.Bool("recover-v169-dirty", false, "reset only the verified local V169 dirty marker to version 168")
 	recoverV181Dirty := flag.Bool("recover-v181-dirty", false, "reset only the verified local V181 dirty marker to version 180 when V181 changes are absent")
 	recoverV192Dirty := flag.Bool("recover-v192-dirty", false, "reset only the verified local V192 dirty marker to version 191 when all V192 function patches are absent")
+	recoverV199Dirty := flag.Bool("recover-v199-dirty", false, "reset only the verified local V199 dirty marker to version 198 when all V199 function changes are absent")
 	validateV181 := flag.Bool("validate-v181-transaction", false, "execute V181 against local school_management in a transaction that is always rolled back")
 	validateV182 := flag.Bool("validate-v182-transaction", false, "execute V182 against local school_management in a transaction that is always rolled back")
 	diagnoseMigrationState := flag.Bool("diagnose-migration-state", false, "compare golang-migrate state with the migration connection state without modifying the database")
@@ -574,13 +575,13 @@ func main() {
 	if *steps < 0 {
 		log.Fatal("-steps must be zero or a positive integer")
 	}
-	if (*recoverV169Dirty || *recoverV181Dirty || *recoverV192Dirty || *validateV181 || *validateV182 || *diagnoseV192V193Catalog || *diagnoseMigrationSequence) && *steps != 0 {
+	if (*recoverV169Dirty || *recoverV181Dirty || *recoverV192Dirty || *recoverV199Dirty || *validateV181 || *validateV182 || *diagnoseV192V193Catalog || *diagnoseMigrationSequence) && *steps != 0 {
 		log.Fatal("dirty recovery flags cannot be combined with -steps")
 	}
 	if (*validateV181 && (*recoverV169Dirty || *recoverV181Dirty || *recoverV192Dirty || *diagnoseMigrationState || *diagnoseV192V193Catalog || *diagnoseMigrationSequence || *validateV182)) || (*validateV182 && (*recoverV169Dirty || *recoverV181Dirty || *recoverV192Dirty || *diagnoseMigrationState || *diagnoseV192V193Catalog || *diagnoseMigrationSequence)) || (*diagnoseMigrationState && (*recoverV169Dirty || *recoverV181Dirty || *recoverV192Dirty || *diagnoseV192V193Catalog || *diagnoseMigrationSequence)) || (*diagnoseV192V193Catalog && (*recoverV169Dirty || *recoverV181Dirty || *recoverV192Dirty || *diagnoseMigrationState || *diagnoseMigrationSequence)) || (*diagnoseMigrationSequence && (*recoverV169Dirty || *recoverV181Dirty || *recoverV192Dirty || *diagnoseMigrationState || *diagnoseV192V193Catalog)) {
 		log.Fatal("V181 validation, diagnostics, and dirty recovery flags cannot be combined")
 	}
-	if (*recoverV169Dirty && *recoverV181Dirty) || (*recoverV169Dirty && *recoverV192Dirty) || (*recoverV181Dirty && *recoverV192Dirty) {
+	if (*recoverV169Dirty && *recoverV181Dirty) || (*recoverV169Dirty && *recoverV192Dirty) || (*recoverV169Dirty && *recoverV199Dirty) || (*recoverV181Dirty && *recoverV192Dirty) || (*recoverV181Dirty && *recoverV199Dirty) || (*recoverV192Dirty && *recoverV199Dirty) {
 		log.Fatal("only one dirty recovery flag may be used at a time")
 	}
 
@@ -766,6 +767,71 @@ func main() {
 		}
 		fmt.Fprintf(os.Stdout, "V193 function: exists=%t runtime_execute=%t publisher_execute=%t runtime_table_select=%t publisher_table_select=%t\n",
 			v193Exists, runtimeExecute, publisherExecute, runtimeTableSelect, publisherTableSelect)
+		return
+	}
+
+
+	if *recoverV199Dirty {
+		host := strings.ToLower(strings.TrimSpace(cfg.DBHost))
+		if cfg.DBName != "school_management" || cfg.DBPort != "5432" || (host != "127.0.0.1" && host != "localhost" && host != "::1") {
+			log.Fatal("-recover-v199-dirty is restricted to local school_management on port 5432")
+		}
+		if strings.TrimSpace(os.Getenv("DB_MIGRATION_ROLE")) != "school_owner" {
+			log.Fatal("-recover-v199-dirty requires DB_MIGRATION_ROLE=school_owner")
+		}
+		verifyDB, openErr := sql.Open("postgres", dbURL.String())
+		if openErr != nil {
+			log.Fatal("Could not open V199 recovery verification connection: ", openErr)
+		}
+		defer verifyDB.Close()
+
+		var databaseName, currentUser, sessionUser, serverAddress string
+		var directVersion int64
+		var directDirty bool
+		directErr := verifyDB.QueryRow(`
+			SELECT current_database(), current_user, session_user,
+			       COALESCE(inet_server_addr()::text, 'local-socket'), version, dirty
+			  FROM public.schema_migrations
+		`).Scan(&databaseName, &currentUser, &sessionUser, &serverAddress, &directVersion, &directDirty)
+		if directErr != nil {
+			log.Fatal("Could not read direct V199 recovery state: ", directErr)
+		}
+		version, dirty, versionErr := m.Version()
+		if versionErr != nil {
+			log.Fatal("Could not inspect V199 migration state: ", versionErr)
+		}
+		fmt.Fprintf(os.Stdout, "V199 recovery state: database=%s current_user=%s session_user=%s server=%s direct_sql=%d/%t golang_migrate=%d/%t\\n",
+			databaseName, currentUser, sessionUser, serverAddress, directVersion, directDirty, version, dirty)
+		if databaseName != "school_management" || currentUser != "school_owner" || sessionUser != cfg.DBUser || serverAddress != "127.0.0.1/32" {
+			log.Fatal("V199 recovery refused: unexpected database or connection identity; no changes made")
+		}
+		if directVersion != int64(version) || directDirty != dirty || version != 199 || !dirty {
+			log.Fatal("V199 recovery refused: expected matching migration state 199/dirty=true; no changes made")
+		}
+		var safe bool
+		verifyErr := verifyDB.QueryRow(`
+			SELECT
+			  to_regclass('public.timetable_published_edit_workspaces') IS NOT NULL
+			  AND to_regprocedure('public.is_timetable_published_edit_workspace_child(bigint,bigint,bigint)') IS NOT NULL
+			  AND to_regprocedure('public.list_timetable_versions(bigint,bigint)') IS NOT NULL
+			  AND NOT EXISTS (
+			    SELECT 1 FROM public.timetable_published_edit_workspaces
+			     WHERE state='applied'
+			  )
+			  AND position('state<>''applied''' IN pg_catalog.pg_get_functiondef('public.is_timetable_published_edit_workspace_child(bigint,bigint,bigint)'::regprocedure))=0
+			  AND position('w.state<>''applied''' IN pg_catalog.pg_get_functiondef('public.list_timetable_versions(bigint,bigint)'::regprocedure))=0
+			  AND COALESCE(obj_description('public.is_timetable_published_edit_workspace_child(bigint,bigint,bigint)'::regprocedure,'pg_proc'),'') NOT LIKE '%After atomic Apply%'
+		`).Scan(&safe)
+		if verifyErr != nil {
+			log.Fatal("Could not verify V199 rollback state: ", verifyErr)
+		}
+		if !safe {
+			log.Fatal("V199 recovery refused: workspace table, original function definitions, or no-applied-child condition could not be verified; no changes made")
+		}
+		if forceErr := m.Force(198); forceErr != nil {
+			log.Fatal("Could not reset verified V199 dirty marker to version 198: ", forceErr)
+		}
+		fmt.Fprintln(os.Stdout, "Verified V199 function changes are absent and no applied workspace children exist; local dirty marker reset to version 198. No migration SQL was executed.")
 		return
 	}
 
