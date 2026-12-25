@@ -117,6 +117,7 @@ func (r *AcademicRepository) ScheduleTimetableVersionPublication(
 	`, versionID, schoolID).Scan(&yearID,&versionStartDate,&autoPublish); err != nil {
 		return nil, timetableWriteError(err)
 	}
+	if err := rejectTimetableWorkspaceChild(ctx, tx, schoolID, yearID, versionID); err != nil { return nil, err }
 	if !autoPublish || versionStartDate=="" || effectiveFrom!=versionStartDate {
 		return nil, ErrTimetablePublicationScheduleInvalid
 	}
@@ -167,6 +168,7 @@ func (r *AcademicRepository) ListTimetableVersionPublicationSchedules(
 	`, versionID, schoolID).Scan(&yearID); err != nil {
 		return items, timetableWriteError(err)
 	}
+	if err := rejectTimetableWorkspaceChild(ctx, r.db, schoolID, yearID, versionID); err != nil { return items, err }
 	rows, err := r.db.Query(ctx, `
 		SELECT `+timetablePublicationScheduleColumns+`
 		FROM public.list_timetable_publication_schedules($1,$2)
