@@ -13164,3 +13164,12 @@ Batch 1 follow-through (2026-12-24):
 - **COMMITS:** decoder fix `1a72b4e96c9b0983538e0ca97910aa2c54af9dfa`; regression fixture `905d1acf5219cca90605447b23e5389cbde4eb85`.
 - **VALIDATION:** Source/test changes only; Go tests and local API retest have not yet been run.
 - **NEXT:** pull the commits, run the focused repository projection test, restart API and retest Operational Week. Then separately capture the Move-to-Draft diagnostic for version 13; do not mutate version 13 until its exact underlying error is known.
+
+## V181 trigger OLD/NEW row-difference diagnostic (2026-12-25)
+
+- The rollback-only validator proved that versions 8 and 9 have a real published successor, and a direct proposed-row comparison reports all non-lifecycle fields unchanged. However, the instrumented trigger reported its own OLD/NEW comparison as false. No V181 migration was applied; local migration state remains 180/false.
+- Enhanced the rollback-only validator to instrument the rewritten guard immediately before the successor branch and report exact changed columns and OLD/NEW values from the trigger's actual row records. The instrumentation runs only inside the validator's outer transaction, which is always rolled back; it does not alter the V181 migration SQL or persistent database state.
+- Added a focused unit test for the guard instrumentation helper.
+- **COMMITS:** trigger row-difference diagnostic c87c6028bbd761830568e5de1e468c407d95958d; focused test d14cb8f36b14a634acb3b9b256e79e55c074bf25.
+- **VALIDATION:** Source edits only; Go test and rollback-only validator have not yet been run against the local database.
+- **NEXT:** pull these commits, run go test ./cmd/migrate, then run the rollback-only V181 validator with DB_MIGRATION_ROLE=school_owner. Inspect the reported exact changed columns. Do not apply V181 until the guard comparison passes and the complete rollback-only validation succeeds.
