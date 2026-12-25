@@ -427,3 +427,17 @@ func (s *TimetableService) DiscardPublishedEditWorkspace(ctx context.Context, ac
 	}
 	return repo.DiscardTimetablePublishedEditWorkspace(ctx, actorID, schoolID, workspaceID)
 }
+
+type timetablePublishedEditWorkspaceMetadataRepository interface {
+	MutateTimetablePublishedEditWorkspaceMetadata(context.Context, int64, int64, string, int64, repository.TimetablePublishedEditWorkspaceMetadata) (json.RawMessage, int64, error)
+}
+
+func (s *TimetableService) MutatePublishedEditWorkspaceMetadata(
+	ctx context.Context, actorID, schoolID int64, workspaceID string, expectedRevision int64,
+	input repository.TimetablePublishedEditWorkspaceMetadata,
+) (json.RawMessage, int64, error) {
+	if s == nil || s.repository == nil { return nil, 0, repository.ErrTimetableAccessDenied }
+	repo, ok := s.repository.(timetablePublishedEditWorkspaceMetadataRepository)
+	if !ok { return nil, 0, repository.ErrTimetableAccessDenied }
+	return repo.MutateTimetablePublishedEditWorkspaceMetadata(ctx, actorID, schoolID, workspaceID, expectedRevision, input)
+}
