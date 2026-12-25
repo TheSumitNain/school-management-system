@@ -414,3 +414,12 @@ The source itself is now guarded while an editing workspace is active: V193 expo
 
 
 The narrow workspace predicates are executable by the normal runtime role and the restricted timetable publisher login, because signed publication/withdrawal transactions use the publisher connection. Neither role receives SELECT on the workspace table. Workspace-related migration down paths refuse rollback while any workspace record exists, preventing removal of the isolation boundary after a workspace has been created.
+
+
+## Workspace editing API checkpoint — periods
+
+V194 introduces the first dedicated workspace-scoped content mutation. Period create/update/delete is addressed by opaque workspace UUID, not child version ID. The database routine verifies the active editor, school, workspace state/expiry, expected content revision and timing-set ownership under the school schedule mutex; it writes the period, increments the workspace revision and records the audit event in one transaction. A stale editor receives a revision conflict and must reload. Delete refuses periods with allocations; update refuses allocated-period-to-break conversion and active substitution references. Generic timetable period APIs remain isolated from workspace children.
+
+The API endpoint is `POST /school/timetable/edit-workspaces/:workspaceID/periods/mutate`. Request includes `expected_content_revision`, `operation` (`create|update|delete`), and operation-specific period fields. Response returns the updated period (null on delete) and the next `content_revision`.
+
+This is only the first workspace mutation family. Timing-set operations, weekday edits, allocation create/update/delete, readiness/preview and atomic Apply remain outstanding. V194 is source-only and unapplied; do not treat this as a usable editor until migrations, Go tests and frontend integration pass.
