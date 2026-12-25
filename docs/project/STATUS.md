@@ -1,3 +1,15 @@
+## RUNNING — Published timetable workspace frontend integration (2026-12-25)
+
+- Added `PublishedEditWorkspaceEditor` as an isolated editor component. It opens/resumes the actor-bound workspace by source version + academic year, then reads the private snapshot by opaque workspace UUID. The hidden child version ID is never requested or exposed to the browser.
+- Connected staged metadata/date-window edits, working weekdays/timing-set assignment, timing-set create/rename/delete, period create/update/delete, and allocation create/update/delete to the workspace mutation endpoints. Every mutation uses the latest snapshot `content_revision` and reloads the snapshot after success.
+- Added exact effective-date preview and Apply UI. The selected date is shown directly, constrained to the staged inclusive date range, and sent unchanged to both preview and Apply. Preview blockers/conflicts/warnings are displayed before Apply.
+- Added explicit discard and close/resume behavior. Closing the editor leaves the workspace available to resume; discard closes only the staged workspace. The source Published timetable remains unchanged until successful Apply.
+- Replaced the Published branch of `openVersionSettingsEditor`: it no longer calls `moveTimetableVersionToDraft` and no longer changes the source status locally. Published editing mounts the isolated workspace editor; Draft editing continues using the existing Draft editor.
+- Disabled deleting the same Published source while its workspace editor is open, and prevented opening a second source workspace in the same page at the same time.
+- COMMITS: editor component 1acfde3683f80006b4a50e46d05e9e489358deb2; editor styles 141dd5f7323fe57485cd327a6d5025ce5166b894; component API/date follow-up 6ca4c7d304e42eaecea097c92a695354ce0782f0; Published Edit route 5e7152bc609c8c29bed03026f20da97ec18c43f7; action guard 4cbe53ecf837be5fbbe16a3a4849ba86a3e0478e; close/resume wiring f49e2dfbb06877927595cf9bc4a9929772be06ca and a0d3eda0ca5dfbb840d35b0cb782406cb5d22b65.
+- VALIDATION: source inspection only. No frontend typecheck/build, browser tests, Go tests, migrations, DB changes, or CI were run. V185–V200 remain unapplied. The editor requires the pending coordinated local migration set before it can be used against the local DB.
+- NEXT: perform focused static contract review of frontend payloads/response shapes and workspace edge cases; then, only with explicit approval, run the coordinated local migrations and focused backend/frontend validation. Do not run production/deploy operations.
+
 ## V200 lifecycle ordering correction — 2026-12-25
 
 - Source review caught that the generic signed withdrawal helper transitions the source version to Draft immediately. That ordering is not acceptable for Published-edit Apply, where the source must remain Published until the successor publication event has been appended.
@@ -16,7 +28,7 @@
 ## Frontend API client checkpoint — 2026-12-25
 
 - Added typed frontend API clients for workspace open/read, metadata/configuration/period/allocation mutations, discard, replacement preview and Apply.
-- The TimetableManagementPage has NOT yet been switched to these workspace clients. Its current Published "Edit settings" path still invokes the legacy Move-to-Draft flow; do not use that path as the final product behavior until the page integration batch replaces it with workspace staging.
+- This was the initial API-client-only checkpoint. It is superseded by the later RUNNING frontend integration checkpoint at the top of this file: Published Edit now opens the opaque workspace editor and does not invoke the legacy Move-to-Draft flow.
 - No frontend build/typecheck was run.
 
 ## CURRENT STATUS — V198 workspace replacement preview and atomic Apply added (2026-12-25)
