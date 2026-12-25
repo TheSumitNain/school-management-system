@@ -266,6 +266,8 @@ func (r *AcademicRepository) UpdateTimetableVersion(ctx context.Context, actorID
 	defer func() { _ = tx.Rollback(ctx) }()
 	if err := lockAcademicScheduleWrite(ctx, tx, schoolID); err != nil { return nil, err }
 	if err := rejectTimetableWorkspaceChild(ctx, tx, schoolID, input.AcademicYearID, versionID); err != nil { return nil, err }
+	sameRecordEdit, err := r.beginPublishedTimetableEditIfNeededInTx(ctx, tx, actorID, schoolID, input.AcademicYearID, versionID)
+	if err != nil { return nil, err }
 
 	item, err := scanTimetableVersion(tx.QueryRow(ctx, `
 		SELECT `+timetableVersionColumns+` FROM public.update_timetable_version_draft($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::date,$12::date,$13)`,
@@ -295,6 +297,9 @@ func (r *AcademicRepository) UpdateTimetableVersion(ctx context.Context, actorID
 			return nil,impactErr
 		}
 		if !impact.CanPublish { return nil, ErrTimetablePublicationBlocked }
+	}
+	if sameRecordEdit != nil {
+		if err := r.finishSameRecordTimetableEditInTx(ctx, tx, actorID, schoolID, input.AcademicYearID, versionID, sameRecordEdit); err != nil { return nil, err }
 	}
 	if err := tx.Commit(ctx); err != nil { return nil, fmt.Errorf("commit timetable version update: %w", err) }
 	return item, nil
@@ -388,8 +393,13 @@ func (r *AcademicRepository) CreateTimetableTimingSet(ctx context.Context,actorI
 	defer func(){_ = tx.Rollback(ctx)}()
 	if err:=lockAcademicScheduleWrite(ctx,tx,schoolID);err!=nil{return nil,err}
 	if err:=rejectTimetableWorkspaceChild(ctx,tx,schoolID,yearID,versionID);err!=nil{return nil,err}
+	sameRecordEdit, err := r.beginPublishedTimetableEditIfNeededInTx(ctx, tx, actorID, schoolID, yearID, versionID)
+	if err != nil { return nil, err }
 	item,err:=scanTimetableTimingSet(tx.QueryRow(ctx,`SELECT `+timetableTimingSetColumns+` FROM public.create_timetable_timing_set($1,$2,$3,$4,$5,$6)`,actorID,schoolID,yearID,versionID,name,sortOrder))
 	if err!=nil{return nil,fmt.Errorf("create timetable timing set: %w",err)}
+	if sameRecordEdit != nil {
+		if err := r.finishSameRecordTimetableEditInTx(ctx, tx, actorID, schoolID, yearID, versionID, sameRecordEdit); err != nil { return nil, err }
+	}
 	if err:=tx.Commit(ctx);err!=nil{return nil,fmt.Errorf("commit timetable timing set: %w",err)}
 	return item,nil
 }
@@ -403,8 +413,13 @@ func (r *AcademicRepository) UpdateTimetableTimingSet(ctx context.Context,actorI
 	defer func(){_ = tx.Rollback(ctx)}()
 	if err:=lockAcademicScheduleWrite(ctx,tx,schoolID);err!=nil{return nil,err}
 	if err:=rejectTimetableWorkspaceChild(ctx,tx,schoolID,yearID,versionID);err!=nil{return nil,err}
+	sameRecordEdit, err := r.beginPublishedTimetableEditIfNeededInTx(ctx, tx, actorID, schoolID, yearID, versionID)
+	if err != nil { return nil, err }
 	item,err:=scanTimetableTimingSet(tx.QueryRow(ctx,"SELECT "+timetableTimingSetColumns+" FROM public.update_timetable_timing_set($1,$2,$3,$4,$5,$6,$7)",actorID,schoolID,yearID,versionID,timingSetID,name,sortOrder))
 	if err!=nil{return nil,fmt.Errorf("update timetable timing set: %w",err)}
+	if sameRecordEdit != nil {
+		if err := r.finishSameRecordTimetableEditInTx(ctx, tx, actorID, schoolID, yearID, versionID, sameRecordEdit); err != nil { return nil, err }
+	}
 	if err:=tx.Commit(ctx);err!=nil{return nil,fmt.Errorf("commit timetable timing set update: %w",err)}
 	return item,nil
 }
@@ -443,6 +458,8 @@ func (r *AcademicRepository) SetTimetableVersionWeekdays(ctx context.Context, ac
 	defer func() { _ = tx.Rollback(ctx) }()
 	if err := lockAcademicScheduleWrite(ctx, tx, schoolID); err != nil { return nil, err }
 	if err := rejectTimetableWorkspaceChild(ctx, tx, schoolID, yearID, versionID); err != nil { return nil, err }
+	sameRecordEdit, err := r.beginPublishedTimetableEditIfNeededInTx(ctx, tx, actorID, schoolID, yearID, versionID)
+	if err != nil { return nil, err }
 	items := make([]TimetableVersionWeekday, 0, 7)
 	for _, update := range updates {
 		item, err := scanTimetableVersionWeekday(tx.QueryRow(ctx,
@@ -450,6 +467,9 @@ func (r *AcademicRepository) SetTimetableVersionWeekdays(ctx context.Context, ac
 			actorID, schoolID, yearID, versionID, update.ISOWeekday, update.DayState, update.TimingSetID))
 		if err != nil { return nil, fmt.Errorf("set timetable version weekday %d: %w", update.ISOWeekday, err) }
 		items = append(items, *item)
+	}
+	if sameRecordEdit != nil {
+		if err := r.finishSameRecordTimetableEditInTx(ctx, tx, actorID, schoolID, yearID, versionID, sameRecordEdit); err != nil { return nil, err }
 	}
 	if err := tx.Commit(ctx); err != nil { return nil, fmt.Errorf("commit timetable weekday calendar update: %w", err) }
 	return items, nil

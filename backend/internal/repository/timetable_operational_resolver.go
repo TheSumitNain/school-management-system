@@ -137,12 +137,12 @@ type OperationalTimetableEntry struct {
 	EffectiveDate string `json:"effective_date,omitempty"`
 }
 
-const operationalTimetableEntryColumns = \`te.id,te.school_id,te.academic_year_id,te.section_id,s.section_name,s.class_name,
+const operationalTimetableEntryColumns = `te.id,te.school_id,te.academic_year_id,te.section_id,s.section_name,s.class_name,
 \tte.subject_id,sub.name,te.teacher_principal_id,u.username,te.teacher_subject_assignment_id,
 \tte.period_id,p.period_number,p.name,to_char(p.starts_at,'HH24:MI'),to_char(p.ends_at,'HH24:MI'),
 \tte.day_of_week,te.room,
 \tEXISTS(SELECT 1 FROM public.staff_substitutions ss WHERE ss.timetable_entry_id=te.id AND ss.school_id=te.school_id),
-\tte.created_by_principal_id,te.updated_by_principal_id,te.created_at,te.updated_at\`
+\tte.created_by_principal_id,te.updated_by_principal_id,te.created_at,te.updated_at`
 
 type OperationalTimetableSummary struct {
 	PublicationID int64 `json:"publication_id"`

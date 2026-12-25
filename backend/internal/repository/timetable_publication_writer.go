@@ -67,7 +67,7 @@ func timetablePublicationWriteError(err error) error {
 			return ErrTimetablePublicationAuthorization
 		}
 		switch pgErr.Code {
-		case "40001", "23P01":
+		case "40001", "23P01", "55000":
 			return ErrTimetablePublicationConflict
 		case "23505":
 			if pgErr.ConstraintName == "ux_timetable_publications_successor" ||
@@ -236,6 +236,112 @@ func (r *AcademicRepository) withdrawTimetablePublicationInTx(
 // exact supplied school-local date. An empty date preserves the legacy
 // Move-to-Draft behavior; Published-edit Apply supplies the same date used by
 // the successor publication. The database assertion enforces its lower bound.
+type sameRecordTimetableEdit struct {
+	publicationID int64
+	effectiveDate string
+	reason string
+}
+
+func (r *AcademicRepository) beginSameRecordTimetableEditInTx(
+	ctx context.Context, tx pgx.Tx, actorID, schoolID, yearID, versionID int64, reason string,
+) (*sameRecordTimetableEdit, error) {
+	if r == nil || tx == nil || actorID <= 0 || schoolID <= 0 || yearID <= 0 || versionID <= 0 {
+		return nil, ErrInvalidTimetableInput
+	}
+	if r.publicationKeyID == "" || len(r.publicationSigningKey) != timetablePublicationAssertionKeyMinBytes {
+		return nil, ErrTimetablePublisherUnavailable
+	}
+	normalizedReason, err := normalizeTimetablePublicationReason(reason)
+	if err != nil { return nil, err }
+	var publicationID int64
+	if err := tx.QueryRow(ctx, `
+		SELECT publication_id FROM public.lock_timetable_publication_for_withdrawal($1,$2)
+	`, schoolID, versionID).Scan(&publicationID); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) { return nil, ErrTimetableNotFound }
+		return nil, fmt.Errorf("load Published timetable episode for same-record edit: %w", err)
+	}
+	var effectiveDate string
+	if err := tx.QueryRow(ctx, `
+		SELECT GREATEST((statement_timestamp() AT TIME ZONE school.timezone)::date,publication.effective_from)::text
+		  FROM public.schools school
+		  JOIN public.timetable_publications publication ON publication.school_id=school.id
+		 WHERE school.id=$1 AND publication.id=$2 AND publication.timetable_version_id=$3
+	`, schoolID, publicationID, versionID).Scan(&effectiveDate); err != nil {
+		return nil, timetableWriteError(err)
+	}
+	var lifecycleHeadID int64
+	if err := tx.QueryRow(ctx, `
+		SELECT lifecycle_head_id FROM public.read_timetable_publication_lifecycle_head($1)
+	`, schoolID).Scan(&lifecycleHeadID); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) { return nil, ErrTimetablePublicationConflict }
+		return nil, fmt.Errorf("load lifecycle head for same-record timetable edit: %w", err)
+	}
+	if lifecycleHeadID <= 0 { return nil, ErrTimetablePublicationConflict }
+	nonce, err := NewTimetablePublicationAssertionNonce()
+	if err != nil { return nil, err }
+	issuedAt := time.Now().UTC().Truncate(time.Second)
+	assertion := TimetablePublicationWithdrawalAssertion{
+		KeyID:r.publicationKeyID,ActorPrincipalID:actorID,SchoolID:schoolID,
+		TimetableVersionID:versionID,PublicationID:publicationID,
+		ExpectedLifecycleHeadID:&lifecycleHeadID,EffectiveSchoolDate:effectiveDate,
+		Reason:normalizedReason,IssuedAt:issuedAt,Nonce:nonce,
+	}
+	_,signature,err:=SignTimetablePublicationWithdrawalAssertion(assertion,r.publicationSigningKey)
+	if err!=nil{return nil,err}
+	var eventID int64
+	if err:=tx.QueryRow(ctx,`
+		SELECT public.begin_timetable_version_same_record_edit($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::date,$11,$12)
+	`,assertion.KeyID,r.publicationSigningKey,signature,assertion.IssuedAt,assertion.Nonce[:],
+		actorID,schoolID,versionID,publicationID,effectiveDate,normalizedReason,lifecycleHeadID).Scan(&eventID);err!=nil{
+		return nil,timetablePublicationWithdrawalWriteError(fmt.Errorf("begin same-record timetable edit: %w",err))
+	}
+	if eventID<=0{return nil,ErrTimetablePublicationConflict}
+	return &sameRecordTimetableEdit{publicationID:publicationID,effectiveDate:effectiveDate,reason:normalizedReason},nil
+}
+
+func (r *AcademicRepository) finishSameRecordTimetableEditInTx(
+	ctx context.Context,tx pgx.Tx,actorID,schoolID,yearID,versionID int64,edit *sameRecordTimetableEdit,
+) error {
+	if r==nil||tx==nil||edit==nil||actorID<=0||schoolID<=0||yearID<=0||versionID<=0||
+		edit.publicationID<=0||edit.effectiveDate==""||edit.reason=="" {return ErrInvalidTimetableInput}
+	nonce,err:=NewTimetablePublicationAssertionNonce();if err!=nil{return err}
+	issuedAt:=time.Now().UTC().Truncate(time.Second)
+	predecessorID:=edit.publicationID
+	assertion:=TimetablePublicationAssertion{
+		KeyID:r.publicationKeyID,ActorPrincipalID:actorID,SchoolID:schoolID,
+		AcademicYearID:yearID,TimetableVersionID:versionID,EffectiveFrom:edit.effectiveDate,
+		Reason:edit.reason,ExpectedPredecessorID:&predecessorID,IssuedAt:issuedAt,Nonce:nonce,
+	}
+	_,signature,err:=SignTimetablePublicationAssertion(assertion,r.publicationSigningKey);if err!=nil{return err}
+	var publicationID int64
+	if err:=tx.QueryRow(ctx,`
+		SELECT publication.id FROM public.finish_timetable_version_same_record_edit(
+			$1,$2,$3,$4,$5::date,$6,$7,$8,$9,$10,$11,$12
+		) publication
+	`,actorID,schoolID,yearID,versionID,edit.effectiveDate,edit.reason,predecessorID,
+		assertion.KeyID,r.publicationSigningKey,signature,assertion.IssuedAt,assertion.Nonce[:]).Scan(&publicationID);err!=nil{
+		return timetablePublicationWriteError(fmt.Errorf("finish same-record timetable edit: %w",err))
+	}
+	if publicationID<=0{return ErrTimetablePublicationConflict}
+	return nil
+}
+
+func (r *AcademicRepository) beginPublishedTimetableEditIfNeededInTx(
+	ctx context.Context,tx pgx.Tx,actorID,schoolID,yearID,versionID int64,
+)(*sameRecordTimetableEdit,error){
+	var status string
+	if err:=tx.QueryRow(ctx,`
+		SELECT status FROM public.timetable_versions WHERE id=$1 AND school_id=$2 AND academic_year_id=$3 FOR UPDATE
+	`,versionID,schoolID,yearID).Scan(&status);err!=nil{return nil,timetableWriteError(err)}
+	switch status{
+	case "draft": return nil,nil
+	case "published":
+		return r.beginSameRecordTimetableEditInTx(ctx,tx,actorID,schoolID,yearID,versionID,
+			"Timetable updated by an authorized school administrator.")
+	default: return nil,ErrTimetablePublicationConflict
+	}
+}
+
 func (r *AcademicRepository) withdrawTimetablePublicationInTxAtDate(
 	ctx context.Context, tx pgx.Tx, actorID, schoolID, versionID int64, reason, selectedEffectiveDate string,
 ) (int64, error) {
