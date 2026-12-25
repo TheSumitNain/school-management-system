@@ -1179,3 +1179,48 @@ export function mutatePublishedEditWorkspaceMetadata(workspaceID: string, input:
     { method: "PATCH", body: JSON.stringify(input) },
   );
 }
+
+export type PublishedEditWorkspaceOpenResponse = {
+  status: "success";
+  workspace: { id: string; school_id: number; academic_year_id: number; source_version_id: number; source_publication_id: number; source_lifecycle_head_event_id: number; content_revision: number; state: string; expires_at: string };
+};
+export function openPublishedEditWorkspace(versionID: number, academicYearID: number) {
+  return api<PublishedEditWorkspaceOpenResponse>(`/school/timetable/versions/${versionID}/edit-workspace`, {
+    method: "POST", body: JSON.stringify({ academic_year_id: academicYearID }),
+  });
+}
+export type PublishedEditWorkspaceSnapshot = {
+  id: string; school_id: number; academic_year_id: number; source_version_id: number;
+  source_publication_id: number; source_lifecycle_head_event_id: number; content_revision: number;
+  state: string; expires_at: string;
+  version: { name: string; scope_type: string; section_id: number | null; day_scope_type: string; weekday_mask: number; priority: number; revision_number: number; start_date: string; end_date: string; auto_publish: boolean };
+  weekdays: Array<{ iso_weekday: number; day_state: string; timing_set_id: number | null }>;
+  timing_sets: Array<{ id: number; name: string; sort_order: number }>;
+  periods: Array<{ id: number; period_number: number; name: string; starts_at: string; ends_at: string; is_break: boolean; timing_set_id: number }>;
+  entries: Array<{ id: number; section_id: number; section_name: string; class_name: string; subject_id: number; subject_name: string; teacher_principal_id: number; teacher_username: string; teacher_subject_assignment_id: number; period_id: number; period_number: number; period_name: string; starts_at: string; ends_at: string; day_of_week: number; room: string | null; has_substitution_history: boolean }>;
+};
+export function getPublishedEditWorkspace(workspaceID: string, signal?: AbortSignal) {
+  return api<{ status: "success"; workspace: PublishedEditWorkspaceSnapshot }>(
+    `/school/timetable/edit-workspaces/${encodeURIComponent(workspaceID)}`, { signal },
+  );
+}
+export type PublishedEditWorkspaceApplyInput = { expected_content_revision: number; effective_from: string; reason?: string };
+export type PublishedEditWorkspaceImpact = {
+  version_name: string; start_date: string; end_date: string; effective_from: string; effective_until_exclusive: string;
+  affected_dates: string[]; affected_sections: number[]; affected_teachers: number[]; affected_rooms: string[];
+  conflicts: Array<{ date: string; conflict: { kind: string; first_entry_id: number; second_entry_id: number } }>;
+  blockers: Array<{ date: string; timetable_entry_id: number; kind: string; code: string; message: string }>;
+  warnings: string[]; can_apply: boolean; readiness: unknown;
+};
+export function previewPublishedEditWorkspaceApply(workspaceID: string, input: Omit<PublishedEditWorkspaceApplyInput, "reason">) {
+  return api<{ status: "success"; preview: PublishedEditWorkspaceImpact }>(
+    `/school/timetable/edit-workspaces/${encodeURIComponent(workspaceID)}/preview-apply`,
+    { method: "POST", body: JSON.stringify(input) },
+  );
+}
+export function applyPublishedEditWorkspace(workspaceID: string, input: PublishedEditWorkspaceApplyInput) {
+  return api<{ status: "success"; result: { state: string; successor_publication_id: number; effective_date: string }; message: string }>(
+    `/school/timetable/edit-workspaces/${encodeURIComponent(workspaceID)}/apply`,
+    { method: "POST", body: JSON.stringify(input) },
+  );
+}
