@@ -97,6 +97,35 @@ func (r *AcademicRepository) PublishTimetableVersion(
 	if err := lockSchoolScheduleWriteAndVerifyTimezone(ctx, tx, schoolID, timezone); err != nil {
 		return nil, err
 	}
+
+	publication, err := r.publishTimetableVersionInTx(ctx, tx, actorID, schoolID, versionID, input)
+	if err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, fmt.Errorf("commit timetable publication: %w", err)
+	}
+	return publication, nil
+}
+
+// publishTimetableVersionInTx appends a signed publication using a caller-owned
+// transaction. The caller must authorize timetable.manage and hold the
+// timezone-row + school schedule mutex. Published-edit Apply uses this after
+// its signed source withdrawal so both lifecycle events commit or roll back
+// together.
+func (r *AcademicRepository) publishTimetableVersionInTx(
+	ctx context.Context,
+	tx pgx.Tx,
+	actorID, schoolID, versionID int64,
+	input PublishTimetableVersionInput,
+) (*TimetablePublication, error) {
+	if r == nil || tx == nil || actorID <= 0 || schoolID <= 0 || versionID <= 0 {
+		return nil, ErrInvalidTimetableInput
+	}
+	if r.publicationKeyID == "" || len(r.publicationSigningKey) != timetablePublicationAssertionKeyMinBytes {
+		return nil, ErrTimetablePublisherUnavailable
+	}
+
 	if lease, scheduled := timetablePublicationScheduleLeaseFromContext(ctx); scheduled {
 		if lease.ScheduleID <= 0 || lease.LeaseToken == "" {
 			return nil, ErrTimetablePublicationScheduleLeaseLost
@@ -176,9 +205,6 @@ func (r *AcademicRepository) PublishTimetableVersion(
 		return nil, timetablePublicationWriteError(fmt.Errorf("append timetable publication: %w", err))
 	}
 	publication.EffectiveUntilExclusive = impact.Plan.EffectiveUntilExclusive
-	if err := tx.Commit(ctx); err != nil {
-		return nil, fmt.Errorf("commit timetable publication: %w", err)
-	}
 	return &publication, nil
 }
 
