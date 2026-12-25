@@ -825,3 +825,45 @@ func (r *AcademicRepository) ReadTimetablePublishedEditWorkspace(ctx context.Con
 	if len(payload) == 0 { return nil, ErrTimetableNotFound }
 	return &TimetablePublishedEditWorkspaceSnapshot{Payload: payload}, nil
 }
+
+
+type TimetablePublishedEditWorkspaceCloseResult struct {
+	State string `json:"state"`
+	ClosedAt time.Time `json:"closed_at"`
+}
+
+// DiscardTimetablePublishedEditWorkspace closes only the actor-owned workspace.
+// The SQL routine serializes with publication and removes child-owned draft
+// content while preserving the Published source and opaque workspace tombstone.
+func (r *AcademicRepository) DiscardTimetablePublishedEditWorkspace(ctx context.Context, actorID, schoolID int64, workspaceID string) (*TimetablePublishedEditWorkspaceCloseResult, error) {
+	if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 || strings.TrimSpace(workspaceID) == "" {
+		return nil, ErrInvalidTimetableInput
+	}
+	if err := timetableAuthorize(ctx, r.db, actorID, schoolID, "timetable.manage"); err != nil {
+		return nil, err
+	}
+	tx, err := r.db.Begin(ctx)
+	if err != nil { return nil, fmt.Errorf("begin Published edit workspace discard: %w", err) }
+	defer func() { _ = tx.Rollback(ctx) }()
+	if err := lockAcademicScheduleWrite(ctx, tx, schoolID); err != nil { return nil, err }
+	result := &TimetablePublishedEditWorkspaceCloseResult{}
+	err = tx.QueryRow(ctx, `
+		SELECT workspace_state,closed_at
+		  FROM public.discard_timetable_published_edit_workspace($1,$2,$3::uuid)
+	`, actorID, schoolID, strings.TrimSpace(workspaceID)).Scan(&result.State, &result.ClosedAt)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) { return nil, ErrTimetableNotFound }
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) {
+			switch pgErr.Code {
+			case "22P02": return nil, ErrInvalidTimetableInput
+			case "42501": return nil, ErrTimetableAccessDenied
+			case "P0002": return nil, ErrTimetableNotFound
+			case "55000": return nil, fmt.Errorf("%w: %s", ErrTimetableRevisionBlocked, pgErr.Message)
+			}
+		}
+		return nil, fmt.Errorf("discard Published edit workspace: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil { return nil, fmt.Errorf("commit Published edit workspace discard: %w", err) }
+	return result, nil
+}
