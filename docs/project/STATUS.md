@@ -13447,3 +13447,6 @@ Batch 1 follow-through (2026-12-24):
 - Timing-set deletion is blocked while any period or weekday still references it. All changes increment workspace content_revision and write audit evidence in the same transaction. School schedule and exact V120 school/year period mutexes are acquired before mutation.
 - Runtime receives EXECUTE only; publisher EXECUTE and direct workspace table SELECT remain denied. Added PostgreSQL integration-test source for routine existence, ACL and key revision/scope/dependency guards.
 - **NOT YET COMPLETE:** Go repository/service/handler/API wiring and frontend editor integration are still pending. V195 has not been executed; no Go tests, SQL migration execution or DB mutation performed.
+
+
+- V195 hardening follow-up: changing a weekday to non-working or switching its assigned timing set is rejected while recurring allocations still use the existing weekday/timing-set pair. This preserves the V118 entry-scope invariant; the same timing set can remain assigned without invalidating existing allocations.
