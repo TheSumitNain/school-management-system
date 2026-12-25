@@ -381,8 +381,8 @@ func TestV182RestoresReadOnlyPublicationAcademicYearLookup(t *testing.T) {
 	for _, required := range []string{
 		"current_user <> 'school_owner'",
 		"publish_timetable_version_unverified(bigint,bigint,bigint,bigint,date,text,bigint)",
-		"FOR SHARE[[:space:]]*;",
-		"regexp_replace(",
+		"FOR SHARE;",
+		"replace(v_definition",
 		"v_updated",
 		"school schedule write mutex must be acquired before publishing a timetable version",
 		"has_table_privilege('school_owner','public.academic_years','UPDATE')",
