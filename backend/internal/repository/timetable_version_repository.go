@@ -166,6 +166,7 @@ func (r *AcademicRepository) CreateTimetableVersion(ctx context.Context, actorID
 		if !sectionExists { return nil, ErrTimetableNotFound }
 	}
 
+	if err := rejectTimetableWorkspaceChild(ctx, tx, schoolID, input.AcademicYearID, versionID); err != nil { return nil, err }
 	item, err := scanTimetableVersion(tx.QueryRow(ctx, `
 		SELECT `+timetableVersionColumns+` FROM public.create_timetable_version_draft($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::date,$11::date,$12)`,
 		actorID, schoolID, input.AcademicYearID, input.ScopeType, input.SectionID,
@@ -333,6 +334,7 @@ func (r *AcademicRepository) CreateTimetableTimingSet(ctx context.Context,actorI
 	tx,err:=r.db.Begin(ctx);if err!=nil{return nil,fmt.Errorf("begin timetable timing set create: %w",err)}
 	defer func(){_ = tx.Rollback(ctx)}()
 	if err:=lockAcademicScheduleWrite(ctx,tx,schoolID);err!=nil{return nil,err}
+	if err:=rejectTimetableWorkspaceChild(ctx,tx,schoolID,yearID,versionID);err!=nil{return nil,err}
 	item,err:=scanTimetableTimingSet(tx.QueryRow(ctx,`SELECT `+timetableTimingSetColumns+` FROM public.create_timetable_timing_set($1,$2,$3,$4,$5,$6)`,actorID,schoolID,yearID,versionID,name,sortOrder))
 	if err!=nil{return nil,fmt.Errorf("create timetable timing set: %w",err)}
 	if err:=tx.Commit(ctx);err!=nil{return nil,fmt.Errorf("commit timetable timing set: %w",err)}
@@ -347,6 +349,7 @@ func (r *AcademicRepository) UpdateTimetableTimingSet(ctx context.Context,actorI
 	tx,err:=r.db.Begin(ctx);if err!=nil{return nil,fmt.Errorf("begin timetable timing set update: %w",err)}
 	defer func(){_ = tx.Rollback(ctx)}()
 	if err:=lockAcademicScheduleWrite(ctx,tx,schoolID);err!=nil{return nil,err}
+	if err:=rejectTimetableWorkspaceChild(ctx,tx,schoolID,yearID,versionID);err!=nil{return nil,err}
 	item,err:=scanTimetableTimingSet(tx.QueryRow(ctx,"SELECT "+timetableTimingSetColumns+" FROM public.update_timetable_timing_set($1,$2,$3,$4,$5,$6,$7)",actorID,schoolID,yearID,versionID,timingSetID,name,sortOrder))
 	if err!=nil{return nil,fmt.Errorf("update timetable timing set: %w",err)}
 	if err:=tx.Commit(ctx);err!=nil{return nil,fmt.Errorf("commit timetable timing set update: %w",err)}
@@ -386,6 +389,7 @@ func (r *AcademicRepository) SetTimetableVersionWeekdays(ctx context.Context, ac
 	if err != nil { return nil, fmt.Errorf("begin timetable weekday calendar update: %w", err) }
 	defer func() { _ = tx.Rollback(ctx) }()
 	if err := lockAcademicScheduleWrite(ctx, tx, schoolID); err != nil { return nil, err }
+	if err := rejectTimetableWorkspaceChild(ctx, tx, schoolID, yearID, versionID); err != nil { return nil, err }
 	items := make([]TimetableVersionWeekday, 0, 7)
 	for _, update := range updates {
 		item, err := scanTimetableVersionWeekday(tx.QueryRow(ctx,
@@ -406,6 +410,7 @@ func (r *AcademicRepository) SetTimetableVersionWeekday(ctx context.Context,acto
 	tx,err:=r.db.Begin(ctx);if err!=nil{return nil,fmt.Errorf("begin timetable weekday update: %w",err)}
 	defer func(){_ = tx.Rollback(ctx)}()
 	if err:=lockAcademicScheduleWrite(ctx,tx,schoolID);err!=nil{return nil,err}
+	if err:=rejectTimetableWorkspaceChild(ctx,tx,schoolID,yearID,versionID);err!=nil{return nil,err}
 	item,err:=scanTimetableVersionWeekday(tx.QueryRow(ctx,`SELECT `+timetableWeekdayColumns+` FROM public.set_timetable_version_weekday($1,$2,$3,$4,$5,$6,$7)`,actorID,schoolID,yearID,versionID,isoWeekday,dayState,timingSetID))
 	if err!=nil{return nil,fmt.Errorf("set timetable version weekday: %w",err)}
 	if err:=tx.Commit(ctx);err!=nil{return nil,fmt.Errorf("commit timetable weekday update: %w",err)}
