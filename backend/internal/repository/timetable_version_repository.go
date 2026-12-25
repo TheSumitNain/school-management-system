@@ -11,6 +11,15 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
+// rejectTimetableWorkspaceChild keeps hidden Published-edit staging revisions out of generic version APIs.
+type timetableWorkspaceQueryer interface { QueryRow(context.Context, string, ...any) pgx.Row }
+func rejectTimetableWorkspaceChild(ctx context.Context, q timetableWorkspaceQueryer, schoolID, yearID, versionID int64) error {
+ var hidden bool
+ err := q.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM public.timetable_published_edit_workspaces WHERE school_id=$1 AND academic_year_id=$2 AND child_version_id=$3 AND state='editing' AND expires_at>statement_timestamp())`, schoolID, yearID, versionID).Scan(&hidden)
+ if err != nil { return fmt.Errorf("verify timetable workspace boundary: %w", err) }
+ if hidden { return ErrTimetableAccessDenied }; return nil
+}
+
 type TimetableVersion struct {
 	ID int64 `json:"id"`
 	SchoolID int64 `json:"school_id"`
@@ -290,7 +299,7 @@ func (r *AcademicRepository) ListTimetableTimingSets(ctx context.Context,actorID
 	if r==nil||r.db==nil||actorID<=0||schoolID<=0||yearID<=0||versionID<=0{return nil,ErrInvalidTimetableInput}
 	if err:=timetableAuthorize(ctx,r.db,actorID,schoolID,"timetable.read");err!=nil{return nil,err}
 	var exists bool
-	if err:=r.db.QueryRow(ctx,`SELECT EXISTS(SELECT 1 FROM public.timetable_versions WHERE id=$1 AND school_id=$2 AND academic_year_id=$3)`,versionID,schoolID,yearID).Scan(&exists);err!=nil{return nil,fmt.Errorf("verify timetable version: %w",err)}
+	if err:=r.db.QueryRow(ctx,`SELECT EXISTS(SELECT 1 FROM public.timetable_versions v WHERE v.id=$1 AND v.school_id=$2 AND v.academic_year_id=$3 AND NOT EXISTS (SELECT 1 FROM public.timetable_published_edit_workspaces w WHERE w.school_id=v.school_id AND w.academic_year_id=v.academic_year_id AND w.child_version_id=v.id AND w.state='editing' AND w.expires_at>statement_timestamp()))`,versionID,schoolID,yearID).Scan(&exists);err!=nil{return nil,fmt.Errorf("verify timetable version: %w",err)}
 	if !exists{return nil,ErrTimetableNotFound}
 	rows,err:=r.db.Query(ctx,`SELECT `+timetableTimingSetColumns+` FROM public.list_timetable_timing_sets($1,$2,$3)`,schoolID,yearID,versionID)
 	if err!=nil{return nil,fmt.Errorf("list timetable timing sets: %w",err)}
@@ -305,7 +314,7 @@ func (r *AcademicRepository) ListTimetableVersionWeekdays(ctx context.Context,ac
 	if r==nil||r.db==nil||actorID<=0||schoolID<=0||yearID<=0||versionID<=0{return nil,ErrInvalidTimetableInput}
 	if err:=timetableAuthorize(ctx,r.db,actorID,schoolID,"timetable.read");err!=nil{return nil,err}
 	var exists bool
-	if err:=r.db.QueryRow(ctx,`SELECT EXISTS(SELECT 1 FROM public.timetable_versions WHERE id=$1 AND school_id=$2 AND academic_year_id=$3)`,versionID,schoolID,yearID).Scan(&exists);err!=nil{return nil,fmt.Errorf("verify timetable version: %w",err)}
+	if err:=r.db.QueryRow(ctx,`SELECT EXISTS(SELECT 1 FROM public.timetable_versions v WHERE v.id=$1 AND v.school_id=$2 AND v.academic_year_id=$3 AND NOT EXISTS (SELECT 1 FROM public.timetable_published_edit_workspaces w WHERE w.school_id=v.school_id AND w.academic_year_id=v.academic_year_id AND w.child_version_id=v.id AND w.state='editing' AND w.expires_at>statement_timestamp()))`,versionID,schoolID,yearID).Scan(&exists);err!=nil{return nil,fmt.Errorf("verify timetable version: %w",err)}
 	if !exists{return nil,ErrTimetableNotFound}
 	rows,err:=r.db.Query(ctx,`SELECT `+timetableWeekdayColumns+` FROM public.list_timetable_version_weekdays($1,$2,$3)`,schoolID,yearID,versionID)
 	if err!=nil{return nil,fmt.Errorf("list timetable version weekdays: %w",err)}
@@ -407,7 +416,7 @@ func (r *AcademicRepository) GetTimetableVersionReadiness(ctx context.Context,ac
  if r==nil||r.db==nil||actorID<=0||schoolID<=0||yearID<=0||versionID<=0{return nil,ErrInvalidTimetableInput}
  if err:=timetableAuthorize(ctx,r.db,actorID,schoolID,"timetable.read");err!=nil{return nil,err}
  var exists bool
- if err:=r.db.QueryRow(ctx,"SELECT EXISTS(SELECT 1 FROM public.timetable_versions WHERE id=$1 AND school_id=$2 AND academic_year_id=$3)",versionID,schoolID,yearID).Scan(&exists);err!=nil{return nil,fmt.Errorf("verify timetable version readiness scope: %w",err)}
+ if err:=r.db.QueryRow(ctx,"SELECT EXISTS(SELECT 1 FROM public.timetable_versions v WHERE v.id=$1 AND v.school_id=$2 AND v.academic_year_id=$3 AND NOT EXISTS (SELECT 1 FROM public.timetable_published_edit_workspaces w WHERE w.school_id=v.school_id AND w.academic_year_id=v.academic_year_id AND w.child_version_id=v.id AND w.state='editing' AND w.expires_at>statement_timestamp()))",versionID,schoolID,yearID).Scan(&exists);err!=nil{return nil,fmt.Errorf("verify timetable version readiness scope: %w",err)}
  if !exists{return nil,ErrTimetableNotFound}
  item:=&TimetableVersionReadiness{Blockers:make([]string,0)}
  err:=r.db.QueryRow(ctx,"SELECT is_ready,weekday_count,unresolved_weekday_count,scope_mismatch_count,working_weekday_count,invalid_timing_set_count,missing_period_count,blockers FROM public.get_timetable_version_readiness($1,$2,$3)",schoolID,yearID,versionID).Scan(&item.IsReady,&item.WeekdayCount,&item.UnresolvedWeekdayCount,&item.ScopeMismatchCount,&item.WorkingWeekdayCount,&item.InvalidTimingSetCount,&item.MissingPeriodCount,&item.Blockers)
