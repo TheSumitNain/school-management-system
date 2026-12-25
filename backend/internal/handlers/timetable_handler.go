@@ -1058,3 +1058,53 @@ func (h *TimetableHandler) MutatePublishedEditWorkspaceMetadata(c *gin.Context) 
 	if err != nil { timetableError(c, err, "Published timetable workspace metadata"); return }
 	c.JSON(http.StatusOK, gin.H{"status":"success","item":item,"content_revision":revision})
 }
+
+type timetablePublishedEditWorkspaceAllocationService interface {
+	MutatePublishedEditWorkspaceAllocation(context.Context,int64,int64,string,int64,repository.TimetablePublishedEditWorkspaceAllocationInput) (json.RawMessage,int64,error)
+}
+
+func (h *TimetableHandler) MutatePublishedEditWorkspaceAllocation(c *gin.Context) {
+	actor,schoolID,ok:=h.ready(c)
+	if !ok { return }
+	workspaceID:=strings.TrimSpace(c.Param("workspaceID"))
+	if !timetableWorkspaceUUIDPattern.MatchString(workspaceID) {
+		c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid timetable edit workspace ID"}); return
+	}
+	var req struct {
+		ExpectedRevision int64 `json:"expected_content_revision"`
+		Operation string `json:"operation"`
+		EntryID int64 `json:"entry_id"`
+		SectionID int64 `json:"section_id"`
+		SubjectID int64 `json:"subject_id"`
+		TeacherPrincipalID int64 `json:"teacher_principal_id"`
+		TeacherSubjectAssignmentID int64 `json:"teacher_subject_assignment_id"`
+		PeriodID int64 `json:"period_id"`
+		DayOfWeek int `json:"day_of_week"`
+		Room *string `json:"room"`
+	}
+	if c.ShouldBindJSON(&req)!=nil || req.ExpectedRevision<=0 ||
+		(req.Operation!="create" && req.Operation!="update" && req.Operation!="delete") {
+		c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid timetable allocation mutation"}); return
+	}
+	if req.Operation!="delete" && (req.SectionID<=0 || req.SubjectID<=0 || req.TeacherPrincipalID<=0 ||
+		req.TeacherSubjectAssignmentID<=0 || req.PeriodID<=0 || req.DayOfWeek<1 || req.DayOfWeek>7) {
+		c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Select class, subject, assigned teacher, period and weekday"}); return
+	}
+	if (req.Operation=="update" || req.Operation=="delete") && req.EntryID<=0 {
+		c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Allocation ID is required"}); return
+	}
+	service,supported:=h.service.(timetablePublishedEditWorkspaceAllocationService)
+	if !supported {
+		c.JSON(http.StatusServiceUnavailable,gin.H{"status":"error","message":"Published timetable allocation editing is unavailable"}); return
+	}
+	item,revision,err:=service.MutatePublishedEditWorkspaceAllocation(
+		timetableOperationContext(c),actor,schoolID,workspaceID,req.ExpectedRevision,
+		repository.TimetablePublishedEditWorkspaceAllocationInput{
+			Operation:req.Operation,EntryID:req.EntryID,SectionID:req.SectionID,SubjectID:req.SubjectID,
+			TeacherPrincipalID:req.TeacherPrincipalID,TeacherSubjectAssignmentID:req.TeacherSubjectAssignmentID,
+			PeriodID:req.PeriodID,DayOfWeek:req.DayOfWeek,Room:req.Room,
+		},
+	)
+	if err!=nil { timetableError(c,err,"Published timetable allocation"); return }
+	c.JSON(http.StatusOK,gin.H{"status":"success","allocation":item,"content_revision":revision})
+}
