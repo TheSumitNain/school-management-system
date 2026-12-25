@@ -137,7 +137,7 @@ func TestTimetableVersioningV116FoundationPostgresIntegration(t *testing.T) {
 		t.Fatalf("legacy link columns must remain nullable; periods=%s entries=%s", periodNullable, entryNullable)
 	}
 
-	_, err := fixture.pool.Exec(ctx,
+	_, err = fixture.pool.Exec(ctx,
 		`UPDATE public.timetable_versions SET name='Mutated' WHERE id=$1`, versionID)
 	requirePostgresSQLState(t, err, "55000")
 	_, err = fixture.pool.Exec(ctx,

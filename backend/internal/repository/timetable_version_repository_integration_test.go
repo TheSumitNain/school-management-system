@@ -123,8 +123,6 @@ func TestTimetableVersionCreateRejectsInvalidScopeAndWeekdayMask(t *testing.T) {
 	}
 	sectionID := int64(10)
 	cases := []CreateTimetableVersionInput{
-		SchoolStartAt: timetableTestStringPointer("08:30"),
-		SchoolEndAt: timetableTestStringPointer("14:00"),
 		{AcademicYearID: fixture.academicYearID, ScopeType:"school_default", SectionID:&sectionID, DayScopeType:"all_week", WeekdayMask:127, Name:"Invalid default"},
 		{AcademicYearID: fixture.academicYearID, ScopeType:"section_override", DayScopeType:"all_week", WeekdayMask:127, Name:"Missing section"},
 		{AcademicYearID: fixture.academicYearID, ScopeType:"school_default", DayScopeType:"selected_weekdays", WeekdayMask:127, Name:"Invalid all-days mask"},

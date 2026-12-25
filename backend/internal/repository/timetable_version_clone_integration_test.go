@@ -25,7 +25,7 @@ func TestCreateRevisionFromInactivePublicationClonesAndArchivesAtomicallyPostgre
 		t.Skip("academic year has insufficient dates to exercise a superseded revision")
 	}
 
-	suffix := fmt.Sprint(time.Now().UnixNano() % 1_000_000_000)
+	suffix := fmt.Sprint(time.Now().UnixNano())
 	var classID, sectionID, subjectID, teacherID, assignmentID, teacherRoleID int64
 	tx, err := fixture.pool.Begin(ctx)
 	if err != nil { t.Fatalf("begin allocation fixture: %v", err) }
@@ -48,7 +48,7 @@ func TestCreateRevisionFromInactivePublicationClonesAndArchivesAtomicallyPostgre
 	if err := tx.QueryRow(ctx, `
 		INSERT INTO public.users(school_id,username,password_hash,status)
 		VALUES($1,$2,'integration-password-hash','active') RETURNING principal_id
-	`, fixture.schoolID, "clone-teacher-"+suffix).Scan(&teacherID); err != nil {
+	`, fixture.schoolID, "ct-"+suffix).Scan(&teacherID); err != nil {
 		t.Fatalf("create teacher user: %v", err)
 	}
 	if _, err := tx.Exec(ctx, `
