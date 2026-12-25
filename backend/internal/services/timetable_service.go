@@ -136,6 +136,22 @@ func(s *TimetableService) DeleteEntry(ctx context.Context,actorID,schoolID,yearI
 }
 
 
+
+type timetablePublishedEditWorkspaceConfigurationRepository interface {
+	MutateTimetablePublishedEditWorkspaceConfiguration(context.Context, int64, int64, string, int64, repository.TimetablePublishedEditWorkspaceConfigurationInput) (json.RawMessage, int64, error)
+}
+
+func (s *TimetableService) MutatePublishedEditWorkspaceConfiguration(
+	ctx context.Context, actorID, schoolID int64, workspaceID string, expectedRevision int64,
+	input repository.TimetablePublishedEditWorkspaceConfigurationInput,
+) (json.RawMessage, int64, error) {
+	if s == nil || s.repository == nil { return nil, 0, repository.ErrTimetableAccessDenied }
+	repo, ok := s.repository.(timetablePublishedEditWorkspaceConfigurationRepository)
+	if !ok { return nil, 0, repository.ErrTimetableAccessDenied }
+	return repo.MutateTimetablePublishedEditWorkspaceConfiguration(ctx, actorID, schoolID,
+		workspaceID, expectedRevision, input)
+}
+
 type timetablePublishedEditWorkspacePeriodRepository interface {
 	MutateTimetablePublishedEditWorkspacePeriod(context.Context, int64, int64, string, int64, string, int64, int64, int, string, string, string, bool) (json.RawMessage, int64, error)
 }
