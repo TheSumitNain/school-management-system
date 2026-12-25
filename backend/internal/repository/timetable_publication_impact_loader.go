@@ -132,6 +132,8 @@ func (r *AcademicRepository) LoadTimetablePublicationImpact(
 	actorID, schoolID, academicYearID, versionID int64,
 	input TimetablePublicationImpactInput,
 ) (*TimetablePublicationImpactSnapshot, error) {
+	if r == nil || r.db == nil { return nil, ErrInvalidTimetableInput }
+	if err := rejectTimetableWorkspaceChild(ctx, r.db, schoolID, academicYearID, versionID); err != nil { return nil, err }
 	return r.loadTimetablePublicationImpact(ctx, actorID, schoolID, academicYearID, versionID, 0, 0, input)
 }
 
