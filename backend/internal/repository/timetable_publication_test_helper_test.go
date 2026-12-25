@@ -18,6 +18,8 @@ const timetablePublicationIntegrationKeyID = "integration-timetable-publisher-20
 var timetablePublicationIntegrationKey = bytes.Repeat([]byte{0x6d}, timetablePublicationAssertionKeyMinBytes)
 
 
+func timetableTestStringPointer(value string) *string { return &value }
+
 func appendTimetablePublicationLifecycleFixture(ctx context.Context, tx pgx.Tx, schoolID, publicationID int64) error {
 	var effectiveDate, reason string
 	var actorID int64
