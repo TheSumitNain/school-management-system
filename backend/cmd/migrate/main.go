@@ -536,15 +536,18 @@ func validateV182Transaction(cfg config.Config, dbURL *url.URL, m *migrate.Migra
 		return fmt.Errorf("V182 publication academic-year lookup still requests a row lock")
 	}
 
-	var canSelect, canUpdate bool
+	var runtimeSelect, runtimeUpdate, publisherSelect, publisherUpdate bool
 	if err := tx.QueryRow(`
-		SELECT has_table_privilege('school_owner','public.academic_years','SELECT'),
-		       has_table_privilege('school_owner','public.academic_years','UPDATE')
-	`).Scan(&canSelect, &canUpdate); err != nil {
-		return fmt.Errorf("verify V182 academic-year privileges: %w", err)
+		SELECT has_table_privilege('school_runtime','public.academic_years','SELECT'),
+		       has_table_privilege('school_runtime','public.academic_years','UPDATE'),
+		       has_table_privilege('school_timetable_publisher','public.academic_years','SELECT'),
+		       has_table_privilege('school_timetable_publisher','public.academic_years','UPDATE')
+	`).Scan(&runtimeSelect, &runtimeUpdate, &publisherSelect, &publisherUpdate); err != nil {
+		return fmt.Errorf("verify V182 runtime/publisher academic-year isolation: %w", err)
 	}
-	if !canSelect || canUpdate {
-		return fmt.Errorf("V182 expected school_owner academic_years privileges SELECT=true UPDATE=false; found SELECT=%t UPDATE=%t", canSelect, canUpdate)
+	if runtimeSelect || runtimeUpdate || publisherSelect || publisherUpdate {
+		return fmt.Errorf("V182 expected runtime and publisher academic_years privileges SELECT=false UPDATE=false; found runtime=%t/%t publisher=%t/%t",
+			runtimeSelect, runtimeUpdate, publisherSelect, publisherUpdate)
 	}
 
 	if err := tx.Rollback(); err != nil {
