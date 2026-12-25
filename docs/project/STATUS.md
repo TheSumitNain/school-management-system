@@ -13307,3 +13307,13 @@ Batch 1 follow-through (2026-12-24):
 - VALIDATION: Tests were added but not run. No local DB, migration or publication operation performed.
 - Audit correction: V165 does create a timetable_version_archives row for an inactive Published version; however V181 and the current Go pre-withdraw flow transition normal Published history to Draft before V165's archive branch, after which V165 rejects Draft + publication history. Updated the design and status wording. Commits: design correction 8b62a2fad30085895ed3c5644a72531743eb6933; status correction 5f1f2a972b3c216a6c3a2d4feb9b0b5d883aca74.
 - NEXT: add/validate regression coverage for preview planner + same-day withdrawal/publish transaction; then implement date-aware signed withdrawal and workspace atomic Apply with safe archive state transitions. No migration run until the coordinated implementation is ready and user approval is obtained.
+
+
+## V184 signed user-selected withdrawal date (2026-12-25)
+
+- Added forward migration V184 up/down files. V184 changes the signed withdrawal assertion from exact equality to GREATEST(school-local today, source publication effective date) to a lower-bound check, and makes the V181 published-content guard independently enforce the same lower bound. The exact selected date remains HMAC-signed with source publication/version and expected lifecycle head; actor authorization and one-time nonce protections are unchanged.
+- Added withdrawTimetablePublicationInTxAtDate, which allows a caller-owned replacement transaction to provide the exact effective date. Existing Move-to-Draft/Delete callers continue using the derived legacy date until the new Apply orchestration is wired. The SQL verifier rejects dates before today or before source publication start.
+- This is a prerequisite only; no endpoint currently calls the explicit-date helper, and withdrawal + successor publication are not yet orchestrated in one transaction.
+- COMMITS: V184 up 8ed8ad50490c2b93cc59f83fbbf56e90c84f0800; V184 down bf82680c48881f974df8b2539c6118fb02e253b7; migration guard assertion corrections 9c0e33d9dcd5ad175ddf3354531727ba0e022d7c and 15053a2f7a8c9c62419ce043d300021de7ea0a9b; Go selected-date helper 797838a99bb645ff5624b9bfc3a9365d23fc0841; design 669f2a98428051170c136ec0e2e2dccf0912100c.
+- VALIDATION: no Go tests run, no migration applied, no DB operation.
+- NEXT: refactor publication writer into caller-owned transaction helpers and implement workspace preview/Apply orchestration; then validate the complete forward migration set and tests before any local DB migration.
