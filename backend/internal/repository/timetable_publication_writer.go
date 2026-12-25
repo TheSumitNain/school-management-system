@@ -254,29 +254,18 @@ func (r *AcademicRepository) beginSameRecordTimetableEditInTx(
 	normalizedReason, err := normalizeTimetablePublicationReason(reason)
 	if err != nil { return nil, err }
 	var publicationID int64
-	if err := tx.QueryRow(ctx, `
-		SELECT publication_id FROM public.lock_timetable_publication_for_withdrawal($1,$2)
-	`, schoolID, versionID).Scan(&publicationID); err != nil {
-		if errors.Is(err, pgx.ErrNoRows) { return nil, ErrTimetableNotFound }
-		return nil, fmt.Errorf("load Published timetable episode for same-record edit: %w", err)
-	}
 	var effectiveDate string
-	if err := tx.QueryRow(ctx, `
-		SELECT GREATEST((statement_timestamp() AT TIME ZONE school.timezone)::date,publication.effective_from)::text
-		  FROM public.schools school
-		  JOIN public.timetable_publications publication ON publication.school_id=school.id
-		 WHERE school.id=$1 AND publication.id=$2 AND publication.timetable_version_id=$3
-	`, schoolID, publicationID, versionID).Scan(&effectiveDate); err != nil {
-		return nil, timetableWriteError(err)
-	}
 	var lifecycleHeadID int64
 	if err := tx.QueryRow(ctx, `
-		SELECT lifecycle_head_id FROM public.read_timetable_publication_lifecycle_head($1)
-	`, schoolID).Scan(&lifecycleHeadID); err != nil {
-		if errors.Is(err, pgx.ErrNoRows) { return nil, ErrTimetablePublicationConflict }
-		return nil, fmt.Errorf("load lifecycle head for same-record timetable edit: %w", err)
+		SELECT publication_id,withdrawal_effective_date::text,expected_lifecycle_head_id
+		  FROM public.prepare_timetable_version_same_record_edit($1,$2,$3)
+	`, schoolID, yearID, versionID).Scan(&publicationID, &effectiveDate, &lifecycleHeadID); err != nil {
+		return nil, timetablePublicationWithdrawalWriteError(fmt.Errorf("prepare same-record timetable edit: %w", err))
 	}
-	if lifecycleHeadID <= 0 { return nil, ErrTimetablePublicationConflict }
+	if publicationID <= 0 || effectiveDate == "" || lifecycleHeadID <= 0 {
+		return nil, ErrTimetablePublicationConflict
+	}
+
 	nonce, err := NewTimetablePublicationAssertionNonce()
 	if err != nil { return nil, err }
 	issuedAt := time.Now().UTC().Truncate(time.Second)

@@ -11,6 +11,7 @@ $v201_rollback_guard$;
 
 REVOKE EXECUTE ON FUNCTION public.read_timetable_publication_content_snapshot(BIGINT,BIGINT)
   FROM school_timetable_publisher;
+DROP FUNCTION IF EXISTS public.prepare_timetable_version_same_record_edit(BIGINT,BIGINT,BIGINT);
 DROP FUNCTION IF EXISTS public.finish_timetable_version_same_record_edit(
   BIGINT,BIGINT,BIGINT,BIGINT,DATE,TEXT,BIGINT,TEXT,BYTEA,BYTEA,TIMESTAMPTZ,BYTEA
 );

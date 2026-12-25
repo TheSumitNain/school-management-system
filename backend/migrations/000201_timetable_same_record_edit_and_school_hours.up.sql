@@ -124,6 +124,108 @@ AFTER INSERT ON public.timetable_same_record_edit_transactions
 DEFERRABLE INITIALLY DEFERRED
 FOR EACH ROW EXECUTE FUNCTION public.assert_timetable_same_record_edit_finished();
 
+CREATE OR REPLACE FUNCTION public.prepare_timetable_version_same_record_edit(
+  p_school_id BIGINT,
+  p_academic_year_id BIGINT,
+  p_timetable_version_id BIGINT
+)
+RETURNS TABLE(publication_id BIGINT, withdrawal_effective_date DATE, expected_lifecycle_head_id BIGINT)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path=pg_catalog,public,pg_temp
+AS $v201_prepare_same_record$
+DECLARE
+  v_timezone TEXT;
+  v_publication_id BIGINT;
+  v_publication_effective_from DATE;
+  v_academic_year_id BIGINT;
+  v_effective_date DATE;
+  v_lifecycle_head_id BIGINT;
+BEGIN
+  IF session_user<>'school_runtime' THEN
+    RAISE EXCEPTION 'same-record edit preparation is available only to the runtime application role'
+      USING ERRCODE='42501';
+  END IF;
+  IF p_school_id IS NULL OR p_school_id<=0 OR p_academic_year_id IS NULL OR p_academic_year_id<=0
+     OR p_timetable_version_id IS NULL OR p_timetable_version_id<=0 THEN
+    RAISE EXCEPTION 'invalid same-record timetable edit preparation input'
+      USING ERRCODE='22023';
+  END IF;
+
+  PERFORM pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended('school-schedule-write:'||p_school_id::TEXT,0)
+  );
+  SELECT school.timezone INTO v_timezone
+    FROM public.schools school
+   WHERE school.id=p_school_id
+   FOR SHARE;
+  IF NOT FOUND OR v_timezone IS NULL OR btrim(v_timezone)='' THEN
+    RAISE EXCEPTION 'school timezone is unavailable for same-record timetable edit'
+      USING ERRCODE='23503';
+  END IF;
+
+  SELECT publication.id,publication.effective_from,version.academic_year_id
+    INTO v_publication_id,v_publication_effective_from,v_academic_year_id
+    FROM public.timetable_versions version
+    JOIN public.timetable_publications publication
+      ON publication.timetable_version_id=version.id
+     AND publication.school_id=version.school_id
+    JOIN public.timetable_publication_lifecycle_events published
+      ON published.school_id=publication.school_id
+     AND published.publication_id=publication.id
+     AND published.event_type='published'
+   WHERE version.id=p_timetable_version_id
+     AND version.school_id=p_school_id
+     AND version.academic_year_id=p_academic_year_id
+     AND version.status='published'
+     AND NOT EXISTS (
+       SELECT 1
+         FROM public.timetable_publication_lifecycle_events withdrawn
+        WHERE withdrawn.school_id=publication.school_id
+          AND withdrawn.publication_id=publication.id
+          AND withdrawn.event_type='withdrawn'
+     )
+   ORDER BY publication.id DESC
+   LIMIT 1
+   FOR UPDATE OF version,publication;
+  IF NOT FOUND OR v_academic_year_id IS DISTINCT FROM p_academic_year_id THEN
+    RAISE EXCEPTION 'selected timetable is no longer the active Published record'
+      USING ERRCODE='55000';
+  END IF;
+
+  SELECT event.id INTO v_lifecycle_head_id
+    FROM public.timetable_publication_lifecycle_events event
+   WHERE event.school_id=p_school_id
+     AND NOT EXISTS (
+       SELECT 1
+         FROM public.timetable_publication_lifecycle_events successor
+        WHERE successor.school_id=event.school_id
+          AND successor.predecessor_event_id=event.id
+     );
+  IF NOT FOUND OR v_lifecycle_head_id IS NULL OR v_lifecycle_head_id<=0 THEN
+    RAISE EXCEPTION 'timetable publication lifecycle head is unavailable'
+      USING ERRCODE='55000';
+  END IF;
+
+  v_effective_date:=GREATEST(
+    (statement_timestamp() AT TIME ZONE v_timezone)::DATE,
+    v_publication_effective_from
+  );
+  RETURN QUERY SELECT v_publication_id,v_effective_date,v_lifecycle_head_id;
+END;
+$v201_prepare_same_record$;
+
+ALTER FUNCTION public.prepare_timetable_version_same_record_edit(BIGINT,BIGINT,BIGINT)
+  OWNER TO school_owner;
+ALTER FUNCTION public.prepare_timetable_version_same_record_edit(BIGINT,BIGINT,BIGINT)
+  SECURITY DEFINER;
+ALTER FUNCTION public.prepare_timetable_version_same_record_edit(BIGINT,BIGINT,BIGINT)
+  SET search_path=pg_catalog,public,pg_temp;
+REVOKE ALL ON FUNCTION public.prepare_timetable_version_same_record_edit(BIGINT,BIGINT,BIGINT)
+  FROM PUBLIC,school_runtime,school_timetable_publisher;
+GRANT EXECUTE ON FUNCTION public.prepare_timetable_version_same_record_edit(BIGINT,BIGINT,BIGINT)
+  TO school_runtime;
+
 CREATE OR REPLACE FUNCTION public.begin_timetable_version_same_record_edit(
   p_key_id TEXT,p_key BYTEA,p_signature BYTEA,p_issued_at TIMESTAMPTZ,p_nonce BYTEA,
   p_actor_principal_id BIGINT,p_school_id BIGINT,p_timetable_version_id BIGINT,
@@ -377,6 +479,33 @@ GRANT EXECUTE ON FUNCTION public.read_timetable_publication_content_snapshot(BIG
 
 DO $v201_assert$
 BEGIN
+  IF NOT EXISTS (
+       SELECT 1 FROM pg_catalog.pg_proc function_row
+       JOIN pg_catalog.pg_namespace namespace_row ON namespace_row.oid=function_row.pronamespace
+        WHERE namespace_row.nspname='public'
+          AND function_row.proname='prepare_timetable_version_same_record_edit'
+          AND function_row.proargtypes::TEXT='20 20 20'
+          AND function_row.prosecdef
+          AND pg_catalog.pg_get_userbyid(function_row.proowner)='school_owner'
+          AND pg_catalog.has_function_privilege('school_runtime',function_row.oid,'EXECUTE')
+     )
+     OR EXISTS (
+       SELECT 1
+         FROM pg_catalog.pg_proc function_row
+         JOIN pg_catalog.pg_namespace namespace_row ON namespace_row.oid=function_row.pronamespace
+         CROSS JOIN LATERAL pg_catalog.aclexplode(
+           COALESCE(function_row.proacl,pg_catalog.acldefault('f',function_row.proowner))
+         ) acl
+        WHERE namespace_row.nspname='public'
+          AND function_row.proname='prepare_timetable_version_same_record_edit'
+          AND function_row.proargtypes::TEXT='20 20 20'
+          AND (
+            pg_catalog.has_function_privilege('school_timetable_publisher',function_row.oid,'EXECUTE')
+            OR (acl.grantee=0 AND acl.privilege_type='EXECUTE')
+          )
+     ) THEN
+    RAISE EXCEPTION 'V201 same-record preparation reader must be a runtime-only SECURITY DEFINER boundary';
+  END IF;
   IF pg_catalog.has_table_privilege('school_runtime','public.timetable_same_record_edit_transactions','SELECT')
      OR pg_catalog.has_table_privilege('school_runtime','public.timetable_same_record_edit_transactions','INSERT')
      OR pg_catalog.has_table_privilege('school_runtime','public.timetable_same_record_edit_transactions','UPDATE')
