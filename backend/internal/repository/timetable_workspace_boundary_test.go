@@ -220,7 +220,7 @@ func TestWorkspaceMetadataMutationFunctionIsRestrictedAndRevisionFenced(t *testi
 		t.Fatalf("workspace metadata mutation boundary exists=%t runtime_execute=%t publisher_execute=%t runtime_workspace_read=%t runtime_version_update=%t",
 			exists,runtimeExecute,publisherExecute,runtimeWorkspaceRead,runtimeVersionUpdate)
 	}
-	for _, required := range []string{"content_revision","expires_at","editor_principal_id","start_date","end_date","auto_publish = false","school-schedule-write:"} {
+	for _, required := range []string{"content_revision","expires_at","editor_principal_id","start_date","end_date","auto_publish=false","school-schedule-write:"} {
 		if !strings.Contains(strings.ToLower(definition),strings.ToLower(required)) {
 			t.Fatalf("workspace metadata mutation definition missing %q",required)
 		}
