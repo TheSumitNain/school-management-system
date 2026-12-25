@@ -366,3 +366,48 @@ END`
 		t.Errorf("missing-branch summary = %q", got)
 	}
 }
+
+
+func TestV182RestoresReadOnlyPublicationAcademicYearLookup(t *testing.T) {
+	migrationsDir := filepath.Join("..", "..", "migrations")
+	upPath := filepath.Join(migrationsDir, "000182_restore_read_only_publish_academic_year_lookup.up.sql")
+	downPath := filepath.Join(migrationsDir, "000182_restore_read_only_publish_academic_year_lookup.down.sql")
+
+	up, err := os.ReadFile(upPath)
+	if err != nil {
+		t.Fatalf("read V182 up migration: %v", err)
+	}
+	upSQL := string(up)
+	for _, required := range []string{
+		"current_user <> 'school_owner'",
+		"publish_timetable_version_unverified(bigint,bigint,bigint,bigint,date,text,bigint)",
+		"FOR SHARE;",
+		"v_read_only_lookup",
+		"school schedule write mutex must be acquired before publishing a timetable version",
+		"has_table_privilege('school_owner','public.academic_years','UPDATE')",
+		"CREATE OR REPLACE FUNCTION",
+	} {
+		if !strings.Contains(upSQL, required) {
+			t.Errorf("V182 up migration is missing %q", required)
+		}
+	}
+	if strings.Contains(upSQL, "GRANT UPDATE ON TABLE public.academic_years") {
+		t.Error("V182 must not widen school_owner academic_years privileges")
+	}
+
+	down, err := os.ReadFile(downPath)
+	if err != nil {
+		t.Fatalf("read V182 down migration: %v", err)
+	}
+	downSQL := string(down)
+	for _, required := range []string{
+		"current_user <> 'school_owner'",
+		"v_read_only_lookup",
+		"v_locked_lookup",
+		"FOR SHARE;",
+	} {
+		if !strings.Contains(downSQL, required) {
+			t.Errorf("V182 down migration is missing %q", required)
+		}
+	}
+}
