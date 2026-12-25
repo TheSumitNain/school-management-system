@@ -545,8 +545,11 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   expect(published).toBe(false);
 
   await setAutoPublish(false);
-  await expect(workspace).toContainText("cancelled");
   expect(scheduleCancelled).toBe(true);
+  await expect(workspace).not.toContainText("AUTO-PUBLISH SCHEDULED");
+  await expect(workspace).not.toContainText("To cancel this schedule, turn Auto-publish OFF in Edit settings.");
+  await expect(workspace.getByRole("button", { name: "Schedule auto-publish" })).toHaveCount(0);
+  await expect(workspace.getByRole("button", { name: "Publish Timetable" })).toBeVisible();
   await workspace.getByRole("button", { name: "Publish Timetable" }).click();
   const replacementDialog = page.getByRole("dialog", { name: "Publish timetable?" });
   await expect(replacementDialog).toBeVisible();
