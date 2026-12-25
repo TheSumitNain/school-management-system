@@ -284,3 +284,20 @@ func TestWorkspaceApplyCompletionIsRestrictedAndRequiresLinkedLifecyclePair(t *t
 		}
 	}
 }
+
+func TestWorkspaceApplyResultReaderIsActorBoundAndRestricted(t *testing.T) {
+	fixture:=newStaffLeaveIntegrationFixture(t)
+	var exists,runtimeExecute,publisherExecute,runtimeWorkspaceRead bool
+	var definition string
+	if err:=fixture.pool.QueryRow(fixture.ctx,`
+		SELECT to_regprocedure('public.read_timetable_published_edit_workspace_apply_result(bigint,bigint,uuid,bigint)') IS NOT NULL,
+		       has_function_privilege('school_runtime','public.read_timetable_published_edit_workspace_apply_result(bigint,bigint,uuid,bigint)','EXECUTE'),
+		       has_function_privilege('school_timetable_publisher','public.read_timetable_published_edit_workspace_apply_result(bigint,bigint,uuid,bigint)','EXECUTE'),
+		       has_table_privilege('school_runtime','public.timetable_published_edit_workspaces','SELECT'),
+		       pg_catalog.pg_get_functiondef('public.read_timetable_published_edit_workspace_apply_result(bigint,bigint,uuid,bigint)'::regprocedure)
+	`).Scan(&exists,&runtimeExecute,&publisherExecute,&runtimeWorkspaceRead,&definition);err!=nil{t.Fatalf("inspect workspace Apply result reader: %v",err)}
+	if !exists||!runtimeExecute||!publisherExecute||runtimeWorkspaceRead{t.Fatalf("Apply result reader boundary exists=%t runtime=%t publisher=%t direct_read=%t",exists,runtimeExecute,publisherExecute,runtimeWorkspaceRead)}
+	for _,required:=range []string{"editor_principal_id","state='applied'","content_revision","successor_publication_id","applied_effective_date"}{
+		if !strings.Contains(strings.ToLower(definition),strings.ToLower(required)){t.Fatalf("Apply result reader missing %q",required)}
+	}
+}
