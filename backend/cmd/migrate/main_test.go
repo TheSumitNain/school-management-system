@@ -384,7 +384,7 @@ func TestV182RestoresReadOnlyPublicationAcademicYearLookup(t *testing.T) {
 		"FOR SHARE",
 		"academic_years ay",
 		"regexp_replace(",
-		"v_lookup_statement",
+		"v_lookup",
 		"v_updated",
 		"school schedule write mutex must be acquired before publishing a timetable version",
 		"has_table_privilege('school_runtime','public.academic_years','UPDATE')",
@@ -395,7 +395,7 @@ func TestV182RestoresReadOnlyPublicationAcademicYearLookup(t *testing.T) {
 		}
 	}
 	if strings.Contains(upSQL, "GRANT UPDATE ON TABLE public.academic_years") {
-		t.Error("V182 must not widen school_owner academic_years privileges")
+		t.Error("V182 must not widen runtime or publisher academic_years privileges")
 	}
 
 	down, err := os.ReadFile(downPath)
