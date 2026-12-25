@@ -174,5 +174,28 @@ BEGIN
 END;
 $v198_assert$;
 
+
+CREATE FUNCTION public.read_timetable_published_edit_workspace_apply_result(
+  p_actor_principal_id BIGINT,p_school_id BIGINT,p_workspace_id UUID,p_expected_revision BIGINT
+)
+RETURNS TABLE(workspace_state TEXT,successor_publication_id BIGINT,effective_date DATE)
+LANGUAGE SQL
+STABLE
+SECURITY DEFINER
+SET search_path=pg_catalog,public
+AS $v198_result$
+  SELECT w.state,w.successor_publication_id,w.applied_effective_date
+    FROM public.timetable_published_edit_workspaces w
+   WHERE w.id=p_workspace_id AND w.school_id=p_school_id
+     AND w.editor_principal_id=p_actor_principal_id
+     AND w.state='applied' AND w.content_revision=p_expected_revision
+$v198_result$;
+
+ALTER FUNCTION public.read_timetable_published_edit_workspace_apply_result(BIGINT,BIGINT,UUID,BIGINT) OWNER TO school_owner;
+ALTER FUNCTION public.read_timetable_published_edit_workspace_apply_result(BIGINT,BIGINT,UUID,BIGINT) SECURITY DEFINER;
+ALTER FUNCTION public.read_timetable_published_edit_workspace_apply_result(BIGINT,BIGINT,UUID,BIGINT) SET search_path=pg_catalog,public;
+REVOKE ALL ON FUNCTION public.read_timetable_published_edit_workspace_apply_result(BIGINT,BIGINT,UUID,BIGINT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.read_timetable_published_edit_workspace_apply_result(BIGINT,BIGINT,UUID,BIGINT) TO school_runtime,school_timetable_publisher;
+
 COMMENT ON FUNCTION public.complete_timetable_published_edit_workspace_apply(BIGINT,BIGINT,UUID,BIGINT,BIGINT,BIGINT,DATE) IS
-'Closes an actor-owned Published-edit workspace only after verifying the signed source withdrawal and successor publication are linked in the immutable lifecycle stream at the same exact effective date, with source Draft and child Published; safe idempotent replay of the exact result.';
+'Closes an actor-owned Published-edit workspace only after verifying the signed source withdrawal and successor publication are linked in the immutable lifecycle stream at the same exact effective date, with source Draft and child Published; exact-result replay is available through the actor-bound Apply result reader.';
