@@ -379,3 +379,19 @@ func (s *TimetableService) ReadPublishedEditWorkspace(ctx context.Context, actor
 	}
 	return repo.ReadTimetablePublishedEditWorkspace(ctx, actorID, schoolID, workspaceID)
 }
+
+
+type timetablePublishedEditWorkspaceDiscardRepository interface {
+	DiscardTimetablePublishedEditWorkspace(context.Context, int64, int64, string) (*repository.TimetablePublishedEditWorkspaceCloseResult, error)
+}
+
+func (s *TimetableService) DiscardPublishedEditWorkspace(ctx context.Context, actorID, schoolID int64, workspaceID string) (*repository.TimetablePublishedEditWorkspaceCloseResult, error) {
+	if s == nil || s.repository == nil {
+		return nil, repository.ErrTimetableAccessDenied
+	}
+	repo, ok := s.repository.(timetablePublishedEditWorkspaceDiscardRepository)
+	if !ok {
+		return nil, repository.ErrTimetableAccessDenied
+	}
+	return repo.DiscardTimetablePublishedEditWorkspace(ctx, actorID, schoolID, workspaceID)
+}
