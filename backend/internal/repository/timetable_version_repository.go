@@ -1242,9 +1242,8 @@ func (r *AcademicRepository) ApplyPublishedEditWorkspace(ctx context.Context, ac
 	if err:=json.Unmarshal(payload,&workspace);err!=nil{return nil,fmt.Errorf("decode workspace for Apply: %w",err)}
 	if workspace.ContentRevision!=input.ExpectedRevision{return nil,ErrTimetableConflict}
 	var childVersionID,sourcePublicationID,sourceHeadID,revision int64
-	var expiresAt time.Time
-	if err:=tx.QueryRow(ctx,`SELECT child_version_id,source_publication_id,source_lifecycle_head_event_id,content_revision,expires_at FROM public.open_timetable_published_edit_workspace($1,$2,$3,$4)`,actorID,schoolID,workspace.AcademicYearID,workspace.SourceVersionID).Scan(&childVersionID,&sourcePublicationID,&sourceHeadID,&revision,&expiresAt);err!=nil{return nil,fmt.Errorf("resolve workspace child for Apply: %w",timetableWriteError(err))}
-	if sourcePublicationID!=workspace.SourcePublicationID||sourceHeadID!=workspace.SourceLifecycleHeadEventID||revision!=input.ExpectedRevision||!expiresAt.After(time.Now()){return nil,ErrTimetableConflict}
+	if err:=tx.QueryRow(ctx,`SELECT child_version_id,source_publication_id,source_lifecycle_head_event_id,content_revision FROM public.open_timetable_published_edit_workspace($1,$2,$3,$4)`,actorID,schoolID,workspace.AcademicYearID,workspace.SourceVersionID).Scan(&childVersionID,&sourcePublicationID,&sourceHeadID,&revision);err!=nil{return nil,fmt.Errorf("resolve workspace child for Apply: %w",timetableWriteError(err))}
+	if sourcePublicationID!=workspace.SourcePublicationID||sourceHeadID!=workspace.SourceLifecycleHeadEventID||revision!=input.ExpectedRevision{return nil,ErrTimetableConflict}
 	applyCtx:=withTimetablePublishedEditApplyContext(ctx,workspaceID,schoolID,workspace.AcademicYearID,childVersionID)
 	txRepository:=NewAcademicRepository(tx)
 	impact,err:=txRepository.LoadTimetablePublicationReplacementImpact(applyCtx,actorID,schoolID,workspace.AcademicYearID,childVersionID,workspace.SourceVersionID,workspace.SourcePublicationID,TimetablePublicationImpactInput{EffectiveFrom:input.EffectiveFrom,Reason:reason})
