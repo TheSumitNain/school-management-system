@@ -72,7 +72,29 @@ func extractV181PublishedGuardBlock(migrationSQL string) (string, error) {
 }
 
 
- // validateV181Transaction executes V181 against the approved local schema inside
+ // summarizeV181GuardDefinition captures the rewritten published-version branch and
+// the ordered BEFORE triggers so rollback-only diagnostics show the exact guard
+// text PostgreSQL installed, not merely the presence of an insertion marker.
+func summarizeV181GuardDefinition(definition string) string {
+	const marker = "IF OLD.status='published' THEN"
+	start := strings.Index(definition, marker)
+	if start < 0 {
+		return "published_branch_excerpt=missing"
+	}
+	end := strings.Index(definition[start:], "RAISE EXCEPTION")
+	if end < 0 {
+		end = min(len(definition)-start, 3200)
+	} else {
+		end += len("RAISE EXCEPTION")
+		if end > 3200 {
+			end = 3200
+		}
+	}
+	excerpt := strings.Join(strings.Fields(definition[start:start+end]), " ")
+	return "published_branch_excerpt=" + excerpt
+}
+
+// validateV181Transaction executes V181 against the approved local schema inside
  // a transaction that is always rolled back. It never changes schema_migrations.
 func validateV181Transaction(cfg config.Config, dbURL *url.URL, m *migrate.Migrate) error {
 	host := strings.ToLower(strings.TrimSpace(cfg.DBHost))
@@ -153,11 +175,39 @@ func validateV181Transaction(cfg config.Config, dbURL *url.URL, m *migrate.Migra
 			if readErr := tx.QueryRow("SELECT pg_catalog.pg_get_functiondef('public.guard_v117_published_timetable_content()'::regprocedure)").Scan(&rewrittenDefinition); readErr != nil {
 				guardRewriteDiagnostic = "could not read rewritten guard definition: " + readErr.Error()
 			} else {
+				var triggerOrder string
+				triggerRows, triggerErr := tx.Query(`
+					SELECT t.tgname || ':' || pg_catalog.pg_get_triggerdef(t.oid)
+					  FROM pg_catalog.pg_trigger t
+				 WHERE t.tgrelid='public.timetable_versions'::regclass
+				   AND NOT t.tgisinternal
+				 ORDER BY t.tgname
+				`)
+				if triggerErr != nil {
+					triggerOrder = "trigger_metadata_error=" + triggerErr.Error()
+				} else {
+					var triggerParts []string
+					for triggerRows.Next() {
+						var trigger string
+						if scanErr := triggerRows.Scan(&trigger); scanErr != nil {
+							triggerParts = append(triggerParts, "trigger_scan_error="+scanErr.Error())
+							break
+						}
+						triggerParts = append(triggerParts, trigger)
+					}
+					if rowsErr := triggerRows.Err(); rowsErr != nil {
+						triggerParts = append(triggerParts, "trigger_rows_error="+rowsErr.Error())
+					}
+					triggerRows.Close()
+					triggerOrder = "ordered_triggers=" + strings.Join(triggerParts, " | ")
+				}
 				guardRewriteDiagnostic = fmt.Sprintf(
-					"isolated rewrite succeeded: superseding_event=%t successor_branch=%t future_withdrawal_date_rule=%t",
+					"isolated rewrite succeeded: superseding_event=%t successor_branch=%t future_withdrawal_date_rule=%t; %s; %s",
 					strings.Contains(rewrittenDefinition, "superseding_event"),
 					strings.Contains(rewrittenDefinition, "IF TG_OP='UPDATE'"),
 					strings.Contains(rewrittenDefinition, "withdrawal.effective_school_date=GREATEST"),
+					summarizeV181GuardDefinition(rewrittenDefinition),
+					triggerOrder,
 				)
 			}
 			// Keep the isolated rewritten guard installed while probing each exact
