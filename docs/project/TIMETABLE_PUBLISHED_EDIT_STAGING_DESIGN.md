@@ -237,3 +237,30 @@ No source implementation, migration, test, database operation, timetable publica
 - A source-head mismatch, changed publication, changed workspace content revision, overlap, readiness failure, or stale preview token must reject Apply without partially withdrawing the source or changing its Published status.
 
 No implementation, migration, test, DB, publication, withdrawal, schedule, alert or substitution mutation was performed during this audit.
+
+
+## Signed withdrawal date + same-transaction replacement audit (2026-12-25)
+
+### Withdrawal writer currently cannot honor a later user-selected effective date
+
+- withdrawTimetablePublicationInTx currently derives the withdrawal date as GREATEST(school-local today, source publication.effective_from). It accepts no effective-date argument, so the caller cannot pass the date shown in the Published-edit workspace.
+- V181 rewrites consume_timetable_publication_withdrawal_assertion to require the signed withdrawal date to equal that same GREATEST(today, source effective_from) expression. Merely changing the Go helper to pass a later date would still be rejected by the database assertion.
+- The withdrawal HMAC already covers the exact effective date, source publication/version, reason and expected lifecycle head. A forward migration should preserve this signed-intent boundary but change the date policy to: the signed user-selected date must be on/after school-local today and on/after the source publication's immutable effective date, and must equal the successor publication's exact displayed effective date. Do not weaken actor, nonce, source status, publication identity or lifecycle-head checks.
+- The SQL withdrawal writer appends the lifecycle event, cancels queued/claimed auto-publish leases, updates the source version to Draft and writes audit evidence in the same caller-owned transaction. The V177 AFTER INSERT trigger also cancels active substitutions for that source version with cover_date >= withdrawal effective date, preserving past covers and writing audit events.
+- Consequently, the new Apply transaction must pass the exact selected date into a date-aware signed withdrawal helper, then append the successor publication at that same date, all before one commit. The source remains Published until this transaction starts; preview/editor opening must not call the withdrawal path.
+
+### Atomic writer composition
+
+- PublishTimetableVersion and WithdrawTimetablePublication each currently open their own transaction. The existing internal withdrawTimetablePublicationInTx is caller-transaction based, but derives its own date and is not enough for replacement.
+- Refactor into transaction-owned internal operations with explicit validated effective dates and expected lifecycle-head tokens. The workspace Apply orchestration must authorize once, acquire the existing timezone-row then school schedule mutex once, verify source/workspace binding and readiness, append the signed withdrawal, append the signed successor publication/snapshot, retire source auto-publish schedule leases and future substitutions through the existing database lifecycle triggers, close the workspace, and commit once.
+- Do not call the two public transaction-opening methods sequentially. Do not persist a withdrawal during preview or editor open. A failed second append, snapshot, substitution transition or workspace close must roll back the withdrawal and all other changes.
+- Preserve V181's rule that the predecessor version becomes Draft only after a real successor Published lifecycle event is appended. This status transition must not happen merely because the editor was opened.
+
+### Required forward migration and regression coverage
+
+- Update the withdrawal assertion verifier and its owner-only SQL wrapper with a new signed-date contract. Keep V169/V181 historical migrations immutable; implement only in a forward migration.
+- Add tests proving: an explicitly selected future date is accepted only when it matches the successor date; dates before today or source effective date are rejected; changed lifecycle head and nonce replay are rejected; withdrawal + successor append are atomic; rollback leaves source Published and all schedules/substitutions/workspace rows unchanged.
+- Add lifecycle resolver tests for same-date predecessor withdrawal followed by successor publication, including valid and invalid event ordering, late withdrawal, duplicate active same-day publications, forks and no-fallback behavior.
+- Add integration tests for preview and Apply using the exact date shown to the user and for concurrency with auto-publish worker/substitution insertion under the shared school mutex.
+
+No code, migration, test, database state or timetable record was changed during this source audit.
