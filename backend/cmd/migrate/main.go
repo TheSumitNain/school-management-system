@@ -461,20 +461,119 @@ func validateV181Transaction(cfg config.Config, dbURL *url.URL, m *migrate.Migra
 	return nil
 }
 
+// validateV182Transaction executes the narrow V182 function rewrite against the
+// approved local database inside a transaction that is always rolled back.
+func validateV182Transaction(cfg config.Config, dbURL *url.URL, m *migrate.Migrate) error {
+	host := strings.ToLower(strings.TrimSpace(cfg.DBHost))
+	if cfg.DBName != "school_management" || cfg.DBPort != "5432" ||
+		(host != "127.0.0.1" && host != "localhost" && host != "::1") {
+		return fmt.Errorf("V182 transaction validation is restricted to local school_management on port 5432")
+	}
+	if strings.TrimSpace(os.Getenv("DB_MIGRATION_ROLE")) != "school_owner" {
+		return fmt.Errorf("V182 transaction validation requires DB_MIGRATION_ROLE=school_owner")
+	}
+	version, dirty, err := m.Version()
+	if err != nil {
+		return fmt.Errorf("inspect migration state before V182 validation: %w", err)
+	}
+	if version != 181 || dirty {
+		return fmt.Errorf("V182 transaction validation requires migration state 181/false; found %d/%t", version, dirty)
+	}
+
+	db, err := sql.Open("postgres", dbURL.String())
+	if err != nil {
+		return fmt.Errorf("open V182 validation connection: %w", err)
+	}
+	defer db.Close()
+
+	tx, err := db.Begin()
+	if err != nil {
+		return fmt.Errorf("begin V182 rollback-only transaction: %w", err)
+	}
+	defer tx.Rollback()
+
+	var databaseName, currentUser, sessionUser, serverAddress string
+	var tableVersion int64
+	var tableDirty bool
+	err = tx.QueryRow(`
+		SELECT current_database(), current_user, session_user,
+		       COALESCE(inet_server_addr()::text, 'local-socket'), version, dirty
+		  FROM public.schema_migrations
+	`).Scan(&databaseName, &currentUser, &sessionUser, &serverAddress, &tableVersion, &tableDirty)
+	if err != nil {
+		return fmt.Errorf("read V182 validation preflight: %w", err)
+	}
+	if databaseName != "school_management" || currentUser != "school_owner" ||
+		sessionUser != cfg.DBUser || serverAddress != "127.0.0.1/32" ||
+		tableVersion != 181 || tableDirty {
+		return fmt.Errorf("V182 validation preflight rejected unexpected database/session/state: database=%s current_user=%s session_user=%s server=%s state=%d/%t",
+			databaseName, currentUser, sessionUser, serverAddress, tableVersion, tableDirty)
+	}
+
+	migrationSQL, err := os.ReadFile(filepath.Join("migrations", "000182_restore_read_only_publish_academic_year_lookup.up.sql"))
+	if err != nil {
+		return fmt.Errorf("read V182 up migration: %w", err)
+	}
+	if _, err := tx.Exec(string(migrationSQL)); err != nil {
+		return fmt.Errorf("V182 SQL failed inside rollback-only transaction: %w", err)
+	}
+
+	var definition string
+	if err := tx.QueryRow(`
+		SELECT pg_catalog.pg_get_functiondef(
+		  'public.publish_timetable_version_unverified(bigint,bigint,bigint,bigint,date,text,bigint)'::regprocedure
+		)
+	`).Scan(&definition); err != nil {
+		return fmt.Errorf("read V182 publication function after rewrite: %w", err)
+	}
+	lookupStart := strings.Index(definition, "FROM public.academic_years ay")
+	if lookupStart < 0 {
+		return fmt.Errorf("V182 publication function lost its academic-year lookup")
+	}
+	lookupEnd := strings.Index(definition[lookupStart:], "IF NOT FOUND")
+	if lookupEnd < 0 || strings.Contains(definition[lookupStart:lookupStart+lookupEnd], "FOR SHARE") {
+		return fmt.Errorf("V182 publication academic-year lookup still requests a row lock")
+	}
+
+	var canSelect, canUpdate bool
+	if err := tx.QueryRow(`
+		SELECT has_table_privilege('school_owner','public.academic_years','SELECT'),
+		       has_table_privilege('school_owner','public.academic_years','UPDATE')
+	`).Scan(&canSelect, &canUpdate); err != nil {
+		return fmt.Errorf("verify V182 academic-year privileges: %w", err)
+	}
+	if !canSelect || canUpdate {
+		return fmt.Errorf("V182 expected school_owner academic_years privileges SELECT=true UPDATE=false; found SELECT=%t UPDATE=%t", canSelect, canUpdate)
+	}
+
+	if err := tx.Rollback(); err != nil {
+		return fmt.Errorf("rollback V182 validation transaction: %w", err)
+	}
+	version, dirty, err = m.Version()
+	if err != nil {
+		return fmt.Errorf("inspect migration state after V182 rollback: %w", err)
+	}
+	if version != 181 || dirty {
+		return fmt.Errorf("V182 validation did not leave migration state at 181/false; found %d/%t", version, dirty)
+	}
+	return nil
+}
+
 func main() {
 	steps := flag.Int("steps", 0, "apply at most this many migrations; zero applies all pending migrations")
 	recoverV169Dirty := flag.Bool("recover-v169-dirty", false, "reset only the verified local V169 dirty marker to version 168")
 	recoverV181Dirty := flag.Bool("recover-v181-dirty", false, "reset only the verified local V181 dirty marker to version 180 when V181 changes are absent")
 	validateV181 := flag.Bool("validate-v181-transaction", false, "execute V181 against local school_management in a transaction that is always rolled back")
+	validateV182 := flag.Bool("validate-v182-transaction", false, "execute V182 against local school_management in a transaction that is always rolled back")
 	diagnoseMigrationState := flag.Bool("diagnose-migration-state", false, "compare golang-migrate state with the migration connection state without modifying the database")
 	flag.Parse()
 	if *steps < 0 {
 		log.Fatal("-steps must be zero or a positive integer")
 	}
-	if (*recoverV169Dirty || *recoverV181Dirty || *validateV181) && *steps != 0 {
+	if (*recoverV169Dirty || *recoverV181Dirty || *validateV181 || *validateV182) && *steps != 0 {
 		log.Fatal("dirty recovery flags cannot be combined with -steps")
 	}
-	if (*validateV181 && (*recoverV169Dirty || *recoverV181Dirty || *diagnoseMigrationState)) || (*diagnoseMigrationState && (*recoverV169Dirty || *recoverV181Dirty)) {
+	if (*validateV181 && (*recoverV169Dirty || *recoverV181Dirty || *diagnoseMigrationState || *validateV182)) || (*validateV182 && (*recoverV169Dirty || *recoverV181Dirty || *diagnoseMigrationState)) || (*diagnoseMigrationState && (*recoverV169Dirty || *recoverV181Dirty)) {
 		log.Fatal("V181 validation, diagnostics, and dirty recovery flags cannot be combined")
 	}
 	if *recoverV169Dirty && *recoverV181Dirty {
@@ -512,6 +611,14 @@ func main() {
 		}
 	}()
 
+
+	if *validateV182 {
+		if err := validateV182Transaction(cfg, dbURL, m); err != nil {
+			log.Fatal(err)
+		}
+		fmt.Fprintln(os.Stdout, "V182 SQL validation passed inside a rollback-only transaction; database and migration state remain unchanged")
+		return
+	}
 
 	if *validateV181 {
 		if err := validateV181Transaction(cfg, dbURL, m); err != nil {
