@@ -1108,3 +1108,48 @@ func (h *TimetableHandler) MutatePublishedEditWorkspaceAllocation(c *gin.Context
 	if err!=nil { timetableError(c,err,"Published timetable allocation"); return }
 	c.JSON(http.StatusOK,gin.H{"status":"success","allocation":item,"content_revision":revision})
 }
+
+type timetablePublishedEditWorkspaceApplyService interface {
+	PublishedEditWorkspaceImpact(context.Context,int64,int64,string,int64,string)(*repository.TimetablePublishedEditWorkspaceImpact,error)
+	ApplyPublishedEditWorkspace(context.Context,int64,int64,string,repository.TimetablePublishedEditWorkspaceApplyInput)(*repository.TimetablePublishedEditWorkspaceApplyResult,error)
+}
+
+func (h *TimetableHandler) PreviewPublishedEditWorkspaceApply(c *gin.Context) {
+	actor,schoolID,ok:=h.ready(c);if !ok{return}
+	workspaceID:=strings.TrimSpace(c.Param("workspaceID"))
+	if !timetableWorkspaceUUIDPattern.MatchString(workspaceID){c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid timetable edit workspace ID"});return}
+	var req struct {
+		ExpectedRevision int64 `json:"expected_content_revision"`
+		EffectiveFrom string `json:"effective_from"`
+	}
+	if c.ShouldBindJSON(&req)!=nil || req.ExpectedRevision<=0 || strings.TrimSpace(req.EffectiveFrom)=="" {
+		c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"A valid content revision and effective_from date are required"});return
+	}
+	service,supported:=h.service.(timetablePublishedEditWorkspaceApplyService)
+	if !supported{c.JSON(http.StatusServiceUnavailable,gin.H{"status":"error","message":"Published timetable replacement preview is unavailable"});return}
+	preview,err:=service.PublishedEditWorkspaceImpact(timetableOperationContext(c),actor,schoolID,workspaceID,req.ExpectedRevision,req.EffectiveFrom)
+	if err!=nil{timetableError(c,err,"Published timetable replacement preview");return}
+	c.JSON(http.StatusOK,gin.H{"status":"success","preview":preview})
+}
+
+func (h *TimetableHandler) ApplyPublishedEditWorkspace(c *gin.Context) {
+	actor,schoolID,ok:=h.ready(c);if !ok{return}
+	workspaceID:=strings.TrimSpace(c.Param("workspaceID"))
+	if !timetableWorkspaceUUIDPattern.MatchString(workspaceID){c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid timetable edit workspace ID"});return}
+	var req struct {
+		ExpectedRevision int64 `json:"expected_content_revision"`
+		EffectiveFrom string `json:"effective_from"`
+		Reason string `json:"reason"`
+	}
+	if c.ShouldBindJSON(&req)!=nil || req.ExpectedRevision<=0 || strings.TrimSpace(req.EffectiveFrom)=="" {
+		c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"A valid content revision and effective_from date are required"});return
+	}
+	reason:=strings.TrimSpace(req.Reason)
+	if reason==""{reason="Published timetable edited and applied through SchoolDesk."}
+	service,supported:=h.service.(timetablePublishedEditWorkspaceApplyService)
+	if !supported{c.JSON(http.StatusServiceUnavailable,gin.H{"status":"error","message":"Published timetable Apply is unavailable"});return}
+	result,err:=service.ApplyPublishedEditWorkspace(timetableOperationContext(c),actor,schoolID,workspaceID,
+		repository.TimetablePublishedEditWorkspaceApplyInput{ExpectedRevision:req.ExpectedRevision,EffectiveFrom:req.EffectiveFrom,Reason:reason})
+	if err!=nil{timetableError(c,err,"Published timetable Apply");return}
+	c.JSON(http.StatusOK,gin.H{"status":"success","result":result,"message":"Published timetable updated successfully"})
+}
