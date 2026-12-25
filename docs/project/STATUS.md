@@ -1,3 +1,11 @@
+## V200 lifecycle ordering correction — 2026-12-25
+
+- Source review caught that the generic signed withdrawal helper transitions the source version to Draft immediately. That ordering is not acceptable for Published-edit Apply, where the source must remain Published until the successor publication event has been appended.
+- Added V200 dedicated publisher-only signed withdrawal for an actor-owned workspace. It validates workspace/source/publication/revision/captured lifecycle head and appends the exact-date withdrawal event without updating the source version status.
+- Workspace Apply now calls this dedicated path. The existing V181 successor append performs the source Published → Draft transition only after the successor publication event succeeds. Both lifecycle operations, transition and workspace completion remain in the same transaction.
+- Added source-level boundary assertion: runtime cannot execute the function, publisher cannot directly read workspace storage, and the function definition must not update timetable_versions.
+- V200 has NOT been executed. No migration, Go test/build, CI or local DB operation was run.
+
 ## V199 applied-child lifecycle release — 2026-12-25
 
 - Static review found V185/V186 kept every workspace child hidden and blocked generic/operational access even after a successful Apply.
