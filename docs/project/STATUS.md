@@ -13296,3 +13296,14 @@ Batch 1 follow-through (2026-12-24):
 - No code, migration, tests or database operations performed.
 - COMMITS: archive audit 752b49d107390335bd7b15930e67a99d995133e1; status 1101cb1643c35ac508a4d2dd95bc804d971e9c51; V165 clarification 3b0f3f468bbea8238c51f8a3ef24828a4401fa96; this status update pending commit.
 - NEXT: convert the complete audit into a coherent implementation spec and implement a workspace marker/ownership lifecycle that is independent of source_version_id, with safe archive behavior and end-to-end exclusion. Keep migrations unapplied until coordinated source and tests are ready.
+
+
+## Same-day lifecycle resolver source fix (2026-12-25)
+
+- Updated ResolveTimetablePublicationForDateFromLifecycle to use the validated append-only predecessor-chain order for episodes sharing an effective date, rather than sorting by generated event ID.
+- A same-day successor is now accepted only when the previously selected same-date publication has a withdrawal event effective on/before the successor date and that withdrawal appears earlier in the lifecycle chain than the successor Published event. Duplicate active same-day episodes, late withdrawals and withdrawals effective after the replacement date still fail closed. No-fallback behavior is unchanged.
+- Added focused unit coverage for valid same-day replacement, duplicate active episodes, withdrawal appended after successor, withdrawal effective after successor date, and multiple sequentially closed same-day episodes.
+- COMMITS: resolver fix ee1dd966aa6624181793c2745801d60804c29aaa; regression tests 7383463779ececc66981690bec7eb1975ec46d20.
+- VALIDATION: Tests were added but not run. No local DB, migration or publication operation performed.
+- Audit correction: V165 does create a timetable_version_archives row for an inactive Published version; however V181 and the current Go pre-withdraw flow transition normal Published history to Draft before V165's archive branch, after which V165 rejects Draft + publication history. Updated the design and status wording. Commits: design correction 8b62a2fad30085895ed3c5644a72531743eb6933; status correction 5f1f2a972b3c216a6c3a2d4feb9b0b5d883aca74.
+- NEXT: add/validate regression coverage for preview planner + same-day withdrawal/publish transaction; then implement date-aware signed withdrawal and workspace atomic Apply with safe archive state transitions. No migration run until the coordinated implementation is ready and user approval is obtained.
