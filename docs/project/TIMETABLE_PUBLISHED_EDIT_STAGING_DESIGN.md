@@ -362,3 +362,18 @@ V185 is a storage/list milestone only; do not treat it as a complete security bo
 6. **Close/discard:** Discard/expiry must be actor/state/expiry-bound, serialized by the school mutex, and safe against concurrent Apply. Since child content has no operational history by construction, cleanup may remove only child-owned draft rows in FK-safe order after proving no publication, schedule, substitution, or archive references exist; retain a workspace tombstone/idempotency result. Never mutate the source.
 
 No additional implementation or database operation was performed during this audit. V185 remains unapplied and must be extended with the isolation protections and verified rollback before user migration instructions.
+
+
+## Generic API isolation implementation checkpoint (2026-12-25)
+
+V185 is followed by V186, which creates `public.is_timetable_published_edit_workspace_child(school_id, academic_year_id, version_id)`. It is a narrow stable SECURITY DEFINER predicate owned by `school_owner`; runtime receives EXECUTE only and never receives SELECT on the workspace table. Go generic repository paths call this predicate.
+
+The following generic paths now reject a registered workspace child while holding the existing school schedule mutex for writes:
+- Reads: timing sets, weekdays, periods, allocations, readiness.
+- Writes: version metadata, timing-set create/update, weekday calendar updates, period create/update/delete/reorder, allocation create/update/delete, and generic tombstone deletion.
+- Publication: ordinary publish and scheduled-worker append are blocked in the shared transaction-owned append helper. The generic impact-preview method is blocked too.
+- Expired workspaces stay hidden and blocked while their state remains `editing`; expiry alone does not reopen the child as a normal Draft.
+
+A private Go context capability is reserved for a future owner-bound Apply transaction to call the append helper after it has independently validated the opaque workspace UUID, actor, source publication/lifecycle head, child revision, selected date and schedule mutex. No HTTP endpoint can set this capability.
+
+Still outstanding: workspace create/clone, opaque workspace read/write/discard routes, workspace-specific period/allocation mutation methods, exact-date atomic Apply, schedule/alert SQL entry-point audit, explicit substitution guard, expiry closure, and end-to-end tests. No Go build/test or migration execution has yet validated this checkpoint; treat it as source work in progress, not rollout-ready security certification.
