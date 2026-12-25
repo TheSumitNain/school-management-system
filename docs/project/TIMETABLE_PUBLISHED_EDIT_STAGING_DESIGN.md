@@ -411,3 +411,6 @@ Still not complete: worker/alert function body audit beyond the schedule trigger
 
 
 The source itself is now guarded while an editing workspace is active: V193 exposes a private source-workspace predicate, and generic withdrawal/Move to Draft and generic Delete reject the source until the workspace is discarded or atomically applied. The future Apply path must call the transaction-owned withdrawal helper only after it has validated the opaque workspace UUID, actor, source publication/head, content revision and exact effective date; no generic publisher bypass exists.
+
+
+The narrow workspace predicates are executable by the normal runtime role and the restricted timetable publisher login, because signed publication/withdrawal transactions use the publisher connection. Neither role receives SELECT on the workspace table. Workspace-related migration down paths refuse rollback while any workspace record exists, preventing removal of the isolation boundary after a workspace has been created.
