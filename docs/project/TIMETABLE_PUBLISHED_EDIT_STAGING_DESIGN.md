@@ -399,3 +399,12 @@ No migration or test has been run for this checkpoint. The endpoints are not rol
 
 
 Follow-up hardening: V186's predicate now returns true for every workspace-linked child regardless of state, so discarded/expired children remain inaccessible through generic version APIs and normal list. Opening an expired still-editing workspace is rejected until its owner closes it; discard is idempotent for already-discarded/expired records and refuses to discard an applied workspace. The open endpoint returns HTTP 200 for both first open and resume because the operation is idempotent.
+
+
+## Operational isolation follow-up
+
+V190 adds a database trigger preventing schedule insertion or retargeting for every workspace-linked child. The generic repository's schedule create/list paths also reject workspace children. V191 adds a database trigger preventing staff substitution rows from targeting workspace-child recurring entries. V185's Auto-publish guard was widened to all workspace states, and V192 adds workspace-child checks inside the generic SECURITY DEFINER version metadata/timing-set/weekday writers so direct invocation cannot bypass the repository-level guard.
+
+These guards are additive to the source-preserving workspace model. A workspace child has no schedule, publication, alert or substitution history by construction; the triggers prevent later generic/operational flows from attaching those records. The V186 predicate intentionally does not filter by workspace state, so expired, discarded and applied children remain private.
+
+Still not complete: worker/alert function body audit beyond the schedule trigger, all direct generic read SQL routines, workspace mutation wrappers, content revision enforcement, atomic Apply and end-to-end concurrency tests. Do not treat these source changes as rollout-ready until migrations and tests have actually run.
