@@ -1,3 +1,11 @@
+## V199 local application and V200 next gate — 2026-12-25
+
+- Local database migration command applied exactly one step from 199 to 200; it reported `dirty=false` and exit code 0. V199 is therefore applied; V200 is still pending.
+- The pre-V199 custom-format backup was verified with `pg_restore --list` (1,188,003 bytes). Post-V199 checks confirmed the child predicate and normal list function exist, zero applied workspaces, runtime EXECUTE on the list function, and no direct runtime SELECT on the workspace registry.
+- V200's reviewed contract is to append the workspace source's signed withdrawal under the actor/workspace/revision/source-head checks without changing the source version status. The successor publication append performs the source Published→Draft transition only after the successor event succeeds; both operations must remain in the same publisher transaction. Its down migration blocks rollback after any applied workspace.
+- The repository boundary test `TestWorkspaceApplyWithdrawalDefersSourceDraftTransition` asserts publisher-only EXECUTE, no publisher direct workspace-table read, workspace/revision/source-head binding, lifecycle event append, and absence of a source-version UPDATE in the withdrawal function.
+- No V200 migration, V200 integration test, frontend build/typecheck, browser test, or CI run is recorded here. V200 is the next gated operation; no later migration is authorized by this checkpoint.
+
 ## FOLLOW-UP — weekly workspace grid and retry safety (2026-12-25)
 
 - Replaced the day-card allocation layout with a period-row / working-weekday-column grid. Period edit/delete controls and allocation add/edit/delete actions are available directly in the grid; section-override workspaces restrict the section selector to the source section.
