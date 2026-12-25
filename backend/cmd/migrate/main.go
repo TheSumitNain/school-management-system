@@ -681,7 +681,7 @@ func main() {
 		`).Scan(&databaseName, &currentUser, &sessionUser, &version, &dirty); err != nil {
 			log.Fatal("Could not read V192/V193 migration state: ", err)
 		}
-		fmt.Fprintf(os.Stdout, "V192/V193 catalog state: database=%s current_user=%s session_user=%s version=%d dirty=%t\\n",
+		fmt.Fprintf(os.Stdout, "V192/V193 catalog state: database=%s current_user=%s session_user=%s version=%d dirty=%t\n",
 			databaseName, currentUser, sessionUser, version, dirty)
 
 		rows, queryErr := db.Query(`
@@ -710,7 +710,7 @@ func main() {
 			if err := rows.Scan(&signature, &exists, &guardPresent, &securityDefiner, &owner, &functionConfig); err != nil {
 				log.Fatal("Could not read V192 writer catalog row: ", err)
 			}
-			fmt.Fprintf(os.Stdout, "V192 function: %s exists=%t workspace_child_guard=%t security_definer=%t owner=%s config=%s\\n",
+			fmt.Fprintf(os.Stdout, "V192 function: %s exists=%t workspace_child_guard=%t security_definer=%t owner=%s config=%s\n",
 				signature, exists, guardPresent, securityDefiner, owner, functionConfig)
 		}
 		if err := rows.Err(); err != nil {
@@ -720,14 +720,14 @@ func main() {
 		var v193Exists, runtimeExecute, publisherExecute, runtimeTableSelect, publisherTableSelect bool
 		if err := db.QueryRow(`
 			SELECT to_regprocedure('public.has_active_timetable_published_edit_workspace_source(bigint,bigint,bigint)') IS NOT NULL,
-			       has_function_privilege('school_runtime','public.has_active_timetable_published_edit_workspace_source(bigint,bigint,bigint)','EXECUTE'),
-			       has_function_privilege('school_timetable_publisher','public.has_active_timetable_published_edit_workspace_source(bigint,bigint,bigint)','EXECUTE'),
+			       COALESCE(has_function_privilege('school_runtime',to_regprocedure('public.has_active_timetable_published_edit_workspace_source(bigint,bigint,bigint)'),'EXECUTE'),false),
+			       COALESCE(has_function_privilege('school_timetable_publisher',to_regprocedure('public.has_active_timetable_published_edit_workspace_source(bigint,bigint,bigint)'),'EXECUTE'),false),
 			       has_table_privilege('school_runtime','public.timetable_published_edit_workspaces','SELECT'),
 			       has_table_privilege('school_timetable_publisher','public.timetable_published_edit_workspaces','SELECT')
 		`).Scan(&v193Exists, &runtimeExecute, &publisherExecute, &runtimeTableSelect, &publisherTableSelect); err != nil {
 			log.Fatal("Could not inspect V193 catalog object: ", err)
 		}
-		fmt.Fprintf(os.Stdout, "V193 function: exists=%t runtime_execute=%t publisher_execute=%t runtime_table_select=%t publisher_table_select=%t\\n",
+		fmt.Fprintf(os.Stdout, "V193 function: exists=%t runtime_execute=%t publisher_execute=%t runtime_table_select=%t publisher_table_select=%t\n",
 			v193Exists, runtimeExecute, publisherExecute, runtimeTableSelect, publisherTableSelect)
 		return
 	}
@@ -761,7 +761,7 @@ func main() {
 		if versionErr != nil {
 			log.Fatal("Could not inspect V192 migration state: ", versionErr)
 		}
-		fmt.Fprintf(os.Stdout, "V192 recovery state: database=%s current_user=%s session_user=%s server=%s direct_sql=%d/%t golang_migrate=%d/%t\\n",
+		fmt.Fprintf(os.Stdout, "V192 recovery state: database=%s current_user=%s session_user=%s server=%s direct_sql=%d/%t golang_migrate=%d/%t\n",
 			databaseName, currentUser, sessionUser, serverAddress, directVersion, directDirty, version, dirty)
 		if databaseName != "school_management" || currentUser != "school_owner" || sessionUser != cfg.DBUser || serverAddress != "127.0.0.1/32" {
 			log.Fatal("V192 recovery refused: unexpected database or connection identity; no changes made")
