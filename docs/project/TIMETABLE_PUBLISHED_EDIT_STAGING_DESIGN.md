@@ -377,3 +377,22 @@ The following generic paths now reject a registered workspace child while holdin
 The generic append helper has no workspace bypass. Atomic Apply must add a separate transaction-owned replacement writer that receives validated workspace/source metadata, runs the replacement planner, appends exact-date withdrawal + successor publication, and closes the workspace in the same transaction.
 
 Still outstanding: workspace create/clone, opaque workspace read/write/discard routes, workspace-specific period/allocation mutation methods, exact-date atomic Apply, schedule/alert SQL entry-point audit, explicit substitution guard, expiry closure, and end-to-end tests. No Go build/test or migration execution has yet validated this checkpoint; treat it as source work in progress, not rollout-ready security certification.
+
+
+## Workspace open/read/discard implementation checkpoint (2026-12-25)
+
+The initial opaque workspace lifecycle endpoints are now present in source:
+
+- `POST /school/timetable/versions/:versionID/edit-workspace` — actor-authorized open/resume, requires `academic_year_id`.
+- `GET /school/timetable/edit-workspaces/:workspaceID` — actor-bound snapshot read.
+- `DELETE /school/timetable/edit-workspaces/:workspaceID` — actor-bound discard/expiry close.
+
+V187 opening locks the source and global lifecycle head under the school schedule mutex. The source must remain the current Published lifecycle head, with a valid configured date range and no pending schedule. It clones the exact configured date range and all version-owned weekdays, timing sets, periods and allocations into a new Draft child; all child-owned row IDs are new. Auto-publish is forced off. It never withdraws or changes the source Published row. A second open by the same editor resumes the existing unexpired workspace; another editor is blocked. Expired workspaces must be explicitly closed before a new one can open.
+
+V188 snapshot JSON is returned only when the opaque UUID, school, editor principal, `editing` state and expiry match. It returns the version metadata and complete weekdays/timing sets/periods/entries, but deliberately omits the internal child version ID. Child-owned timing-set, period and entry IDs are present only inside this workspace response.
+
+V189 discard takes the school schedule mutex and workspace row lock, is bound to the editor, and refuses to remove child content if publication, schedule, archive, alert or substitution history exists. It deletes only uncommitted child allocations/periods/weekdays/timing sets and retains both the hidden child version row and workspace tombstone. Expired editing workspaces can be closed to state `expired`; repeated close is idempotent. V186's child predicate now hides every registered workspace child regardless of its state.
+
+Important remaining boundary: no workspace-scoped mutation endpoints exist yet, so the snapshot is currently read-only. The next implementation must bind every write to opaque workspace UUID + editor + state + expiry, lock the school schedule mutex before workspace/source rows, prove every child row belongs to that workspace, and increment `content_revision` atomically. Atomic Apply must then compare source publication/lifecycle head and content revision, validate exact selected date and overlap rules, and append signed withdrawal + successor publication/snapshot + workspace close in one transaction. No generic publisher bypass is permitted.
+
+No migration or test has been run for this checkpoint. The endpoints are not rollout-ready until Go compilation, PostgreSQL migration/integration tests, worker/alert/substitution isolation, and frontend integration pass.
