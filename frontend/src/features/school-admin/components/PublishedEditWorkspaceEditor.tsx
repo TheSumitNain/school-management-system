@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   applyPublishedEditWorkspace,
+  openPublishedEditWorkspace,
   discardPublishedEditWorkspace,
   getPublishedEditWorkspace,
   mutatePublishedEditWorkspaceAllocation,
@@ -13,6 +14,7 @@ import {
   type StudentSection,
   type TeacherSubjectAssignment,
 } from "../api";
+import "./PublishedEditWorkspaceEditor.css";
 
 type Props = {
   sourceVersionID: number;
@@ -51,7 +53,7 @@ export function PublishedEditWorkspaceEditor({ sourceVersionID, academicYearID, 
     setName(next.version.name);
     setStartDate(next.version.start_date);
     setEndDate(next.version.end_date);
-    setEffectiveDate(current => current || next.version.start_date);
+    setEffectiveDate(current => current >= next.version.start_date && current <= next.version.end_date ? current : next.version.start_date);
     setPreview(null);
   }
 
@@ -59,7 +61,7 @@ export function PublishedEditWorkspaceEditor({ sourceVersionID, academicYearID, 
     let alive = true;
     setLoading(true);
     setError("");
-    import("../api").then(({ openPublishedEditWorkspace }) => openPublishedEditWorkspace(sourceVersionID, academicYearID))
+    openPublishedEditWorkspace(sourceVersionID, academicYearID)
       .then(async result => {
         if (!alive) return;
         const snapshot = await getPublishedEditWorkspace(result.workspace.id);
