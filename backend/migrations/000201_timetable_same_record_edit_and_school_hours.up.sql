@@ -388,19 +388,19 @@ BEGIN
     RAISE EXCEPTION 'V201 same-record edit marker must remain inaccessible to runtime and publisher';
   END IF;
   IF NOT pg_catalog.has_function_privilege('school_runtime',
-       'public.begin_timetable_version_same_record_edit(text,bytea,bytea,timestamp with time zone,bytea,bigint,bigint,bigint,bigint,date,text,bigint)','EXECUTE')
+       'public.begin_timetable_version_same_record_edit(text,bytea,bytea,timestamptz,bytea,bigint,bigint,bigint,bigint,date,text,bigint)','EXECUTE')
      OR pg_catalog.has_function_privilege('school_timetable_publisher',
-       'public.begin_timetable_version_same_record_edit(text,bytea,bytea,timestamp with time zone,bytea,bigint,bigint,bigint,bigint,date,text,bigint)','EXECUTE')
+       'public.begin_timetable_version_same_record_edit(text,bytea,bytea,timestamptz,bytea,bigint,bigint,bigint,bigint,date,text,bigint)','EXECUTE')
      OR NOT pg_catalog.has_function_privilege('school_runtime',
-       'public.finish_timetable_version_same_record_edit(bigint,bigint,bigint,bigint,date,text,bigint,text,bytea,bytea,timestamp with time zone,bytea)','EXECUTE')
+       'public.finish_timetable_version_same_record_edit(bigint,bigint,bigint,bigint,date,text,bigint,text,bytea,bytea,timestamptz,bytea)','EXECUTE')
      OR pg_catalog.has_function_privilege('school_timetable_publisher',
-       'public.finish_timetable_version_same_record_edit(bigint,bigint,bigint,bigint,date,text,bigint,text,bytea,bytea,timestamp with time zone,bytea)','EXECUTE') THEN
+       'public.finish_timetable_version_same_record_edit(bigint,bigint,bigint,bigint,date,text,bigint,text,bytea,bytea,timestamptz,bytea)','EXECUTE') THEN
     RAISE EXCEPTION 'V201 same-record edit wrappers must be runtime-only SECURITY DEFINER boundaries';
   END IF;
   IF NOT pg_catalog.has_function_privilege('school_runtime',
-       'public.set_timetable_version_school_hours(bigint,bigint,bigint,bigint,time without time zone,time without time zone)','EXECUTE')
+       'public.set_timetable_version_school_hours(bigint,bigint,bigint,bigint,time,time)','EXECUTE')
      OR pg_catalog.has_function_privilege('school_timetable_publisher',
-       'public.set_timetable_version_school_hours(bigint,bigint,bigint,bigint,time without time zone,time without time zone)','EXECUTE')
+       'public.set_timetable_version_school_hours(bigint,bigint,bigint,bigint,time,time)','EXECUTE')
      OR pg_catalog.has_function_privilege('school_runtime',
        'public.timetable_versions','UPDATE') THEN
     RAISE EXCEPTION 'V201 school-hours mutation boundary is not least-privilege';
