@@ -1,3 +1,11 @@
+## CURRENT STATUS — V196 workspace metadata mutation added (2026-12-25)
+
+- Added V196 up/down migration for actor-owned opaque-workspace name and inclusive date-window edits. The child remains Auto-publish off; source Published record/date range is untouched.
+- Added repository/service/handler route `PATCH /school/timetable/edit-workspaces/:workspaceID/metadata` with UUID, actor, expiry, and content-revision fencing; audit/revision update is atomic in SQL.
+- Added a restricted-function integration assertion. It is source-only and has NOT been executed.
+- No migration, Go tests/build, CI, local DB, or timetable data operation was run.
+- NEXT: workspace allocation create/update/delete; then workspace readiness/impact preview and exact-date atomic Apply; then frontend workspace integration. Do not switch Published Edit to the old generic child APIs and do not remove the current Published-to-Draft flow until the complete workspace editor replacement is ready.
+
 
 
 ## CURRENT STATUS — Published edit workspace boundary consolidated (2026-12-25)
