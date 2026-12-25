@@ -53,6 +53,25 @@ func migrationDatabaseURL(cfg config.Config, migrationRole string) (*url.URL, er
 }
 
 
+// extractV181PublishedGuardBlock returns only the guard-rewrite DO block. It is
+// used by rollback-only diagnostics to inspect the rewritten trigger function
+// without running the V181 backfill or creating the supersession trigger.
+func extractV181PublishedGuardBlock(migrationSQL string) (string, error) {
+	const startMarker = "DO $v181_published_guard$"
+	const endMarker = "$v181_published_guard$;"
+	start := strings.Index(migrationSQL, startMarker)
+	if start < 0 {
+		return "", fmt.Errorf("V181 published-guard DO block start marker is missing")
+	}
+	endOffset := strings.Index(migrationSQL[start+len(startMarker):], endMarker)
+	if endOffset < 0 {
+		return "", fmt.Errorf("V181 published-guard DO block end marker is missing")
+	}
+	end := start + len(startMarker) + endOffset + len(endMarker)
+	return migrationSQL[start:end], nil
+}
+
+
  // validateV181Transaction executes V181 against the approved local schema inside
  // a transaction that is always rolled back. It never changes schema_migrations.
 func validateV181Transaction(cfg config.Config, dbURL *url.URL, m *migrate.Migrate) error {
@@ -116,6 +135,36 @@ func validateV181Transaction(cfg config.Config, dbURL *url.URL, m *migrate.Migra
 		if _, rollbackErr := tx.Exec("ROLLBACK TO SAVEPOINT v181_apply"); rollbackErr != nil {
 			return fmt.Errorf("V181 SQL failed (%v); could not restore diagnostic savepoint: %w", err, rollbackErr)
 		}
+
+		// Re-run only the published-guard rewrite inside the same rollback-only
+		// transaction. This exposes the exact pg_get_functiondef result that the
+		// failed full migration rolled back, without running the backfill.
+		guardRewriteDiagnostic := "not inspected"
+		guardBlock, guardBlockErr := extractV181PublishedGuardBlock(string(migrationSQL))
+		if guardBlockErr != nil {
+			guardRewriteDiagnostic = "could not isolate guard block: " + guardBlockErr.Error()
+		} else if _, guardExecErr := tx.Exec(guardBlock); guardExecErr != nil {
+			guardRewriteDiagnostic = "isolated guard rewrite failed: " + guardExecErr.Error()
+			if _, rollbackErr := tx.Exec("ROLLBACK TO SAVEPOINT v181_apply"); rollbackErr != nil {
+				return fmt.Errorf("V181 SQL failed (%v); isolated guard rewrite failed (%v); could not restore savepoint: %w", err, guardExecErr, rollbackErr)
+			}
+		} else {
+			var rewrittenDefinition string
+			if readErr := tx.QueryRow("SELECT pg_catalog.pg_get_functiondef('public.guard_v117_published_timetable_content()'::regprocedure)").Scan(&rewrittenDefinition); readErr != nil {
+				guardRewriteDiagnostic = "could not read rewritten guard definition: " + readErr.Error()
+			} else {
+				guardRewriteDiagnostic = fmt.Sprintf(
+					"isolated rewrite succeeded: superseding_event=%t successor_branch=%t future_withdrawal_date_rule=%t",
+					strings.Contains(rewrittenDefinition, "superseding_event"),
+					strings.Contains(rewrittenDefinition, "IF TG_OP='UPDATE'"),
+					strings.Contains(rewrittenDefinition, "withdrawal.effective_school_date=GREATEST"),
+				)
+			}
+			if _, rollbackErr := tx.Exec("ROLLBACK TO SAVEPOINT v181_apply"); rollbackErr != nil {
+				return fmt.Errorf("V181 SQL failed (%v); could not roll back isolated guard rewrite: %w", err, rollbackErr)
+			}
+		}
+
 		rows, diagnosticErr := tx.Query(`
 			WITH candidates AS (
 			  SELECT DISTINCT ON (version.id)
@@ -217,7 +266,7 @@ func validateV181Transaction(cfg config.Config, dbURL *url.URL, m *migrate.Migra
 		if len(details)==0 {
 			details=append(details,"no Published version has a direct published successor in the existing lifecycle chain; inspect other timetable_versions BEFORE UPDATE triggers")
 		}
-		return fmt.Errorf("V181 SQL failed inside rollback-only transaction (database changes rolled back): %w; supersession diagnostics: %s",err,strings.Join(details,"; "))
+		return fmt.Errorf("V181 SQL failed inside rollback-only transaction (database changes rolled back): %w; guard rewrite diagnostic: %s; supersession diagnostics: %s",err,guardRewriteDiagnostic,strings.Join(details,"; "))
 	}
 	if err := tx.Rollback(); err != nil {
 		return fmt.Errorf("rollback successful V181 validation transaction: %w", err)
