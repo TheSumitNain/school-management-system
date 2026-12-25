@@ -264,6 +264,27 @@ func TestV181PublishedGuardAddsIndependentSuccessorBranch(t *testing.T) {
 }
 
 
+func TestV181GuardRowDiffInstrumentation(t *testing.T) {
+	definition := "CREATE FUNCTION guard() BEGIN\n      IF TG_OP='UPDATE' THEN RETURN NEW; END IF;\nEND"
+	got, err := instrumentV181GuardRowDiff(definition)
+	if err != nil {
+		t.Fatalf("instrument guard: %v", err)
+	}
+	for _, required := range []string{
+		"V181_ACTUAL_GUARD_ROW_DIFF",
+		"jsonb_each(to_jsonb(OLD))",
+		"jsonb_each(to_jsonb(NEW))",
+		"IF TG_OP='UPDATE'",
+	} {
+		if !strings.Contains(got, required) {
+			t.Errorf("instrumented guard is missing %q", required)
+		}
+	}
+	if _, err := instrumentV181GuardRowDiff("CREATE FUNCTION guard() BEGIN NULL; END"); err == nil {
+		t.Error("instrumentation unexpectedly accepted a missing successor marker")
+	}
+}
+
 func TestV181GuardDiagnosticExtractsOnlyPublishedGuardBlock(t *testing.T) {
 	migrationPath := filepath.Join("..", "..", "migrations", "000181_timetable_superseded_version_draft.up.sql")
 	migrationSQL, err := os.ReadFile(migrationPath)
