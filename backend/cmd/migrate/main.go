@@ -92,7 +92,7 @@ func instrumentV181GuardRowDiff(definition string) (string, error) {
             FROM jsonb_each(to_jsonb(OLD)) old_field
             FULL JOIN jsonb_each(to_jsonb(NEW)) new_field USING (key)
            WHERE COALESCE(old_field.key,new_field.key) <> ALL (
-                   ARRAY['status','auto_publish','updated_by_principal_id','updated_at']::TEXT[])
+                   ARRAY['status','auto_publish','updated_by_principal_id','updated_at','scope_key']::TEXT[])
              AND old_field.value IS DISTINCT FROM new_field.value
         ), '<none>');
       IF TG_OP='UPDATE'`
@@ -395,9 +395,9 @@ func validateV181Transaction(cfg config.Config, dbURL *url.URL, m *migrate.Migra
 			           'status','draft','auto_publish',FALSE,
 			           'updated_by_principal_id',actor_principal_id,
 			           'updated_at',statement_timestamp()
-			         )) - ARRAY['status','auto_publish','updated_by_principal_id','updated_at']::TEXT[]
+			         )) - ARRAY['status','auto_publish','updated_by_principal_id','updated_at','scope_key']::TEXT[]
 			       ) IS NOT DISTINCT FROM
-			       (old_version_json - ARRAY['status','auto_publish','updated_by_principal_id','updated_at']::TEXT[])
+			       (old_version_json - ARRAY['status','auto_publish','updated_by_principal_id','updated_at','scope_key']::TEXT[])
 			         AS non_lifecycle_fields_unchanged,
 			       EXISTS (
 			         SELECT 1
