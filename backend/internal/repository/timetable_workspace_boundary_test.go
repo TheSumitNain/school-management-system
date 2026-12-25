@@ -122,3 +122,31 @@ func TestWorkspaceScheduleAndSubstitutionGuardsInstalledPostgresIntegration(t *t
 		t.Fatalf("workspace-child predicate must continue hiding closed and expired children: %s", predicateBody)
 	}
 }
+
+
+func TestRejectTimetableWorkspaceSourcePreventsGenericWithdrawal(t *testing.T) {
+	ctx := context.Background()
+	tests := []struct {
+		name string
+		row timetableWorkspaceBoundaryRow
+		wantBlocked bool
+	}{
+		{name:"active workspace locks source",row:timetableWorkspaceBoundaryRow{hidden:true},wantBlocked:true},
+		{name:"source without workspace remains withdrawable",row:timetableWorkspaceBoundaryRow{hidden:false}},
+		{name:"predicate error fails closed",row:timetableWorkspaceBoundaryRow{err:errors.New("database unavailable")},wantBlocked:true},
+	}
+	for _,tt:=range tests {
+		t.Run(tt.name,func(t *testing.T){
+			q:=&timetableWorkspaceBoundaryQueryer{row:tt.row}
+			err:=rejectTimetableWorkspaceSource(ctx,q,12,34,56)
+			if tt.wantBlocked {
+				if err==nil { t.Fatal("source guard allowed an active/unknown workspace state") }
+				if tt.row.hidden && !errors.Is(err,ErrTimetableRevisionBlocked) { t.Fatalf("active workspace error=%v, want revision blocked",err) }
+				if tt.row.err!=nil && !strings.Contains(err.Error(),"database unavailable") { t.Fatalf("predicate error=%v, want wrapped database error",err) }
+			} else if err!=nil { t.Fatalf("source guard error=%v, want nil",err) }
+			if !strings.Contains(q.query,"has_active_timetable_published_edit_workspace_source") {
+				t.Fatalf("source guard query=%q does not use the source predicate",q.query)
+			}
+		})
+	}
+}
