@@ -73,8 +73,14 @@ BEGIN
      OR NOT has_function_privilege('school_timetable_publisher','public.is_timetable_published_edit_workspace_child(bigint,bigint,bigint)','EXECUTE')
      OR NOT has_function_privilege('school_runtime','public.list_timetable_versions(bigint,bigint)','EXECUTE')
      OR has_table_privilege('school_runtime','public.timetable_published_edit_workspaces','SELECT')
-     OR pg_catalog.pg_get_functiondef('public.is_timetable_published_edit_workspace_child(bigint,bigint,bigint)'::regprocedure) NOT LIKE '%state <> ''applied''%'
-     OR pg_catalog.pg_get_functiondef('public.list_timetable_versions(bigint,bigint)'::regprocedure) NOT LIKE '%w.state <> ''applied''%' THEN
+     OR pg_catalog.regexp_replace(
+          pg_catalog.pg_get_functiondef('public.is_timetable_published_edit_workspace_child(bigint,bigint,bigint)'::regprocedure),
+          '[[:space:]]+', '', 'g'
+        ) NOT LIKE '%state<>''applied''%'
+     OR pg_catalog.regexp_replace(
+          pg_catalog.pg_get_functiondef('public.list_timetable_versions(bigint,bigint)'::regprocedure),
+          '[[:space:]]+', '', 'g'
+        ) NOT LIKE '%w.state<>''applied''%' THEN
     RAISE EXCEPTION 'V199 applied-child release or workspace privilege assertions failed';
   END IF;
 END;
