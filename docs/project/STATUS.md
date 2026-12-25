@@ -1,3 +1,14 @@
+## CURRENT STATUS — direct version API and substitution successor audit (2026-12-25)
+
+- Confirmed version-specific read methods (timing sets, weekdays, periods, entries and readiness) verify only that a version ID belongs to the supplied school/academic year. They do not enforce hidden workspace ownership or state. Generic Draft write methods also cannot distinguish an internal Draft workspace from a normal Draft timetable.
+- V124 readiness evaluates any matching version row; generic impact preview and Publish/schedule endpoints accept normal version IDs. A workspace therefore needs a distinct owner/session-bound service boundary, not a hidden Draft ID exposed to generic routes.
+- V127/V135/V170 substitution guards bind each cover to the exact entry selected by the immutable publication ledger on the cover date; Draft workspace entries are not operational before Apply.
+- Found a successor edge to handle: V177 cancels future active substitutions only on a signed `withdrawn` lifecycle event. V181's successful successor publication transitions the predecessor version to Draft but does not itself append a withdrawal event. Apply must explicitly retire future substitutions tied to predecessor entries that cease to be operational, preserving past covers and append-only audit/history.
+- Design doc records the direct-read/write boundary, stale-preview fencing, workspace-specific readiness/impact/Apply and substitution handling. No code, migration, test, DB, publication, schedule, alert or substitution mutation performed.
+- NEXT: complete publication-chain and configured date-window contract review, then consolidate the design and implementation sequence. Do not create the workspace migration until these contracts are reconciled.
+
+---
+
 ## CURRENT STATUS — hidden workspace list/worker/alert isolation audit (2026-12-25)
 
 - User pulled documentation through `02a3cf3f8` successfully; working branch is current at that commit before this audit update.
