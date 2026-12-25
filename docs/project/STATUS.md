@@ -13271,3 +13271,16 @@ Batch 1 follow-through (2026-12-24):
 - No source code, migration, test, database operation, publication, withdrawal, schedule, alert or substitution mutation was performed in this audit.
 - COMMITS: detailed design audit 4b1e1655df579fcf2127720d7726a304ff255bea; this status update pending commit.
 - NEXT: finish workspace lifecycle/owner isolation and archive/delete boundary audit, then implement the coordinated forward migration, transaction-owned Apply path, lifecycle resolver and preview simulation. Do not run migrations or local DB operations until implementation and validation are complete and separately approved.
+
+
+## Timetable archive/delete and workspace cleanup audit (2026-12-25)
+
+- V166's 'archived' audit label does not implement an archive: its SECURITY DEFINER wrapper calls V164's physical delete function. V164 deletes publication rows, timetable content, schedules/alerts, staff substitutions and uncovered-period history after temporarily disabling named immutability/history guards.
+- V169 lifecycle events and withdrawal nonce records reference publication episodes with ON DELETE RESTRICT, and lifecycle events are append-only. V164 does not remove/disable those lifecycle references. The current Published delete repository flow appends a signed withdrawal and then calls the physical-delete wrapper; that deletion is expected to fail at the immutable lifecycle FK rather than preserve a tombstone.
+- Repository comment promises an audited tombstone and retained operational history, but the called SQL function physically deletes records. Do not bypass the FK or delete lifecycle evidence to make it succeed.
+- V164 also refuses to delete a source version while any child has source_version_id pointing to it. If a hidden workspace is implemented as a child version, cancel/expiry must safely close and remove only the unpublished child before a source archive can proceed; source archive/delete must not cascade through workspace data.
+- Required forward correction: Published archive must append signed withdrawal then hide/archive without deleting version, publication, immutable snapshot, lifecycle events, schedule/audit evidence or substitution history. Physical deletion may remain only for never-published Draft versions with no workspace/publication/lifecycle/substitution references, and must not disable append-only evidence guards.
+- Detailed audit appended to docs/project/TIMETABLE_PUBLISHED_EDIT_STAGING_DESIGN.md.
+- No source code, migration, tests or database operations performed.
+- COMMITS: signed date/atomic replacement audit 4b1e1655df579fcf2127720d7726a304ff255bea; status f63fedc239dd7dbc442241e27320804ddd2f9435; archive/workspace audit 752b49d107390335bd7b15930e67a99d995133e1; this status update pending commit.
+- NEXT: audit the complete archive/list/alert and workspace lifecycle surface, then implement forward-only schema/service changes together. No local migration or production/deployment operation until full validation and separate approval.
