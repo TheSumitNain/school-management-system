@@ -13327,3 +13327,12 @@ Batch 1 follow-through (2026-12-24):
 - COMMITS: same-day resolver ee1dd966aa6624181793c2745801d60804c29aaa; resolver tests 7383463779ececc66981690bec7eb1975ec46d20; transaction-owned publish helper 75e52e2d32680efd5bbc018c5ff79f150d156880; replacement preview 44287b2f38880bc1ca44fac17875e5efbb4c833d; design 5646a2c8e56cdc8c4dc5f3bc5fbe51b14bf03369.
 - VALIDATION: no tests/compile run; no migrations applied; no local DB operations.
 - NEXT: implement workspace persistence + owner-bound routes, then atomic Apply orchestration using explicit-date withdrawal and transaction-owned publish helper. Add integration coverage for preview and full rollback. Only after full source review should tests/migration be run locally with explicit approval.
+
+
+## Published edit transaction groundwork follow-up (2026-12-25)
+
+- Refactored publication append into a caller-owned transaction helper so a future Apply operation can append withdrawal + successor publication before a single commit. Existing normal Publish still owns auth, timezone/mutex acquisition and commit.
+- Added a read-only replacement preview repository method that validates the source Published episode is the lifecycle head, simulates the exact-date withdrawal in memory, then runs the same planner/resolver. It suppresses only active future-substitution blockers that V177 will cancel on successful withdrawal; uncovered-period blockers remain.
+- The new replacement preview is not yet wired to a workspace record, service/HTTP route or frontend. The next implementation block is workspace create/owner-bound CRUD and atomic Apply; no user-visible workflow is complete yet.
+- COMMITS: caller-owned publish helper 75e52e2d32680efd5bbc018c5ff79f150d156880; replacement preview 44287b2f38880bc1ca44fac17875e5efbb4c833d; design 5646a2c8e56cdc8c4dc5f3bc5fbe51b14bf03369; this status update pending.
+- VALIDATION: source-only review. No Go tests, frontend tests, migrations or DB operations were run. V184 remains unapplied.
