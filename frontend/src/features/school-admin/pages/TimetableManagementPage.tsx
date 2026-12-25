@@ -133,7 +133,7 @@ export function TimetableManagementPage({ permissions }: Props) {
   const [versionError, setVersionError] = useState("");
   const [versionNameError, setVersionNameError] = useState("");
   const [versionFieldErrors, setVersionFieldErrors] = useState<Record<string, string>>({});
-  const [versionDraft, setVersionDraft] = useState({ name: "", start_date: "", end_date: "", auto_publish: false, school_start_at: "", school_end_at: "" });
+  const [versionDraft, setVersionDraft] = useState({ name: "", start_date: "", end_date: "", auto_publish: false, school_start_at: "", school_end_at: "", effective_from: "" });
   const [versionInitialSnapshot, setVersionInitialSnapshot] = useState("");
   const [versionWorkingDays, setVersionWorkingDays] = useState<number[]>([1, 2, 3, 4, 5, 6]);
   const [createVersionDialogOpen, setCreateVersionDialogOpen] = useState(false);
@@ -488,8 +488,8 @@ export function TimetableManagementPage({ permissions }: Props) {
       let result = await getTimetableVersions(yearID);
       let available = result.versions ?? [];
 
-      // Published and Draft timetables use the same editor. Each Published change
-      // withdraws and republishes the same version ID in one database transaction.
+      // Opening Versions is read-only. Selecting Edit settings on a Published
+      // record silently withdraws it and opens the same record as Draft.
       setVersions(available);
       const initial = available.find(version => version.status === "draft")
         ?? available.find(version => version.is_currently_published)
@@ -542,6 +542,7 @@ export function TimetableManagementPage({ permissions }: Props) {
     if (!nextYearID || nextYearID === yearID) return;
     setYearID(nextYearID);
     setSelectedVersionID(0);
+    setWorkspaceSourceVersionID(0);
     setVersions([]);
     setTimingSets([]);
     setVersionWeekdays([]);
@@ -600,9 +601,10 @@ export function TimetableManagementPage({ permissions }: Props) {
   }
 
 
-    async function openVersionSettingsEditor(version: TimetableVersion) {
+  async function openVersionSettingsEditor(version: TimetableVersion) {
     if (versionEditPreparing || versionSaving || configurationSaving) return;
-    setVersionEditPreparing(true);
+        setVersionEditPreparing(true);
+    setSelectedVersionID(version.id);
     try {
       const calendar = await getTimetableVersionWeekdays(yearID, version.id);
       const configuredWeekdays = calendar.weekdays ?? [];
@@ -617,6 +619,7 @@ export function TimetableManagementPage({ permissions }: Props) {
         auto_publish: version.auto_publish,
         school_start_at: version.school_start_at ?? "",
         school_end_at: version.school_end_at ?? "",
+        effective_from: version.status === "published" ? (version.school_local_today ?? "") : "",
       };
       setVersionDraft(draft);
       setVersionInitialSnapshot(JSON.stringify({ ...draft, workingDays }));
@@ -628,6 +631,7 @@ export function TimetableManagementPage({ permissions }: Props) {
       setVersionEditPreparing(false);
     }
   }
+
 
   async function confirmDeleteTimetableVersion() {
     if (!deleteVersionTarget || deleteVersionSaving) return;
@@ -819,7 +823,7 @@ export function TimetableManagementPage({ permissions }: Props) {
   }
 
   async function moveVersionPeriod(timingSetID: number, period: TimetablePeriod, direction: "up" | "down") {
-    if (!selectedVersionID || configurationSaving) return;
+    if (!selectedVersionID || configurationSaving || versions.find(item => item.id === selectedVersionID)?.status !== "draft") return;
     setConfigurationSaving(true);
     setConfigurationError("");
     try {
@@ -927,6 +931,8 @@ export function TimetableManagementPage({ permissions }: Props) {
   async function submitVersion(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (editingVersionID !== null && !versionHasChanges) return;
+    const editingPublishedRecord = editingVersionID === null ? undefined : versions.find(version => version.id === editingVersionID);
+    const editingPublishedVersion = editingPublishedRecord?.status === "published";
     const name = versionDraft.name.trim();
     if (!name || name.length > 120) {
       setVersionNameError("Enter a version name between 1 and 120 characters.");
@@ -939,12 +945,25 @@ export function TimetableManagementPage({ permissions }: Props) {
     if (Boolean(versionDraft.school_start_at) !== Boolean(versionDraft.school_end_at)) fieldErrors.school_hours = "Enter both School Start and School End times.";
     else if (versionDraft.school_start_at && versionDraft.school_end_at && versionDraft.school_start_at >= versionDraft.school_end_at) fieldErrors.school_hours = "School End must be later than School Start.";
     else if (versionDraft.auto_publish && (!versionDraft.school_start_at || !versionDraft.school_end_at)) fieldErrors.school_hours = "Set School Start and School End before enabling Auto-publish.";
+    if (editingPublishedVersion && (!editingPublishedRecord?.school_local_today || versionDraft.effective_from !== editingPublishedRecord.school_local_today)) fieldErrors.effective_from = "Apply changes from the current school date shown here.";
     setVersionFieldErrors(fieldErrors);
     if (fieldErrors.date_range) setFocusTarget("timetable-version-start-date");
     if (Object.keys(fieldErrors).length) return;
     setVersionSaving(true);
     setVersionError("");
     try {
+      let publishedWeekdayUpdates: Array<{ iso_weekday: number; day_state: "working" | "non_working"; timing_set_id: number | null }> | undefined;
+      if (editingPublishedVersion && editingVersionID !== null) {
+        const timingSetResult = await getTimetableTimingSets(yearID, editingVersionID);
+        const defaultTimingSet = timingSetResult.timing_sets?.[0];
+        if (!defaultTimingSet) throw new Error("A timing set is required before editing a Published timetable.");
+        publishedWeekdayUpdates = Array.from({ length: 7 }, (_, index) => {
+          const isoWeekday = index + 1;
+          const working = versionWorkingDays.includes(isoWeekday);
+          const existingDay = versionWeekdays.find(day => day.iso_weekday === isoWeekday);
+          return { iso_weekday: isoWeekday, day_state: working ? "working" as const : "non_working" as const, timing_set_id: working ? (existingDay?.day_state === "working" && existingDay.timing_set_id ? existingDay.timing_set_id : defaultTimingSet.id) : null };
+        });
+      }
       const input = {
         academic_year_id: yearID,
         scope_type: "school_default" as const,
@@ -958,30 +977,29 @@ export function TimetableManagementPage({ permissions }: Props) {
         auto_publish: versionDraft.auto_publish,
         school_start_at: versionDraft.school_start_at || null,
         school_end_at: versionDraft.school_end_at || null,
+        ...(editingPublishedVersion ? { effective_from: versionDraft.effective_from, weekdays: publishedWeekdayUpdates } : {}),
       };
       const creatingVersion = editingVersionID === null;
-      const wasPublished = !creatingVersion && versions.find(version => version.id === editingVersionID)?.status === "published";
-      const currentWorkingDays = versionWeekdays.filter(day => day.day_state === "working").map(day => day.iso_weekday).sort((a, b) => a - b);
-      const workingDaysChanged = creatingVersion || JSON.stringify([...versionWorkingDays].sort((a, b) => a - b)) !== JSON.stringify(currentWorkingDays);
       const result = creatingVersion
         ? await createTimetableVersion(input)
         : await updateTimetableVersion(editingVersionID, input);
-      // Keep the same saved timetable ID immediately. A later configuration retry
-      // must update this record rather than create a duplicate timetable.
+      // Keep the saved draft and its ID immediately. If timing-set or weekday
+      // configuration fails below, retrying must update this draft, not create
+      // a duplicate timetable version.
       if (creatingVersion) setEditingVersionID(result.version.id);
       setVersions(current => creatingVersion
         ? [result.version, ...current]
         : current.map(version => version.id === result.version.id ? result.version : version));
-      // Ensure a timing set exists so every selected working day references a
-      // timing set owned by this draft. The weekday calendar is then committed atomically.
-      let timingSetResult = await getTimetableTimingSets(yearID, result.version.id);
-      if (!(timingSetResult.timing_sets ?? []).length) {
-        await createTimetableTimingSet(result.version.id, { academic_year_id: yearID, name: "Regular timings", sort_order: 1 });
-        timingSetResult = await getTimetableTimingSets(yearID, result.version.id);
-      }
-      const defaultTimingSet = timingSetResult.timing_sets?.[0];
-      if (!defaultTimingSet) throw new Error("A timing set could not be prepared for the selected working days.");
-      if (workingDaysChanged) {
+      if (!editingPublishedVersion) {
+        // Draft weekday settings remain a separate operation; Published edits
+        // include all seven weekdays in the same-record transaction above.
+        let timingSetResult = await getTimetableTimingSets(yearID, result.version.id);
+        if (!(timingSetResult.timing_sets ?? []).length) {
+          await createTimetableTimingSet(result.version.id, { academic_year_id: yearID, name: "Regular timings", sort_order: 1 });
+          timingSetResult = await getTimetableTimingSets(yearID, result.version.id);
+        }
+        const defaultTimingSet = timingSetResult.timing_sets?.[0];
+        if (!defaultTimingSet) throw new Error("A timing set could not be prepared for the selected working days.");
         await setTimetableVersionWeekdays(result.version.id, {
           academic_year_id: yearID,
           weekdays: Array.from({ length: 7 }, (_, index) => {
@@ -996,15 +1014,14 @@ export function TimetableManagementPage({ permissions }: Props) {
             return { iso_weekday: isoWeekday, day_state: working ? "working" as const : "non_working" as const, timing_set_id: timingSetID };
           }),
         });
-  
       }
       await loadVersionConfiguration(result.version);
-      setVersionDraft({ name: "", start_date: "", end_date: "", auto_publish: false, school_start_at: "", school_end_at: "" });
+      setVersionDraft({ name: "", start_date: "", end_date: "", auto_publish: false, school_start_at: "", school_end_at: "", effective_from: "" });
       setVersionInitialSnapshot("");
       setVersionFieldErrors({});
       setEditingVersionID(null);
       setCreateVersionDialogOpen(false);
-      notifyToast("success", creatingVersion ? "Timetable created as a draft." : wasPublished ? "Published timetable updated in place." : "Draft timetable updated.");
+      notifyToast("success", creatingVersion ? "Timetable created as a draft." : editingPublishedVersion ? "Published timetable updated in place." : "Draft timetable updated.");
     } catch (reason) {
       const message = errorText(reason);
       setVersionError(message);
@@ -1366,7 +1383,7 @@ export function TimetableManagementPage({ permissions }: Props) {
             <button type="button" className="timetable-refresh" onClick={() => void refreshVersions()} disabled={versionsLoading || !yearID}><RefreshCw size={16}/> Refresh</button>
           </div>
         </div>
-        <header className="timetable-version-workspace-heading"><div><h2>Timetable versions</h2><p>{selectedYear ? "Academic year · " + selectedYear.name + ". " : "Select an academic year in Weekly timetable first. "}Set up working days, periods and class allocations, then publish the school timetable.</p></div><div className="timetable-version-workspace-actions"><button type="button" className="timetable-primary" onClick={() => { setVersionError(""); setVersionNameError(""); setVersionFieldErrors({}); setEditingVersionID(null); setVersionDraft({ name: "", start_date: "", end_date: "", auto_publish: false, school_start_at: "", school_end_at: "" }); setVersionInitialSnapshot(""); setVersionWorkingDays([1, 2, 3, 4, 5, 6]); setCreateVersionDialogOpen(true); }} disabled={versionsLoading || !yearID}>+ Create timetable</button></div></header>
+        <header className="timetable-version-workspace-heading"><div><h2>Timetable versions</h2><p>{selectedYear ? "Academic year · " + selectedYear.name + ". " : "Select an academic year in Weekly timetable first. "}Set up working days, periods and class allocations, then publish the school timetable.</p></div><div className="timetable-version-workspace-actions"><button type="button" className="timetable-primary" onClick={() => { setVersionError(""); setVersionNameError(""); setVersionFieldErrors({}); setEditingVersionID(null); setVersionDraft({ name: "", start_date: "", end_date: "", auto_publish: false, school_start_at: "", school_end_at: "", effective_from: "" }); setVersionInitialSnapshot(""); setVersionWorkingDays([1, 2, 3, 4, 5, 6]); setCreateVersionDialogOpen(true); }} disabled={versionsLoading || !yearID}>+ Create timetable</button></div></header>
         <div className="timetable-form">
           <Modal className="timetable-modal timetable-version-create-dialog" open={createVersionDialogOpen} title={editingVersionID === null ? "Create timetable" : "Edit timetable"} description={editingVersionID === null ? "Enter the timetable details. You can configure working days, periods and class allocations for all classes after creation." : "Update the timetable details. Existing periods and class allocations will be retained."} onClose={() => { if (!versionSaving) { setCreateVersionDialogOpen(false); setEditingVersionID(null); } }} closeDisabled={versionSaving}>
             <form className="timetable-version-create-form" onSubmit={submitVersion} noValidate>
@@ -1399,6 +1416,15 @@ export function TimetableManagementPage({ permissions }: Props) {
               </label>
             </div>
             {versionFieldErrors.date_range && <small className="app-field-error" id="timetable-version-date-range-error" role="alert">{versionFieldErrors.date_range}</small>}
+            {editingVersionID !== null && versions.find(version => version.id === editingVersionID)?.status === "published" && <>
+              <div className="timetable-version-form-row">
+                <label>Apply changes from *
+                  <DatePicker ariaLabel="Apply changes from" value={versionDraft.effective_from} min={versions.find(version => version.id === editingVersionID)?.school_local_today} max={versions.find(version => version.id === editingVersionID)?.school_local_today} disabled={versionSaving} invalid={Boolean(versionFieldErrors.effective_from)} placeholder="Current school date" withinModal onChange={value => { setVersionDraft(current => ({ ...current, effective_from: value })); setVersionFieldErrors(current => ({ ...current, effective_from: "" })); }}/>
+                </label>
+              </div>
+              {versionFieldErrors.effective_from && <small className="app-field-error" role="alert">{versionFieldErrors.effective_from}</small>}
+              <small className="timetable-school-hours-hint">This is the exact date the Published timetable is updated and republished in place.</small>
+            </>}
             <div className="timetable-version-form-row timetable-school-hours-row">
               <label>School Start
                 <VersionTimePicker value={versionDraft.school_start_at} onChange={value => { setVersionDraft(current => ({ ...current, school_start_at: value })); setVersionFieldErrors(current => ({ ...current, school_hours: "" })); }} ariaLabel="School Start" disabled={versionSaving}/>
@@ -1479,6 +1505,7 @@ export function TimetableManagementPage({ permissions }: Props) {
                         .map(day => ({ day, period: versionPeriods.filter(item => item.timing_set_id === day.timing_set_id).sort((a,b) => a.period_number-b.period_number || a.id-b.id)[rowIndex] }))
                         .filter(item => item.period);
                       const uniqueRowPeriods = rowPeriods.filter((item, index, all) => all.findIndex(candidate => candidate.period?.id === item.period?.id) === index);
+                      const draftStatus = versions.find(version => version.id === selectedVersionID)?.status;
                       return <tr key={rowIndex}>
                       <th scope="row"><div className="timetable-version-grid-row-periods">{uniqueRowPeriods.length ? uniqueRowPeriods.map(({day, period}) => {
                         if (!period) return null;
@@ -1492,7 +1519,7 @@ export function TimetableManagementPage({ permissions }: Props) {
                             <button type="button" className="timetable-period-move" aria-label={`Move ${period.name} up`} title="Move period up" disabled={configurationSaving || periodIndex === 0 || editingVersionPeriodID !== null} onClick={() => void moveVersionPeriod(day.timing_set_id!, period, "up")}><ArrowUp size={13}/></button>
                             <button type="button" className="timetable-period-move" aria-label={`Move ${period.name} down`} title="Move period down" disabled={configurationSaving || periodIndex === dayPeriods.length - 1 || editingVersionPeriodID !== null} onClick={() => void moveVersionPeriod(day.timing_set_id!, period, "down")}><ArrowDown size={13}/></button>
                             <button type="button" className="timetable-secondary timetable-version-period-edit" aria-label={`Edit ${period.name}`} title="Edit period" onClick={() => beginVersionPeriodEdit(period)} disabled={configurationSaving || editingVersionPeriodID !== null}><Pencil size={13}/></button>
-                            <button type="button" className="timetable-secondary timetable-version-period-edit is-danger" aria-label={`Remove ${period.name}`} title={used ? "This period is used by a timetable allocation" : "Remove period"} onClick={() => requestRemoveVersionPeriod(period)} disabled={configurationSaving || editingVersionPeriodID !== null || used}><Trash2 size={13}/></button>
+                            {<button type="button" className="timetable-secondary timetable-version-period-edit is-danger" aria-label={`Remove ${period.name}`} title={used ? "This period is used by a timetable allocation" : "Remove period"} onClick={() => requestRemoveVersionPeriod(period)} disabled={configurationSaving || editingVersionPeriodID !== null || used}><Trash2 size={13}/></button>}
                           </div>
                         </div>;
                       }) : <>Period {rowIndex + 1}</>}</div></th>

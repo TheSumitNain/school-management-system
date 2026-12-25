@@ -52,6 +52,7 @@ type TimetableVersion struct {
 	AutoPublish bool `json:"auto_publish"`
 	SchoolStartAt *string `json:"school_start_at,omitempty"`
 	SchoolEndAt *string `json:"school_end_at,omitempty"`
+	SchoolLocalToday string `json:"school_local_today,omitempty"`
 	IsCurrentPublication bool `json:"is_currently_published"`
 }
 
@@ -68,6 +69,8 @@ type CreateTimetableVersionInput struct {
 	AutoPublish bool `json:"auto_publish"`
 	SchoolStartAt *string `json:"school_start_at"`
 	SchoolEndAt *string `json:"school_end_at"`
+	EffectiveFrom *string `json:"effective_from,omitempty"`
+	Weekdays []TimetableVersionWeekday `json:"weekdays,omitempty"`
 }
 
 
@@ -147,6 +150,8 @@ func (r *AcademicRepository) ListTimetableVersions(ctx context.Context, actorID,
 		return nil, fmt.Errorf("verify timetable version academic year: %w", err)
 	}
 	if !yearExists { return nil, ErrTimetableNotFound }
+	_, schoolLocalToday, calendarErr := attendanceCalendarSnapshot(ctx, time.Now().UTC())
+	if calendarErr != nil { return nil, calendarErr }
 	rows, err := r.db.Query(ctx, `SELECT `+timetableVersionColumns+`, is_currently_published FROM public.list_timetable_versions_with_state($1,$2)`, schoolID, yearID)
 	if err != nil { return nil, fmt.Errorf("list timetable versions: %w", err) }
 	defer rows.Close()
@@ -154,6 +159,7 @@ func (r *AcademicRepository) ListTimetableVersions(ctx context.Context, actorID,
 	for rows.Next() {
 		item, err := scanTimetableVersionList(rows)
 		if err != nil { return nil, fmt.Errorf("scan timetable version: %w", err) }
+		item.SchoolLocalToday = schoolLocalToday
 		items = append(items, *item)
 	}
 	if err := rows.Err(); err != nil { return nil, fmt.Errorf("iterate timetable versions: %w", err) }
@@ -236,6 +242,32 @@ func (r *AcademicRepository) CreateTimetableVersion(ctx context.Context, actorID
 }
 
 
+func applyTimetableVersionWeekdaysInTx(
+	ctx context.Context, tx pgx.Tx, actorID, schoolID, yearID, versionID int64,
+	updates []TimetableVersionWeekday,
+) error {
+	if tx == nil || len(updates) != 7 { return ErrInvalidTimetableInput }
+	seen := [8]bool{}
+	for _, update := range updates {
+		if update.ISOWeekday < 1 || update.ISOWeekday > 7 || seen[update.ISOWeekday] { return ErrInvalidTimetableInput }
+		seen[update.ISOWeekday] = true
+		switch update.DayState {
+		case "working":
+			if update.TimingSetID == nil || *update.TimingSetID <= 0 { return ErrInvalidTimetableInput }
+		case "non_working":
+			if update.TimingSetID != nil { return ErrInvalidTimetableInput }
+		default:
+			return ErrInvalidTimetableInput
+		}
+	}
+	for _, update := range updates {
+		if _, err := scanTimetableVersionWeekday(tx.QueryRow(ctx, `SELECT `+timetableWeekdayColumns+` FROM public.set_timetable_version_weekday($1,$2,$3,$4,$5,$6,$7)`, actorID, schoolID, yearID, versionID, update.ISOWeekday, update.DayState, update.TimingSetID)); err != nil {
+			return fmt.Errorf("set timetable version weekday %d in same-record edit: %w", update.ISOWeekday, err)
+		}
+	}
+	return nil
+}
+
 func (r *AcademicRepository) UpdateTimetableVersion(ctx context.Context, actorID, schoolID, versionID int64, input CreateTimetableVersionInput) (*TimetableVersion, error) {
 	if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 || versionID <= 0 || input.AcademicYearID <= 0 {
 		return nil, ErrInvalidTimetableInput
@@ -264,12 +296,15 @@ func (r *AcademicRepository) UpdateTimetableVersion(ctx context.Context, actorID
 	tx, err := r.db.Begin(ctx)
 	if err != nil { return nil, fmt.Errorf("begin timetable version update: %w", err) }
 	defer func() { _ = tx.Rollback(ctx) }()
-	if err := lockAcademicScheduleWrite(ctx, tx, schoolID); err != nil { return nil, err }
-	if err := rejectTimetableWorkspaceChild(ctx, tx, schoolID, input.AcademicYearID, versionID); err != nil { return nil, err }
-	sameRecordEdit, err := r.beginPublishedTimetableEditIfNeededInTx(ctx, tx, actorID, schoolID, input.AcademicYearID, versionID)
+	timezone, today, calendarErr := attendanceCalendarSnapshot(ctx, time.Now().UTC())
+	if calendarErr != nil { return nil, calendarErr }
+	if err := lockSchoolScheduleWriteAndVerifyTimezone(ctx, tx, schoolID, timezone); err != nil { return nil, err }
+	if err := rejectTimetableWorkspaceSource(ctx, tx, schoolID, input.AcademicYearID, versionID); err != nil { return nil, err }
+	edit, err := r.beginPublishedTimetableEditIfNeededInTx(ctx, tx, actorID, schoolID, input.AcademicYearID, versionID)
 	if err != nil { return nil, err }
-
-	item, err := scanTimetableVersion(tx.QueryRow(ctx, `
+	if edit != nil && (input.EffectiveFrom == nil || *input.EffectiveFrom != edit.effectiveDate) { return nil, ErrTimetablePublicationConflict }
+	if err := rejectTimetableWorkspaceChild(ctx, tx, schoolID, input.AcademicYearID, versionID); err != nil { return nil, err }
+		item, err := scanTimetableVersion(tx.QueryRow(ctx, `
 		SELECT `+timetableVersionColumns+` FROM public.update_timetable_version_draft($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::date,$12::date,$13)`,
 		actorID, schoolID, input.AcademicYearID, versionID, input.ScopeType, input.SectionID,
 		input.DayScopeType, input.WeekdayMask, input.Priority, input.Name, *input.StartDate, *input.EndDate, input.AutoPublish))
@@ -285,7 +320,18 @@ func (r *AcademicRepository) UpdateTimetableVersion(ctx context.Context, actorID
 		SELECT `+timetableVersionColumns+` FROM public.set_timetable_version_school_hours($1,$2,$3,$4,$5::time,$6::time)`,
 		actorID, schoolID, input.AcademicYearID, versionID, input.SchoolStartAt, input.SchoolEndAt))
 	if err != nil { return nil, fmt.Errorf("set timetable school hours: %w", err) }
-	if input.AutoPublish {
+	if edit != nil {
+		if err := applyTimetableVersionWeekdaysInTx(ctx, tx, actorID, schoolID, input.AcademicYearID, versionID, input.Weekdays); err != nil { return nil, err }
+		impact, impactErr := NewAcademicRepository(tx).LoadTimetablePublicationImpact(ctx, actorID, schoolID, input.AcademicYearID, versionID, TimetablePublicationImpactInput{EffectiveFrom: edit.effectiveDate, Reason: edit.reason})
+		if impactErr != nil { return nil, impactErr }
+		if !impact.CanPublish || len(impact.Blockers) > 0 || len(impact.Conflicts) > 0 { return nil, ErrTimetablePublicationBlocked }
+		if err := r.finishSameRecordTimetableEditInTx(ctx, tx, actorID, schoolID, input.AcademicYearID, versionID, edit); err != nil { return nil, err }
+		item, err = scanTimetableVersion(tx.QueryRow(ctx, `SELECT `+timetableVersionColumns+` FROM public.timetable_versions WHERE id=$1 AND school_id=$2 AND academic_year_id=$3`, versionID, schoolID, input.AcademicYearID))
+		if err != nil { return nil, timetableWriteError(err) }
+		item.SchoolLocalToday = today
+		item.IsCurrentPublication = edit.effectiveDate == today
+	}
+	if input.AutoPublish && edit == nil {
 		impact, impactErr := NewAcademicRepository(tx).LoadTimetablePublicationImpact(
 			ctx, actorID, schoolID, input.AcademicYearID, item.ID,
 			TimetablePublicationImpactInput{EffectiveFrom: *input.StartDate, Reason: "Auto-publish configured for timetable: " + item.Name},
@@ -298,10 +344,7 @@ func (r *AcademicRepository) UpdateTimetableVersion(ctx context.Context, actorID
 		}
 		if !impact.CanPublish { return nil, ErrTimetablePublicationBlocked }
 	}
-	if sameRecordEdit != nil {
-		if err := r.finishSameRecordTimetableEditInTx(ctx, tx, actorID, schoolID, input.AcademicYearID, versionID, sameRecordEdit); err != nil { return nil, err }
-	}
-	if err := tx.Commit(ctx); err != nil { return nil, fmt.Errorf("commit timetable version update: %w", err) }
+		if err := tx.Commit(ctx); err != nil { return nil, fmt.Errorf("commit timetable version update: %w", err) }
 	return item, nil
 }
 

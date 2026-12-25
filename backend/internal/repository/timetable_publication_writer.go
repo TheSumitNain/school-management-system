@@ -326,6 +326,50 @@ func (r *AcademicRepository) finishSameRecordTimetableEditInTx(
 	return nil
 }
 
+func (r *AcademicRepository) withTimetableVersionMutation(
+	ctx context.Context, actorID, schoolID, yearID, versionID int64,
+	mutate func(pgx.Tx, string) error,
+) error {
+	if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 || yearID <= 0 || versionID <= 0 || mutate == nil {
+		return ErrInvalidTimetableInput
+	}
+	if err := timetableAuthorize(ctx, r.db, actorID, schoolID, "timetable.manage"); err != nil { return err }
+	tx, err := r.db.Begin(ctx)
+	if err != nil { return fmt.Errorf("begin timetable version mutation: %w", err) }
+	defer func() { _ = tx.Rollback(ctx) }()
+	timezone, today, calendarErr := attendanceCalendarSnapshot(ctx, time.Now().UTC())
+	if calendarErr != nil { return calendarErr }
+	if err := lockSchoolScheduleWriteAndVerifyTimezone(ctx, tx, schoolID, timezone); err != nil { return err }
+	if err := rejectTimetableWorkspaceSource(ctx, tx, schoolID, yearID, versionID); err != nil { return err }
+	edit, err := r.beginPublishedTimetableEditIfNeededInTx(ctx, tx, actorID, schoolID, yearID, versionID)
+	if err != nil { return err }
+	if err := rejectTimetableWorkspaceChild(ctx, tx, schoolID, yearID, versionID); err != nil { return err }
+	if err := mutate(tx, today); err != nil { return err }
+	if edit != nil {
+		impact, impactErr := NewAcademicRepository(tx).LoadTimetablePublicationImpact(ctx, actorID, schoolID, yearID, versionID, TimetablePublicationImpactInput{EffectiveFrom: edit.effectiveDate, Reason: edit.reason})
+		if impactErr != nil { return impactErr }
+		if !impact.CanPublish || len(impact.Blockers) > 0 || len(impact.Conflicts) > 0 { return ErrTimetablePublicationBlocked }
+		if err := r.finishSameRecordTimetableEditInTx(ctx, tx, actorID, schoolID, yearID, versionID, edit); err != nil { return err }
+	}
+	if err := tx.Commit(ctx); err != nil { return fmt.Errorf("commit timetable version mutation: %w", err) }
+	return nil
+}
+
+func withTimetableVersionMutationResult[T any](
+	ctx context.Context, r *AcademicRepository, actorID, schoolID, yearID, versionID int64,
+	mutate func(pgx.Tx, string) (T, error),
+) (T, error) {
+	var result T
+	if mutate == nil { return result, ErrInvalidTimetableInput }
+	err := r.withTimetableVersionMutation(ctx, actorID, schoolID, yearID, versionID, func(tx pgx.Tx, today string) error {
+		value, mutationErr := mutate(tx, today)
+		if mutationErr != nil { return mutationErr }
+		result = value
+		return nil
+	})
+	return result, err
+}
+
 func (r *AcademicRepository) beginPublishedTimetableEditIfNeededInTx(
 	ctx context.Context,tx pgx.Tx,actorID,schoolID,yearID,versionID int64,
 )(*sameRecordTimetableEdit,error){

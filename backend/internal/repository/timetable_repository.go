@@ -315,15 +315,9 @@ func (r *AcademicRepository) SaveTimetableTimingSetPeriod(ctx context.Context,ac
  if r==nil||r.db==nil{return nil,ErrTimetableAccessDenied}
  if actorID<=0||schoolID<=0||yearID<=0||versionID<=0||timingSetID<=0||number<=0{return nil,ErrInvalidTimetableInput}
  name=strings.TrimSpace(name);if name==""||len([]rune(name))>80{return nil,ErrInvalidTimetableInput}
- tx,err:=r.db.Begin(ctx);if err!=nil{return nil,fmt.Errorf("begin version timing-set period save: %w",err)}
- defer func(){_=tx.Rollback(ctx)}()
- if err:=timetableAuthorize(ctx,tx,actorID,schoolID,"timetable.manage");err!=nil{return nil,err}
- timezone,today,calendarErr:=attendanceCalendarSnapshot(ctx,time.Now().UTC());if calendarErr!=nil{return nil,calendarErr}
- if err:=lockSchoolScheduleWriteAndVerifyTimezone(ctx,tx,schoolID,timezone);err!=nil{return nil,err}
- if err:=lockTimetablePeriodSet(ctx,tx,schoolID,yearID);err!=nil{return nil,err}
- if err:=rejectTimetableWorkspaceChild(ctx,tx,schoolID,yearID,versionID);err!=nil{return nil,err}
-	sameRecordEdit, err := r.beginPublishedTimetableEditIfNeededInTx(ctx, tx, actorID, schoolID, yearID, versionID)
-	if err != nil { return nil, err }
+ return withTimetableVersionMutationResult(ctx,r,actorID,schoolID,yearID,versionID,func(tx pgx.Tx,today string)(*TimetablePeriod,error){
+  var err error
+  if err:=lockTimetablePeriodSet(ctx,tx,schoolID,yearID);err!=nil{return nil,err}
  var lockedVersionID int64
  if err:=tx.QueryRow(ctx,`SELECT v.id FROM public.timetable_versions v
   JOIN public.timetable_timing_sets ts ON ts.timetable_version_id=v.id AND ts.school_id=v.school_id AND ts.academic_year_id=v.academic_year_id
@@ -372,11 +366,8 @@ func (r *AcademicRepository) SaveTimetableTimingSetPeriod(ctx context.Context,ac
  if _,err=tx.Exec(ctx,`INSERT INTO public.audit_events(actor_principal_id,school_id,action,resource_type,resource_id,outcome,metadata)
   VALUES($1,$2,$3,'timetable_period',$4,'success',jsonb_build_object('academic_year_id',$5::bigint,'version_id',$6::bigint,'timing_set_id',$7::bigint,'period_number',$8::integer))`,
   actorID,schoolID,action,fmt.Sprint(item.ID),yearID,versionID,timingSetID,number);err!=nil{return nil,fmt.Errorf("audit version timing-set period: %w",err)}
- if sameRecordEdit != nil {
-		if err := r.finishSameRecordTimetableEditInTx(ctx, tx, actorID, schoolID, yearID, versionID, sameRecordEdit); err != nil { return nil, err }
-	}
-	if err=tx.Commit(ctx);err!=nil{return nil,fmt.Errorf("commit version timing-set period: %w",err)}
  return &item,nil
+ })
 }
 
 
@@ -384,17 +375,9 @@ func (r *AcademicRepository) SaveTimetableTimingSetPeriod(ctx context.Context,ac
 func (r *AcademicRepository) DeleteTimetableTimingSetPeriod(ctx context.Context, actorID, schoolID, yearID, versionID, timingSetID, periodID int64) error {
 	if r == nil || r.db == nil { return ErrTimetableAccessDenied }
 	if actorID <= 0 || schoolID <= 0 || yearID <= 0 || versionID <= 0 || timingSetID <= 0 || periodID <= 0 { return ErrInvalidTimetableInput }
-	tx, err := r.db.Begin(ctx)
-	if err != nil { return fmt.Errorf("begin version period deletion: %w", err) }
-	defer func() { _ = tx.Rollback(ctx) }()
-	if err := timetableAuthorize(ctx, tx, actorID, schoolID, "timetable.manage"); err != nil { return err }
-	timezone, _, calendarErr := attendanceCalendarSnapshot(ctx, time.Now().UTC())
-	if calendarErr != nil { return calendarErr }
-	if err := lockSchoolScheduleWriteAndVerifyTimezone(ctx, tx, schoolID, timezone); err != nil { return err }
-	if err := lockTimetablePeriodSet(ctx, tx, schoolID, yearID); err != nil { return err }
-	if err := rejectTimetableWorkspaceChild(ctx, tx, schoolID, yearID, versionID); err != nil { return err }
-	sameRecordEdit, err := r.beginPublishedTimetableEditIfNeededInTx(ctx, tx, actorID, schoolID, yearID, versionID)
-	if err != nil { return err }
+	return r.withTimetableVersionMutation(ctx,actorID,schoolID,yearID,versionID,func(tx pgx.Tx,_ string)error{
+		if err := lockTimetablePeriodSet(ctx, tx, schoolID, yearID); err != nil { return err }
+		var err error
 
 	var lockedVersionID int64
 	err = tx.QueryRow(ctx, `SELECT v.id
@@ -436,11 +419,8 @@ func (r *AcademicRepository) DeleteTimetableTimingSetPeriod(ctx context.Context,
 		actorID, schoolID, fmt.Sprint(periodID), yearID, versionID, timingSetID); err != nil {
 		return fmt.Errorf("audit version period deletion: %w", err)
 	}
-	if sameRecordEdit != nil {
-		if err := r.finishSameRecordTimetableEditInTx(ctx, tx, actorID, schoolID, yearID, versionID, sameRecordEdit); err != nil { return err }
-	}
-	if err = tx.Commit(ctx); err != nil { return fmt.Errorf("commit version period deletion: %w", err) }
 	return nil
+	})
 }
 
 // ReorderTimetablePeriod atomically swaps a period with its adjacent neighbour.
@@ -539,19 +519,9 @@ func (r *AcademicRepository) ReorderTimetableTimingSetPeriod(
   (direction != "up" && direction != "down") {
   return nil, ErrInvalidTimetableInput
  }
- tx, err := r.db.Begin(ctx)
- if err != nil { return nil, fmt.Errorf("begin version timing-set period reorder: %w", err) }
- defer func() { _ = tx.Rollback(ctx) }()
- if err := timetableAuthorize(ctx, tx, actorID, schoolID, "timetable.manage"); err != nil { return nil, err }
- timezone, today, calendarErr := attendanceCalendarSnapshot(ctx, time.Now().UTC())
- if calendarErr != nil { return nil, calendarErr }
- if err := lockSchoolScheduleWriteAndVerifyTimezone(ctx, tx, schoolID, timezone); err != nil { return nil, err }
- if err := lockTimetablePeriodSet(ctx, tx, schoolID, yearID); err != nil { return nil, err }
- if err := rejectTimetableWorkspaceChild(ctx, tx, schoolID, yearID, versionID); err != nil { return nil, err }
-	sameRecordEdit, err := r.beginPublishedTimetableEditIfNeededInTx(ctx, tx, actorID, schoolID, yearID, versionID)
-	if err != nil { return nil, err }
-
- // Keep the same version/timing-set lock prefix as draft period create/edit.
+ _, err := withTimetableVersionMutationResult(ctx,r,actorID,schoolID,yearID,versionID,func(tx pgx.Tx,today string)([]TimetablePeriod,error){
+ var err error
+ if err:=lockTimetablePeriodSet(ctx,tx,schoolID,yearID);err!=nil{return nil,err}
  var lockedVersionID int64
  if err := tx.QueryRow(ctx, `SELECT v.id
   FROM public.timetable_versions v
@@ -664,11 +634,10 @@ func (r *AcademicRepository) ReorderTimetableTimingSetPeriod(
   actorID, schoolID, fmt.Sprint(periodID), yearID, versionID, timingSetID, neighbourID, targetNumber, neighbourNumber, direction); err != nil {
   return nil, fmt.Errorf("audit version timing-set period reorder: %w", err)
  }
- if sameRecordEdit != nil {
-		if err := r.finishSameRecordTimetableEditInTx(ctx, tx, actorID, schoolID, yearID, versionID, sameRecordEdit); err != nil { return nil, err }
-	}
-	if err := tx.Commit(ctx); err != nil { return nil, fmt.Errorf("commit version timing-set period reorder: %w", err) }
- return r.ListTimetableVersionPeriods(ctx, actorID, schoolID, yearID, versionID)
+ return nil,nil
+})
+if err!=nil{return nil,err}
+return r.ListTimetableVersionPeriods(ctx,actorID,schoolID,yearID,versionID)
 }
 
 
@@ -839,21 +808,15 @@ func (r *AcademicRepository) SaveTimetableVersionEntry(ctx context.Context,actor
  if r==nil||r.db==nil{return nil,ErrTimetableAccessDenied}
  if actorID<=0||schoolID<=0||yearID<=0||versionID<=0||sectionID<=0||assignmentID<=0||periodID<=0||day<1||day>7{return nil,ErrInvalidTimetableInput}
  if room!=nil{v:=strings.TrimSpace(*room);if len([]rune(v))>80{return nil,ErrInvalidTimetableInput};if v==""{room=nil}else{room=&v}}
- tx,err:=r.db.Begin(ctx);if err!=nil{return nil,fmt.Errorf("begin version timetable entry save: %w",err)}
- defer func(){_=tx.Rollback(ctx)}()
- if err:=timetableAuthorize(ctx,tx,actorID,schoolID,"timetable.manage");err!=nil{return nil,err}
- timezone,_,calendarErr:=attendanceCalendarSnapshot(ctx,time.Now().UTC());if calendarErr!=nil{return nil,calendarErr}
- if err:=lockSchoolScheduleWriteAndVerifyTimezone(ctx,tx,schoolID,timezone);err!=nil{return nil,err}
- if err:=rejectTimetableWorkspaceChild(ctx,tx,schoolID,yearID,versionID);err!=nil{return nil,err}
-	sameRecordEdit, err := r.beginPublishedTimetableEditIfNeededInTx(ctx, tx, actorID, schoolID, yearID, versionID)
-	if err != nil { return nil, err }
- var lockedVersionID int64
- if err:=tx.QueryRow(ctx,"SELECT id FROM public.timetable_versions WHERE id=$1 AND school_id=$2 AND academic_year_id=$3 AND status='draft' FOR UPDATE",versionID,schoolID,yearID).Scan(&lockedVersionID);err!=nil{return nil,timetableWriteError(err)}
+ entryID,err:=withTimetableVersionMutationResult[int64](ctx,r,actorID,schoolID,yearID,versionID,func(tx pgx.Tx,_ string)(int64,error){
+  var err error
+  var lockedVersionID int64
+ if err:=tx.QueryRow(ctx,"SELECT id FROM public.timetable_versions WHERE id=$1 AND school_id=$2 AND academic_year_id=$3 AND status='draft' FOR UPDATE",versionID,schoolID,yearID).Scan(&lockedVersionID);err!=nil{return 0,timetableWriteError(err)}
  var subjectID,teacherID int64
- if err:=tx.QueryRow(ctx,"SELECT subject_id,teacher_principal_id FROM public.teacher_subject_assignments WHERE id=$1 AND school_id=$2 AND academic_year_id=$3 AND section_id=$4 AND revoked_at IS NULL FOR SHARE",assignmentID,schoolID,yearID,sectionID).Scan(&subjectID,&teacherID);err!=nil{return nil,timetableWriteError(err)}
+ if err:=tx.QueryRow(ctx,"SELECT subject_id,teacher_principal_id FROM public.teacher_subject_assignments WHERE id=$1 AND school_id=$2 AND academic_year_id=$3 AND section_id=$4 AND revoked_at IS NULL FOR SHARE",assignmentID,schoolID,yearID,sectionID).Scan(&subjectID,&teacherID);err!=nil{return 0,timetableWriteError(err)}
  if id!=0{
   var lockedEntryID int64
-  if err:=tx.QueryRow(ctx,"SELECT id FROM public.timetable_entries WHERE id=$1 AND school_id=$2 AND academic_year_id=$3 AND timetable_version_id=$4 FOR UPDATE",id,schoolID,yearID,versionID).Scan(&lockedEntryID);err!=nil{return nil,timetableWriteError(err)}
+  if err:=tx.QueryRow(ctx,"SELECT id FROM public.timetable_entries WHERE id=$1 AND school_id=$2 AND academic_year_id=$3 AND timetable_version_id=$4 FOR UPDATE",id,schoolID,yearID,versionID).Scan(&lockedEntryID);err!=nil{return 0,timetableWriteError(err)}
  }
  var entryID int64
  if id==0{
@@ -863,43 +826,33 @@ func (r *AcademicRepository) SaveTimetableVersionEntry(ctx context.Context,actor
   err=tx.QueryRow(ctx,`UPDATE public.timetable_entries SET section_id=$4,subject_id=$5,teacher_principal_id=$6,teacher_subject_assignment_id=$7,period_id=$8,day_of_week=$9,room=$10,updated_by_principal_id=$11,updated_at=statement_timestamp()
    WHERE id=$1 AND school_id=$2 AND academic_year_id=$3 AND timetable_version_id=$12 RETURNING id`,id,schoolID,yearID,sectionID,subjectID,teacherID,assignmentID,periodID,day,room,actorID,versionID).Scan(&entryID)
  }
- if err!=nil{return nil,timetableWriteError(err)}
+ if err!=nil{return 0,timetableWriteError(err)}
  action:="school.timetable.version_entry.created";if id!=0{action="school.timetable.version_entry.updated"}
  if _,err=tx.Exec(ctx,`INSERT INTO public.audit_events(actor_principal_id,school_id,action,resource_type,resource_id,outcome,metadata)
   VALUES($1,$2,$3,'timetable_entry',$4,'success',jsonb_build_object('academic_year_id',$5::bigint,'version_id',$6::bigint,'section_id',$7::bigint,'day_of_week',$8::integer,'period_id',$9::bigint,'assignment_id',$10::bigint))`,
-  actorID,schoolID,action,fmt.Sprint(entryID),yearID,versionID,sectionID,day,periodID,assignmentID);err!=nil{return nil,fmt.Errorf("audit timetable version entry: %w",err)}
- if sameRecordEdit != nil {
-		if err := r.finishSameRecordTimetableEditInTx(ctx, tx, actorID, schoolID, yearID, versionID, sameRecordEdit); err != nil { return nil, err }
-	}
-	if err=tx.Commit(ctx);err!=nil{return nil,fmt.Errorf("commit timetable version entry: %w",err)}
- item,err:=r.getTimetableEntry(ctx,schoolID,yearID,entryID);if err!=nil{return nil,err}
- item.TimetableVersionID=&versionID
- return item,nil
+  actorID,schoolID,action,fmt.Sprint(entryID),yearID,versionID,sectionID,day,periodID,assignmentID);err!=nil{return 0,fmt.Errorf("audit timetable version entry: %w",err)}
+ return entryID,nil
+})
+if err!=nil{return nil,err}
+item,err:=r.getTimetableEntry(ctx,schoolID,yearID,entryID);if err!=nil{return nil,err}
+item.TimetableVersionID=&versionID
+return item,nil
 }
 
 func (r *AcademicRepository) DeleteTimetableVersionEntry(ctx context.Context,actorID,schoolID,yearID,versionID,entryID int64)error{
  if r==nil||r.db==nil{return ErrTimetableAccessDenied}
  if actorID<=0||schoolID<=0||yearID<=0||versionID<=0||entryID<=0{return ErrInvalidTimetableInput}
- tx,err:=r.db.Begin(ctx);if err!=nil{return fmt.Errorf("begin timetable version entry deletion: %w",err)}
- defer func(){_=tx.Rollback(ctx)}()
- if err:=timetableAuthorize(ctx,tx,actorID,schoolID,"timetable.manage");err!=nil{return err}
- timezone,_,calendarErr:=attendanceCalendarSnapshot(ctx,time.Now().UTC());if calendarErr!=nil{return calendarErr}
- if err:=lockSchoolScheduleWriteAndVerifyTimezone(ctx,tx,schoolID,timezone);err!=nil{return err}
- if err:=rejectTimetableWorkspaceChild(ctx,tx,schoolID,yearID,versionID);err!=nil{return err}
-	sameRecordEdit, err := r.beginPublishedTimetableEditIfNeededInTx(ctx, tx, actorID, schoolID, yearID, versionID)
-	if err != nil { return err }
- var lockedVersionID int64
+ return r.withTimetableVersionMutation(ctx,actorID,schoolID,yearID,versionID,func(tx pgx.Tx,_ string)error{
+  var err error
+  var lockedVersionID int64
  if err:=tx.QueryRow(ctx,"SELECT id FROM public.timetable_versions WHERE id=$1 AND school_id=$2 AND academic_year_id=$3 AND status='draft' FOR UPDATE",versionID,schoolID,yearID).Scan(&lockedVersionID);err!=nil{return timetableWriteError(err)}
  tag,err:=tx.Exec(ctx,"DELETE FROM public.timetable_entries WHERE id=$1 AND school_id=$2 AND academic_year_id=$3 AND timetable_version_id=$4",entryID,schoolID,yearID,versionID)
  if err!=nil{return timetableWriteError(err)}
  if tag.RowsAffected()==0{return ErrTimetableNotFound}
  if _,err=tx.Exec(ctx,`INSERT INTO public.audit_events(actor_principal_id,school_id,action,resource_type,resource_id,outcome,metadata)
   VALUES($1,$2,'school.timetable.version_entry.deleted','timetable_entry',$3,'success',jsonb_build_object('academic_year_id',$4::bigint,'version_id',$5::bigint))`,actorID,schoolID,fmt.Sprint(entryID),yearID,versionID);err!=nil{return fmt.Errorf("audit timetable version entry deletion: %w",err)}
- if sameRecordEdit != nil {
-		if err := r.finishSameRecordTimetableEditInTx(ctx, tx, actorID, schoolID, yearID, versionID, sameRecordEdit); err != nil { return err }
-	}
-	if err=tx.Commit(ctx);err!=nil{return fmt.Errorf("commit timetable version entry deletion: %w",err)}
  return nil
+})
 }
 
 func (r *AcademicRepository) DeleteTimetableEntry(ctx context.Context,actorID,schoolID,yearID,id int64)error{
