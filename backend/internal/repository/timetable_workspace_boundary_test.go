@@ -313,3 +313,29 @@ func TestAppliedWorkspaceChildIsReleasedFromNormalTimetableIsolation(t *testing.
 		if !strings.Contains(strings.ToLower(definition),"state <> 'applied'"){t.Fatal("applied workspace child is not released from isolation")}
 	}
 }
+
+func TestWorkspaceApplyWithdrawalDefersSourceDraftTransition(t *testing.T) {
+	fixture:=newStaffLeaveIntegrationFixture(t)
+	const signature="public.withdraw_timetable_publication_for_workspace_apply(text,bytea,bytea,timestamp with time zone,bytea,bigint,bigint,bigint,bigint,date,text,bigint,uuid,bigint)"
+	var exists,runtimeExecute,publisherExecute,publisherWorkspaceRead bool
+	var definition string
+	if err:=fixture.pool.QueryRow(fixture.ctx,`
+		SELECT to_regprocedure($1) IS NOT NULL,
+		       has_function_privilege('school_runtime',$1,'EXECUTE'),
+		       has_function_privilege('school_timetable_publisher',$1,'EXECUTE'),
+		       has_table_privilege('school_timetable_publisher','public.timetable_published_edit_workspaces','SELECT'),
+		       pg_catalog.pg_get_functiondef($1::regprocedure)
+	`,signature).Scan(&exists,&runtimeExecute,&publisherExecute,&publisherWorkspaceRead,&definition);err!=nil{
+		t.Fatalf("inspect deferred workspace withdrawal boundary: %v",err)
+	}
+	if !exists||runtimeExecute||!publisherExecute||publisherWorkspaceRead{
+		t.Fatalf("deferred withdrawal ACL exists=%t runtime=%t publisher=%t publisher_workspace_read=%t",exists,runtimeExecute,publisherExecute,publisherWorkspaceRead)
+	}
+	lower:=strings.ToLower(definition)
+	for _,required:=range []string{"state <> 'editing'","content_revision","source_version_id","source_publication_id","source_lifecycle_head_event_id","event_type","insert into public.timetable_publication_lifecycle_events","source_status_transition_deferred_until_successor_append"}{
+		if !strings.Contains(lower,strings.ToLower(required)){t.Fatalf("deferred withdrawal definition missing %q",required)}
+	}
+	if strings.Contains(lower,"update public.timetable_versions"){
+		t.Fatal("workspace withdrawal must not transition the source before the successor publication append")
+	}
+}
