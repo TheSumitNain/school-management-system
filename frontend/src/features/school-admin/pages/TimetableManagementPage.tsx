@@ -1384,6 +1384,7 @@ export function TimetableManagementPage({ permissions }: Props) {
                     sections={sections}
                     assignments={assignments}
                     onClosed={handlePublishedWorkspaceClosed}
+                    onClose={() => setWorkspaceSourceVersionID(0)}
                   />}
                   {selectedVersionID === version.id && <div id={`timetable-version-configuration-${version.id}`} className="timetable-version-configuration">
             {configurationLoading ? <p role="status">Loading timing sets and weekday calendar…</p> : <>
