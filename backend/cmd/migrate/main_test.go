@@ -382,7 +382,8 @@ func TestV182RestoresReadOnlyPublicationAcademicYearLookup(t *testing.T) {
 		"current_user <> 'school_owner'",
 		"publish_timetable_version_unverified(bigint,bigint,bigint,bigint,date,text,bigint)",
 		"FOR SHARE;",
-		"v_read_only_lookup",
+		"regexp_replace(",
+		"v_updated",
 		"school schedule write mutex must be acquired before publishing a timetable version",
 		"has_table_privilege('school_owner','public.academic_years','UPDATE')",
 	} {
