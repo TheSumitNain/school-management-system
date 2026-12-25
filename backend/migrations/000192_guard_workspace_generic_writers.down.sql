@@ -29,7 +29,7 @@ BEGIN
       v_guard:=$guard$  IF public.is_timetable_published_edit_workspace_child(p_school_id,p_academic_year_id,p_timetable_version_id) THEN
     RAISE EXCEPTION 'generic timetable metadata update cannot target a Published edit workspace child' USING ERRCODE='55000';
   END IF;
-  $guard$;
+$guard$;
       v_original:='';
     ELSIF v_signature LIKE '%create_timetable_timing_set%' OR v_signature LIKE '%update_timetable_timing_set%' THEN
       v_guard:=$guard$  IF public.is_timetable_published_edit_workspace_child(p_school_id,p_academic_year_id,p_version_id) THEN
