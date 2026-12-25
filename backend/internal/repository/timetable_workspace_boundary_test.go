@@ -255,3 +255,32 @@ func TestWorkspaceAllocationMutationFunctionIsRestrictedAndRevisionFenced(t *tes
 		}
 	}
 }
+
+func TestWorkspaceApplyCompletionIsRestrictedAndRequiresLinkedLifecyclePair(t *testing.T) {
+	fixture := newStaffLeaveIntegrationFixture(t)
+	var exists, runtimeExecute, publisherExecute, runtimeWorkspaceRead bool
+	var hasResultColumns bool
+	var definition string
+	if err := fixture.pool.QueryRow(fixture.ctx, `
+		SELECT
+		  to_regprocedure('public.complete_timetable_published_edit_workspace_apply(bigint,bigint,uuid,bigint,bigint,bigint,date)') IS NOT NULL,
+		  has_function_privilege('school_runtime','public.complete_timetable_published_edit_workspace_apply(bigint,bigint,uuid,bigint,bigint,bigint,date)','EXECUTE'),
+		  has_function_privilege('school_timetable_publisher','public.complete_timetable_published_edit_workspace_apply(bigint,bigint,uuid,bigint,bigint,bigint,date)','EXECUTE'),
+		  has_table_privilege('school_runtime','public.timetable_published_edit_workspaces','SELECT'),
+		  (SELECT count(*)=3 FROM information_schema.columns
+		    WHERE table_schema='public' AND table_name='timetable_published_edit_workspaces'
+		      AND column_name IN ('applied_withdrawal_event_id','successor_publication_id','applied_effective_date')),
+		  pg_catalog.pg_get_functiondef('public.complete_timetable_published_edit_workspace_apply(bigint,bigint,uuid,bigint,bigint,bigint,date)'::regprocedure)
+	`).Scan(&exists,&runtimeExecute,&publisherExecute,&runtimeWorkspaceRead,&hasResultColumns,&definition); err != nil {
+		t.Fatalf("inspect workspace Apply completion boundary: %v",err)
+	}
+	if !exists || !runtimeExecute || !publisherExecute || runtimeWorkspaceRead || !hasResultColumns {
+		t.Fatalf("workspace Apply completion ACL exists=%t runtime_execute=%t publisher_execute=%t workspace_read=%t result_columns=%t",
+			exists,runtimeExecute,publisherExecute,runtimeWorkspaceRead,hasResultColumns)
+	}
+	for _,required:=range []string{"state='applied'","content_revision","source_publication_id","child_version_id","event_type='withdrawn'","event_type='published'","predecessor_event_id","effective_school_date","source.status='draft'","child.status='published'"} {
+		if !strings.Contains(strings.ToLower(definition),strings.ToLower(required)) {
+			t.Fatalf("workspace Apply completion definition missing %q",required)
+		}
+	}
+}
