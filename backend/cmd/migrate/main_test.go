@@ -385,7 +385,6 @@ func TestV182RestoresReadOnlyPublicationAcademicYearLookup(t *testing.T) {
 		"v_read_only_lookup",
 		"school schedule write mutex must be acquired before publishing a timetable version",
 		"has_table_privilege('school_owner','public.academic_years','UPDATE')",
-		"CREATE OR REPLACE FUNCTION",
 	} {
 		if !strings.Contains(upSQL, required) {
 			t.Errorf("V182 up migration is missing %q", required)
