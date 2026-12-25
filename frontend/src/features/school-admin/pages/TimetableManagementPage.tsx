@@ -512,6 +512,29 @@ export function TimetableManagementPage({ permissions }: Props) {
     }
   }
 
+  async function changeVersionsAcademicYear(nextYearID: number) {
+    if (!nextYearID || nextYearID === yearID) return;
+    setYearID(nextYearID);
+    setSelectedVersionID(0);
+    setWorkspaceSourceVersionID(0);
+    setVersions([]);
+    setTimingSets([]);
+    setVersionWeekdays([]);
+    setVersionReadiness(null);
+    setVersionPeriods([]);
+    setVersionEntries([]);
+    setVersionsLoading(true);
+    setVersionError("");
+    try {
+      const result = await getTimetableVersions(nextYearID);
+      setVersions(result.versions ?? []);
+    } catch (reason) {
+      setVersionError(errorText(reason));
+    } finally {
+      setVersionsLoading(false);
+    }
+  }
+
   async function refreshVersionReadiness(versionID = selectedVersionID) {
     try {
       const result = await getTimetableVersionReadiness(yearID, versionID);
@@ -1314,7 +1337,16 @@ export function TimetableManagementPage({ permissions }: Props) {
         </div>
       </Modal>
 
-      <section className="timetable-version-page"><header className="timetable-version-workspace-heading"><div><h2>Timetable versions</h2><p>{selectedYear ? "Academic year · " + selectedYear.name + ". " : "Select an academic year in Weekly timetable first. "}Set up working days, periods and class allocations, then publish the school timetable.</p></div><div className="timetable-version-workspace-actions"><button type="button" className="timetable-primary" onClick={() => { setVersionError(""); setVersionNameError(""); setVersionFieldErrors({}); setEditingVersionID(null); setVersionDraft({ name: "", start_date: "", end_date: "", auto_publish: false }); setVersionInitialSnapshot(""); setVersionWorkingDays([1, 2, 3, 4, 5, 6]); setCreateVersionDialogOpen(true); }} disabled={versionsLoading || !yearID}>+ Create timetable</button></div></header>
+      <section className="timetable-version-page">
+        <div className="timetable-filters">
+          <div className="timetable-filter-primary-row">
+            <label>Academic year
+              <Select ariaLabel="Versions academic year" value={String(yearID || "")} placeholder="Select academic year" onChange={value => void changeVersionsAcademicYear(Number(value))} options={activeYears.map(year => ({ value: String(year.id), label: year.name + (year.is_current ? " · Current" : "") }))} />
+            </label>
+            <button type="button" className="timetable-refresh" onClick={() => void openVersionManager()} disabled={versionsLoading || !yearID}><RefreshCw size={16}/> Refresh</button>
+          </div>
+        </div>
+        <header className="timetable-version-workspace-heading"><div><h2>Timetable versions</h2><p>{selectedYear ? "Academic year · " + selectedYear.name + ". " : "Select an academic year in Weekly timetable first. "}Set up working days, periods and class allocations, then publish the school timetable.</p></div><div className="timetable-version-workspace-actions"><button type="button" className="timetable-primary" onClick={() => { setVersionError(""); setVersionNameError(""); setVersionFieldErrors({}); setEditingVersionID(null); setVersionDraft({ name: "", start_date: "", end_date: "", auto_publish: false }); setVersionInitialSnapshot(""); setVersionWorkingDays([1, 2, 3, 4, 5, 6]); setCreateVersionDialogOpen(true); }} disabled={versionsLoading || !yearID}>+ Create timetable</button></div></header>
         <div className="timetable-form">
           <Modal className="timetable-modal timetable-version-create-dialog" open={createVersionDialogOpen} title={editingVersionID === null ? "Create timetable" : "Edit timetable"} description={editingVersionID === null ? "Enter the timetable details. You can configure working days, periods and class allocations for all classes after creation." : "Update the school-wide draft timetable details. Existing periods and class allocations will be retained."} onClose={() => { if (!versionSaving) { setCreateVersionDialogOpen(false); setEditingVersionID(null); } }} closeDisabled={versionSaving}>
             <form className="timetable-version-create-form" onSubmit={submitVersion} noValidate>
