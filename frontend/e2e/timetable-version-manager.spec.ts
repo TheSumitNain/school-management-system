@@ -523,11 +523,15 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
       await expect(basicDetails.getByRole("button", { name: "Save changes" })).toBeEnabled();
       await basicDetails.getByRole("button", { name: "Save changes" }).click();
       await expect(basicDetails).toHaveCount(0);
-    } else {
-      await basicDetails.getByRole("button", { name: "Cancel" }).click();
-      await expect(basicDetails).toHaveCount(0);
+      await saveAutoPublishSetting(enabled);
+      return;
     }
-    await saveAutoPublishSetting(enabled);
+    if (enabled) await autoPublish.check({ force: true });
+    else await autoPublish.uncheck({ force: true });
+    await expect(autoPublish).toBeChecked({ checked: enabled });
+    await expect(basicDetails.getByRole("button", { name: "Save changes" })).toBeEnabled();
+    await basicDetails.getByRole("button", { name: "Save changes" }).click();
+    await expect(basicDetails).toHaveCount(0);
   };
   await setAutoPublish(true);
   await expect(workspace.getByRole("checkbox", { name: "Automatically publish this timetable on the selected date" })).toHaveCount(0);
