@@ -1,3 +1,15 @@
+## SOURCE AUDIT — same-version publication constraints (2026-12-25)
+
+- V128 originally enforced one publication per version, but V176 deliberately removes that unique index and adds publication episodes/republication for withdrawn versions. This provides a historical precedent for multiple immutable publication snapshots for one timetable version, but does not itself implement same-record Published editing.
+- The current V153/V176 signed publication writer still requires `timetable_versions.status='draft'`; it cannot republish the same still-Published version directly.
+- V175's five published-content triggers still reject all content mutations for a Published version. The version metadata trigger also permits only the narrowly signed Published-to-Draft transition, not same-status content edits.
+- V172 captures a new immutable content snapshot on each publication INSERT, and V173 exposes it through an integrity-checking reader. Existing snapshots are append-only.
+- V169 lifecycle stream has a unique single-successor-per-event chain. A valid edit publication needs a carefully designed signed lifecycle transition that does not create two successors or violate date ordering. V181 only downgrades the predecessor version when the successor publication references a different version ID; same-version behavior must be explicitly designed and tested.
+- V177 cancels future substitutions when a publication episode is withdrawn. A same-record edit must decide and test which future substitution covers remain valid; never delete substitution history.
+- No implementation source or migration was changed during this audit. These findings are pre-implementation constraints, not proof that the feature is complete.
+
+---
+
 ## CURRENT STATUS — same-record Published editing approved; implementation pending (2026-12-25)
 
 - Latest user requirement supersedes the Published Edit Workspace implementation documented below: Draft and Published must use the same original timetable card and same edit flow. Do not create/use a separate Edit Workspace UI, child version, revision, Preview/Apply flow, or Published-to-Draft transition.
