@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"log"
 	"net/http"
@@ -39,6 +40,10 @@ type timetablePublishedEditWorkspaceSnapshotService interface {
 
 type timetablePublishedEditWorkspaceDiscardService interface {
 	DiscardPublishedEditWorkspace(context.Context, int64, int64, string) (*repository.TimetablePublishedEditWorkspaceCloseResult, error)
+}
+
+type timetablePublishedEditWorkspacePeriodService interface {
+	MutatePublishedEditWorkspacePeriod(context.Context, int64, int64, string, int64, string, int64, int64, int, string, string, string, bool) (json.RawMessage, int64, error)
 }
 
 type timetablePublishedEditWorkspaceService interface {
@@ -926,3 +931,46 @@ func (h *TimetableHandler) DiscardPublishedEditWorkspace(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, gin.H{"status":"success","state":result.State,"closed_at":result.ClosedAt,"message":"Published timetable edit workspace closed. The Published timetable remains unchanged."})
 }
+
+
+func (h *TimetableHandler) MutatePublishedEditWorkspacePeriod(c *gin.Context) {
+	actor, schoolID, ok := h.ready(c)
+	if !ok { return }
+	workspaceID := strings.TrimSpace(c.Param("workspaceID"))
+	if !timetableWorkspaceUUIDPattern.MatchString(workspaceID) {
+		c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid timetable edit workspace ID"})
+		return
+	}
+	var req struct {
+		ExpectedRevision int64 `json:"expected_content_revision"`
+		Operation string `json:"operation"`
+		PeriodID int64 `json:"period_id"`
+		TimingSetID int64 `json:"timing_set_id"`
+		PeriodNumber int `json:"period_number"`
+		Name string `json:"name"`
+		StartsAt string `json:"starts_at"`
+		EndsAt string `json:"ends_at"`
+		IsBreak bool `json:"is_break"`
+	}
+	if c.ShouldBindJSON(&req) != nil || req.ExpectedRevision <= 0 ||
+		(req.Operation != "create" && req.Operation != "update" && req.Operation != "delete") {
+		c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid workspace period mutation payload"})
+		return
+	}
+	service, supported := h.service.(timetablePublishedEditWorkspacePeriodService)
+	if !supported {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"status":"error","message":"Published timetable workspace editing is unavailable"})
+		return
+	}
+	period, revision, err := service.MutatePublishedEditWorkspacePeriod(
+		timetableOperationContext(c), actor, schoolID, workspaceID, req.ExpectedRevision,
+		req.Operation, req.PeriodID, req.TimingSetID, req.PeriodNumber, req.Name,
+		req.StartsAt, req.EndsAt, req.IsBreak,
+	)
+	if err != nil {
+		timetableError(c, err, "Published timetable workspace period")
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"status":"success","period":period,"content_revision":revision})
+}
+
