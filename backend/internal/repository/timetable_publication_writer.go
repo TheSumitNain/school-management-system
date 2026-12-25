@@ -14,6 +14,11 @@ var ErrTimetablePublisherUnavailable = errors.New("timetable publisher database 
 var ErrTimetablePublicationDateOutsideConfiguredRange = errors.New("publication effective date is outside the timetable configured Start Date–End Date range")
 var ErrTimetablePublicationScheduleLeaseLost = errors.New("scheduled timetable publication lease was cancelled or superseded")
 
+
+type timetableWorkspaceApplyContextKey struct{}
+func withTimetableWorkspaceApply(ctx context.Context) context.Context { return context.WithValue(ctx, timetableWorkspaceApplyContextKey{}, true) }
+func isTimetableWorkspaceApply(ctx context.Context) bool { v, _ := ctx.Value(timetableWorkspaceApplyContextKey{}).(bool); return v }
+
 type timetablePublicationScheduleLeaseContextKey struct{}
 
 type timetablePublicationScheduleLease struct {
@@ -124,6 +129,9 @@ func (r *AcademicRepository) publishTimetableVersionInTx(
 	}
 	if r.publicationKeyID == "" || len(r.publicationSigningKey) != timetablePublicationAssertionKeyMinBytes {
 		return nil, ErrTimetablePublisherUnavailable
+	}
+	if !isTimetableWorkspaceApply(ctx) {
+		if err := rejectTimetableWorkspaceChild(ctx, tx, schoolID, func() int64 { var y int64; _ = tx.QueryRow(ctx, `SELECT academic_year_id FROM public.timetable_versions WHERE id=$1 AND school_id=$2`, versionID, schoolID).Scan(&y); return y }(), versionID); err != nil { return nil, err }
 	}
 
 	if lease, scheduled := timetablePublicationScheduleLeaseFromContext(ctx); scheduled {
