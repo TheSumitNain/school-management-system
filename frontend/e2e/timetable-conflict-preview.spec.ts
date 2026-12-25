@@ -18,6 +18,9 @@ test("weekly timetable displays the published operational schedule and filters s
       username: "e2e-published-week-admin",
       permissions: ["timetable.read", "timetable.manage", "academic_years.read", "classes.read"],
     } });
+    if (path === "/school/academic-years") return route.fulfill({ json: { academic_years: [
+      { id: 7, name: "2026–2027", starts_on: "2026-04-01", ends_on: "2027-03-31", status: "active", is_current: true },
+    ] } });
     if (path === "/school/timetable/current-year") return route.fulfill({ json: { academic_year: {
       id: 7, name: "2026–2027", starts_on: "2026-04-01", ends_on: "2027-03-31", status: "active", is_current: true,
     } } });
@@ -130,6 +133,9 @@ test("timetable load error can be retried without leaving stale partial data", a
       principal_id: 114, principal_type: "staff", school_id: 10, school_timezone: "Asia/Kolkata", school_timezone_configured: true, username: "e2e-timetable-retry",
       permissions: ["timetable.read", "academic_years.read"],
     } });
+    if (path === "/school/timetable/current-year") return route.fulfill({ json: { academic_year: {
+      id: 7, name: "2026–2027", starts_on: "2026-04-01", ends_on: "2027-03-31", status: "active", is_current: true,
+    } } });
     if (path === "/school/academic-years") return route.fulfill({ json: { academic_years: [
       { id: 7, name: "2026–2027", starts_on: "2026-04-01", ends_on: "2027-03-31", status: "active", is_current: true },
     ] } });
