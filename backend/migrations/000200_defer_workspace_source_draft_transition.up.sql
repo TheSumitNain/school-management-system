@@ -155,5 +155,5 @@ BEGIN
 END;
 $v200_assert$;
 
-COMMENT ON FUNCTION public.withdraw_timetable_publication_for_workspace_apply(TEXT,BYTEA,BYTEA,BYTEA,TIMESTAMPTZ,BIGINT,BIGINT,BIGINT,BIGINT,DATE,TEXT,BIGINT,UUID,BIGINT) IS
+COMMENT ON FUNCTION public.withdraw_timetable_publication_for_workspace_apply(TEXT,BYTEA,BYTEA,TIMESTAMPTZ,BYTEA,BIGINT,BIGINT,BIGINT,BIGINT,DATE,TEXT,BIGINT,UUID,BIGINT) IS
 'Appends a signed withdrawal for the exact actor-owned Published-edit workspace source and effective date without changing source version status. The V181 successor publication append transitions the source to Draft only after the successor event succeeds; both events must share the caller transaction.';
