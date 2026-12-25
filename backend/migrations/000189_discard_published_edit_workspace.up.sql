@@ -67,6 +67,8 @@ BEGIN
                  WHERE s.school_id=p_school_id AND s.timetable_version_id=v_workspace.child_version_id)
      OR EXISTS (SELECT 1 FROM public.timetable_version_archives a
                  WHERE a.school_id=p_school_id AND a.timetable_version_id=v_workspace.child_version_id)
+     OR EXISTS (SELECT 1 FROM public.timetable_publication_alerts a
+                 WHERE a.school_id=p_school_id AND a.timetable_version_id=v_workspace.child_version_id)
      OR EXISTS (
        SELECT 1 FROM public.timetable_entries e
        JOIN public.staff_substitutions ss
