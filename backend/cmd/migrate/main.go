@@ -567,14 +567,15 @@ func main() {
 	validateV181 := flag.Bool("validate-v181-transaction", false, "execute V181 against local school_management in a transaction that is always rolled back")
 	validateV182 := flag.Bool("validate-v182-transaction", false, "execute V182 against local school_management in a transaction that is always rolled back")
 	diagnoseMigrationState := flag.Bool("diagnose-migration-state", false, "compare golang-migrate state with the migration connection state without modifying the database")
+	diagnoseV192V193Catalog := flag.Bool("diagnose-v192-v193-catalog", false, "read-only verification of V192 writer guards and V193 catalog objects")
 	flag.Parse()
 	if *steps < 0 {
 		log.Fatal("-steps must be zero or a positive integer")
 	}
-	if (*recoverV169Dirty || *recoverV181Dirty || *recoverV192Dirty || *validateV181 || *validateV182) && *steps != 0 {
+	if (*recoverV169Dirty || *recoverV181Dirty || *recoverV192Dirty || *validateV181 || *validateV182 || *diagnoseV192V193Catalog) && *steps != 0 {
 		log.Fatal("dirty recovery flags cannot be combined with -steps")
 	}
-	if (*validateV181 && (*recoverV169Dirty || *recoverV181Dirty || *recoverV192Dirty || *diagnoseMigrationState || *validateV182)) || (*validateV182 && (*recoverV169Dirty || *recoverV181Dirty || *recoverV192Dirty || *diagnoseMigrationState)) || (*diagnoseMigrationState && (*recoverV169Dirty || *recoverV181Dirty || *recoverV192Dirty)) {
+	if (*validateV181 && (*recoverV169Dirty || *recoverV181Dirty || *recoverV192Dirty || *diagnoseMigrationState || *diagnoseV192V193Catalog || *validateV182)) || (*validateV182 && (*recoverV169Dirty || *recoverV181Dirty || *recoverV192Dirty || *diagnoseMigrationState || *diagnoseV192V193Catalog)) || (*diagnoseMigrationState && (*recoverV169Dirty || *recoverV181Dirty || *recoverV192Dirty || *diagnoseV192V193Catalog)) || (*diagnoseV192V193Catalog && (*recoverV169Dirty || *recoverV181Dirty || *recoverV192Dirty || *diagnoseMigrationState)) {
 		log.Fatal("V181 validation, diagnostics, and dirty recovery flags cannot be combined")
 	}
 	if (*recoverV169Dirty && *recoverV181Dirty) || (*recoverV169Dirty && *recoverV192Dirty) || (*recoverV181Dirty && *recoverV192Dirty) {
@@ -660,6 +661,74 @@ func main() {
 		} else {
 			fmt.Fprintf(os.Stdout, "golang-migrate Version(): version=%d dirty=%t\n", migrateVersion, migrateDirty)
 		}
+		return
+	}
+
+
+	if *diagnoseV192V193Catalog {
+		db, openErr := sql.Open("postgres", dbURL.String())
+		if openErr != nil {
+			log.Fatal("Could not open V192/V193 catalog diagnostic connection: ", openErr)
+		}
+		defer db.Close()
+
+		var databaseName, currentUser, sessionUser string
+		var version int64
+		var dirty bool
+		if err := db.QueryRow(`
+			SELECT current_database(), current_user, session_user, version, dirty
+			  FROM public.schema_migrations
+		`).Scan(&databaseName, &currentUser, &sessionUser, &version, &dirty); err != nil {
+			log.Fatal("Could not read V192/V193 migration state: ", err)
+		}
+		fmt.Fprintf(os.Stdout, "V192/V193 catalog state: database=%s current_user=%s session_user=%s version=%d dirty=%t\\n",
+			databaseName, currentUser, sessionUser, version, dirty)
+
+		rows, queryErr := db.Query(`
+			SELECT expected.signature,
+			       p.oid IS NOT NULL AS function_exists,
+			       COALESCE(position('is_timetable_published_edit_workspace_child' IN pg_catalog.pg_get_functiondef(p.oid)) > 0, false) AS workspace_child_guard_present,
+			       COALESCE(p.prosecdef, false) AS security_definer,
+			       COALESCE(pg_catalog.pg_get_userbyid(p.proowner), '') AS function_owner,
+			       COALESCE(array_to_string(p.proconfig, ','), '') AS function_config
+			  FROM (VALUES
+			    ('public.update_timetable_version_draft(bigint,bigint,bigint,bigint,text,bigint,text,smallint,integer,text)'),
+			    ('public.create_timetable_timing_set(bigint,bigint,bigint,bigint,text,integer)'),
+			    ('public.update_timetable_timing_set(bigint,bigint,bigint,bigint,bigint,text,integer)'),
+			    ('public.set_timetable_version_weekday(bigint,bigint,bigint,bigint,smallint,text,bigint)')
+			  ) AS expected(signature)
+			  LEFT JOIN pg_catalog.pg_proc p ON p.oid=to_regprocedure(expected.signature)
+			 ORDER BY expected.signature
+		`)
+		if queryErr != nil {
+			log.Fatal("Could not inspect V192 writer functions: ", queryErr)
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var signature, owner, functionConfig string
+			var exists, guardPresent, securityDefiner bool
+			if err := rows.Scan(&signature, &exists, &guardPresent, &securityDefiner, &owner, &functionConfig); err != nil {
+				log.Fatal("Could not read V192 writer catalog row: ", err)
+			}
+			fmt.Fprintf(os.Stdout, "V192 function: %s exists=%t workspace_child_guard=%t security_definer=%t owner=%s config=%s\\n",
+				signature, exists, guardPresent, securityDefiner, owner, functionConfig)
+		}
+		if err := rows.Err(); err != nil {
+			log.Fatal("Could not finish reading V192 writer catalog rows: ", err)
+		}
+
+		var v193Exists, runtimeExecute, publisherExecute, runtimeTableSelect, publisherTableSelect bool
+		if err := db.QueryRow(`
+			SELECT to_regprocedure('public.has_active_timetable_published_edit_workspace_source(bigint,bigint,bigint)') IS NOT NULL,
+			       has_function_privilege('school_runtime','public.has_active_timetable_published_edit_workspace_source(bigint,bigint,bigint)','EXECUTE'),
+			       has_function_privilege('school_timetable_publisher','public.has_active_timetable_published_edit_workspace_source(bigint,bigint,bigint)','EXECUTE'),
+			       has_table_privilege('school_runtime','public.timetable_published_edit_workspaces','SELECT'),
+			       has_table_privilege('school_timetable_publisher','public.timetable_published_edit_workspaces','SELECT')
+		`).Scan(&v193Exists, &runtimeExecute, &publisherExecute, &runtimeTableSelect, &publisherTableSelect); err != nil {
+			log.Fatal("Could not inspect V193 catalog object: ", err)
+		}
+		fmt.Fprintf(os.Stdout, "V193 function: exists=%t runtime_execute=%t publisher_execute=%t runtime_table_select=%t publisher_table_select=%t\\n",
+			v193Exists, runtimeExecute, publisherExecute, runtimeTableSelect, publisherTableSelect)
 		return
 	}
 
