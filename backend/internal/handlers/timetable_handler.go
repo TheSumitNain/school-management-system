@@ -42,6 +42,11 @@ type timetablePublishedEditWorkspaceDiscardService interface {
 	DiscardPublishedEditWorkspace(context.Context, int64, int64, string) (*repository.TimetablePublishedEditWorkspaceCloseResult, error)
 }
 
+
+type timetablePublishedEditWorkspaceConfigurationService interface {
+	MutatePublishedEditWorkspaceConfiguration(context.Context, int64, int64, string, int64, repository.TimetablePublishedEditWorkspaceConfigurationInput) (json.RawMessage, int64, error)
+}
+
 type timetablePublishedEditWorkspacePeriodService interface {
 	MutatePublishedEditWorkspacePeriod(context.Context, int64, int64, string, int64, string, int64, int64, int, string, string, string, bool) (json.RawMessage, int64, error)
 }
@@ -932,6 +937,48 @@ func (h *TimetableHandler) DiscardPublishedEditWorkspace(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"status":"success","state":result.State,"closed_at":result.ClosedAt,"message":"Published timetable edit workspace closed. The Published timetable remains unchanged."})
 }
 
+
+
+func (h *TimetableHandler) MutatePublishedEditWorkspaceConfiguration(c *gin.Context) {
+	actor, schoolID, ok := h.ready(c)
+	if !ok { return }
+	workspaceID := strings.TrimSpace(c.Param("workspaceID"))
+	if !timetableWorkspaceUUIDPattern.MatchString(workspaceID) {
+		c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid timetable edit workspace ID"})
+		return
+	}
+	var req struct {
+		ExpectedRevision int64 `json:"expected_content_revision"`
+		Operation string `json:"operation"`
+		TimingSetID int64 `json:"timing_set_id"`
+		Name string `json:"name"`
+		SortOrder int `json:"sort_order"`
+		ISOWeekday int `json:"iso_weekday"`
+		DayState string `json:"day_state"`
+		WeekdayTimingSetID *int64 `json:"weekday_timing_set_id"`
+	}
+	if c.ShouldBindJSON(&req) != nil || req.ExpectedRevision <= 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid workspace configuration mutation payload"})
+		return
+	}
+	input := repository.TimetablePublishedEditWorkspaceConfigurationInput{
+		Operation:req.Operation, TimingSetID:req.TimingSetID, Name:req.Name,
+		SortOrder:req.SortOrder, ISOWeekday:req.ISOWeekday, DayState:req.DayState,
+		WeekdayTimingSetID:req.WeekdayTimingSetID,
+	}
+	service, supported := h.service.(timetablePublishedEditWorkspaceConfigurationService)
+	if !supported {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"status":"error","message":"Published timetable workspace configuration editing is unavailable"})
+		return
+	}
+	item, revision, err := service.MutatePublishedEditWorkspaceConfiguration(
+		timetableOperationContext(c), actor, schoolID, workspaceID, req.ExpectedRevision, input)
+	if err != nil {
+		timetableError(c, err, "Published timetable workspace configuration")
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"status":"success","item":item,"content_revision":revision})
+}
 
 func (h *TimetableHandler) MutatePublishedEditWorkspacePeriod(c *gin.Context) {
 	actor, schoolID, ok := h.ready(c)
