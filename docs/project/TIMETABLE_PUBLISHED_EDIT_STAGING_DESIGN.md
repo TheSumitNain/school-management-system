@@ -1,3 +1,41 @@
+## SUPERSEDING PRODUCT DECISION — same-record Published editing (2026-12-25)
+
+This section supersedes the historical staged-workspace design and all earlier statements below that require a separate Published Edit Workspace, child timetable, Preview/Apply workflow, or Published-to-Draft transition.
+
+### Required user-facing behavior
+- Draft and Published timetables use the exact same editor and the same original timetable card.
+- Published editing must not create a clone, child version, revision, opaque workspace, or separate editor surface.
+- Editing and saving must preserve the same timetable version ID and its Published status.
+- The basic Edit settings modal remains the same for Draft and Published. Periods, weekdays, timing sets and allocations remain in the same expanded-card editor.
+- No manual republish, Preview/Apply, or Move to Draft step is exposed for routine Published edits.
+- A save that changes an already-effective timetable must safely update operational resolution; a future-effective timetable must keep its configured effective date. The displayed date must be the exact date used by the backend.
+- Every prior publication snapshot and lifecycle event remains immutable. A save must append new publication evidence rather than mutate old snapshots.
+- Existing overlap prevention, date-window bounds, school isolation, substitution-history constraints, and concurrency protection remain mandatory.
+
+### Backend requirements before enabling the UI
+- Replace the V117 published-content immutability boundary with a narrowly authorized, atomic same-version content-save boundary. Do not remove the guard or grant direct table writes to school_runtime.
+- Each successful save must preserve the original version identity and Published status while atomically recording a new immutable publication snapshot/lifecycle state that operational readers will resolve at the correct effective date.
+- A failed save must leave both operational content and publication history unchanged. Concurrent saves must serialize and stale writes must fail clearly.
+- Verify how same-version publication successors interact with lifecycle-chain uniqueness, overlap checks, snapshot capture, resolver selection, configured windows, publisher-role assertions, and the V181 superseded-version trigger before writing the migration.
+- Existing workspace tables/functions/routes/components are legacy implementation artifacts. They must not remain in the active user flow; remove them only after all generic same-record APIs and tests are migrated. Preserve historical audit/publication data; do not drop workspace tables or historical records as part of this change.
+
+### Notifications
+- The existing publication alert implementation is administrator-oriented; frontend/src/shared/notifications.ts only emits transient toast events and is not a persisted notification centre.
+- Implement persistent timetable notices for affected teachers and class/section-linked users. Audience selection must be based on the timetable's actual allocations and relevant class/section relationships, not broadcast to every school user.
+- Show a persistent 7-day lead-up reminder, retain it through the effective date unless the schedule is cancelled, and show an applied notice after transition. Do not silently substitute a different effective date.
+
+### Validation gate
+- Add backend integration coverage for same-version saves, Published status preservation, immutable prior snapshots, resolver cutover, exact effective date, overlapping windows, concurrent editors, role boundaries, substitution-history protection, and rollback on failed save.
+- Add frontend coverage proving Draft and Published use the same card/editor and no workspace/Preview/Apply/Move-to-Draft UI remains.
+- Add notification audience, persistence, seven-day retention, cancellation and effective-date delivery tests.
+- Run focused backend tests, frontend typecheck/build, relevant browser tests, migration preflight and local database rehearsal before declaring completion.
+- Until these gates pass, do not remove the existing published-content guard and do not ship a UI-only workaround.
+
+### Historical material below
+The remaining sections are retained as historical source-audit notes describing the superseded workspace implementation. They are not the current product specification and must not be used to reintroduce the workspace workflow.
+
+---
+
 ## V199 local application and V200 next gate — 2026-12-25
 
 - Local database migration command applied exactly one step from 199 to 200; it reported `dirty=false` and exit code 0. V199 is therefore applied; V200 is still pending.
