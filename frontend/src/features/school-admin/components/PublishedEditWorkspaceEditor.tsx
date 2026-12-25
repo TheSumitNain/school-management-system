@@ -256,8 +256,9 @@ export function PublishedEditWorkspaceEditor({ sourceVersionID, academicYearID, 
       });
       onClosed("applied");
     } catch (problem) {
+      // Keep the exact preview payload so a retry can retrieve the durable Apply result
+      // if the first response was lost after the transaction committed.
       setError(errorMessage(problem));
-      setPreview(null);
     } finally {
       setSaving(false);
     }
@@ -285,7 +286,7 @@ export function PublishedEditWorkspaceEditor({ sourceVersionID, academicYearID, 
       <div><h3>Edit Published timetable</h3><p>The live timetable remains Published until you successfully Apply these staged changes.</p></div>
       <div><span>Revision {workspace.content_revision}</span> <button type="button" disabled={saving} onClick={onClose}>Close editor</button></div>
     </header>
-    {error && <p className="timetable-workspace-editor-error" role="alert">{error}</p>}
+    {error && <div className="timetable-workspace-editor-error" role="alert"><span>{error}</span><button type="button" disabled={saving} onClick={() => void loadSnapshot(workspace.id)}>Reload staged changes</button></div>}
 
     <section className="timetable-workspace-editor-section">
       <h4>Timetable details</h4>
