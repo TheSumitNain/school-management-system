@@ -7,11 +7,12 @@ import { Select } from "../../../shared/components/Select";
 import { DatePicker } from "../../../shared/components/DatePicker";
 import {
   getSchoolAcademicYears, getCurrentTimetableYear, getSchoolSections, getTeacherSubjectAssignments, getMyTimetableSubstitutionCovers,
-  getOperationalTimetableWeek, getTimetableVersions, createTimetableVersion, updateTimetableVersion, deleteTimetableVersion, moveTimetableVersionToDraft, getTimetableTimingSets, createTimetableTimingSet, getTimetableVersionWeekdays, getTimetableVersionReadiness, getTimetableVersionPeriods, saveTimetableTimingSetPeriod, updateTimetableTimingSetPeriod, getTimetableVersionEntries, saveTimetableVersionEntry, updateTimetableVersionEntry, deleteTimetableVersionEntry, deleteTimetableTimingSetPeriod, setTimetableVersionWeekdays, saveTimetablePeriod, updateTimetablePeriod, reorderTimetablePeriod, reorderTimetableTimingSetPeriod, createTimetableEntry, updateTimetableEntry, deleteTimetableEntry, publishTimetableVersion, scheduleTimetableVersionPublication, getTimetablePublicationAlerts, acknowledgeTimetablePublicationAlert, getTimetableVersionPublicationSchedules,
+  getOperationalTimetableWeek, getTimetableVersions, createTimetableVersion, updateTimetableVersion, deleteTimetableVersion, getTimetableTimingSets, createTimetableTimingSet, getTimetableVersionWeekdays, getTimetableVersionReadiness, getTimetableVersionPeriods, saveTimetableTimingSetPeriod, updateTimetableTimingSetPeriod, getTimetableVersionEntries, saveTimetableVersionEntry, updateTimetableVersionEntry, deleteTimetableVersionEntry, deleteTimetableTimingSetPeriod, setTimetableVersionWeekdays, saveTimetablePeriod, updateTimetablePeriod, reorderTimetablePeriod, reorderTimetableTimingSetPeriod, createTimetableEntry, updateTimetableEntry, deleteTimetableEntry, publishTimetableVersion, scheduleTimetableVersionPublication, getTimetablePublicationAlerts, acknowledgeTimetablePublicationAlert, getTimetableVersionPublicationSchedules,
   type StudentAcademicYear, type StudentSection, type TeacherSubjectAssignment,
   type TimetablePeriod, type TimetableEntry, type OperationalTimetableWeek, type TimetableVersion, type TimetableTimingSet, type TimetableVersionWeekday, type TimetableVersionReadiness, type TimetablePublicationAlert, type TimetablePublicationSchedule, type StaffSubstitution,
 } from "../api";
 import "./TimetableManagementPage.css";
+import { PublishedEditWorkspaceEditor } from "../components/PublishedEditWorkspaceEditor";
 
 type Props = { permissions: string[] };
 type Dialog = "period" | "entry" | null;
@@ -141,6 +142,7 @@ export function TimetableManagementPage({ permissions }: Props) {
   const [deleteVersionSaving, setDeleteVersionSaving] = useState(false);
   const [deleteVersionError, setDeleteVersionError] = useState("");
   const [versionEditPreparing, setVersionEditPreparing] = useState(false);
+  const [workspaceSourceVersionID, setWorkspaceSourceVersionID] = useState(0);
   const [editingVersionID, setEditingVersionID] = useState<number | null>(null);
   const [selectedVersionID, setSelectedVersionID] = useState(0);
   const [timingSets, setTimingSets] = useState<TimetableTimingSet[]>([]);
@@ -552,30 +554,26 @@ export function TimetableManagementPage({ permissions }: Props) {
 
   async function openVersionSettingsEditor(version: TimetableVersion) {
     if (versionEditPreparing || versionSaving || configurationSaving) return;
+    if (version.status === "published") {
+      // Published sources are edited only in an opaque, isolated workspace.
+      // Never withdraw the live source or route its edits through generic APIs.
+      setSelectedVersionID(0);
+      setWorkspaceSourceVersionID(version.id);
+      return;
+    }
     setVersionEditPreparing(true);
     try {
-      let editableVersion = version;
-      if (version.status === "published") {
-        // Editing the currently published record withdraws that publication
-        // atomically before opening the editor. No confirmation step or clone.
-        const result = await moveTimetableVersionToDraft(version.id);
-        // The successful withdrawal response confirms the same record is Draft.
-        // Update it locally so a secondary list refresh cannot strand the editor.
-        editableVersion = { ...version, status: "draft", auto_publish: false, is_currently_published: false };
-        setVersions(current => current.map(item => item.id === version.id ? editableVersion : item));
-        notifyToast("success", result.message || "Timetable is ready to edit.");
-      }
-      const calendar = await getTimetableVersionWeekdays(yearID, editableVersion.id);
+      const calendar = await getTimetableVersionWeekdays(yearID, version.id);
       const configuredWeekdays = calendar.weekdays ?? [];
       const workingDays = configuredWeekdays.filter(day => day.day_state === "working").map(day => day.iso_weekday).sort((a, b) => a - b);
       setVersionWeekdays(configuredWeekdays);
       setVersionWorkingDays(workingDays);
-      setEditingVersionID(editableVersion.id);
+      setEditingVersionID(version.id);
       const draft = {
-        name: editableVersion.name,
-        start_date: editableVersion.start_date ?? "",
-        end_date: editableVersion.end_date ?? "",
-        auto_publish: editableVersion.auto_publish,
+        name: version.name,
+        start_date: version.start_date ?? "",
+        end_date: version.end_date ?? "",
+        auto_publish: version.auto_publish,
       };
       setVersionDraft(draft);
       setVersionInitialSnapshot(JSON.stringify({ ...draft, workingDays }));
@@ -585,6 +583,24 @@ export function TimetableManagementPage({ permissions }: Props) {
       notifyToast("error", errorText(reason));
     } finally {
       setVersionEditPreparing(false);
+    }
+  }
+
+  async function handlePublishedWorkspaceClosed(outcome: "applied" | "discarded") {
+    setWorkspaceSourceVersionID(0);
+    try {
+      const result = await getTimetableVersions(yearID);
+      const nextVersions = result.versions ?? [];
+      setVersions(nextVersions);
+      if (outcome === "applied") {
+        const active = nextVersions.find(item => item.is_currently_published) ?? nextVersions.find(item => item.status === "published");
+        if (active) await loadVersionConfiguration(active);
+        notifyToast("success", "Timetable changes applied and published.");
+      } else {
+        notifyToast("info", "Staged edits discarded. The Published timetable was not changed.");
+      }
+    } catch (problem) {
+      setVersionError(errorText(problem));
     }
   }
 
@@ -1362,6 +1378,13 @@ export function TimetableManagementPage({ permissions }: Props) {
                       </button>
                     </div>
                   </div>
+                  {workspaceSourceVersionID === version.id && <PublishedEditWorkspaceEditor
+                    sourceVersionID={version.id}
+                    academicYearID={yearID}
+                    sections={sections}
+                    assignments={assignments}
+                    onClosed={handlePublishedWorkspaceClosed}
+                  />}
                   {selectedVersionID === version.id && <div id={`timetable-version-configuration-${version.id}`} className="timetable-version-configuration">
             {configurationLoading ? <p role="status">Loading timing sets and weekday calendar…</p> : <>
               {configurationSaving && <p className="timetable-config-progress" role="status" aria-live="polite">Saving timetable configuration…</p>}
