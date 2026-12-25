@@ -588,7 +588,7 @@ export type TimetableVersion = {
   section_id?: number | null; day_scope_type: "all_week" | "selected_weekdays"; weekday_mask: number;
   priority: number; name: string; revision_number: number; status: "draft" | "published";
   legacy_compatibility: boolean; source_version_id?: number | null; created_at: string; updated_at: string;
-  start_date?: string | null; end_date?: string | null; auto_publish: boolean; is_currently_published?: boolean;
+  start_date?: string | null; end_date?: string | null; auto_publish: boolean; school_start_at?: string | null; school_end_at?: string | null; is_currently_published?: boolean;
 };
 export type TimetablePublicationBlocker = {
   code: string; kind: string; date: string; timetable_entry_id: number; related_timetable_entry_id?: number;
@@ -660,6 +660,7 @@ export type CreateTimetableVersionInput = {
   academic_year_id: number; scope_type: "school_default" | "section_override"; section_id?: number | null;
   day_scope_type: "all_week" | "selected_weekdays"; weekday_mask: number; priority: number; name: string;
   start_date: string; end_date: string; auto_publish: boolean;
+  school_start_at?: string | null; school_end_at?: string | null;
 };
 export function getTimetableVersions(academicYearID: number, signal?: AbortSignal) {
   return api<{ versions: TimetableVersion[] }>(`/school/timetable/versions?academic_year_id=${academicYearID}`, { signal });
@@ -762,10 +763,15 @@ export function getTimetableSubstitutionLessonOptions(academicYearID:number,sear
   if(entryID>0)params.set("entry_id",String(entryID));
   return api<TimetableEntryOptionsPage>(`/school/timetable/substitution-lesson-options?${params.toString()}`,{signal});
 }
+export type OperationalTimetableSummary = {
+  publication_id: number; timetable_version_id: number; name: string; effective_from: string;
+  start_date: string; end_date: string; school_start_at?: string | null; school_end_at?: string | null;
+};
 export type OperationalTimetableWeek = {
   periods: Array<TimetablePeriod & { timetable_version_id?: number | null; day_of_week: number }>;
   entries: TimetableEntry[];
   has_published_timetable: boolean;
+  timetable?: OperationalTimetableSummary | null;
 };
 export function getOperationalTimetableWeek(academicYearID: number, sectionID = 0, signal?: AbortSignal, teacherPrincipalID?: number) {
   const params = new URLSearchParams({ academic_year_id: String(academicYearID) });

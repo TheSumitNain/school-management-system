@@ -37,6 +37,11 @@ type timetablePublicationContentShape struct {
   ID int64 `json:"id"`
   SchoolID int64 `json:"school_id"`
   AcademicYearID int64 `json:"academic_year_id"`
+  Name string `json:"name"`
+  StartDate *string `json:"start_date"`
+  EndDate *string `json:"end_date"`
+  SchoolStartAt *string `json:"school_start_at"`
+  SchoolEndAt *string `json:"school_end_at"`
  } `json:"version"`
  ConfiguredWindow struct {
   StartDate string `json:"start_date"`
@@ -46,6 +51,32 @@ type timetablePublicationContentShape struct {
  TimingSets []json.RawMessage `json:"timing_sets"`
  Periods []json.RawMessage `json:"periods"`
  Allocations []json.RawMessage `json:"allocations"`
+}
+
+
+func decodeTimetablePublicationVersionSummary(snapshot TimetablePublicationContentSnapshot) (*OperationalTimetableSummary, error) {
+	if err := validateTimetablePublicationContentSnapshot(snapshot); err != nil {
+		return nil, err
+	}
+	var shape timetablePublicationContentShape
+	if err := json.Unmarshal(snapshot.Content, &shape); err != nil {
+		return nil, fmt.Errorf("decode timetable publication version summary: %w", err)
+	}
+	normalizeTime := func(value *string) *string {
+		if value == nil || len(*value) < 5 { return nil }
+		result := (*value)[:5]
+		return &result
+	}
+	return &OperationalTimetableSummary{
+		PublicationID: snapshot.PublicationID,
+		TimetableVersionID: snapshot.TimetableVersionID,
+		Name: shape.Version.Name,
+		EffectiveFrom: shape.Publication.EffectiveFrom,
+		StartDate: shape.ConfiguredWindow.StartDate,
+		EndDate: shape.ConfiguredWindow.EndDate,
+		SchoolStartAt: normalizeTime(shape.Version.SchoolStartAt),
+		SchoolEndAt: normalizeTime(shape.Version.SchoolEndAt),
+	}, nil
 }
 
 func validateTimetablePublicationContentSnapshot(snapshot TimetablePublicationContentSnapshot) error {

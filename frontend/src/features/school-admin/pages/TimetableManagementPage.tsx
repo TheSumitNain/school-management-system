@@ -134,7 +134,7 @@ export function TimetableManagementPage({ permissions }: Props) {
   const [versionError, setVersionError] = useState("");
   const [versionNameError, setVersionNameError] = useState("");
   const [versionFieldErrors, setVersionFieldErrors] = useState<Record<string, string>>({});
-  const [versionDraft, setVersionDraft] = useState({ name: "", start_date: "", end_date: "", auto_publish: false });
+  const [versionDraft, setVersionDraft] = useState({ name: "", start_date: "", end_date: "", auto_publish: false, school_start_at: "", school_end_at: "" });
   const [versionInitialSnapshot, setVersionInitialSnapshot] = useState("");
   const [versionWorkingDays, setVersionWorkingDays] = useState<number[]>([1, 2, 3, 4, 5, 6]);
   const [createVersionDialogOpen, setCreateVersionDialogOpen] = useState(false);
@@ -226,6 +226,8 @@ export function TimetableManagementPage({ permissions }: Props) {
   const selectedYear = activeYears.find(year => year.id === yearID);
   const selectedSection = sections.find(section => section.id === sectionID);
   const selectedVersion = versions.find(version => version.id === selectedVersionID);
+  const selectedVersionHasSchoolHours = Boolean(selectedVersion?.school_start_at && selectedVersion?.school_end_at);
+  const versionCanPublish = Boolean(versionReadiness?.is_ready && selectedVersionHasSchoolHours);
   const versionCurrentSnapshot = JSON.stringify({ ...versionDraft, workingDays: [...versionWorkingDays].sort((a, b) => a - b) });
   const versionHasChanges = editingVersionID === null || versionCurrentSnapshot !== versionInitialSnapshot;
   const activePublicationSchedule = publicationSchedules.find(schedule => schedule.status === "scheduled" || schedule.status === "processing");
@@ -572,7 +574,7 @@ export function TimetableManagementPage({ permissions }: Props) {
 
   async function schedulePublication() {
     const version = versions.find(item => item.id === selectedVersionID);
-    if (!version?.start_date || !version.auto_publish || !versionReadiness?.is_ready || publicationSaving) return;
+    if (!version?.start_date || !version.auto_publish || !versionReadiness?.is_ready || !version.school_start_at || !version.school_end_at || publicationSaving) return;
     setPublicationSaving(true);
     setConfigurationSaving(true);
     setPublicationError("");
@@ -623,6 +625,8 @@ export function TimetableManagementPage({ permissions }: Props) {
         start_date: version.start_date ?? "",
         end_date: version.end_date ?? "",
         auto_publish: version.auto_publish,
+        school_start_at: version.school_start_at ?? "",
+        school_end_at: version.school_end_at ?? "",
       };
       setVersionDraft(draft);
       setVersionInitialSnapshot(JSON.stringify({ ...draft, workingDays }));
@@ -673,7 +677,7 @@ export function TimetableManagementPage({ permissions }: Props) {
 
   async function confirmPublication() {
     const version = versions.find(item => item.id === selectedVersionID);
-    if (!version?.start_date || version.auto_publish || !versionReadiness?.is_ready || publicationSaving) return;
+    if (!version?.start_date || version.auto_publish || !versionReadiness?.is_ready || !version.school_start_at || !version.school_end_at || publicationSaving) return;
     setPublicationSaving(true);
     setConfigurationSaving(true);
     setPublicationError("");
@@ -960,6 +964,9 @@ export function TimetableManagementPage({ permissions }: Props) {
     setVersionNameError("");
     const fieldErrors: Record<string, string> = {};
     if (!versionDraft.start_date || !versionDraft.end_date || versionDraft.end_date < versionDraft.start_date) fieldErrors.date_range = "Enter a valid Start Date and End Date; End Date must be on or after Start Date.";
+    if (Boolean(versionDraft.school_start_at) !== Boolean(versionDraft.school_end_at)) fieldErrors.school_hours = "Enter both School Start and School End times.";
+    else if (versionDraft.school_start_at && versionDraft.school_end_at && versionDraft.school_start_at >= versionDraft.school_end_at) fieldErrors.school_hours = "School End must be later than School Start.";
+    else if (versionDraft.auto_publish && (!versionDraft.school_start_at || !versionDraft.school_end_at)) fieldErrors.school_hours = "Set School Start and School End before enabling Auto-publish.";
     setVersionFieldErrors(fieldErrors);
     if (fieldErrors.date_range) setFocusTarget("timetable-version-start-date");
     if (Object.keys(fieldErrors).length) return;
@@ -977,6 +984,8 @@ export function TimetableManagementPage({ permissions }: Props) {
         start_date: versionDraft.start_date,
         end_date: versionDraft.end_date,
         auto_publish: versionDraft.auto_publish,
+        school_start_at: versionDraft.school_start_at || null,
+        school_end_at: versionDraft.school_end_at || null,
       };
       const creatingVersion = editingVersionID === null;
       const result = creatingVersion
@@ -1013,7 +1022,7 @@ export function TimetableManagementPage({ permissions }: Props) {
         }),
       });
       await loadVersionConfiguration(result.version);
-      setVersionDraft({ name: "", start_date: "", end_date: "", auto_publish: false });
+      setVersionDraft({ name: "", start_date: "", end_date: "", auto_publish: false, school_start_at: "", school_end_at: "" });
       setVersionInitialSnapshot("");
       setVersionFieldErrors({});
       setEditingVersionID(null);
@@ -1215,7 +1224,15 @@ export function TimetableManagementPage({ permissions }: Props) {
         : timetableLoading ? <div className="timetable-state" role="status" aria-live="polite"><span className="timetable-spinner" aria-hidden="true"/>Loading timetable…</div>
         : !selectedYear ? <div className="timetable-state" role="status"><b>No academic year available</b><span>Create an academic year before setting up a timetable.</span></div>
         : publishedOperationalView ? <div className="timetable-operational-week timetable-version-page">
-          {canManage && <p className="timetable-note">Recurring weekly timetable. Published content is read-only; use Versions to create and publish a timetable.</p>}
+          {canManage && <p className="timetable-note">Recurring weekly timetable. Published content is read-only; use Versions to manage the timetable.</p>}
+          {operationalWeek?.timetable && <section className="timetable-weekly-summary" aria-label="Current timetable details">
+            <div><span>Timetable</span><b>{operationalWeek.timetable.name}</b></div>
+            <div><span>Academic year</span><b>{selectedYear?.name ?? "—"}</b></div>
+            <div><span>Duration</span><b>{formatVersionDate(operationalWeek.timetable.start_date)} – {formatVersionDate(operationalWeek.timetable.end_date)}</b></div>
+            <div><span>Effective from</span><b>{formatVersionDate(operationalWeek.timetable.effective_from)}</b></div>
+            <div><span>School Start</span><b>{operationalWeek.timetable.school_start_at ? formatTimeWithMeridiem(operationalWeek.timetable.school_start_at) : "Not configured"}</b></div>
+            <div><span>School End</span><b>{operationalWeek.timetable.school_end_at ? formatTimeWithMeridiem(operationalWeek.timetable.school_end_at) : "Not configured"}</b></div>
+          </section>}
           {(() => {
             const publishedWeek = operationalWeek!;
             const gridDays = visibleWeekdays
@@ -1374,7 +1391,7 @@ export function TimetableManagementPage({ permissions }: Props) {
         </div>
         <header className="timetable-version-workspace-heading"><div><h2>Timetable versions</h2><p>{selectedYear ? "Academic year · " + selectedYear.name + ". " : "Select an academic year in Weekly timetable first. "}Set up working days, periods and class allocations, then publish the school timetable.</p></div><div className="timetable-version-workspace-actions"><button type="button" className="timetable-primary" onClick={() => { setVersionError(""); setVersionNameError(""); setVersionFieldErrors({}); setEditingVersionID(null); setVersionDraft({ name: "", start_date: "", end_date: "", auto_publish: false }); setVersionInitialSnapshot(""); setVersionWorkingDays([1, 2, 3, 4, 5, 6]); setCreateVersionDialogOpen(true); }} disabled={versionsLoading || !yearID}>+ Create timetable</button></div></header>
         <div className="timetable-form">
-          <Modal className="timetable-modal timetable-version-create-dialog" open={createVersionDialogOpen} title={editingVersionID === null ? "Create timetable" : "Edit timetable"} description={editingVersionID === null ? "Enter the timetable details. You can configure working days, periods and class allocations for all classes after creation." : "Update the school-wide draft timetable details. Existing periods and class allocations will be retained."} onClose={() => { if (!versionSaving) { setCreateVersionDialogOpen(false); setEditingVersionID(null); } }} closeDisabled={versionSaving}>
+          <Modal className="timetable-modal timetable-version-create-dialog" open={createVersionDialogOpen} title={editingVersionID === null ? "Create timetable" : "Edit timetable"} description={editingVersionID === null ? "Enter the timetable details. You can configure working days, periods and class allocations for all classes after creation." : "Update the timetable details. Existing periods and class allocations will be retained."} onClose={() => { if (!versionSaving) { setCreateVersionDialogOpen(false); setEditingVersionID(null); } }} closeDisabled={versionSaving}>
             <form className="timetable-version-create-form" onSubmit={submitVersion} noValidate>
             <div className="timetable-version-name-row">
               <label>Timetable name *
@@ -1405,6 +1422,16 @@ export function TimetableManagementPage({ permissions }: Props) {
               </label>
             </div>
             {versionFieldErrors.date_range && <small className="app-field-error" id="timetable-version-date-range-error" role="alert">{versionFieldErrors.date_range}</small>}
+            <div className="timetable-version-form-row timetable-school-hours-row">
+              <label>School Start
+                <VersionTimePicker value={versionDraft.school_start_at} onChange={value => { setVersionDraft(current => ({ ...current, school_start_at: value })); setVersionFieldErrors(current => ({ ...current, school_hours: "" })); }} ariaLabel="School Start" disabled={versionSaving}/>
+              </label>
+              <label>School End
+                <VersionTimePicker value={versionDraft.school_end_at} onChange={value => { setVersionDraft(current => ({ ...current, school_end_at: value })); setVersionFieldErrors(current => ({ ...current, school_hours: "" })); }} ariaLabel="School End" disabled={versionSaving}/>
+              </label>
+            </div>
+            {versionFieldErrors.school_hours && <small className="app-field-error" role="alert">{versionFieldErrors.school_hours}</small>}
+            <small className="timetable-school-hours-hint">Same school hours apply to every working weekday. Set both before publishing.</small>
             <div className="timetable-auto-publish-switch">
               <input id="timetable-version-auto-publish" type="checkbox" role="switch" aria-label="Auto-publish on Start Date" checked={versionDraft.auto_publish} disabled={versionSaving} onChange={event => setVersionDraft(current => ({ ...current, auto_publish: event.target.checked }))}/>
               <label htmlFor="timetable-version-auto-publish" className="timetable-switch-track" aria-hidden="true"><i/></label>
@@ -1452,15 +1479,15 @@ export function TimetableManagementPage({ permissions }: Props) {
                   <div className="timetable-basic-overview-info">
                     <div className="timetable-basic-days"><b>School Days</b><div>{weekdays.map((day,index) => { const configured = versionWeekdays.find(item => item.iso_weekday === index + 1); const working = configured?.day_state === "working"; return <span key={day} className={working ? "is-working" : "is-off"}>{day.slice(0,3)}</span>; })}</div></div>
                     
-                    {versionReadiness && <div className={"timetable-basic-readiness " + (versionReadiness.is_ready ? "ready" : "blocked")} role="status"><span>{versionReadiness.weekday_count}/7 weekdays · {versionReadiness.working_weekday_count} working · {versionReadiness.missing_period_count} working days without a teaching period</span>{!versionReadiness.is_ready && versionReadiness.blockers.length > 0 && <ul>{versionReadiness.blockers.map((blocker,index) => <li key={index}>{blocker}</li>)}</ul>}</div>}
+                    {versionReadiness && <div className={"timetable-basic-readiness " + (versionReadiness.is_ready ? "ready" : "blocked")} role="status"><span>{versionReadiness.weekday_count}/7 weekdays · {versionReadiness.working_weekday_count} working · {versionReadiness.missing_period_count} working days without a teaching period</span>{(!versionReadiness.is_ready || !selectedVersionHasSchoolHours) && <ul>{versionReadiness.blockers.map((blocker,index) => <li key={index}>{blocker}</li>)}{!selectedVersionHasSchoolHours && <li>Configure School Start and School End times.</li>}</ul>}</div>}
                   </div>
                   <div className={"timetable-basic-publish-actions" + (activePublicationSchedule?.status === "scheduled" ? " has-scheduled-note" : "")}>
-                    <span className={version.status === "published" ? (version.is_currently_published ? "published" : "ready") : activePublicationSchedule?.status === "scheduled" ? "is-scheduled" : activePublicationSchedule?.status === "processing" ? "is-processing" : versionReadiness?.is_ready ? "ready" : "blocked"}>
-                      {version.status === "published" ? "PUBLISHED" : activePublicationSchedule?.status === "scheduled" ? "AUTO-PUBLISH SCHEDULED" : activePublicationSchedule?.status === "processing" ? "AUTO-PUBLISHING" : versionReadiness?.is_ready ? "READY TO PUBLISH" : "DRAFT"}
+                    <span className={version.status === "published" ? (version.is_currently_published ? "published" : "ready") : activePublicationSchedule?.status === "scheduled" ? "is-scheduled" : activePublicationSchedule?.status === "processing" ? "is-processing" : versionCanPublish ? "ready" : "blocked"}>
+                      {version.status === "published" ? "PUBLISHED" : activePublicationSchedule?.status === "scheduled" ? "AUTO-PUBLISH SCHEDULED" : activePublicationSchedule?.status === "processing" ? "AUTO-PUBLISHING" : versionCanPublish ? "READY TO PUBLISH" : "DRAFT"}
                     </span>
                     {version.status === "published" ? null : activePublicationSchedule?.status === "scheduled" ? <small className="timetable-schedule-cancel-guidance">To cancel this schedule, turn Auto-publish OFF in Edit settings.</small>
                       : activePublicationSchedule?.status === "processing" ? null
-                      : <button type="button" className="timetable-primary" onClick={() => version.auto_publish ? void schedulePublication() : setPublicationConfirmOpen(true)} disabled={publicationSaving || configurationSaving || !versionReadiness?.is_ready}>{publicationSaving ? (version.auto_publish ? "Scheduling…" : "Publishing…") : version.auto_publish ? "Schedule auto-publish" : "Publish Timetable"}</button>}
+                      : <button type="button" className="timetable-primary" onClick={() => version.auto_publish ? void schedulePublication() : setPublicationConfirmOpen(true)} disabled={publicationSaving || configurationSaving || !versionCanPublish}>{publicationSaving ? (version.auto_publish ? "Scheduling…" : "Publishing…") : version.auto_publish ? "Schedule auto-publish" : "Publish Timetable"}</button>}
                   </div>
                 </div>
                 {publicationError && <p className="timetable-modal-error" role="alert">{publicationError}</p>}
@@ -1596,7 +1623,7 @@ export function TimetableManagementPage({ permissions }: Props) {
           <section><b>New timetable</b><p>{selectedVersion?.name}</p><strong>Will become active from {selectedVersion?.start_date}</strong></section>
           <p className="timetable-modal-summary">The server will recheck timetable allocations, operational dependencies and schedule conflicts before publishing.</p>
           {publicationError && <p className="timetable-modal-error" role="alert">{publicationError}</p>}
-          <div className="app-modal-actions"><button type="button" className="app-modal-cancel" onClick={() => setPublicationConfirmOpen(false)} disabled={publicationSaving}>Cancel</button><button type="button" className="app-modal-confirm" onClick={() => void confirmPublication()} disabled={publicationSaving || !versionReadiness?.is_ready}>{publicationSaving ? "Publishing…" : "Confirm publish"}</button></div>
+          <div className="app-modal-actions"><button type="button" className="app-modal-cancel" onClick={() => setPublicationConfirmOpen(false)} disabled={publicationSaving}>Cancel</button><button type="button" className="app-modal-confirm" onClick={() => void confirmPublication()} disabled={publicationSaving || !versionCanPublish}>{publicationSaving ? "Publishing…" : "Confirm publish"}</button></div>
         </div>
       </Modal>
 

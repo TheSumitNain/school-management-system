@@ -50,6 +50,8 @@ type TimetableVersion struct {
 	StartDate *string `json:"start_date,omitempty"`
 	EndDate *string `json:"end_date,omitempty"`
 	AutoPublish bool `json:"auto_publish"`
+	SchoolStartAt *string `json:"school_start_at,omitempty"`
+	SchoolEndAt *string `json:"school_end_at,omitempty"`
 	IsCurrentPublication bool `json:"is_currently_published"`
 }
 
@@ -64,6 +66,30 @@ type CreateTimetableVersionInput struct {
 	StartDate *string `json:"start_date"`
 	EndDate *string `json:"end_date"`
 	AutoPublish bool `json:"auto_publish"`
+	SchoolStartAt *string `json:"school_start_at"`
+	SchoolEndAt *string `json:"school_end_at"`
+}
+
+
+func normalizeTimetableSchoolHours(startAt, endAt *string) (*string, *string, error) {
+	normalize := func(value *string) *string {
+		if value == nil { return nil }
+		trimmed := strings.TrimSpace(*value)
+		if trimmed == "" { return nil }
+		return &trimmed
+	}
+	startAt = normalize(startAt)
+	endAt = normalize(endAt)
+	if (startAt == nil) != (endAt == nil) {
+		return nil, nil, ErrInvalidTimetableInput
+	}
+	if startAt == nil { return nil, nil, nil }
+	start, startErr := time.Parse("15:04", *startAt)
+	end, endErr := time.Parse("15:04", *endAt)
+	if startErr != nil || endErr != nil || !start.Before(end) {
+		return nil, nil, ErrInvalidTimetableInput
+	}
+	return startAt, endAt, nil
 }
 
 func scanTimetableVersionRaw(row interface{ Scan(...any) error }) (*TimetableVersion, error) {
@@ -74,6 +100,7 @@ func scanTimetableVersionRaw(row interface{ Scan(...any) error }) (*TimetableVer
 		&item.Status, &item.LegacyCompatibility, &item.SourceVersionID, &item.CreatedByPrincipalID,
 		&item.UpdatedByPrincipalID, &item.CreatedAt, &item.UpdatedAt,
 		&item.StartDate, &item.EndDate, &item.AutoPublish,
+		&item.SchoolStartAt, &item.SchoolEndAt,
 	)
 	if err != nil { return nil, err }
 	return &item, nil
@@ -87,6 +114,7 @@ func scanTimetableVersion(row interface{ Scan(...any) error }) (*TimetableVersio
 		&item.Status, &item.LegacyCompatibility, &item.SourceVersionID, &item.CreatedByPrincipalID,
 		&item.UpdatedByPrincipalID, &item.CreatedAt, &item.UpdatedAt,
 		&item.StartDate, &item.EndDate, &item.AutoPublish,
+		&item.SchoolStartAt, &item.SchoolEndAt,
 	)
 	if err != nil { return nil, timetableWriteError(err) }
 	return &item, nil
@@ -97,7 +125,7 @@ func scanTimetableVersionList(row interface{ Scan(...any) error }) (*TimetableVe
  err:=row.Scan(&item.ID,&item.SchoolID,&item.AcademicYearID,&item.ScopeType,&item.SectionID,&item.DayScopeType,
  &item.WeekdayMask,&item.Priority,&item.Name,&item.RevisionNumber,&item.Status,&item.LegacyCompatibility,
  &item.SourceVersionID,&item.CreatedByPrincipalID,&item.UpdatedByPrincipalID,&item.CreatedAt,&item.UpdatedAt,
- &item.StartDate,&item.EndDate,&item.AutoPublish,&item.IsCurrentPublication)
+ &item.StartDate,&item.EndDate,&item.AutoPublish,&item.SchoolStartAt,&item.SchoolEndAt,&item.IsCurrentPublication)
  if err!=nil{return nil,timetableWriteError(err)};return &item,nil
 }
 
@@ -105,7 +133,8 @@ const timetableVersionColumns = `
 	id, school_id, academic_year_id, scope_type, section_id, day_scope_type,
 	weekday_mask, priority, name, revision_number, status, legacy_compatibility,
 	source_version_id, created_by_principal_id, updated_by_principal_id, created_at, updated_at,
-	to_char(start_date, 'YYYY-MM-DD'), to_char(end_date, 'YYYY-MM-DD'), auto_publish
+	to_char(start_date, 'YYYY-MM-DD'), to_char(end_date, 'YYYY-MM-DD'), auto_publish,
+	to_char(school_start_at, 'HH24:MI'), to_char(school_end_at, 'HH24:MI')
 `
 
 func (r *AcademicRepository) ListTimetableVersions(ctx context.Context, actorID, schoolID, yearID int64) ([]TimetableVersion, error) {
@@ -136,6 +165,10 @@ func (r *AcademicRepository) CreateTimetableVersion(ctx context.Context, actorID
 		return nil, ErrInvalidTimetableInput
 	}
 	input.Name = strings.TrimSpace(input.Name)
+	normalizedStart, normalizedEnd, hoursErr := normalizeTimetableSchoolHours(input.SchoolStartAt, input.SchoolEndAt)
+	if hoursErr != nil { return nil, hoursErr }
+	input.SchoolStartAt, input.SchoolEndAt = normalizedStart, normalizedEnd
+	if input.AutoPublish && input.SchoolStartAt == nil { return nil, ErrTimetablePublicationBlocked }
 	if input.StartDate == nil || input.EndDate == nil || strings.TrimSpace(*input.StartDate) == "" || strings.TrimSpace(*input.EndDate) == "" { return nil, ErrInvalidTimetableInput }
 	startDate, startErr := time.Parse("2006-01-02", strings.TrimSpace(*input.StartDate))
 	endDate, endErr := time.Parse("2006-01-02", strings.TrimSpace(*input.EndDate))
@@ -167,8 +200,7 @@ func (r *AcademicRepository) CreateTimetableVersion(ctx context.Context, actorID
 	if input.SectionID != nil {
 		var sectionExists bool
 		if err := tx.QueryRow(ctx, `
-			SELECT EXISTS(SELECT 1 FROM public.sections
-			 WHERE id=$1 AND school_id=$2 AND academic_year_id=$3)`,
+			SELECT public.resolve_timetable_section_scope($2,$3,$1)>0`,
 			*input.SectionID, schoolID, input.AcademicYearID).Scan(&sectionExists); err != nil {
 			return nil, fmt.Errorf("verify timetable version section: %w", err)
 		}
@@ -180,6 +212,10 @@ func (r *AcademicRepository) CreateTimetableVersion(ctx context.Context, actorID
 		actorID, schoolID, input.AcademicYearID, input.ScopeType, input.SectionID,
 		input.DayScopeType, input.WeekdayMask, input.Priority, input.Name, *input.StartDate, *input.EndDate, input.AutoPublish))
 	if err != nil { return nil, fmt.Errorf("create timetable version: %w", err) }
+	item, err = scanTimetableVersion(tx.QueryRow(ctx, `
+		SELECT `+timetableVersionColumns+` FROM public.set_timetable_version_school_hours($1,$2,$3,$4,$5::time,$6::time)`,
+		actorID, schoolID, input.AcademicYearID, item.ID, input.SchoolStartAt, input.SchoolEndAt))
+	if err != nil { return nil, fmt.Errorf("set timetable school hours: %w", err) }
 
 	if input.AutoPublish {
 		impact, impactErr := NewAcademicRepository(tx).LoadTimetablePublicationImpact(
@@ -205,6 +241,10 @@ func (r *AcademicRepository) UpdateTimetableVersion(ctx context.Context, actorID
 		return nil, ErrInvalidTimetableInput
 	}
 	input.Name = strings.TrimSpace(input.Name)
+	normalizedStart, normalizedEnd, hoursErr := normalizeTimetableSchoolHours(input.SchoolStartAt, input.SchoolEndAt)
+	if hoursErr != nil { return nil, hoursErr }
+	input.SchoolStartAt, input.SchoolEndAt = normalizedStart, normalizedEnd
+	if input.AutoPublish && input.SchoolStartAt == nil { return nil, ErrTimetablePublicationBlocked }
 	if input.StartDate == nil || input.EndDate == nil || strings.TrimSpace(*input.StartDate) == "" || strings.TrimSpace(*input.EndDate) == "" { return nil, ErrInvalidTimetableInput }
 	startDate, startErr := time.Parse("2006-01-02", strings.TrimSpace(*input.StartDate))
 	endDate, endErr := time.Parse("2006-01-02", strings.TrimSpace(*input.EndDate))
@@ -239,6 +279,10 @@ func (r *AcademicRepository) UpdateTimetableVersion(ctx context.Context, actorID
 		}
 		return nil, fmt.Errorf("update timetable version: %w", err)
 	}
+	item, err = scanTimetableVersion(tx.QueryRow(ctx, `
+		SELECT `+timetableVersionColumns+` FROM public.set_timetable_version_school_hours($1,$2,$3,$4,$5::time,$6::time)`,
+		actorID, schoolID, input.AcademicYearID, versionID, input.SchoolStartAt, input.SchoolEndAt))
+	if err != nil { return nil, fmt.Errorf("set timetable school hours: %w", err) }
 	if input.AutoPublish {
 		impact, impactErr := NewAcademicRepository(tx).LoadTimetablePublicationImpact(
 			ctx, actorID, schoolID, input.AcademicYearID, item.ID,
@@ -545,10 +589,7 @@ func loadTimetablePublicationSnapshot(
 
 	var sectionExists bool
 	if err := queryer.QueryRow(ctx, `
-		SELECT EXISTS (
-			SELECT 1 FROM public.sections
-			WHERE id = $1 AND school_id = $2 AND academic_year_id = $3
-		)
+		SELECT public.resolve_timetable_section_scope($2,$3,$1)>0
 	`, sectionID, schoolID, academicYearID).Scan(&sectionExists); err != nil {
 		return "", "", nil, nil, fmt.Errorf("verify timetable resolver section scope: %w", err)
 	}

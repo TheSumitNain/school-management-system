@@ -1909,3 +1909,13 @@
 .timetable-operational-week.timetable-version-page .timetable-version-grid-empty{display:flex;min-height:100px;align-items:center;justify-content:center;width:100%;color:var(--color-text-muted);text-align:center}
 .timetable-operational-week.timetable-version-page td>.timetable-version-grid-empty{height:100%;min-height:100px}
 .timetable-operational-week.timetable-version-page .timetable-version-grid-period>.timetable-version-grid-empty{flex:1;min-height:90px}
+
+
+.timetable-school-hours-row{margin-top:var(--space-2)}
+.timetable-school-hours-hint{display:block;margin-top:calc(var(--space-2) * -1);color:var(--color-text-muted);font-size:var(--font-size-xs);line-height:var(--line-height-normal)}
+.timetable-weekly-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-3) var(--space-4);padding:var(--space-3) var(--space-4);margin:0 0 var(--space-3);border:var(--border-width-thin) solid var(--color-border-subtle);border-radius:var(--radius-md);background:var(--color-surface)}
+.timetable-weekly-summary>div{display:flex;flex-direction:column;gap:3px;min-width:0}
+.timetable-weekly-summary>div>span{color:var(--color-text-muted);font-size:var(--font-size-xs);line-height:var(--line-height-normal)}
+.timetable-weekly-summary>div>b{overflow-wrap:anywhere;color:var(--color-text);font-size:var(--font-size-sm);font-weight:var(--font-weight-semibold);line-height:var(--line-height-normal)}
+@media(max-width:760px){.timetable-weekly-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){.timetable-weekly-summary{grid-template-columns:minmax(0,1fr)}}

@@ -67,6 +67,13 @@ type TimetablePublicationImpactSnapshot struct {
 // effectiveTimetableEntriesForPublicationEpisodeDate filters published rows by
 // immutable publication ID, not timetable_version_id. Multiple episodes may
 // share one version ID while carrying different immutable content.
+const timetablePublicationImpactEntryColumns = `te.id,te.school_id,te.academic_year_id,te.section_id,s.section_name,s.class_name,
+	te.subject_id,sub.name,te.teacher_principal_id,u.username,te.teacher_subject_assignment_id,
+	te.period_id,p.period_number,p.name,to_char(p.starts_at,'HH24:MI'),to_char(p.ends_at,'HH24:MI'),
+	te.day_of_week,te.room,
+	EXISTS(SELECT 1 FROM public.staff_substitutions ss WHERE ss.timetable_entry_id=te.id AND ss.school_id=te.school_id),
+	te.created_by_principal_id,te.updated_by_principal_id,te.created_at,te.updated_at`
+
 func effectiveTimetableEntriesForPublicationEpisodeDate(
 	entries []TimetableEntry,
 	selectedPublicationBySection map[int64]int64,
@@ -391,9 +398,8 @@ func (r *AcademicRepository) loadTimetablePublicationImpact(
 	lifecycleEvents = append(lifecycleEvents, hypotheticalEvent)
 
 	sectionRows, err := r.db.Query(ctx, `
-		SELECT id FROM public.sections
-		WHERE school_id=$1 AND academic_year_id=$2
-		ORDER BY display_order,name,id`, schoolID, academicYearID)
+		SELECT section_id FROM public.list_timetable_sections_for_scope($1,$2)
+		ORDER BY display_order,section_name,section_id`, schoolID, academicYearID)
 	if err != nil {
 		return nil, fmt.Errorf("list sections for timetable publication impact: %w", err)
 	}
@@ -493,15 +499,14 @@ func (r *AcademicRepository) loadTimetablePublicationImpact(
 	// live for this hypothetical preview. Existing published content is loaded
 	// only from its exact immutable publication episode snapshot.
 	candidateRows, err := r.db.Query(ctx, `
-		SELECT `+timetableEntryColumns+`,te.timetable_version_id
+		SELECT `+timetablePublicationImpactEntryColumns+`,te.timetable_version_id
 		FROM public.timetable_entries te
-		JOIN public.sections s ON s.id=te.section_id AND s.school_id=te.school_id AND s.academic_year_id=te.academic_year_id
-		JOIN public.classes c ON c.id=s.class_id AND c.school_id=s.school_id
+		JOIN public.list_timetable_sections_for_scope($1,$2) s ON s.section_id=te.section_id
 		JOIN public.subjects sub ON sub.id=te.subject_id AND sub.school_id=te.school_id
 		JOIN public.users u ON u.principal_id=te.teacher_principal_id AND u.school_id=te.school_id
 		JOIN public.timetable_periods p ON p.id=te.period_id AND p.school_id=te.school_id AND p.academic_year_id=te.academic_year_id
 		WHERE te.school_id=$1 AND te.academic_year_id=$2 AND te.timetable_version_id=$3
-		ORDER BY te.day_of_week,p.period_number,s.display_order,s.name,te.id
+		ORDER BY te.day_of_week,p.period_number,s.display_order,s.section_name,te.id
 	`, schoolID, academicYearID, candidate.VersionID)
 	if err != nil { return nil, fmt.Errorf("load hypothetical candidate timetable entries: %w", err) }
 	for candidateRows.Next() {
@@ -545,13 +550,12 @@ func (r *AcademicRepository) loadTimetablePublicationImpact(
 	legacyRows, legacyErr := r.db.Query(ctx, `
 		SELECT `+timetableEntryColumns+`,NULL::bigint
 		FROM public.timetable_entries te
-		JOIN public.sections s ON s.id=te.section_id AND s.school_id=te.school_id AND s.academic_year_id=te.academic_year_id
-		JOIN public.classes c ON c.id=s.class_id AND c.school_id=s.school_id
+		JOIN public.list_timetable_sections_for_scope($1,$2) s ON s.section_id=te.section_id
 		JOIN public.subjects sub ON sub.id=te.subject_id AND sub.school_id=te.school_id
 		JOIN public.users u ON u.principal_id=te.teacher_principal_id AND u.school_id=te.school_id
 		JOIN public.timetable_periods p ON p.id=te.period_id AND p.school_id=te.school_id AND p.academic_year_id=te.academic_year_id
 		WHERE te.school_id=$1 AND te.academic_year_id=$2 AND te.timetable_version_id IS NULL
-		ORDER BY te.day_of_week,p.period_number,s.display_order,s.name,te.id
+		ORDER BY te.day_of_week,p.period_number,s.display_order,s.section_name,te.id
 	`, schoolID, academicYearID)
 	if legacyErr != nil { return nil, fmt.Errorf("load legacy timetable entries for publication detachment: %w", legacyErr) }
 	for legacyRows.Next() {

@@ -75,8 +75,7 @@ func resolveOperationalTimetableEntryReference(
 	}
 	var resolverSectionID int64
 	if err := queryer.QueryRow(ctx, `
-		SELECT id FROM public.sections
-		WHERE school_id=$1 AND academic_year_id=$2 ORDER BY id LIMIT 1
+		SELECT section_id FROM public.list_timetable_sections_for_scope($1,$2) ORDER BY section_id LIMIT 1
 	`, schoolID, item.AcademicYearID).Scan(&resolverSectionID); err != nil {
 		return nil, timetableWriteError(err)
 	}
@@ -138,11 +137,30 @@ type OperationalTimetableEntry struct {
 	EffectiveDate string `json:"effective_date,omitempty"`
 }
 
+const operationalTimetableEntryColumns = \`te.id,te.school_id,te.academic_year_id,te.section_id,s.section_name,s.class_name,
+\tte.subject_id,sub.name,te.teacher_principal_id,u.username,te.teacher_subject_assignment_id,
+\tte.period_id,p.period_number,p.name,to_char(p.starts_at,'HH24:MI'),to_char(p.ends_at,'HH24:MI'),
+\tte.day_of_week,te.room,
+\tEXISTS(SELECT 1 FROM public.staff_substitutions ss WHERE ss.timetable_entry_id=te.id AND ss.school_id=te.school_id),
+\tte.created_by_principal_id,te.updated_by_principal_id,te.created_at,te.updated_at\`
+
+type OperationalTimetableSummary struct {
+	PublicationID int64 `json:"publication_id"`
+	TimetableVersionID int64 `json:"timetable_version_id"`
+	Name string `json:"name"`
+	EffectiveFrom string `json:"effective_from"`
+	StartDate string `json:"start_date"`
+	EndDate string `json:"end_date"`
+	SchoolStartAt *string `json:"school_start_at,omitempty"`
+	SchoolEndAt *string `json:"school_end_at,omitempty"`
+}
+
 type OperationalTimetableWeek struct {
 	WeekStart string `json:"week_start,omitempty"`
 	Periods []OperationalTimetablePeriod `json:"periods"`
 	Entries []OperationalTimetableEntry `json:"entries"`
 	HasPublishedTimetable bool `json:"has_published_timetable"`
+	Timetable *OperationalTimetableSummary `json:"timetable,omitempty"`
 }
 
 type operationalTimetableSelection struct {
@@ -180,8 +198,7 @@ func listRecurringPublishedTimetableWeek(
 	resolverSectionID := sectionFilter
 	if resolverSectionID == 0 {
 		if err := queryer.QueryRow(ctx, `
-			SELECT COALESCE((SELECT id FROM public.sections
-			 WHERE school_id=$1 AND academic_year_id=$2 ORDER BY id LIMIT 1),0)
+			SELECT COALESCE((SELECT section_id FROM public.list_timetable_sections_for_scope($1,$2) ORDER BY section_id LIMIT 1),0)
 		`, schoolID, academicYearID).Scan(&resolverSectionID); err != nil {
 			return nil, fmt.Errorf("select recurring timetable resolver section: %w", err)
 		}
@@ -189,7 +206,7 @@ func listRecurringPublishedTimetableWeek(
 	} else {
 		var sectionExists bool
 		if err := queryer.QueryRow(ctx, `
-			SELECT EXISTS (SELECT 1 FROM public.sections WHERE id=$1 AND school_id=$2 AND academic_year_id=$3)
+			SELECT public.resolve_timetable_section_scope($2,$3,$1)>0
 		`, resolverSectionID, schoolID, academicYearID).Scan(&sectionExists); err != nil {
 			return nil, fmt.Errorf("verify recurring timetable section: %w", err)
 		}
@@ -261,9 +278,9 @@ func listOperationalTimetableWeek(
 	if err != nil { return nil, fmt.Errorf("parse timetable academic-year end: %w", err) }
 
 	sectionRows, err := queryer.Query(ctx, `
-		SELECT id FROM public.sections
-		WHERE school_id=$1 AND academic_year_id=$2 AND ($3=0 OR id=$3)
-		ORDER BY id
+		SELECT section_id FROM public.list_timetable_sections_for_scope($1,$2)
+		WHERE $3=0 OR section_id=$3
+		ORDER BY section_id
 	`, schoolID, academicYearID, sectionFilter)
 	if err != nil { return nil, fmt.Errorf("list operational timetable sections: %w", err) }
 	sectionIDs := make([]int64, 0)
@@ -310,6 +327,7 @@ func listOperationalTimetableWeek(
 	// Load each selected immutable episode once. Version-owned operational facts
 	// are never reconstructed by joining mutable timetable child rows.
 	snapshotWeeks := make(map[int64]*OperationalTimetableWeek)
+	summarySet, summaryConflict := false, false
 	for _, selection := range selections {
 		if selection.publicationID == 0 { continue }
 		if _, loaded := snapshotWeeks[selection.publicationID]; loaded { continue }
@@ -319,6 +337,15 @@ func listOperationalTimetableWeek(
 		if decodeErr != nil { return nil, fmt.Errorf("decode operational timetable publication %d: %w", selection.publicationID, decodeErr) }
 		week, mapErr := buildRecurringOperationalTimetableWeek(ctx, queryer, *snapshot, projection, 0)
 		if mapErr != nil { return nil, fmt.Errorf("map operational timetable publication %d: %w", selection.publicationID, mapErr) }
+		if !summarySet {
+			summary, summaryErr := decodeTimetablePublicationVersionSummary(*snapshot)
+			if summaryErr != nil { return nil, fmt.Errorf("decode operational timetable publication %d summary: %w", selection.publicationID, summaryErr) }
+			result.Timetable = summary
+			summarySet = true
+		} else if result.Timetable != nil && result.Timetable.PublicationID != selection.publicationID {
+			result.Timetable = nil
+			summaryConflict = true
+		}
 		snapshotWeeks[selection.publicationID] = week
 	}
 
@@ -390,19 +417,18 @@ func listOperationalTimetableWeek(
 			SELECT * FROM unnest($1::bigint[],$2::text[],$3::bigint[],$4::integer[])
 			 AS sel(section_id,operational_date,version_id,iso_weekday)
 		)
-		SELECT `+timetableEntryColumns+`,
+		SELECT `+operationalTimetableEntryColumns+`,
 		       te.timetable_version_id,to_char(sel.operational_date::date,'YYYY-MM-DD')
 		FROM selected sel
 		JOIN public.timetable_entries te
 		  ON te.school_id=$5 AND te.academic_year_id=$6 AND te.section_id=sel.section_id
 		 AND te.day_of_week=sel.iso_weekday AND te.timetable_version_id IS NULL
-		JOIN public.sections s ON s.id=te.section_id AND s.school_id=te.school_id AND s.academic_year_id=te.academic_year_id
-		JOIN public.classes c ON c.id=s.class_id AND c.school_id=s.school_id
+		JOIN public.list_timetable_sections_for_scope($5,$6) s ON s.section_id=te.section_id
 		JOIN public.subjects sub ON sub.id=te.subject_id AND sub.school_id=te.school_id
 		JOIN public.users u ON u.principal_id=te.teacher_principal_id AND u.school_id=te.school_id
 		JOIN public.timetable_periods p ON p.id=te.period_id AND p.school_id=te.school_id AND p.academic_year_id=te.academic_year_id
 		WHERE sel.version_id=0
-		ORDER BY sel.operational_date::date,p.period_number,s.display_order,s.name
+		ORDER BY sel.operational_date::date,p.period_number,s.display_order,s.section_name
 	`, sectionIDsArg, datesArg, versionIDsArg, weekdaysArg, schoolID, academicYearID)
 	if err != nil { return nil, fmt.Errorf("list legacy operational timetable entries: %w", err) }
 	for entryRows.Next() {
