@@ -347,3 +347,19 @@ func (s *TimetableService) PublishVersion(ctx context.Context, actorID, schoolID
 	if !ok { return nil, repository.ErrTimetableAccessDenied }
 	return repo.PublishTimetableVersion(ctx, actorID, schoolID, versionID, input)
 }
+
+
+type timetablePublishedEditWorkspaceRepository interface {
+	OpenTimetablePublishedEditWorkspace(context.Context, int64, int64, int64, int64) (*repository.TimetablePublishedEditWorkspace, error)
+}
+
+func (s *TimetableService) OpenPublishedEditWorkspace(ctx context.Context, actorID, schoolID, yearID, sourceVersionID int64) (*repository.TimetablePublishedEditWorkspace, error) {
+	if s == nil || s.repository == nil {
+		return nil, repository.ErrTimetableAccessDenied
+	}
+	repo, ok := s.repository.(timetablePublishedEditWorkspaceRepository)
+	if !ok {
+		return nil, repository.ErrTimetableAccessDenied
+	}
+	return repo.OpenTimetablePublishedEditWorkspace(ctx, actorID, schoolID, yearID, sourceVersionID)
+}
