@@ -22,6 +22,7 @@ type Props = {
   sections: StudentSection[];
   assignments: TeacherSubjectAssignment[];
   onClosed: (outcome: "applied" | "discarded") => void;
+  onClose: () => void;
 };
 
 const dayNames = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
@@ -31,7 +32,7 @@ const todayISO = () => {
 };
 const errorMessage = (error: unknown) => error instanceof Error ? error.message : "The workspace request could not be completed.";
 
-export function PublishedEditWorkspaceEditor({ sourceVersionID, academicYearID, sections, assignments, onClosed }: Props) {
+export function PublishedEditWorkspaceEditor({ sourceVersionID, academicYearID, sections, assignments, onClosed, onClose }: Props) {
   const [workspace, setWorkspace] = useState<PublishedEditWorkspaceSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -282,7 +283,7 @@ export function PublishedEditWorkspaceEditor({ sourceVersionID, academicYearID, 
   return <section className="timetable-workspace-editor" aria-label="Published timetable editing workspace">
     <header className="timetable-workspace-editor-heading">
       <div><h3>Edit Published timetable</h3><p>The live timetable remains Published until you successfully Apply these staged changes.</p></div>
-      <span>Revision {workspace.content_revision}</span>
+      <div><span>Revision {workspace.content_revision}</span> <button type="button" disabled={saving} onClick={onClose}>Close editor</button></div>
     </header>
     {error && <p className="timetable-workspace-editor-error" role="alert">{error}</p>}
 
