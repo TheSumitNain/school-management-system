@@ -278,7 +278,7 @@ func TestWorkspaceApplyCompletionIsRestrictedAndRequiresLinkedLifecyclePair(t *t
 		t.Fatalf("workspace Apply completion ACL exists=%t runtime_execute=%t publisher_execute=%t workspace_read=%t result_columns=%t",
 			exists,runtimeExecute,publisherExecute,runtimeWorkspaceRead,hasResultColumns)
 	}
-	for _,required:=range []string{"state='applied'","content_revision","source_publication_id","child_version_id","event_type='withdrawn'","event_type='published'","predecessor_event_id","effective_school_date","source.status='draft'","child.status='published'"} {
+	for _,required:=range []string{"state='applied'","content_revision","source_publication_id","child_version_id","event_type='withdrawn'","event_type='published'","predecessor_event_id","source_lifecycle_head_event_id","effective_school_date","source.status='draft'","child.status='published'"} {
 		if !strings.Contains(strings.ToLower(definition),strings.ToLower(required)) {
 			t.Fatalf("workspace Apply completion definition missing %q",required)
 		}
