@@ -99,10 +99,10 @@ BEGIN
 
   v_next_state:=CASE WHEN v_workspace.expires_at<=statement_timestamp() THEN 'expired' ELSE 'discarded' END;
   v_closed_at:=statement_timestamp();
-  UPDATE public.timetable_published_edit_workspaces
+  UPDATE public.timetable_published_edit_workspaces AS w
      SET state=v_next_state,closed_at=v_closed_at,updated_at=v_closed_at
-   WHERE id=p_workspace_id AND school_id=p_school_id
-  RETURNING state,closed_at INTO workspace_state,closed_at;
+   WHERE w.id=p_workspace_id AND w.school_id=p_school_id
+  RETURNING w.state,w.closed_at INTO workspace_state,closed_at;
 
   INSERT INTO public.audit_events(actor_principal_id,school_id,action,resource_type,resource_id,outcome,metadata)
   VALUES(p_actor_principal_id,p_school_id,'school.timetable.published_edit_workspace.closed',
