@@ -199,11 +199,6 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
       }, impact: { can_publish: true }, message: "Timetable auto-publication scheduled successfully" } });
       return;
     }
-    if (path === "/school/timetable/publication-schedules/1001/cancel" && method === "POST") {
-      scheduleCancelled = true;
-      await route.fulfill({ json: { message: "Timetable publication schedule cancelled" } });
-      return;
-    }
     if (path === "/school/timetable/version-entries" && method === "GET") {
       await route.fulfill({ json: { entries: versionEntries } });
       return;
@@ -247,13 +242,15 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
     }
     if (path === "/school/timetable/versions/701" && method === "PATCH") {
       updatedPayload = request.postDataJSON() as Record<string, unknown>;
+      const autoPublishEnabled = Boolean(updatedPayload.auto_publish);
+      if (scheduled && !autoPublishEnabled) scheduleCancelled = true;
       await route.fulfill({ json: { version: {
         id: 701, school_id: 10, academic_year_id: 2026, scope_type: "school_default",
         section_id: null, day_scope_type: "all_week", weekday_mask: 127, priority: 0,
-        name: String((request.postDataJSON() as Record<string, unknown>).name ?? "Regular"), revision_number: 1, status: "draft", legacy_compatibility: false,
-        start_date: String((request.postDataJSON() as Record<string, unknown>).start_date ?? "2026-04-01"),
-        end_date: String((request.postDataJSON() as Record<string, unknown>).end_date ?? "2027-03-30"),
-        auto_publish: Boolean((request.postDataJSON() as Record<string, unknown>).auto_publish),
+        name: String(updatedPayload.name ?? "Regular"), revision_number: 1, status: "draft", legacy_compatibility: false,
+        start_date: String(updatedPayload.start_date ?? "2026-04-01"),
+        end_date: String(updatedPayload.end_date ?? "2027-03-30"),
+        auto_publish: autoPublishEnabled,
         created_at: "2026-12-15T06:00:00Z", updated_at: "2026-12-20T06:00:00Z",
       } } });
       return;
@@ -520,15 +517,13 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await expect(page.getByRole("dialog", { name: "Publish timetable?" })).toHaveCount(0);
   await expect(workspace).toContainText("Timetable auto-publication scheduled successfully");
   await expect(workspace).toContainText("scheduled");
+  await expect(workspace).toContainText("To cancel this schedule, turn Auto-publish OFF in Edit settings.");
   expect(schedulePayload).toEqual({ effective_from: "2026-12-21", reason: "Scheduled from SchoolDesk timetable management." });
   expect(published).toBe(false);
-  await workspace.getByRole("button", { name: "Cancel schedule" }).click();
-  await expect(page.getByRole("dialog", { name: "Cancel automatic publication?" })).toBeVisible();
-  await page.getByRole("button", { name: "Cancel schedule", exact: true }).last().click();
-  await expect(workspace).toContainText("cancelled");
-  expect(scheduleCancelled).toBe(true);
 
   await setAutoPublish(false);
+  await expect(workspace).toContainText("cancelled");
+  expect(scheduleCancelled).toBe(true);
   await workspace.getByRole("button", { name: "Publish Timetable" }).click();
   const replacementDialog = page.getByRole("dialog", { name: "Publish timetable?" });
   await expect(replacementDialog).toBeVisible();
