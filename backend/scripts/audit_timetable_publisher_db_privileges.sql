@@ -102,12 +102,12 @@ BEGIN
   END IF;
 
   v_function := pg_catalog.to_regprocedure(
-    'public.publish_timetable_version(bigint,bigint,bigint,bigint,date,text,bigint,text,bytea,bytea,timestamp with time zone,bytea)'
+    'public.publish_timetable_version_with_lifecycle(bigint,bigint,bigint,bigint,date,text,bigint,text,bytea,bytea,timestamp with time zone,bytea)'
   );
   IF v_function IS NULL
      OR NOT pg_catalog.has_function_privilege(v_publisher,v_function,'EXECUTE')
      OR pg_catalog.has_function_privilege(v_runtime,v_function,'EXECUTE') THEN
-    RAISE EXCEPTION 'publication wrapper ACL is invalid (function_exists=%, publisher_execute=%, runtime_execute=%)',
+    RAISE EXCEPTION 'signed lifecycle publication wrapper ACL is invalid (function_exists=%, publisher_execute=%, runtime_execute=%)',
       v_function IS NOT NULL,
       CASE WHEN v_function IS NULL THEN FALSE ELSE pg_catalog.has_function_privilege(v_publisher,v_function,'EXECUTE') END,
       CASE WHEN v_function IS NULL THEN FALSE ELSE pg_catalog.has_function_privilege(v_runtime,v_function,'EXECUTE') END;
