@@ -1,5 +1,3 @@
-BEGIN;
-
 DO $v201_rollback_guard$
 BEGIN
   IF EXISTS (
@@ -32,5 +30,3 @@ ALTER TABLE public.timetable_versions
   DROP CONSTRAINT IF EXISTS ck_timetable_versions_school_hours,
   DROP COLUMN IF EXISTS school_start_at,
   DROP COLUMN IF EXISTS school_end_at;
-
-COMMIT;

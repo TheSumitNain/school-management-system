@@ -1,5 +1,3 @@
-BEGIN;
-
 ALTER TABLE public.timetable_versions
   ADD COLUMN school_start_at TIME,
   ADD COLUMN school_end_at TIME,
@@ -421,5 +419,3 @@ BEGIN
   END IF;
 END;
 $v201_assert$;
-
-COMMIT;
