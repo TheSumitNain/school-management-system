@@ -15,8 +15,13 @@ DO $v182_restore_read_only$
 DECLARE
   v_definition TEXT;
   v_updated TEXT;
-  v_locked_lookup TEXT := E'FROM public.academic_years ay\n   WHERE ay.id=p_academic_year_id AND ay.school_id=p_school_id\n     AND ay.status<>\'closed\'\n   FOR SHARE;';
-  v_read_only_lookup TEXT := E'FROM public.academic_years ay\n   WHERE ay.id=p_academic_year_id AND ay.school_id=p_school_id\n     AND ay.status<>\'closed\';';
+  v_locked_lookup TEXT := E'FROM public.academic_years ay
+   WHERE ay.id=p_academic_year_id AND ay.school_id=p_school_id
+     AND ay.status<>\'closed\'
+   FOR SHARE;';
+  v_read_only_lookup TEXT := E'FROM public.academic_years ay
+   WHERE ay.id=p_academic_year_id AND ay.school_id=p_school_id
+     AND ay.status<>\'closed\';';
 BEGIN
   v_definition := pg_catalog.pg_get_functiondef(
     'public.publish_timetable_version_unverified(bigint,bigint,bigint,bigint,date,text,bigint)'::regprocedure
