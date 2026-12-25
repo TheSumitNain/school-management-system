@@ -42,7 +42,7 @@ BEGIN
     'withdrawal.effective_school_date=GREATEST((withdrawal.recorded_at AT TIME ZONE school.timezone)::DATE,publication.effective_from)'
   );
   IF v_updated=v_definition
-     OR position('withdrawal.effective_school_date=GREATEST((withdrawal.recorded_at AT TIME ZONE school.timezone)::DATE,publication.effective_from)' IN v_updated)=0 THEN
+     OR position('withdrawal.effective_school_date>=GREATEST' IN v_updated)>0 THEN
     RAISE EXCEPTION 'V184 down could not restore the V181 published-content guard';
   END IF;
   EXECUTE v_updated;
