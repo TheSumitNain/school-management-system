@@ -19,6 +19,7 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   let publicationAlertRequests = 0;
   let alertAcknowledgementRequests = 0;
   let updatedPayload: Record<string, unknown> | null = null;
+  let publishedUpdatePayload: Record<string, unknown> | null = null;
   let weekdayBatchPayload: { academic_year_id: number; weekdays: Array<{ iso_weekday: number; day_state: string; timing_set_id?: number | null }> } | null = null;
   let publishPayload: Record<string, unknown> | null = null;
   let schedulePayload: Record<string, unknown> | null = null;
@@ -103,7 +104,7 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
         section_id: null, day_scope_type: "all_week", weekday_mask: 127, priority: 0,
         name: String(createdPayload?.name ?? "Regular"), revision_number: 1, status: published ? "published" : "draft", legacy_compatibility: false,
         start_date: String(createdPayload?.start_date ?? "2026-04-01"), end_date: String(createdPayload?.end_date ?? "2027-03-31"),
-        auto_publish: Boolean(createdPayload?.auto_publish),
+        auto_publish: Boolean(createdPayload?.auto_publish), school_start_at: "08:30", school_end_at: "14:00", school_local_today: "2026-12-25",
         created_at: "2026-12-15T06:00:00Z", updated_at: "2026-12-16T06:00:00Z",
       }, {
         id: 702, school_id: 10, academic_year_id: 2026, scope_type: "school_default",
@@ -242,15 +243,16 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
     }
     if (path === "/school/timetable/versions/701" && method === "PATCH") {
       updatedPayload = request.postDataJSON() as Record<string, unknown>;
+      if (published) publishedUpdatePayload = updatedPayload;
       const autoPublishEnabled = Boolean(updatedPayload.auto_publish);
       if (scheduled && !autoPublishEnabled) scheduleCancelled = true;
       await route.fulfill({ json: { version: {
         id: 701, school_id: 10, academic_year_id: 2026, scope_type: "school_default",
         section_id: null, day_scope_type: "all_week", weekday_mask: 127, priority: 0,
-        name: String(updatedPayload.name ?? "Regular"), revision_number: 1, status: "draft", legacy_compatibility: false,
+        name: String(updatedPayload.name ?? "Regular"), revision_number: 1, status: published ? "published" : "draft", legacy_compatibility: false,
         start_date: String(updatedPayload.start_date ?? "2026-04-01"),
         end_date: String(updatedPayload.end_date ?? "2027-03-30"),
-        auto_publish: autoPublishEnabled,
+        auto_publish: autoPublishEnabled, school_start_at: "08:30", school_end_at: "14:00", school_local_today: "2026-12-25",
         created_at: "2026-12-15T06:00:00Z", updated_at: "2026-12-20T06:00:00Z",
       } } });
       return;
@@ -263,7 +265,7 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
         section_id: null, day_scope_type: "all_week", weekday_mask: 127, priority: 0,
         name: String(createdPayload.name ?? "Regular"), revision_number: 1, status: "draft", legacy_compatibility: false,
         start_date: String(createdPayload.start_date ?? "2026-04-01"), end_date: String(createdPayload.end_date ?? "2027-03-31"),
-        auto_publish: Boolean(createdPayload.auto_publish),
+        auto_publish: Boolean(createdPayload.auto_publish), school_start_at: "08:30", school_end_at: "14:00", school_local_today: "2026-12-25",
         created_at: "2026-12-15T06:00:00Z", updated_at: "2026-12-15T06:00:00Z",
       } } });
       return;
@@ -559,7 +561,29 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await expect(replacementDialog).toHaveCount(0);
   await expect(workspace).toContainText("PUBLISHED");
   await expect(workspace.getByRole("button", { name: "Confirm publish" })).toHaveCount(0);
-  await expect(workspace.getByRole("button", { name: "Remove Period 1" })).toHaveCount(0);
+  await expect(workspace.getByRole("button", { name: "Remove Period 1 revised" })).toBeVisible();
+  await weekGrid.getByRole("button", { name: "Edit Period 1 revised" }).click();
+  const publishedPeriodDialog = page.getByRole("dialog", { name: /Edit period/ });
+  await expect(publishedPeriodDialog).toBeVisible();
+  await publishedPeriodDialog.getByLabel("Period name *").fill("Period 1 published edit");
+  await publishedPeriodDialog.getByRole("button", { name: "Save changes" }).click();
+  await expect(publishedPeriodDialog).toHaveCount(0);
+  await expect(weekGrid).toContainText("Period 1 published edit");
+  expect(updatedPeriod).toMatchObject({ id: 901, name: "Period 1 published edit" });
+
+  const versionsBeforePublishedEdit = await workspace.locator(".timetable-version-list-item").count();
+  await versionCards.nth(0).locator(".timetable-version-card-actions").getByRole("button", { name: "Edit settings" }).click();
+  const publishedEditDialog = page.getByRole("dialog", { name: "Edit timetable" });
+  await expect(publishedEditDialog).toBeVisible();
+  await expect(publishedEditDialog.getByLabel("Apply changes from")).toHaveValue("2026-12-25");
+  await publishedEditDialog.getByLabel("Timetable name *").fill("Regular Published Edit");
+  await publishedEditDialog.getByRole("button", { name: "Save changes" }).click();
+  await expect(publishedEditDialog).toHaveCount(0);
+  expect(publishedUpdatePayload).toMatchObject({ name: "Regular Published Edit", effective_from: "2026-12-25" });
+  expect(publishedUpdatePayload?.weekdays).toHaveLength(7);
+  await expect(workspace).toContainText("PUBLISHED");
+  await expect(workspace.locator(".timetable-version-list-item")).toHaveCount(versionsBeforePublishedEdit);
+  expect(createVersionRequests).toBe(1);
   expect(publishPayload).toEqual({ effective_from: "2026-12-21", reason: "Published from SchoolDesk timetable management." });
   expect(createdPayload).toMatchObject({
     academic_year_id: 2026,
