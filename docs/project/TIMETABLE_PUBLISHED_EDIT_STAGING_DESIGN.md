@@ -433,3 +433,6 @@ The workspace period mutation must acquire the same transaction advisory lock as
 ## V195 workspace timing-set and weekday mutation contract
 
 V195 adds `mutate_timetable_published_edit_workspace_configuration`, taking the opaque workspace UUID and expected content revision. Operations are `timing_set_create`, `timing_set_update`, `timing_set_delete`, and `weekday_set`. The weekday operation accepts only `working` or `non_working` for an in-scope day; working requires a timing set belonging to the workspace child, and non-working clears the timing-set reference. A timing set cannot be deleted while referenced by a period or weekday. Each successful operation increments the content revision and writes an audit event atomically. V195 is source-only; Go/API wiring and frontend integration remain pending.
+
+
+V195 also preserves the V118 weekday/allocation invariant: a weekday cannot be made non-working or moved to a different timing set while recurring allocations exist for that weekday. The user must first update/remove the affected allocations inside the workspace; changing the weekday assignment in place must not strand entries on a non-working day or mismatched timing set.
