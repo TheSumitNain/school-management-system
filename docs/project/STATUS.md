@@ -13173,3 +13173,11 @@ Batch 1 follow-through (2026-12-24):
 - **COMMITS:** trigger row-difference diagnostic c87c6028bbd761830568e5de1e468c407d95958d; focused test d14cb8f36b14a634acb3b9b256e79e55c074bf25.
 - **VALIDATION:** Source edits only; Go test and rollback-only validator have not yet been run against the local database.
 - **NEXT:** pull these commits, run go test ./cmd/migrate, then run the rollback-only V181 validator with DB_MIGRATION_ROLE=school_owner. Inspect the reported exact changed columns. Do not apply V181 until the guard comparison passes and the complete rollback-only validation succeeds.
+
+## V181 diagnostic instrumentation marker correction (2026-12-25)
+
+- Local `go test ./cmd/migrate` passed. Windows printed a post-test temp executable cleanup warning because the test executable was still locked; this did not change the successful test exit result.
+- The rollback-only validator confirmed the instrumentation helper was too strict: the rewritten published guard contains two identical `IF TG_OP='UPDATE'` markers (successor exception and signed-withdrawal branch), so requiring exactly one prevented diagnostic installation.
+- Updated the helper to require the marker to exist and instrument its first occurrence (the supersession branch); expanded the unit test fixture to include repeated markers.
+- COMMITS: `80fcd32cd0f2e314e4833dad5455be441b64d87b` and `dc2ca3665f1de9119c72120f15d9dd2744bf3383`.
+- NEXT: pull, run `go test ./cmd/migrate`, then rerun the rollback-only V181 validator. Do not apply V181 until it passes.
