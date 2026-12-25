@@ -1034,3 +1034,55 @@ func (r *AcademicRepository) DiscardTimetablePublishedEditWorkspace(ctx context.
 	if err := tx.Commit(ctx); err != nil { return nil, fmt.Errorf("commit Published edit workspace discard: %w", err) }
 	return result, nil
 }
+
+type TimetablePublishedEditWorkspaceMetadata struct {
+	Name string
+	StartDate string
+	EndDate string
+}
+
+// MutateTimetablePublishedEditWorkspaceMetadata changes only the staged child.
+func (r *AcademicRepository) MutateTimetablePublishedEditWorkspaceMetadata(
+	ctx context.Context, actorID, schoolID int64, workspaceID string, expectedRevision int64,
+	input TimetablePublishedEditWorkspaceMetadata,
+) (json.RawMessage, int64, error) {
+	if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 ||
+		strings.TrimSpace(workspaceID) == "" || expectedRevision <= 0 ||
+		strings.TrimSpace(input.Name) == "" || len(strings.TrimSpace(input.Name)) > 120 {
+		return nil, 0, ErrInvalidTimetableInput
+	}
+	startDate, err := time.Parse("2006-01-02", strings.TrimSpace(input.StartDate))
+	if err != nil { return nil, 0, ErrInvalidTimetableInput }
+	endDate, err := time.Parse("2006-01-02", strings.TrimSpace(input.EndDate))
+	if err != nil || endDate.Before(startDate) { return nil, 0, ErrInvalidTimetableInput }
+	if err := timetableAuthorize(ctx, r.db, actorID, schoolID, "timetable.manage"); err != nil { return nil, 0, err }
+	tx, err := r.db.Begin(ctx)
+	if err != nil { return nil, 0, fmt.Errorf("begin workspace metadata mutation: %w", err) }
+	defer func() { _ = tx.Rollback(ctx) }()
+	if err := lockAcademicScheduleWrite(ctx, tx, schoolID); err != nil { return nil, 0, err }
+	var item json.RawMessage
+	var revision int64
+	err = tx.QueryRow(ctx, `
+		SELECT item,content_revision
+		  FROM public.mutate_timetable_published_edit_workspace_metadata(
+		    $1,$2,$3::uuid,$4,$5,$6::date,$7::date
+		  )
+	`, actorID, schoolID, strings.TrimSpace(workspaceID), expectedRevision,
+		strings.TrimSpace(input.Name), startDate.Format("2006-01-02"), endDate.Format("2006-01-02"),
+	).Scan(&item, &revision)
+	if err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) {
+			switch pgErr.Code {
+			case "22P02", "23514": return nil, 0, ErrInvalidTimetableInput
+			case "42501": return nil, 0, ErrTimetableAccessDenied
+			case "P0002": return nil, 0, ErrTimetableNotFound
+			case "40001": return nil, 0, ErrTimetableConflict
+			case "55000": return nil, 0, fmt.Errorf("%w: %s", ErrTimetableRevisionBlocked, pgErr.Message)
+			}
+		}
+		return nil, 0, fmt.Errorf("mutate Published edit workspace metadata: %w", timetableWriteError(err))
+	}
+	if err := tx.Commit(ctx); err != nil { return nil, 0, fmt.Errorf("commit workspace metadata mutation: %w", err) }
+	return item, revision, nil
+}
