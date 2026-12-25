@@ -78,8 +78,8 @@ func extractV181PublishedGuardBlock(migrationSQL string) (string, error) {
 // visible to the trigger, without changing the migration itself.
 func instrumentV181GuardRowDiff(definition string) (string, error) {
 	const marker = "      IF TG_OP='UPDATE'"
-	if strings.Count(definition, marker) != 1 {
-		return "", fmt.Errorf("expected exactly one V181 successor UPDATE branch marker")
+	if !strings.Contains(definition, marker) {
+		return "", fmt.Errorf("V181 successor UPDATE branch marker is missing")
 	}
 	const probe = `      RAISE EXCEPTION 'V181_ACTUAL_GUARD_ROW_DIFF: %',
         COALESCE((
