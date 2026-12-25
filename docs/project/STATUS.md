@@ -13409,3 +13409,13 @@ Batch 1 follow-through (2026-12-24):
 - COMMITS: V190 up 4439c1fa1654f533a4d0eea76c988f5b8c0a8131, down 9fd35f9ff474dd13da9cfa0dab747881105a6ff5; V191 up e82b277f0f3230b6d5527c44da413f98d50c3f7e, down 84dbd1eac3774e4d89abbdb11e3868f0671cf505; V192 up 2a6b814bbd685902ab6d7c074577146af66af50d, down 5bab55adb70078d5e2493dc190d52e29196db11a; V185 trigger corrections d516bd9c22525b6b887c04338f29eb4aba105478 and bd0be0d620245555490d05dac5907e56714608f6; schedule repository guard a4bd8f4e98029884c019c2fb46098794a073a42d; integration test 96a3d01af1f92cf06844f470aeaab3e72d3a3d5e.
 - VALIDATION: static source inspection only. No Go compile/test, PostgreSQL migration execution, migration rollback test, DB changes, frontend integration, or end-to-end test has been performed. V185–V192 remain unapplied.
 - STILL OUTSTANDING: workspace-scoped mutation endpoints and revision increments; preview; atomic Apply with signed exact-date withdrawal + successor publication + workspace close; full alert/worker direct-entry-point audit; full workspace concurrency/stale-head/expiry tests; frontend editor integration.
+
+
+## RUNNING — Published source lock while editor workspace is active (2026-12-25)
+
+- V193 adds an owner-controlled predicate for active workspaces bound to a source publication/version.
+- Generic Move to Draft / withdrawal and generic Delete now reject a Published source while its editing workspace remains open. This prevents a separate generic action from withdrawing or tombstoning the source underneath the editor.
+- The internal transaction-owned withdrawal helper remains available for the future dedicated atomic Apply implementation; no general HTTP bypass was added.
+- Added a unit test for source lock behavior and fail-closed predicate errors.
+- COMMITS: V193 up afbcd5857d9b41d387c9fbb3b109cda90e16be8c, down ba8af5c445297650ade8c986f22ae126a6304996; repository helper 3aa5c4742cab61fe68253464e79b6702cf47c916; withdrawal guard 5077bc458bab0c6bff8f269943513d1e054b75b9; delete guard 98d7a5273322e3c71575a505e904a11a998ed3ed; unit test 2b19cc50c1cf9575a2b6fedbef22e94a1614cd46.
+- VALIDATION remains source-only; V185–V193 are unapplied and Go/PostgreSQL tests have not run.
