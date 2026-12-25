@@ -41,8 +41,6 @@ BEGIN
   IF NOT has_function_privilege('school_runtime','public.has_active_timetable_published_edit_workspace_source(bigint,bigint,bigint)','EXECUTE')
      OR NOT has_function_privilege('school_timetable_publisher','public.has_active_timetable_published_edit_workspace_source(bigint,bigint,bigint)','EXECUTE')
      OR has_table_privilege('school_runtime','public.timetable_published_edit_workspaces','SELECT')
-     OR has_function_privilege('school_timetable_publisher','public.has_active_timetable_published_edit_workspace_source(bigint,bigint,bigint)','EXECUTE')
-     OR has_table_privilege('school_runtime','public.timetable_published_edit_workspaces','SELECT')
      OR (SELECT p.prosecdef AND pg_catalog.pg_get_userbyid(p.proowner)='school_owner'
            AND COALESCE(array_to_string(p.proconfig,','),'') LIKE '%search_path=pg_catalog, public%'
            FROM pg_catalog.pg_proc p
