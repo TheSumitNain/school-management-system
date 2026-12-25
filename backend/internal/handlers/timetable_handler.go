@@ -881,7 +881,7 @@ func (h *TimetableHandler) OpenPublishedEditWorkspace(c *gin.Context) {
 		timetableError(c, err, "Published timetable edit workspace")
 		return
 	}
-	c.JSON(http.StatusCreated, gin.H{"status":"success","workspace":workspace})
+	c.JSON(http.StatusOK, gin.H{"status":"success","workspace":workspace})
 }
 
 
