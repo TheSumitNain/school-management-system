@@ -374,6 +374,6 @@ The following generic paths now reject a registered workspace child while holdin
 - Publication: ordinary publish and scheduled-worker append are blocked in the shared transaction-owned append helper. The generic impact-preview method is blocked too.
 - Expired workspaces stay hidden and blocked while their state remains `editing`; expiry alone does not reopen the child as a normal Draft.
 
-A private Go context capability is reserved for a future owner-bound Apply transaction to call the append helper after it has independently validated the opaque workspace UUID, actor, source publication/lifecycle head, child revision, selected date and schedule mutex. No HTTP endpoint can set this capability.
+The generic append helper has no workspace bypass. Atomic Apply must add a separate transaction-owned replacement writer that receives validated workspace/source metadata, runs the replacement planner, appends exact-date withdrawal + successor publication, and closes the workspace in the same transaction.
 
 Still outstanding: workspace create/clone, opaque workspace read/write/discard routes, workspace-specific period/allocation mutation methods, exact-date atomic Apply, schedule/alert SQL entry-point audit, explicit substitution guard, expiry closure, and end-to-end tests. No Go build/test or migration execution has yet validated this checkpoint; treat it as source work in progress, not rollout-ready security certification.
