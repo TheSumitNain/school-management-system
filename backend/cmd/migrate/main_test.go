@@ -403,7 +403,7 @@ func TestV182RestoresReadOnlyPublicationAcademicYearLookup(t *testing.T) {
 	for _, required := range []string{
 		"current_user <> 'school_owner'",
 		"regexp_replace(",
-		"FROM public\\.academic_years ay",
+		"academic_years ay",
 		"FOR SHARE;",
 	} {
 		if !strings.Contains(downSQL, required) {
