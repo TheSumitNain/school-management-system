@@ -9,6 +9,7 @@ BEGIN
   END IF;
 END;
 $v198_down_guard$;
+DROP FUNCTION IF EXISTS public.read_timetable_published_edit_workspace_apply_result(BIGINT,BIGINT,UUID,BIGINT);
 DROP FUNCTION IF EXISTS public.complete_timetable_published_edit_workspace_apply(BIGINT,BIGINT,UUID,BIGINT,BIGINT,BIGINT,DATE);
 ALTER TABLE public.timetable_published_edit_workspaces
   DROP CONSTRAINT IF EXISTS ck_timetable_edit_workspace_apply_result,
