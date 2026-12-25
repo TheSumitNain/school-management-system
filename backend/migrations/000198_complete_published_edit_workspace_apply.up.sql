@@ -157,13 +157,13 @@ $v198_complete$;
 ALTER FUNCTION public.complete_timetable_published_edit_workspace_apply(BIGINT,BIGINT,UUID,BIGINT,BIGINT,BIGINT,DATE) OWNER TO school_owner;
 ALTER FUNCTION public.complete_timetable_published_edit_workspace_apply(BIGINT,BIGINT,UUID,BIGINT,BIGINT,BIGINT,DATE) SECURITY DEFINER;
 ALTER FUNCTION public.complete_timetable_published_edit_workspace_apply(BIGINT,BIGINT,UUID,BIGINT,BIGINT,BIGINT,DATE) SET search_path=pg_catalog,public;
-REVOKE ALL ON FUNCTION public.complete_timetable_published_edit_workspace_apply(BIGINT,BIGINT,UUID,BIGINT,BIGINT,BIGINT,DATE) FROM PUBLIC,school_timetable_publisher;
-GRANT EXECUTE ON FUNCTION public.complete_timetable_published_edit_workspace_apply(BIGINT,BIGINT,UUID,BIGINT,BIGINT,BIGINT,DATE) TO school_runtime;
+REVOKE ALL ON FUNCTION public.complete_timetable_published_edit_workspace_apply(BIGINT,BIGINT,UUID,BIGINT,BIGINT,BIGINT,DATE) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.complete_timetable_published_edit_workspace_apply(BIGINT,BIGINT,UUID,BIGINT,BIGINT,BIGINT,DATE) TO school_runtime,school_timetable_publisher;
 
 DO $v198_assert$
 BEGIN
   IF NOT has_function_privilege('school_runtime','public.complete_timetable_published_edit_workspace_apply(bigint,bigint,uuid,bigint,bigint,bigint,date)','EXECUTE')
-     OR has_function_privilege('school_timetable_publisher','public.complete_timetable_published_edit_workspace_apply(bigint,bigint,uuid,bigint,bigint,bigint,date)','EXECUTE')
+     OR NOT has_function_privilege('school_timetable_publisher','public.complete_timetable_published_edit_workspace_apply(bigint,bigint,uuid,bigint,bigint,bigint,date)','EXECUTE')
      OR has_table_privilege('school_runtime','public.timetable_published_edit_workspaces','SELECT')
      OR (SELECT p.prosecdef AND pg_catalog.pg_get_userbyid(p.proowner)='school_owner'
            AND COALESCE(array_to_string(p.proconfig,','),'') LIKE '%search_path=pg_catalog, public%'
