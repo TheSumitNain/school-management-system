@@ -1,3 +1,13 @@
+
+
+## CURRENT STATUS — Published edit workspace boundary consolidated (2026-12-25)
+
+- Confirmed the local pull target is `fc7405ff7`; V184 and same-day replacement changes are now in the user's local checkout. Do not apply V184 until the coordinated workflow is ready.
+- Completed the archive/delete cross-check: V164 was destructive historically, but V178 replaces the live delete function with a schedule-mutex-protected, history-preserving tombstone. V166's audited wrapper resolves to the V178 function. This is not an outstanding destructive-delete defect; preserve the V178 model.
+- Consolidated the workspace architecture: normalized hidden child revision, opaque workspace-ID routes, actor/source-publication/lifecycle-head/content-revision binding, and explicit exclusion from all generic list/readiness/preview/publish/scheduler/alert/delete/substitution paths.
+- Defined Apply as one mutex-serialized transaction: revalidate source head and staged revision; validate exact user-visible date/window and content; append signed withdrawal then successor publication/snapshot; let V177 cancel only future substitutions; close workspace only after all steps succeed. Any failure rolls back and leaves the source Published and workspace recoverable.
+- No workspace schema/API/UI code, migration application, tests, or timetable data mutation performed in this documentation step.
+- NEXT: implement the dedicated workspace relation and repository transaction boundary, then wire all workspace CRUD/readiness/preview/Apply routes and frontend editor. Add isolation and rollback tests before asking the user to run migrations.
 ## CURRENT STATUS — same-day successor publication and atomic Apply audit (2026-12-25)
 
 - Found a correctness mismatch: `PrepareTimetablePublicationAppend` allows same-day replacement when the predecessor is withdrawn on/before the successor date, but `ResolveTimetablePublicationForDateFromLifecycle` rejects any two published episodes sharing the same effective date, even if the earlier episode was withdrawn that day. Planner-approved Apply could therefore fail operational resolution.
