@@ -1,3 +1,12 @@
+
+
+## V200: defer source status transition until successor publication append
+
+The generic withdrawal function transitions a Published version to Draft as part of the withdrawal event. Workspace Apply must use a distinct publisher-only withdrawal path: V200 verifies the actor-owned workspace, source version/publication, content revision, captured source lifecycle head and selected effective date; it appends the signed withdrawal event but deliberately leaves the source version status Published.
+
+The existing V181 successor publication path then appends the successor publication event and only after that event succeeds transitions the predecessor source version to Draft. Apply performs both operations and workspace completion in one transaction, so any later failure rolls back the withdrawal event and leaves the source Published and the workspace editable.
+
+V200 has NOT been executed. No migration or tests were run.
 # Published timetable editing — staged workspace architecture audit
 
 Date: 2026-12-25
