@@ -1,12 +1,15 @@
-## CURRENT STATUS — V183 publisher lifecycle-reader permission fix (2026-12-25)
+## CURRENT STATUS — V183 applied; precise already-Published conflict (2026-12-25)
 
-- The exact post-V182 Publish API error is now identified: `permission denied for function read_timetable_publication_lifecycle_snapshot` (SQLSTATE 42501), raised while `PublishTimetableVersion` builds the publication impact using the restricted `school_timetable_publisher` connection.
-- V171 granted EXECUTE on this SECURITY DEFINER reader to `school_runtime` only. The publisher connection calls the same reader during the publication-impact transaction, so the grant was incomplete.
-- V183 adds EXECUTE for `school_timetable_publisher` on the existing owner-controlled SECURITY DEFINER reader only. It asserts owner, SECURITY DEFINER and fixed search_path; preserves runtime EXECUTE; and explicitly verifies publisher has no direct SELECT on lifecycle event/configured-window tables. No table grants or data changes.
-- Added V183 UP/DOWN migrations and focused migration source test. Source changes are on the branch; local database remains V182/false until the user pulls, tests, and applies one migration.
-- NEXT: pull branch, run `go test -count=1 ./cmd/migrate`, then apply exactly one migration with `go run ./cmd/migrate -steps 1` as `school_owner`. Verify 183/false and retry Publish once. No repeated retries, manual grants, or production/deployment operations.
+- Local user diagnostic after V183 confirms `schema_migrations=183/false` and `golang-migrate Version()=183/false`. Treat V183 as applied and clean. Do not rerun it.
+- Publish version 9 returned HTTP 409 after the V183 permission fix. The handler currently collapses several distinct repository conditions into the same `timetable_publication_conflict` message. Source inspection confirmed that `PrepareTimetablePublicationAppend` also reports an already-`published` candidate through that same generic conflict sentinel, making the browser message misleading when the candidate is already Published.
+- Source correction on this branch: added `ErrTimetablePublicationVersionAlreadyPublished`; the Go planner now distinguishes a Published candidate from stale-chain/overlap conflicts, and the HTTP handler returns code `timetable_version_already_published` with a clear message. Added focused repository and handler tests. This does not change publication state, effective dates, immutable snapshots, lifecycle history, or database permissions.
+- Commits: repository distinction `2550497323fe8ffdcd6635dd7863314d89ed56d6`; handler mapping `e689075deb9ea874c8fc1e487367bc35406f4e39`; repository test `764bb6c234a16cc0dd3501907730553a00bbd7d8`; handler test `43b51993432b2e0913989b64a611e946f97a7ce1`.
+- VALIDATION: source changes are committed on `feature/academic-assignment-lifecycle`; focused tests have not yet been run. No migration was added or applied.
+- NEXT: pull branch; run `go test -count=1 ./internal/repository -run 'TestPrepareTimetablePublicationAppendDistinguishesAlreadyPublishedVersion'` and `go test -count=1 ./internal/handlers -run 'TestTimetableErrorDistinguishesAlreadyPublishedVersion'` from `backend`. Then retry the existing Publish action once only if version 9 is still intended to be published; inspect the now-specific API code/message. If it reports stale chain instead, continue tracing expected predecessor vs actual lifecycle head. Do not modify version dates or lifecycle rows as a diagnostic.
+- Published editing remains a separate pending batch: editing a Published timetable must retain Published status while preserving the immutable active publication snapshot and history. Do not use the old Published-to-Draft edit flow.
 
 ---
+
 
 ## CURRENT STATUS — V182 publish HTTP 500 correction (2026-12-25)
 
