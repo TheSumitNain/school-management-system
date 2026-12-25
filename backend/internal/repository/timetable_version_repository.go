@@ -15,7 +15,7 @@ import (
 type timetableWorkspaceQueryer interface { QueryRow(context.Context, string, ...any) pgx.Row }
 func rejectTimetableWorkspaceChild(ctx context.Context, q timetableWorkspaceQueryer, schoolID, yearID, versionID int64) error {
  var hidden bool
- err := q.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM public.timetable_published_edit_workspaces WHERE school_id=$1 AND academic_year_id=$2 AND child_version_id=$3 AND state='editing' AND expires_at>statement_timestamp())`, schoolID, yearID, versionID).Scan(&hidden)
+ err := q.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM public.timetable_published_edit_workspaces WHERE school_id=$1 AND academic_year_id=$2 AND child_version_id=$3 AND state='editing')`, schoolID, yearID, versionID).Scan(&hidden)
  if err != nil { return fmt.Errorf("verify timetable workspace boundary: %w", err) }
  if hidden { return ErrTimetableAccessDenied }; return nil
 }
