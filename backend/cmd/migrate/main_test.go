@@ -297,3 +297,31 @@ func TestV181GuardDiagnosticRejectsMissingBlockMarkers(t *testing.T) {
 		}
 	}
 }
+
+func TestV181GuardDiagnosticShowsInstalledBranchAndTriggerOrder(t *testing.T) {
+	definition := `CREATE FUNCTION guard() BEGIN
+IF OLD.status='published' THEN
+  IF TG_OP='UPDATE' AND NEW.status='draft' AND EXISTS (SELECT 1 FROM superseding_event) THEN
+    RETURN NEW;
+  END IF;
+  IF TG_OP='UPDATE' AND EXISTS (SELECT 1 FROM withdrawal) THEN
+    RETURN NEW;
+  END IF;
+  RAISE EXCEPTION 'published immutable';
+END IF;
+END`
+	got := summarizeV181GuardDefinition(definition)
+	for _, required := range []string{
+		"published_branch_excerpt=",
+		"superseding_event",
+		"withdrawal",
+		"RAISE EXCEPTION",
+	} {
+		if !strings.Contains(got, required) {
+			t.Errorf("guard summary %q does not contain %q", got, required)
+		}
+	}
+	if got := summarizeV181GuardDefinition("CREATE FUNCTION guard() BEGIN NULL; END"); got != "published_branch_excerpt=missing" {
+		t.Errorf("missing-branch summary = %q", got)
+	}
+}
