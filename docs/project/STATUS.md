@@ -1,3 +1,14 @@
+## CURRENT STATUS — same-day successor publication and atomic Apply audit (2026-12-25)
+
+- Found a correctness mismatch: `PrepareTimetablePublicationAppend` allows same-day replacement when the predecessor is withdrawn on/before the successor date, but `ResolveTimetablePublicationForDateFromLifecycle` rejects any two published episodes sharing the same effective date, even if the earlier episode was withdrawn that day. Planner-approved Apply could therefore fail operational resolution.
+- Found preview limitation: `LoadTimetablePublicationImpact` appends only a hypothetical successor Published event and does not simulate withdrawal of the currently Published predecessor. A staged replacement with an overlapping date window will be blocked unless the source is withdrawn before editing, which would violate the requirement to keep the source Published and operational until successful Apply.
+- Required contract recorded: preview must simulate (without persistence) the exact signed-withdrawal + successor-publication sequence on the exact user-visible effective date; Apply must append both events, immutable publication/window/content snapshot, predecessor status transition, audited future-substitution retirement and workspace close atomically under the school schedule mutex.
+- Resolver must permit same-day episodes only when the earlier episode is validly withdrawn on/before that date and choose the final published episode in append-only event order. No hidden date shifting; configured inclusive Start/End dates remain exactly as displayed.
+- No code, migration, tests, DB operation, publication, withdrawal, schedule, alert or substitution mutation performed.
+- NEXT: consolidate the architecture around one atomic source-withdrawal/successor-publication transaction, then implement in coordinated migration/repository/resolver/preview/handler/UI changes. Do not perform a standalone source withdrawal or create the workspace before the same-day resolver and preview contract are implemented.
+
+---
+
 ## CURRENT STATUS — direct version API and substitution successor audit (2026-12-25)
 
 - Confirmed version-specific read methods (timing sets, weekdays, periods, entries and readiness) verify only that a version ID belongs to the supplied school/academic year. They do not enforce hidden workspace ownership or state. Generic Draft write methods also cannot distinguish an internal Draft workspace from a normal Draft timetable.
