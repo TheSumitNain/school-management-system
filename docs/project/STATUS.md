@@ -13181,3 +13181,11 @@ Batch 1 follow-through (2026-12-24):
 - Updated the helper to require the marker to exist and instrument its first occurrence (the supersession branch); expanded the unit test fixture to include repeated markers.
 - COMMITS: `80fcd32cd0f2e314e4833dad5455be441b64d87b` and `dc2ca3665f1de9119c72120f15d9dd2744bf3383`.
 - NEXT: pull, run `go test ./cmd/migrate`, then rerun the rollback-only V181 validator. Do not apply V181 until it passes.
+
+## V181 generated-column guard correction (2026-12-25)
+
+- Rollback-only V181 diagnostics identified `scope_key` as the only OLD/NEW difference. Catalog inspection confirmed it is a STORED generated `bigint` (`COALESCE(section_id, 0)`). PostgreSQL does not recompute a stored generated column in the `NEW` tuple before a BEFORE UPDATE trigger; the source `section_id` remains present and protected.
+- Updated the V181 published guard rewrite to exclude only `scope_key` from the JSONB row comparison in both the successor and signed-withdrawal branches. All source columns, including `section_id`, remain compared. Added a migration assertion that the installed guard contains this generated-column handling.
+- Updated the rollback-only diagnostic to exclude the transient generated value, and updated the down migration to remove the exclusion when restoring the pre-V181 guard.
+- Commits: `1da278608126d15cab2d109ff2fd41143acb854d`, `376f28c8c83581cb79c1da2381ceb65628b37fe2`, `5e7945dc9273cc4867ff641c0fd6bfc9c2ad45b3`, `49bd0600becb60846e3278eba8a7da8125e29f71`, `5362fd5bb24f977c9e3dab4f96d9c02c60b9b7eb`.
+- Validation: source changes only. V181 remains unapplied; local DB must remain at migration state 180/false. The next step is pull, focused Go tests, and the rollback-only V181 validator. Do not apply V181 until that validator passes.
