@@ -1,3 +1,12 @@
+## V197 source review follow-up — 2026-12-25
+
+- Reviewed V197 against the V26 timetable-entry schema, V118 version/weekday/timing-set guard, V120 lock key, and V60 substitution-history schema.
+- Corrected allocation response JSON so the internal staged child timetable version ID is never returned through the opaque workspace API.
+- Added an explicit section-scope check for section-override versions.
+- Confirmed repository/service/handler use the existing service repository interface and Gin handler shape by source inspection.
+- This is static source review only; SQL and Go remain unexecuted. V197 is still pending migration execution and test validation.
+- NEXT: implement workspace readiness/impact preview and atomic Apply. Apply must preview the staged child as a hypothetical replacement, sign source withdrawal with the exact user-selected effective date, append successor publication at that same date in the same transaction, then close the workspace only after both ledger events succeed. Do not change source Published status before the transaction commits.
+
 ## CURRENT STATUS — V197 workspace allocation mutation added (2026-12-25)
 
 - Added V197 up/down migration for workspace-scoped allocation create/update/delete with opaque workspace ID and optimistic content revision.
