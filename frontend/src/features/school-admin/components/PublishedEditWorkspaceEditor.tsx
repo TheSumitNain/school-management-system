@@ -392,7 +392,7 @@ export function PublishedEditWorkspaceEditor({ sourceVersionID, academicYearID, 
       {preview && <div className="timetable-workspace-preview" aria-live="polite">
         <b>{preview.can_apply ? "Ready to apply" : "Cannot apply yet"}</b>
         <p>Effective from {preview.effective_from} · {preview.affected_dates.length} affected dates · {preview.affected_sections.length} sections</p>
-        {preview.conflicts.length > 0 && <div><b>Conflicts</b><ul>{preview.conflicts.map((item,index) => <li key={index}>{item.date}: {item.conflict.kind}</li>)}</ul></div>}
+        {preview.conflicts.length > 0 && <div><b>Conflicts</b><ul>{preview.conflicts.map((item,index) => <li key={index}>{item.date}: {item.conflict.resource_types.join(", ")} conflict at {item.conflict.starts_at}–{item.conflict.ends_at}</li>)}</ul></div>}
         {preview.blockers.length > 0 && <div><b>Blockers</b><ul>{preview.blockers.map((item,index) => <li key={index}>{item.date}: {item.message}</li>)}</ul></div>}
         {preview.warnings.length > 0 && <div><b>Warnings</b><ul>{preview.warnings.map((item,index) => <li key={index}>{item}</li>)}</ul></div>}
         <button type="button" disabled={saving || !preview.can_apply} onClick={() => void applyWorkspace()}>Apply timetable</button>
