@@ -79,6 +79,9 @@ export function PublishedEditWorkspaceEditor({ sourceVersionID, academicYearID, 
     () => assignments.filter(item => !item.revoked_at && !item.effective_to),
     [assignments],
   );
+  const availableSections = workspace?.version.scope_type === "section_override"
+    ? sections.filter(section => section.id === workspace.version.section_id)
+    : sections;
   const availableAssignments = activeAssignments.filter(item => !allocationDraft.section_id || item.section_id === Number(allocationDraft.section_id));
   const periodsForSelectedDay = (workspace?.periods ?? []).filter(period =>
     !period.is_break && period.timing_set_id === workspace?.weekdays.find(day => day.iso_weekday === Number(allocationDraft.day_of_week))?.timing_set_id,
@@ -347,7 +350,7 @@ export function PublishedEditWorkspaceEditor({ sourceVersionID, academicYearID, 
       <h4>Timetable allocations</h4>
       <div className="timetable-workspace-allocation-form">
         <select aria-label="Allocation section" value={allocationDraft.section_id} onChange={event => setAllocationDraft(current => ({ ...current, section_id: event.target.value, assignment_id: "" }))}>
-          <option value="">Class / section</option>{sections.map(section => <option key={section.id} value={section.id}>{section.class_name} · {section.name}</option>)}
+          <option value="">Class / section</option>{availableSections.map(section => <option key={section.id} value={section.id}>{section.class_name} · {section.name}</option>)}
         </select>
         <select aria-label="Teacher subject assignment" value={allocationDraft.assignment_id} onChange={event => setAllocationDraft(current => ({ ...current, assignment_id: event.target.value }))}>
           <option value="">Teacher · subject</option>{availableAssignments.map(item => <option key={item.id} value={item.id}>{item.subject_name} · {item.teacher_username}</option>)}
@@ -362,22 +365,34 @@ export function PublishedEditWorkspaceEditor({ sourceVersionID, academicYearID, 
         <button type="button" disabled={saving} onClick={() => void saveAllocation()}>{allocationDraft.id ? "Save allocation" : "Add allocation"}</button>
         {allocationDraft.id > 0 && <button type="button" disabled={saving} onClick={() => setAllocationDraft({ id: 0, section_id: "", assignment_id: "", period_id: "", day_of_week: "1", room: "" })}>Cancel edit</button>}
       </div>
-      <div className="timetable-workspace-allocation-grid">
-        {dayNames.map((day,index) => {
-          const dayNumber = index + 1;
-          const items = workspace.entries.filter(entry => entry.day_of_week === dayNumber).sort((a,b) => a.period_number-b.period_number || a.class_name.localeCompare(b.class_name));
-          if (!workingDays.has(dayNumber) && !items.length) return null;
-          return <section key={day} className="timetable-workspace-day-column"><h5>{day}</h5>
-            {items.map(entry => <article key={entry.id}>
-              <b>P{entry.period_number} · {entry.subject_name}</b><span>{entry.class_name} · {entry.section_name}</span>
-              <span>{entry.teacher_username}{entry.room ? ` · ${entry.room}` : ""}</span>
-              <div><button type="button" disabled={saving} onClick={() => openAllocation(entry)}>Edit</button><button type="button" disabled={saving || entry.has_substitution_history} title={entry.has_substitution_history ? "Substitution history protects this allocation" : "Delete allocation"} onClick={() => void removeAllocation(entry.id)}>Delete</button></div>
-            </article>)}
-            {!items.length && <p>No allocations</p>}
-          </section>;
+      <div className="timetable-workspace-weekly-grid">
+        {workspace.timing_sets.map(set => {
+          const days = workspace.weekdays.filter(day => day.day_state === "working" && day.timing_set_id === set.id).sort((a,b) => a.iso_weekday-b.iso_weekday);
+          const setPeriods = workspace.periods.filter(period => period.timing_set_id === set.id).sort((a,b) => a.period_number-b.period_number);
+          if (!days.length) return null;
+          return <div key={set.id} className="timetable-workspace-period-group">
+            <b>{set.name}</b>
+            <table><thead><tr><th scope="col">Period / Time</th>{days.map(day => <th scope="col" key={day.iso_weekday}>{dayNames[day.iso_weekday - 1]}</th>)}</tr></thead>
+              <tbody>{setPeriods.map(period => <tr key={period.id}>
+                <th scope="row"><div className="timetable-workspace-grid-period"><b>P{period.period_number} · {period.name}</b><span>{period.starts_at}–{period.ends_at}{period.is_break ? " · Break" : ""}</span><div><button type="button" disabled={saving} onClick={() => openPeriod(period)}>Edit</button><button type="button" disabled={saving} onClick={() => void removePeriod(period.id)}>Delete</button></div></div></th>
+                {days.map(day => {
+                  const items = workspace.entries.filter(entry => entry.day_of_week === day.iso_weekday && entry.period_id === period.id)
+                    .sort((a,b) => a.class_name.localeCompare(b.class_name) || a.section_name.localeCompare(b.section_name));
+                  return <td key={day.iso_weekday}>
+                    {period.is_break ? <span className="timetable-workspace-break-label">Break</span> : <>
+                      {items.map(entry => <article key={entry.id} className="timetable-workspace-grid-entry">
+                        <b>{entry.subject_name}</b><span>{entry.class_name} · {entry.section_name}</span><span>{entry.teacher_username}{entry.room ? ` · ${entry.room}` : ""}</span>
+                        <div><button type="button" disabled={saving} onClick={() => openAllocation(entry)}>Edit</button><button type="button" disabled={saving || entry.has_substitution_history} title={entry.has_substitution_history ? "Substitution history protects this allocation" : "Delete allocation"} onClick={() => void removeAllocation(entry.id)}>Delete</button></div>
+                      </article>)}
+                      <button type="button" className="timetable-workspace-grid-add" disabled={saving || !availableSections.length} onClick={() => openAllocation(undefined, { day: day.iso_weekday, periodID: period.id })}>+ Add class</button>
+                    </>}
+                  </td>;
+                })}
+              </tr>)}</tbody>
+            </table>
+          </div>;
         })}
-      </div>
-    </section>
+      </div>    </section>
 
     <section className="timetable-workspace-editor-section">
       <h4>Review and apply</h4>
