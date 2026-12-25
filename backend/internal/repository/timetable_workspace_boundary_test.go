@@ -226,3 +226,32 @@ func TestWorkspaceMetadataMutationFunctionIsRestrictedAndRevisionFenced(t *testi
 		}
 	}
 }
+
+func TestWorkspaceAllocationMutationFunctionIsRestrictedAndRevisionFenced(t *testing.T) {
+	fixture := newStaffLeaveIntegrationFixture(t)
+	var exists, runtimeExecute, publisherExecute, runtimeWorkspaceRead bool
+	var runtimeEntryInsert, runtimeEntryUpdate, runtimeEntryDelete bool
+	var definition string
+	if err := fixture.pool.QueryRow(fixture.ctx, `
+		SELECT
+		  to_regprocedure('public.mutate_timetable_published_edit_workspace_allocation(bigint,bigint,uuid,bigint,text,bigint,bigint,bigint,bigint,bigint,bigint,smallint,text)') IS NOT NULL,
+		  has_function_privilege('school_runtime','public.mutate_timetable_published_edit_workspace_allocation(bigint,bigint,uuid,bigint,text,bigint,bigint,bigint,bigint,bigint,bigint,smallint,text)','EXECUTE'),
+		  has_function_privilege('school_timetable_publisher','public.mutate_timetable_published_edit_workspace_allocation(bigint,bigint,uuid,bigint,text,bigint,bigint,bigint,bigint,bigint,bigint,smallint,text)','EXECUTE'),
+		  has_table_privilege('school_runtime','public.timetable_published_edit_workspaces','SELECT'),
+		  has_table_privilege('school_runtime','public.timetable_entries','INSERT'),
+		  has_table_privilege('school_runtime','public.timetable_entries','UPDATE'),
+		  has_table_privilege('school_runtime','public.timetable_entries','DELETE'),
+		  pg_catalog.pg_get_functiondef('public.mutate_timetable_published_edit_workspace_allocation(bigint,bigint,uuid,bigint,text,bigint,bigint,bigint,bigint,bigint,bigint,smallint,text)'::regprocedure)
+	`).Scan(&exists,&runtimeExecute,&publisherExecute,&runtimeWorkspaceRead,&runtimeEntryInsert,&runtimeEntryUpdate,&runtimeEntryDelete,&definition); err != nil {
+		t.Fatalf("inspect workspace allocation mutation boundary: %v",err)
+	}
+	if !exists || !runtimeExecute || publisherExecute || runtimeWorkspaceRead || runtimeEntryInsert || runtimeEntryUpdate || runtimeEntryDelete {
+		t.Fatalf("workspace allocation mutation ACL exists=%t runtime_execute=%t publisher_execute=%t workspace_read=%t entry_insert=%t entry_update=%t entry_delete=%t",
+			exists,runtimeExecute,publisherExecute,runtimeWorkspaceRead,runtimeEntryInsert,runtimeEntryUpdate,runtimeEntryDelete)
+	}
+	for _,required:=range []string{"content_revision","expires_at","editor_principal_id","timetable_entries","teacher_subject_assignments","staff_substitutions","school-schedule-write:","day_state"} {
+		if !strings.Contains(strings.ToLower(definition),strings.ToLower(required)) {
+			t.Fatalf("workspace allocation mutation definition missing %q",required)
+		}
+	}
+}
