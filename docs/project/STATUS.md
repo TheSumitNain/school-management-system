@@ -1,3 +1,17 @@
+## CURRENT STATUS — V198 workspace replacement preview and atomic Apply added (2026-12-25)
+
+- Added actor-bound Published-edit workspace replacement preview using the existing hypothetical source-withdrawal impact planner. Preview response deliberately omits the staged child timetable version ID and internal publication plan.
+- Added V198 Apply completion guard and durable result columns. Completion verifies a signed source withdrawal and successor publication are directly linked in the immutable lifecycle stream, both use the exact selected effective date, the child is Published, and the source transitioned to Draft only after successor publication.
+- Added publisher/runtime-executable SECURITY DEFINER completion/result readers; direct workspace table access remains denied. Exact-result retry returns the committed Apply result without publishing again.
+- Added repository/service/handler routes:
+  - POST /school/timetable/edit-workspaces/:workspaceID/preview-apply
+  - POST /school/timetable/edit-workspaces/:workspaceID/apply
+- Apply revalidates preview inside one publisher transaction, withdraws the source at the exact selected date, publishes the staged child, closes the workspace, and commits all lifecycle events together. Any failure rolls back and leaves the source Published and workspace editable.
+- The child version ID remains backend-internal; Apply response exposes only successor publication ID and effective date.
+- Source-only implementation. V198 has NOT been applied; no Go tests/build, CI, database, or timetable data operation was run.
+
+- NEXT: inspect and integrate frontend workspace preview/Apply controls, then complete end-to-end static review of all workspace operations. Before enabling use, run the approved local migration and focused integration tests only after explicit user approval.
+
 ## V197 source review follow-up — 2026-12-25
 
 - Reviewed V197 against the V26 timetable-entry schema, V118 version/weekday/timing-set guard, V120 lock key, and V60 substitution-history schema.
