@@ -428,3 +428,8 @@ This is only the first workspace mutation family. Timing-set operations, weekday
 ## V194 period lock-key audit correction (2026-12-25)
 
 The workspace period mutation must acquire the same transaction advisory lock as the V120 period overlap trigger. The canonical key is `hashtextextended(school_id::text || ':' || academic_year_id::text, 0)`; using a namespaced prefix would create a different lock and fail to serialize with ordinary period writes. V194's unapplied up migration now uses the canonical key. This is a source correction only; no migration was executed.
+
+
+## V195 workspace timing-set and weekday mutation contract
+
+V195 adds `mutate_timetable_published_edit_workspace_configuration`, taking the opaque workspace UUID and expected content revision. Operations are `timing_set_create`, `timing_set_update`, `timing_set_delete`, and `weekday_set`. The weekday operation accepts only `working` or `non_working` for an in-scope day; working requires a timing set belonging to the workspace child, and non-working clears the timing-set reference. A timing set cannot be deleted while referenced by a period or weekday. Each successful operation increments the content revision and writes an audit event atomically. V195 is source-only; Go/API wiring and frontend integration remain pending.
