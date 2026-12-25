@@ -415,6 +415,8 @@ func createRuntimeSubstitutionVersionedEntry(
 ) (int64, int64) {
 	t.Helper()
 	version, err := repo.CreateTimetableVersion(ctx, actorID, schoolID, CreateTimetableVersionInput{
+		SchoolStartAt: timetableTestStringPointer("08:30"),
+		SchoolEndAt: timetableTestStringPointer("14:00"),
 		AcademicYearID: yearID, ScopeType: "school_default", DayScopeType: "all_week",
 		WeekdayMask: 127, Priority: 0, Name: name,
 		StartDate: &effectiveFrom, EndDate: &endDate,

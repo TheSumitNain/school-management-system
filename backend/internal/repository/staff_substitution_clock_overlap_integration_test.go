@@ -130,6 +130,7 @@ func TestStaffSubstitutionDatabaseGuardUsesOperationalClockOverlapPostgresIntegr
 		"Clock overlap school-wide "+suffix,startDate,endDate).Scan(&targetVersionID);err!=nil {
 		t.Fatalf("create school-wide timetable version: %v",err)
 	}
+	if _,err:=tx.Exec(ctx,`UPDATE public.timetable_versions SET school_start_at=TIME '08:30',school_end_at=TIME '14:00' WHERE id=$1`,targetVersionID);err!=nil { t.Fatalf("set school-wide timetable hours: %v",err) }
 	var targetTimingSetID int64
 	if err:=tx.QueryRow(ctx,`
 		INSERT INTO public.timetable_timing_sets(

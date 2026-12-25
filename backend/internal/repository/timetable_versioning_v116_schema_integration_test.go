@@ -33,10 +33,10 @@ func TestTimetableVersioningV116FoundationPostgresIntegration(t *testing.T) {
 	if err := fixture.pool.QueryRow(ctx, `
 		INSERT INTO public.timetable_versions
 			(school_id,academic_year_id,scope_type,section_id,day_scope_type,weekday_mask,
-			 priority,name,revision_number,status,created_by_principal_id,updated_by_principal_id,start_date,end_date)
+			 priority,name,revision_number,status,created_by_principal_id,updated_by_principal_id,start_date,end_date,school_start_at,school_end_at)
 		VALUES($1,$2,'school_default',NULL,'all_week',127,0,'Regular',1,'draft',$3,$3,
 		       (SELECT starts_on FROM public.academic_years WHERE id=$2),
-		       (SELECT ends_on FROM public.academic_years WHERE id=$2))
+		       (SELECT ends_on FROM public.academic_years WHERE id=$2),TIME '08:30',TIME '14:00')
 		RETURNING id`,
 		fixture.schoolID, fixture.academicYearID, fixture.adminPrincipalID,
 	).Scan(&versionID); err != nil {
@@ -66,6 +66,18 @@ func TestTimetableVersioningV116FoundationPostgresIntegration(t *testing.T) {
 		t.Fatalf("create explicit seven-day pattern: %v", err)
 	}
 
+	// The same timing-set identity can be attached to a legacy period without
+	// changing its period ID or the existing V26 period uniqueness contract.
+	var periodID int64
+	if err := fixture.pool.QueryRow(ctx, `
+		INSERT INTO public.timetable_periods
+			(school_id,academic_year_id,period_number,name,starts_at,ends_at,timing_set_id)
+		VALUES($1,$2,1,'Versioned Period','09:00','09:40',$3)
+		RETURNING id`, fixture.schoolID, fixture.academicYearID, timingSetID,
+	).Scan(&periodID); err != nil {
+		t.Fatalf("attach period to version timing set: %v", err)
+	}
+
 	var publicationID int64
 	if err:=fixture.pool.QueryRow(ctx,`
 		INSERT INTO public.timetable_publications
@@ -86,17 +98,7 @@ func TestTimetableVersioningV116FoundationPostgresIntegration(t *testing.T) {
 		t.Fatalf("insert global publication lineage root: %v",err)
 	}
 
-	// The same timing-set identity can be attached to a legacy period without
-	// changing its period ID or the existing V26 period uniqueness contract.
-	var periodID int64
-	if err := fixture.pool.QueryRow(ctx, `
-		INSERT INTO public.timetable_periods
-			(school_id,academic_year_id,period_number,name,starts_at,ends_at,timing_set_id)
-		VALUES($1,$2,1,'Versioned Period','09:00','09:40',$3)
-		RETURNING id`, fixture.schoolID, fixture.academicYearID, timingSetID,
-	).Scan(&periodID); err != nil {
-		t.Fatalf("attach period to version timing set: %v", err)
-	}
+
 	var attachedTimingSetID int64
 	if err := fixture.pool.QueryRow(ctx,
 		`SELECT timing_set_id FROM public.timetable_periods WHERE id=$1 AND school_id=$2`,

@@ -5,6 +5,9 @@ test("timetable period form validates every required field inline without browse
     id: 7, name: "2026–2027", starts_on: "2026-04-01", ends_on: "2027-03-31",
     status: "active", is_current: true,
   };
+  const version = { id: 501, school_id: 10, academic_year_id: 7, name: "Manual Test", scope_type: "school_default", section_id: null, day_scope_type: "all_week", weekday_mask: 63, priority: 0, status: "draft", start_date: "2026-12-01", end_date: "2027-03-31", auto_publish: false, school_start_at: "08:30", school_end_at: "14:00", is_currently_published: false, school_local_today: "2026-12-25" };
+  const timingSet = { id: 601, school_id: 10, academic_year_id: 7, timetable_version_id: 501, name: "Regular timings", sort_order: 1 };
+  const weekdays = Array.from({ length: 7 }, (_, index) => ({ iso_weekday: index + 1, day_state: index < 6 ? "working" : "non_working", timing_set_id: index < 6 ? 601 : null }));
 
   await page.route("**/api/**", async route => {
     const request = route.request();
@@ -40,6 +43,13 @@ test("timetable period form validates every required field inline without browse
       await route.fulfill({ json: { periods: [] } });
       return;
     }
+    if (path === "/school/timetable/versions" && method === "GET") { await route.fulfill({ json: { versions: [version] } }); return; }
+    if (path === "/school/timetable/timing-sets" && method === "GET") { await route.fulfill({ json: { timing_sets: [timingSet] } }); return; }
+    if (path === "/school/timetable/version-weekdays" && method === "GET") { await route.fulfill({ json: { weekdays } }); return; }
+    if (path === "/school/timetable/version-periods" && method === "GET") { await route.fulfill({ json: { periods: [] } }); return; }
+    if (path === "/school/timetable/version-entries" && method === "GET") { await route.fulfill({ json: { entries: [] } }); return; }
+    if (path === "/school/timetable/version-readiness" && method === "GET") { await route.fulfill({ json: { readiness: { is_ready: false, working_day_count: 6, invalid_timing_set_count: 0, missing_period_count: 6, blockers: ["Add periods to each working day."] } } }); return; }
+    if (path === "/school/timetable/versions/501/publication-schedules" && method === "GET") { await route.fulfill({ json: { schedules: [] } }); return; }
     if (path === "/school/timetable/operational-week" && method === "GET") {
       await route.fulfill({ json: { timetable: { week_start: "2026-12-14", periods: [], entries: [], has_published_timetable: false } } });
       return;
@@ -58,11 +68,16 @@ test("timetable period form validates every required field inline without browse
   await page.evaluate(() => { window.history.pushState({}, "", "/timetable"); window.dispatchEvent(new PopStateEvent("popstate")); });
   await expect(page.getByRole("heading", { level: 1, name: "Timetable" })).toBeVisible();
 
-  await expect(page.getByRole("button", { name: "Add Period", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Add Class", exact: true })).toBeDisabled();
-  await page.getByRole("button", { name: "Add Period", exact: true }).click();
-  const form = page.locator("form.timetable-form");
-  const periodDialog = page.getByRole("dialog", { name: "Add timetable period" });
+  await expect(page.getByRole("button", { name: "Add Period", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Add Class", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Versions", exact: true }).click();
+  const addPeriodButton = page.getByRole("button", { name: "Add period", exact: true });
+  await expect(addPeriodButton).toBeVisible();
+  await addPeriodButton.click();
+  const periodDialog = page.getByRole("dialog", { name: /Add period/ });
+  const form = page.locator(".timetable-version-period-new");
+  await expect(periodDialog).toBeVisible();
+  await expect(form).toBeVisible();
   for (const width of [320, 360, 390, 768, 1024]) {
     await page.setViewportSize({ width, height: 900 });
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -70,36 +85,21 @@ test("timetable period form validates every required field inline without browse
     await expect.poll(() => form.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
   }
   await page.setViewportSize({ width: 1280, height: 900 });
-  await expect(form).toHaveAttribute("novalidate", "");
-  const helper = page.getByText("Enter 1 for the first period, 2 for the second, and so on.");
-  await expect(helper).toHaveCSS("font-size", "10px");
-  await expect(page.getByLabel("Period name *")).toHaveCSS("font-size", "12px");
-  await expect(page.getByLabel("Period name *").locator("xpath=ancestor::label")).toHaveCSS("font-size", "11px");
-
-  await page.getByLabel(/Period number/).fill("");
-  await page.getByRole("button", { name: "Save period" }).click();
-
+  await form.getByLabel("Number *").fill("");
+  await form.getByLabel("Period name *").fill("");
+  await periodDialog.getByRole("button", { name: "Add period", exact: true }).click();
   const fields = [
-    { label: "Period number", error: "Enter a positive whole period number.", describedBy: "timetable-period-number-error" },
-    { label: "Period name", error: "Enter a period name.", describedBy: "timetable-period-name-error" },
-    { label: "Starts at", error: "Choose a start time.", describedBy: "timetable-period-start-error" },
-    { label: "Ends at", error: "Choose an end time.", describedBy: "timetable-period-end-error" },
+    { label: "Number *", error: "Enter a positive whole period number.", id: "timetable-version-period-601-new-number-error" },
+    { label: "Period name *", error: "Enter a period name between 1 and 80 characters.", id: "timetable-version-period-601-new-name-error" },
+    { label: "Starts", error: "Choose a start time.", id: "timetable-version-period-601-new-start-error" },
+    { label: "Ends", error: "Choose an end time.", id: "timetable-version-period-601-new-end-error" },
   ];
-
   for (const field of fields) {
-    const input = page.getByLabel(new RegExp(field.label));
+    const input = form.getByLabel(field.label);
     await expect(input).toHaveAttribute("aria-invalid", "true");
-    await expect(input).toHaveAttribute("aria-describedby", field.describedBy);
-    await expect(page.locator(`#${field.describedBy}[role="alert"]`)).toHaveText(field.error);
+    await expect(input).toHaveAttribute("aria-describedby", field.id);
+    await expect(page.locator("#" + field.id + '[role="alert"]')).toHaveText(field.error);
   }
-  await expect(page.locator("#timetable-period-number-error")).toBeVisible();
-  await expect(page.locator("#timetable-period-name-error")).toBeVisible();
-  await expect(page.locator("#timetable-period-start-error")).toBeVisible();
-  await expect(page.locator("#timetable-period-end-error")).toBeVisible();
-  await expect(page.locator("#timetable-period-number-error")).toHaveCSS("font-size", "11px");
-  const helperColor = await helper.evaluate(element => getComputedStyle(element).color);
-  const errorColor = await page.locator("#timetable-period-number-error").evaluate(element => getComputedStyle(element).color);
-  expect(helperColor).not.toBe(errorColor);
 });
 
 
@@ -158,7 +158,7 @@ test("published operational timetable renders date-effective periods responsivel
         id: periodID + 1, school_id: 10, academic_year_id: 7, period_number: 2, name: "Period 2",
         starts_at: "11:00", ends_at: "11:40", is_break: false, day_of_week: day, effective_date: weekStart,
       };
-      await route.fulfill({ json: { timetable: { week_start: weekStart, periods: [period, openPeriod], entries: [entry], has_published_timetable: true } } });
+      await route.fulfill({ json: { timetable: { week_start: weekStart, periods: [period, openPeriod], entries: [entry], has_published_timetable: true, timetable: { publication_id: 701, timetable_version_id: 501, name: "Term 1", effective_from: "2026-12-01", start_date: "2026-12-01", end_date: "2027-03-31", school_start_at: "08:30", school_end_at: "14:00" } } } });
       return;
     }
     await route.fulfill({ status: 404, json: { message: `No timetable fixture for ${method} ${path}.` } });
@@ -173,7 +173,10 @@ test("published operational timetable renders date-effective periods responsivel
   await page.getByRole("button", { name: "Class / section" }).click();
   await page.getByRole("option", { name: "Class 6 · Section A" }).click();
   await expect(page.getByText("Mathematics", { exact: true })).toBeVisible();
-  await expect(page.getByText("09:00–09:40")).toBeVisible();
+  await expect(page.getByText(/09:00 AM\s*[–-]\s*09:40 AM/)).toBeVisible();
+  await expect(page.getByRole("region", { name: "Current timetable details" })).toBeVisible();
+  await expect(page.getByText("Term 1", { exact: true })).toBeVisible();
+  await expect(page.getByText("School Start", { exact: true })).toBeVisible();
   await expect(page.getByText("No scheduled class", { exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Monday 14 Dec" })).toBeVisible();
   const operationalWeek = page.locator(".timetable-operational-week");
@@ -185,6 +188,9 @@ test("published operational timetable renders date-effective periods responsivel
 });
 
 test("recurring timetable assignment picker hides ended teacher assignments", async ({ page }) => {
+  const version = { id: 501, school_id: 10, academic_year_id: 7, name: "Manual Test", scope_type: "school_default", section_id: null, day_scope_type: "all_week", weekday_mask: 63, priority: 0, status: "draft", start_date: "2026-12-01", end_date: "2027-03-31", auto_publish: false, school_start_at: "08:30", school_end_at: "14:00", is_currently_published: false, school_local_today: "2026-12-25" };
+  const timingSet = { id: 601, school_id: 10, academic_year_id: 7, timetable_version_id: 501, name: "Regular timings", sort_order: 1 };
+  const weekdays = Array.from({ length: 7 }, (_, index) => ({ iso_weekday: index + 1, day_state: index < 6 ? "working" : "non_working", timing_set_id: index < 6 ? 601 : null }));
   await page.route("**/api/**", async route => {
     const request = route.request();
     const url = new URL(request.url());
@@ -200,6 +206,13 @@ test("recurring timetable assignment picker hides ended teacher assignments", as
       { id: 151, academic_year_id: 7, section_id: 301, section_name: "Science", class_name: "Class 12", subject_id: 9, subject_name: "Chemistry", teacher_principal_id: 41, teacher_username: "test.ananya27", effective_from: "2026-12-08", effective_to: null, revoked_at: null },
     ] } });
     if (path === "/school/timetable/periods") return route.fulfill({ json: { periods: [{ id: 31, school_id: 10, academic_year_id: 7, period_number: 1, name: "Period 1", starts_at: "09:00", ends_at: "09:40", is_break: false }] } });
+    if (path === "/school/timetable/versions" && method === "GET") return route.fulfill({ json: { versions: [version] } });
+    if (path === "/school/timetable/timing-sets" && method === "GET") return route.fulfill({ json: { timing_sets: [timingSet] } });
+    if (path === "/school/timetable/version-weekdays" && method === "GET") return route.fulfill({ json: { weekdays } });
+    if (path === "/school/timetable/version-periods" && method === "GET") return route.fulfill({ json: { periods: [{ id: 31, school_id: 10, academic_year_id: 7, timetable_version_id: 501, timing_set_id: 601, period_number: 1, name: "Period 1", starts_at: "09:00", ends_at: "09:40", is_break: false }] } });
+    if (path === "/school/timetable/version-entries" && method === "GET") return route.fulfill({ json: { entries: [] } });
+    if (path === "/school/timetable/version-readiness" && method === "GET") return route.fulfill({ json: { readiness: { is_ready: false, working_day_count: 6, invalid_timing_set_count: 0, missing_period_count: 5, blockers: ["Add class allocations."] } } });
+    if (path === "/school/timetable/versions/501/publication-schedules" && method === "GET") return route.fulfill({ json: { schedules: [] } });
     if (path === "/school/timetable/entries") return route.fulfill({ json: { entries: [] } });
     if (path === "/school/timetable/operational-week") return route.fulfill({ json: { timetable: { week_start: "2026-12-14", periods: [], entries: [], has_published_timetable: false } } });
     return route.fulfill({ status: 404, json: { message: `No timetable fixture for ${method} ${path}.` } });
@@ -211,10 +224,11 @@ test("recurring timetable assignment picker hides ended teacher assignments", as
   await page.getByRole("button", { name: /Continue/ }).click();
   await page.evaluate(() => { window.history.pushState({}, "", "/timetable"); window.dispatchEvent(new PopStateEvent("popstate")); });
   await expect(page.getByRole("heading", { level: 1, name: "Timetable" })).toBeVisible();
-  await page.getByRole("button", { name: "Class / section" }).click();
-  await page.getByRole("option", { name: "Class 12 · Section Science" }).click();
-  await page.getByRole("button", { name: "Add Class", exact: true }).click();
-  await page.getByRole("button", { name: "Teacher and subject assignment" }).click();
+  await page.getByRole("button", { name: "Versions", exact: true }).click();
+  const addClassButton = page.getByRole("button", { name: "Add class", exact: true }).first();
+  await expect(addClassButton).toBeVisible();
+  await addClassButton.click();
+  await page.getByRole("button", { name: "Version entry teacher and subject" }).click();
   await expect(page.getByRole("option", { name: "Chemistry · test.ananya27" })).toHaveCount(1);
 });
 

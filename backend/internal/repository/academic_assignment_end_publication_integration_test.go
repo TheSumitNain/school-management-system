@@ -178,6 +178,7 @@ func (f *v134AssignmentEndFixture) addVersionedEntry(t *testing.T, successor boo
 		`,f.actorID,f.schoolID,f.yearID,name,startDate,endDate).Scan(&versionID);err!=nil {
 			t.Fatalf("create %s school-wide version: %v",name,err)
 		}
+		if _,err:=tx.Exec(f.ctx,`UPDATE public.timetable_versions SET school_start_at=TIME '08:30',school_end_at=TIME '14:00' WHERE id=$1`,versionID);err!=nil { t.Fatalf("set %s school hours: %v",name,err) }
 		if err:=tx.QueryRow(f.ctx,`INSERT INTO timetable_timing_sets
 			(school_id,academic_year_id,timetable_version_id,name,sort_order)
 			VALUES($1,$2,$3,$4,1) RETURNING id`,f.schoolID,f.yearID,versionID,name+" timing").Scan(&timingSetID);err!=nil {
@@ -291,6 +292,7 @@ func (f *v134AssignmentEndFixture) addSchoolWideSuccessorPublication(t *testing.
 	`,f.actorID,f.schoolID,f.yearID,"V134 school-wide successor",successorDate,f.yearEnd).Scan(&versionID);err!=nil {
 		t.Fatalf("create school-wide successor version: %v",err)
 	}
+	if _,err:=tx.Exec(f.ctx,`UPDATE public.timetable_versions SET school_start_at=TIME '08:30',school_end_at=TIME '14:00' WHERE id=$1`,versionID);err!=nil { t.Fatalf("set school-wide successor hours: %v",err) }
 	var predecessorID int64
 	if err:=tx.QueryRow(f.ctx,`
 		SELECT publication_id FROM public.timetable_publication_school_lineage

@@ -162,6 +162,8 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 
 	repo := newTimetablePublicationIntegrationRepository(t, fixture.ctx, fixture.pool)
 	version, err := repo.CreateTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
+		SchoolStartAt: timetableTestStringPointer("08:30"),
+		SchoolEndAt: timetableTestStringPointer("14:00"),
 		AcademicYearID: academicYearID, ScopeType: "school_default",
 		DayScopeType: "all_week", WeekdayMask: 127, Priority: 0, Name: "Impact Monday",
 		StartDate: &effectiveFrom, EndDate: &firstEndDate,
@@ -442,6 +444,8 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 	}
 
 	draftWednesday, err := repo.CreateTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
+		SchoolStartAt: timetableTestStringPointer("08:30"),
+		SchoolEndAt: timetableTestStringPointer("14:00"),
 		AcademicYearID: academicYearID, ScopeType: "school_default",
 		DayScopeType: "all_week", WeekdayMask: 127, Priority: 5, Name: "Unpublished Wednesday draft",
 		StartDate: &effectiveFrom, EndDate: &firstEndDate,
@@ -527,6 +531,8 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 	// that exclusive request, proving it attempts the timezone lock before
 	// it can reach the schedule advisory mutex.
 	secondVersion, err := repo.CreateTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
+		SchoolStartAt: timetableTestStringPointer("08:30"),
+		SchoolEndAt: timetableTestStringPointer("14:00"),
 		AcademicYearID: academicYearID, ScopeType: "school_default", DayScopeType: "all_week",
 		WeekdayMask: 127, Priority: 0, Name: "Impact Monday Second Revision",
 		StartDate: &secondEffectiveFrom, EndDate: &secondEndDate,
@@ -621,6 +627,8 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 	// owns a different version row and can otherwise pass its own draft checks.
 	makeReadyCandidate := func(name string) (*TimetableVersion, error) {
 		candidate, createErr := repo.CreateTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
+		SchoolStartAt: timetableTestStringPointer("08:30"),
+		SchoolEndAt: timetableTestStringPointer("14:00"),
 			AcademicYearID: academicYearID, ScopeType: "school_default",
 			DayScopeType: "all_week", WeekdayMask: 127, Priority: 0, Name: name,
 			StartDate: &nextDate, EndDate: &yearEndInclusive,

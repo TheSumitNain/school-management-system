@@ -46,11 +46,15 @@ func TestV158UpcomingReminderPersistsUntilScheduledDatePostgresIntegration(t *te
 	currentName:="V156 expiring current "+suffix
 	nextName:="V156 scheduled next "+suffix
 	currentVersion,err:=repo.CreateTimetableVersion(ctx,fixture.adminPrincipalID,fixture.schoolID,CreateTimetableVersionInput{
+		SchoolStartAt: timetableTestStringPointer("08:30"),
+		SchoolEndAt: timetableTestStringPointer("14:00"),
 		AcademicYearID:fixture.academicYearID,ScopeType:"school_default",DayScopeType:"all_week",
 		WeekdayMask:127,Priority:0,Name:currentName,StartDate:&yearStart,EndDate:&expiryDate,
 	})
 	if err!=nil { t.Fatalf("create expiring timetable: %v",err) }
 	nextVersion,err:=repo.CreateTimetableVersion(ctx,fixture.adminPrincipalID,fixture.schoolID,CreateTimetableVersionInput{
+		SchoolStartAt: timetableTestStringPointer("08:30"),
+		SchoolEndAt: timetableTestStringPointer("14:00"),
 		AcademicYearID:fixture.academicYearID,ScopeType:"school_default",DayScopeType:"all_week",
 		WeekdayMask:127,Priority:0,Name:nextName,StartDate:&nextDate,EndDate:&yearEnd,
 	})
@@ -211,6 +215,8 @@ func TestV156FailedAutoPublishCreatesDeduplicatedAdminAlertPostgresIntegration(t
 		t.Fatalf("load alert fixture school settings: %v",err)
 	}
 	version,err:=repo.CreateTimetableVersion(ctx,fixture.adminPrincipalID,fixture.schoolID,CreateTimetableVersionInput{
+		SchoolStartAt: timetableTestStringPointer("08:30"),
+		SchoolEndAt: timetableTestStringPointer("14:00"),
 		AcademicYearID:fixture.academicYearID,ScopeType:"school_default",DayScopeType:"all_week",
 		WeekdayMask:127,Priority:0,Name:fmt.Sprintf("V156 failed alert %d",time.Now().UnixNano()),
 		StartDate:&yearStart,EndDate:&yearEnd,
@@ -308,6 +314,8 @@ func TestV156ExpiryAlertWithoutUpcomingScheduleExplainsNextAdminActionPostgresIn
 
 	name:=fmt.Sprintf("V156 no upcoming %d",time.Now().UnixNano())
 	version,err:=repo.CreateTimetableVersion(ctx,fixture.adminPrincipalID,fixture.schoolID,CreateTimetableVersionInput{
+		SchoolStartAt: timetableTestStringPointer("08:30"),
+		SchoolEndAt: timetableTestStringPointer("14:00"),
 		AcademicYearID:fixture.academicYearID,ScopeType:"school_default",DayScopeType:"all_week",
 		WeekdayMask:127,Priority:0,Name:name,StartDate:&yearStart,EndDate:&expiry,
 	})

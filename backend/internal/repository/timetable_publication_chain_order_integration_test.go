@@ -39,6 +39,8 @@ func TestV151ClaimDoesNotOvertakeEarlierActiveSchoolWideSchedulePostgresIntegrat
 		t.Helper()
 		endDate := startDate
 		v, err := repo.CreateTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
+		SchoolStartAt: timetableTestStringPointer("08:30"),
+		SchoolEndAt: timetableTestStringPointer("14:00"),
 			AcademicYearID: fixture.academicYearID,
 			ScopeType: "school_default", DayScopeType: "all_week", WeekdayMask: 127,
 			Priority: 0, Name: fmt.Sprintf("%s %d",name,time.Now().UnixNano()),

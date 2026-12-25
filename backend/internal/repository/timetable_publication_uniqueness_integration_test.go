@@ -19,6 +19,8 @@ func TestTimetablePublicationVersionCanBePublishedOnlyOncePostgresIntegration(t 
 	version, err := NewAcademicRepository(fixture.pool).CreateTimetableVersion(
 		fixture.ctx, fixture.adminPrincipalID, fixture.schoolID,
 		CreateTimetableVersionInput{
+		SchoolStartAt: timetableTestStringPointer("08:30"),
+		SchoolEndAt: timetableTestStringPointer("14:00"),
 			AcademicYearID: fixture.academicYearID,
 			ScopeType:      "school_default",
 			DayScopeType:   "all_week",

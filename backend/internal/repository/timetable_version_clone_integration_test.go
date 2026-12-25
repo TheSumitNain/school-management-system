@@ -82,6 +82,8 @@ func TestCreateRevisionFromInactivePublicationClonesAndArchivesAtomicallyPostgre
 	start := yearStart.Format("2006-01-02")
 	end := start
 	source, err := repo.CreateTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
+		SchoolStartAt: timetableTestStringPointer("08:30"),
+		SchoolEndAt: timetableTestStringPointer("14:00"),
 		AcademicYearID: academicYearID, ScopeType: "school_default", DayScopeType: "all_week",
 		WeekdayMask: 127, Priority: 0, Name: "Regular",
 		StartDate: &start, EndDate: &end, AutoPublish: false,
@@ -122,6 +124,8 @@ func TestCreateRevisionFromInactivePublicationClonesAndArchivesAtomicallyPostgre
 	nextStart := yearStart.AddDate(0, 0, 1)
 	nextStartText := nextStart.Format("2006-01-02")
 	successor, err := repo.CreateTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
+		SchoolStartAt: timetableTestStringPointer("08:30"),
+		SchoolEndAt: timetableTestStringPointer("14:00"),
 		AcademicYearID: academicYearID, ScopeType: "school_default", DayScopeType: "all_week",
 		WeekdayMask: 127, Priority: 0, Name: "Regular next",
 		StartDate: &nextStartText, EndDate: &nextStartText, AutoPublish: false,

@@ -105,6 +105,8 @@ func TestTimetablePublicationBlocksDetachedLegacyUncoveredDecisionPostgresIntegr
 	if err != nil { t.Fatalf("create active substitution on second legacy lesson: %v", err) }
 
 	candidate, err := repo.CreateTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
+		SchoolStartAt: timetableTestStringPointer("08:30"),
+		SchoolEndAt: timetableTestStringPointer("14:00"),
 		AcademicYearID: yearID, ScopeType: "school_default", DayScopeType: "all_week",
 		WeekdayMask: 127, Priority: 0, Name: "Replacement Monday",
 		StartDate: &effectiveFrom, EndDate: &academicYearEnd,
@@ -153,6 +155,8 @@ func TestTimetablePublicationBlocksDetachedLegacyUncoveredDecisionPostgresIntegr
 	// lesson in its scope. The operational-cover scan must not be skipped just
 	// because there are no candidate entry IDs to validate for teacher eligibility.
 	emptyCandidate, err := repo.CreateTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
+		SchoolStartAt: timetableTestStringPointer("08:30"),
+		SchoolEndAt: timetableTestStringPointer("14:00"),
 		AcademicYearID: yearID, ScopeType: "school_default", DayScopeType: "all_week",
 		WeekdayMask: 127, Priority: 0, Name: "Empty replacement Monday",
 		StartDate: &effectiveFrom, EndDate: &academicYearEnd,

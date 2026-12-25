@@ -38,6 +38,8 @@ func TestTimetableVersionDraftMetadataCreateListAndRevisionPostgresIntegration(t
 	repo := NewAcademicRepository(fixture.pool)
 
 	first, err := repo.CreateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
+		SchoolStartAt: timetableTestStringPointer("08:30"),
+		SchoolEndAt: timetableTestStringPointer("14:00"),
 		AcademicYearID: fixture.academicYearID,
 		ScopeType: "school_default",
 		DayScopeType: "all_week",
@@ -55,6 +57,8 @@ func TestTimetableVersionDraftMetadataCreateListAndRevisionPostgresIntegration(t
 	}
 
 	updated, err := repo.UpdateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, first.ID, CreateTimetableVersionInput{
+		SchoolStartAt: timetableTestStringPointer("08:30"),
+		SchoolEndAt: timetableTestStringPointer("14:00"),
 		AcademicYearID: fixture.academicYearID,
 		ScopeType: "school_default",
 		DayScopeType: "all_week",
@@ -71,6 +75,8 @@ func TestTimetableVersionDraftMetadataCreateListAndRevisionPostgresIntegration(t
 	}
 
 	second, err := repo.CreateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
+		SchoolStartAt: timetableTestStringPointer("08:30"),
+		SchoolEndAt: timetableTestStringPointer("14:00"),
 		AcademicYearID: fixture.academicYearID,
 		ScopeType: "school_default",
 		DayScopeType: "all_week",
@@ -117,6 +123,8 @@ func TestTimetableVersionCreateRejectsInvalidScopeAndWeekdayMask(t *testing.T) {
 	}
 	sectionID := int64(10)
 	cases := []CreateTimetableVersionInput{
+		SchoolStartAt: timetableTestStringPointer("08:30"),
+		SchoolEndAt: timetableTestStringPointer("14:00"),
 		{AcademicYearID: fixture.academicYearID, ScopeType:"school_default", SectionID:&sectionID, DayScopeType:"all_week", WeekdayMask:127, Name:"Invalid default"},
 		{AcademicYearID: fixture.academicYearID, ScopeType:"section_override", DayScopeType:"all_week", WeekdayMask:127, Name:"Missing section"},
 		{AcademicYearID: fixture.academicYearID, ScopeType:"school_default", DayScopeType:"selected_weekdays", WeekdayMask:127, Name:"Invalid all-days mask"},
@@ -137,6 +145,8 @@ func TestTimetableVersionCreateInitializesSchoolWideSevenDayReviewCalendarPostgr
 	repo := NewAcademicRepository(fixture.pool)
 
 	allWeek, err := repo.CreateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
+		SchoolStartAt: timetableTestStringPointer("08:30"),
+		SchoolEndAt: timetableTestStringPointer("14:00"),
 		AcademicYearID: fixture.academicYearID,
 		ScopeType: "school_default",
 		DayScopeType: "all_week",
@@ -174,6 +184,8 @@ func TestTimetableVersionWeekdayBatchIsAtomicPostgresIntegration(t *testing.T) {
 		t.Fatalf("load weekday test academic-year bounds: %v", err)
 	}
 	version, err := repo.CreateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
+		SchoolStartAt: timetableTestStringPointer("08:30"),
+		SchoolEndAt: timetableTestStringPointer("14:00"),
 		AcademicYearID: fixture.academicYearID, ScopeType: "school_default", DayScopeType: "all_week",
 		WeekdayMask: 127, Priority: 0, Name: "Atomic weekday calendar",
 		StartDate: &yearStart, EndDate: &yearEnd, AutoPublish: false,
@@ -225,7 +237,9 @@ func TestTimetableVersionWeekdayBatchIsAtomicPostgresIntegration(t *testing.T) {
 func TestTimetableVersionConfigurationFunctionsPostgresIntegration(t *testing.T) {
 	fixture := newStaffLeaveIntegrationFixture(t)
 	repo := NewAcademicRepository(fixture.pool)
-	version, err := repo.CreateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{AcademicYearID: fixture.academicYearID, ScopeType: "school_default", DayScopeType: "all_week", WeekdayMask: 127, Priority: 0, Name: "Saturday configuration", StartDate: timetableVersionTestDate("2026-01-01"), EndDate: timetableVersionTestDate("2026-12-31"), AutoPublish: false,
+	version, err := repo.CreateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
+		SchoolStartAt: timetableTestStringPointer("08:30"),
+		SchoolEndAt: timetableTestStringPointer("14:00"),AcademicYearID: fixture.academicYearID, ScopeType: "school_default", DayScopeType: "all_week", WeekdayMask: 127, Priority: 0, Name: "Saturday configuration", StartDate: timetableVersionTestDate("2026-01-01"), EndDate: timetableVersionTestDate("2026-12-31"), AutoPublish: false,
 	})
 	if err != nil { t.Fatalf("create timetable version: %v", err) }
 	tx, err := fixture.pool.Begin(fixture.ctx); if err != nil { t.Fatalf("begin configuration transaction: %v", err) }; defer func(){ _ = tx.Rollback(fixture.ctx) }()
@@ -290,6 +304,8 @@ func TestTimetableVersionTimingSetPeriodCataloguePostgresIntegration(t *testing.
  fixture:=newStaffLeaveIntegrationFixture(t)
  repo:=NewAcademicRepository(fixture.pool)
  version,err:=repo.CreateTimetableVersion(fixture.ctx,fixture.adminPrincipalID,fixture.schoolID,CreateTimetableVersionInput{
+		SchoolStartAt: timetableTestStringPointer("08:30"),
+		SchoolEndAt: timetableTestStringPointer("14:00"),
   AcademicYearID:fixture.academicYearID,ScopeType:"school_default",DayScopeType:"all_week",WeekdayMask:127,Priority:0,Name:"Summer period catalogue",
  StartDate: timetableVersionTestDate("2026-01-01"), EndDate: timetableVersionTestDate("2026-12-31"), AutoPublish: false,
 	})
@@ -346,7 +362,9 @@ func TestTimetableVersionEntryRepositoryLifecyclePostgresIntegration(t *testing.
  if err=tx.QueryRow(ctx,"INSERT INTO public.teacher_subject_assignments(school_id,academic_year_id,section_id,subject_id,teacher_principal_id,assigned_by_principal_id,effective_from,effective_to) VALUES($1,$2,$3,$4,$5,$6,(CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date,NULL) RETURNING id",fixture.schoolID,academicYearID,sectionID,subjectID,teacherID,fixture.adminPrincipalID).Scan(&assignmentID);err!=nil{t.Fatalf("create teacher subject assignment: %v",err)}
  if err=tx.Commit(ctx);err!=nil{t.Fatalf("commit entry fixture: %v",err)}
  repo:=NewAcademicRepository(fixture.pool)
- version,err:=repo.CreateTimetableVersion(ctx,fixture.adminPrincipalID,fixture.schoolID,CreateTimetableVersionInput{AcademicYearID:academicYearID,ScopeType:"school_default",DayScopeType:"all_week",WeekdayMask:127,Priority:0,Name:"Version entry lifecycle", StartDate: timetableVersionTestDate("2026-01-01"), EndDate: timetableVersionTestDate("2026-12-31"), AutoPublish: false,
+ version,err:=repo.CreateTimetableVersion(ctx,fixture.adminPrincipalID,fixture.schoolID,CreateTimetableVersionInput{
+		SchoolStartAt: timetableTestStringPointer("08:30"),
+		SchoolEndAt: timetableTestStringPointer("14:00"),AcademicYearID:academicYearID,ScopeType:"school_default",DayScopeType:"all_week",WeekdayMask:127,Priority:0,Name:"Version entry lifecycle", StartDate: timetableVersionTestDate("2026-01-01"), EndDate: timetableVersionTestDate("2026-12-31"), AutoPublish: false,
 	})
  if err!=nil{t.Fatalf("create version: %v",err)}
  set,err:=repo.CreateTimetableTimingSet(ctx,fixture.adminPrincipalID,fixture.schoolID,academicYearID,version.ID,"Regular",1)
@@ -391,6 +409,8 @@ func TestTimetableVersionDraftMetadataUpdateV145PostgresIntegration(t *testing.T
 	fixture := newStaffLeaveIntegrationFixture(t)
 	repo := NewAcademicRepository(fixture.pool)
 	version, err := repo.CreateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
+		SchoolStartAt: timetableTestStringPointer("08:30"),
+		SchoolEndAt: timetableTestStringPointer("14:00"),
 		AcademicYearID: fixture.academicYearID,
 		ScopeType: "school_default",
 		DayScopeType: "all_week",
@@ -404,6 +424,8 @@ func TestTimetableVersionDraftMetadataUpdateV145PostgresIntegration(t *testing.T
 	}
 
 	updated, err := repo.UpdateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, version.ID, CreateTimetableVersionInput{
+		SchoolStartAt: timetableTestStringPointer("08:30"),
+		SchoolEndAt: timetableTestStringPointer("14:00"),
 		AcademicYearID: fixture.academicYearID,
 		ScopeType: "school_default",
 		DayScopeType: "all_week",
@@ -459,6 +481,8 @@ func TestTimetableVersionAutoPublishRejectsInclusiveDateOverlapPostgresIntegrati
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			_, err := repo.CreateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
+		SchoolStartAt: timetableTestStringPointer("08:30"),
+		SchoolEndAt: timetableTestStringPointer("14:00"),
 				AcademicYearID: fixture.academicYearID, ScopeType:"school_default", DayScopeType:"all_week",
 					WeekdayMask:127, Priority:0, Name:"Conflicting "+tc.name,
 					StartDate:timetableVersionTestDate(tc.start), EndDate:timetableVersionTestDate(tc.end), AutoPublish:true,
@@ -475,12 +499,16 @@ func TestTimetableVersionAutoPublishRejectsInclusiveDateOverlapPostgresIntegrati
 	// Auto-publish OFF permits overlapping configured date windows. Turning it
 	// ON through Edit must run the same authoritative overlap guard.
 	offVersion, err := repo.CreateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
+		SchoolStartAt: timetableTestStringPointer("08:30"),
+		SchoolEndAt: timetableTestStringPointer("14:00"),
 		AcademicYearID:fixture.academicYearID, ScopeType:"school_default", DayScopeType:"all_week",
 		WeekdayMask:127, Priority:0, Name:"Manual-only overlapping window",
 		StartDate:timetableVersionTestDate(fixture.fixtureDate(3,15)), EndDate:timetableVersionTestDate(fixture.fixtureDate(4,15)), AutoPublish:false,
 	})
 	if err != nil { t.Fatalf("create manual-only overlapping window: %v", err) }
 	_, err = repo.UpdateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, offVersion.ID, CreateTimetableVersionInput{
+		SchoolStartAt: timetableTestStringPointer("08:30"),
+		SchoolEndAt: timetableTestStringPointer("14:00"),
 		AcademicYearID:fixture.academicYearID, ScopeType:"school_default", DayScopeType:"all_week",
 		WeekdayMask:127, Priority:0, Name:"Manual-only overlapping window",
 		StartDate:timetableVersionTestDate(fixture.fixtureDate(3,15)), EndDate:timetableVersionTestDate(fixture.fixtureDate(4,15)), AutoPublish:true,
@@ -494,6 +522,8 @@ func TestTimetableVersionAutoPublishRejectsInclusiveDateOverlapPostgresIntegrati
 
 	// Explicit OFF cancels only this version's pending schedule.
 	if _, err := repo.UpdateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, firstID, CreateTimetableVersionInput{
+		SchoolStartAt: timetableTestStringPointer("08:30"),
+		SchoolEndAt: timetableTestStringPointer("14:00"),
 		AcademicYearID:fixture.academicYearID, ScopeType:"school_default", DayScopeType:"all_week",
 		WeekdayMask:127, Priority:0, Name:"Auto-publish March",
 		StartDate:timetableVersionTestDate(firstStart), EndDate:timetableVersionTestDate(firstEnd), AutoPublish:false,
@@ -514,12 +544,16 @@ func TestTimetableVersionAutoPublishRequiresPublicationReadinessPostgresIntegrat
 	repo := NewAcademicRepository(fixture.pool)
 	startDate, endDate := fixture.fixtureDate(3,1), fixture.fixtureDate(3,31)
 	version, err := repo.CreateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
+		SchoolStartAt: timetableTestStringPointer("08:30"),
+		SchoolEndAt: timetableTestStringPointer("14:00"),
 		AcademicYearID:fixture.academicYearID, ScopeType:"school_default", DayScopeType:"all_week",
 		WeekdayMask:127, Priority:0, Name:"Not-ready Auto-publish candidate",
 		StartDate:timetableVersionTestDate(startDate), EndDate:timetableVersionTestDate(endDate), AutoPublish:false,
 	})
 	if err != nil { t.Fatalf("create manual-only draft: %v", err) }
 	_, err = repo.UpdateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, version.ID, CreateTimetableVersionInput{
+		SchoolStartAt: timetableTestStringPointer("08:30"),
+		SchoolEndAt: timetableTestStringPointer("14:00"),
 		AcademicYearID:fixture.academicYearID, ScopeType:"school_default", DayScopeType:"all_week",
 		WeekdayMask:127, Priority:0, Name:"Not-ready Auto-publish candidate",
 		StartDate:timetableVersionTestDate(startDate), EndDate:timetableVersionTestDate(endDate), AutoPublish:true,
@@ -551,6 +585,8 @@ func TestDeleteTimetableVersionTombstonesOnlySelectedVersionPostgresIntegration(
 	endDate := timetableVersionTestDate(fixture.fixtureDate(3, 31))
 	create := func(name string) *TimetableVersion {
 		item, err := repo.CreateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
+		SchoolStartAt: timetableTestStringPointer("08:30"),
+		SchoolEndAt: timetableTestStringPointer("14:00"),
 			AcademicYearID: fixture.academicYearID, ScopeType: "school_default",
 			DayScopeType: "all_week", WeekdayMask: 127, Priority: 0, Name: name,
 			StartDate: startDate, EndDate: endDate, AutoPublish: false,
@@ -662,6 +698,8 @@ func TestDeletePublishedTimetableVersionWithdrawsAndTombstonesAtomicallyV178Post
 		t.Fatalf("load academic-year dates for publication fixture: %v", err)
 	}
 	version, err := repo.CreateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
+		SchoolStartAt: timetableTestStringPointer("08:30"),
+		SchoolEndAt: timetableTestStringPointer("14:00"),
 		AcademicYearID: fixture.academicYearID, ScopeType: "school_default", DayScopeType: "all_week",
 		WeekdayMask: 127, Priority: 0, Name: "Published delete requires signed lifecycle",
 		StartDate: &yearStart, EndDate: &yearEnd,
@@ -852,6 +890,8 @@ func TestTimetableVersionDeleteCreatesHistoryPreservingTombstoneV178PostgresInte
 		fixture.pool, fixture.pool, "v178-integration-test", []byte(strings.Repeat("k", 32)),
 	)
 	version, err := repo.CreateTimetableVersion(fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
+		SchoolStartAt: timetableTestStringPointer("08:30"),
+		SchoolEndAt: timetableTestStringPointer("14:00"),
 		AcademicYearID: fixture.academicYearID, ScopeType: "school_default", DayScopeType: "all_week",
 		WeekdayMask: 127, Priority: 0, Name: "History-preserving deletion",
 		StartDate: timetableVersionTestDate("2026-01-01"), EndDate: timetableVersionTestDate("2026-12-31"),
@@ -1038,6 +1078,8 @@ func TestV178DraftTombstoneUsesDedicatedPublisherLoginPostgresIntegration(t *tes
 	}
 	version, err := NewAcademicRepository(fixture.pool).CreateTimetableVersion(
 		fixture.ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
+		SchoolStartAt: timetableTestStringPointer("08:30"),
+		SchoolEndAt: timetableTestStringPointer("14:00"),
 			AcademicYearID: fixture.academicYearID, ScopeType: "school_default",
 			DayScopeType: "all_week", WeekdayMask: 127, Name: "V178 dedicated publisher delete",
 			StartDate: &startDate, EndDate: &endDate,

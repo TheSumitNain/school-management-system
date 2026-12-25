@@ -24,6 +24,8 @@ func TestV155RejectsScheduleWhenAutoPublishIsOffPostgresIntegration(t *testing.T
 	createVersion := func(name, dayScope string, weekdayMask int) int64 {
 		t.Helper()
 		version, err := repo.CreateTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
+		SchoolStartAt: timetableTestStringPointer("08:30"),
+		SchoolEndAt: timetableTestStringPointer("14:00"),
 			AcademicYearID: fixture.academicYearID,
 			ScopeType:      "school_default",
 			DayScopeType:   dayScope,

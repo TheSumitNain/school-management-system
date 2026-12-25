@@ -76,6 +76,8 @@ func TestTimetablePublicationAndStaffLeaveApprovalShareSchoolScheduleMutexPostgr
 
 	repo := newTimetablePublicationIntegrationRepository(t, fixture.ctx, fixture.pool)
 	version, err := repo.CreateTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
+		SchoolStartAt: timetableTestStringPointer("08:30"),
+		SchoolEndAt: timetableTestStringPointer("14:00"),
 		AcademicYearID: fixture.academicYearID,
 		ScopeType:      "school_default",
 		DayScopeType:   "all_week",
@@ -224,6 +226,8 @@ func TestTimetablePublicationAndTeacherAssignmentRevocationShareSchoolScheduleMu
 
 	repo := newTimetablePublicationIntegrationRepository(t, fixture.ctx, fixture.pool)
 	version, err := repo.CreateTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
+		SchoolStartAt: timetableTestStringPointer("08:30"),
+		SchoolEndAt: timetableTestStringPointer("14:00"),
 		AcademicYearID: fixture.academicYearID, ScopeType: "school_default",
 		DayScopeType: "all_week", WeekdayMask: 127, Priority: 0,
 		Name: "Publication concurrent with assignment revocation " + suffix,
@@ -368,6 +372,8 @@ func TestTimetablePublicationAndTeacherAssignmentEndShareSchoolScheduleMutexPost
 
 	repo := newTimetablePublicationIntegrationRepository(t, fixture.ctx, fixture.pool)
 	version, err := repo.CreateTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
+		SchoolStartAt: timetableTestStringPointer("08:30"),
+		SchoolEndAt: timetableTestStringPointer("14:00"),
 		AcademicYearID: fixture.academicYearID, ScopeType: "school_default",
 		DayScopeType: "all_week", WeekdayMask: 127, Priority: 0,
 		Name: "Publication concurrent with assignment end " + suffix,
@@ -588,6 +594,8 @@ func runTimetablePublicationAssignmentResolutionRace(t *testing.T, publisherFirs
 
 	repo := newTimetablePublicationIntegrationRepository(t, fixture.ctx, fixture.pool)
 	version, err := repo.CreateTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
+		SchoolStartAt: timetableTestStringPointer("08:30"),
+		SchoolEndAt: timetableTestStringPointer("14:00"),
 		AcademicYearID: academicYearID, ScopeType: "school_default",
 		DayScopeType: "all_week", WeekdayMask: 127, Priority: 0,
 		Name: "Publication concurrent with assignment resolution " + suffix,
@@ -745,6 +753,8 @@ func runTimetablePublicationLeaveCancellationRace(t *testing.T, publisherFirst b
 
 	repo := newTimetablePublicationIntegrationRepository(t, fixture.ctx, fixture.pool)
 	version, err := repo.CreateTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
+		SchoolStartAt: timetableTestStringPointer("08:30"),
+		SchoolEndAt: timetableTestStringPointer("14:00"),
 		AcademicYearID: fixture.academicYearID,
 		ScopeType:      "school_default",
 		DayScopeType:   "all_week",

@@ -90,6 +90,8 @@ func TestV141ScheduledPublicationWorkerLeaseLifecyclePostgresIntegration(t *test
 	startDate:=today
 	endDate:=today
 	version,err:=repo.CreateTimetableVersion(ctx,fixture.adminPrincipalID,fixture.schoolID,CreateTimetableVersionInput{
+		SchoolStartAt: timetableTestStringPointer("08:30"),
+		SchoolEndAt: timetableTestStringPointer("14:00"),
 		AcademicYearID:fixture.academicYearID,ScopeType:"school_default",DayScopeType:"all_week",
 		WeekdayMask:127,Priority:0,Name:fmt.Sprintf("V141 worker lease %d",time.Now().UnixNano()),
 		StartDate:&startDate,EndDate:&endDate,
@@ -309,6 +311,8 @@ func TestV140ScheduledPublicationWorkerRecoversCommittedPublicationPostgresInteg
 	startDate := effectiveFrom
 	endDate := effectiveDate.AddDate(1, 0, -1).Format("2006-01-02")
 	version, err := repo.CreateTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
+		SchoolStartAt: timetableTestStringPointer("08:30"),
+		SchoolEndAt: timetableTestStringPointer("14:00"),
 		AcademicYearID: fixture.academicYearID,
 		ScopeType:      "school_default",
 		DayScopeType:   "all_week",
@@ -472,6 +476,8 @@ func TestV149ExplicitAutoPublishOffCancelsPendingSchedulePostgresIntegration(t *
 	endDate := startDate
 
 	version, err := repo.CreateTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
+		SchoolStartAt: timetableTestStringPointer("08:30"),
+		SchoolEndAt: timetableTestStringPointer("14:00"),
 		AcademicYearID: fixture.academicYearID,
 		ScopeType: "school_default",
 		DayScopeType: "all_week",
@@ -522,6 +528,8 @@ func TestV149ExplicitAutoPublishOffCancelsPendingSchedulePostgresIntegration(t *
 
 	// Only changing the timetable's Auto-publish flag OFF cancels the pending row.
 	version,err=repo.UpdateTimetableVersion(ctx,fixture.adminPrincipalID,fixture.schoolID,version.ID,CreateTimetableVersionInput{
+		SchoolStartAt: timetableTestStringPointer("08:30"),
+		SchoolEndAt: timetableTestStringPointer("14:00"),
 		AcademicYearID:fixture.academicYearID,ScopeType:"school_default",DayScopeType:"all_week",
 		WeekdayMask:127,Priority:version.Priority,Name:version.Name,
 		StartDate:&startDate,EndDate:&endDate,AutoPublish:false,

@@ -50,6 +50,8 @@ func TestV152GlobalPublicationLineageCrossesAcademicYearBoundaryPostgresIntegrat
 	}
 
 	firstVersion,err:=repo.CreateTimetableVersion(ctx,fixture.adminPrincipalID,fixture.schoolID,CreateTimetableVersionInput{
+		SchoolStartAt: timetableTestStringPointer("08:30"),
+		SchoolEndAt: timetableTestStringPointer("14:00"),
 		AcademicYearID:firstYearID,ScopeType:"school_default",DayScopeType:"all_week",
 		WeekdayMask:127,Priority:0,Name:yearName+" first",
 		StartDate:&firstStart,EndDate:&firstEnd,
@@ -62,6 +64,8 @@ func TestV152GlobalPublicationLineageCrossesAcademicYearBoundaryPostgresIntegrat
 		secondConfiguredEnd = parsed.AddDate(0, 0, 30).Format("2006-01-02")
 	}
 	secondVersion,err:=repo.CreateTimetableVersion(ctx,fixture.adminPrincipalID,fixture.schoolID,CreateTimetableVersionInput{
+		SchoolStartAt: timetableTestStringPointer("08:30"),
+		SchoolEndAt: timetableTestStringPointer("14:00"),
 		AcademicYearID:secondYearID,ScopeType:"school_default",DayScopeType:"all_week",
 		WeekdayMask:127,Priority:0,Name:yearName+" second",
 		StartDate:&secondStart,EndDate:&secondConfiguredEnd,
