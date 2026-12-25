@@ -166,7 +166,6 @@ func (r *AcademicRepository) CreateTimetableVersion(ctx context.Context, actorID
 		if !sectionExists { return nil, ErrTimetableNotFound }
 	}
 
-	if err := rejectTimetableWorkspaceChild(ctx, tx, schoolID, input.AcademicYearID, versionID); err != nil { return nil, err }
 	item, err := scanTimetableVersion(tx.QueryRow(ctx, `
 		SELECT `+timetableVersionColumns+` FROM public.create_timetable_version_draft($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::date,$11::date,$12)`,
 		actorID, schoolID, input.AcademicYearID, input.ScopeType, input.SectionID,
@@ -217,6 +216,7 @@ func (r *AcademicRepository) UpdateTimetableVersion(ctx context.Context, actorID
 	if err != nil { return nil, fmt.Errorf("begin timetable version update: %w", err) }
 	defer func() { _ = tx.Rollback(ctx) }()
 	if err := lockAcademicScheduleWrite(ctx, tx, schoolID); err != nil { return nil, err }
+	if err := rejectTimetableWorkspaceChild(ctx, tx, schoolID, input.AcademicYearID, versionID); err != nil { return nil, err }
 
 	item, err := scanTimetableVersion(tx.QueryRow(ctx, `
 		SELECT `+timetableVersionColumns+` FROM public.update_timetable_version_draft($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::date,$12::date,$13)`,
