@@ -477,6 +477,18 @@ func TestTimetablePublishVersionAcceptsNonASCIISpaceReasonPerDatabaseContract(t 
 	}
 }
 
+func TestTimetableErrorDistinguishesAlreadyPublishedVersion(t *testing.T) {
+	ctx, recorder := newTimetableListEntriesTestContext("")
+	timetableError(ctx, repository.ErrTimetablePublicationVersionAlreadyPublished, "Timetable publication")
+	if recorder.Code != http.StatusConflict {
+		t.Fatalf("status = %d; want %d: %s", recorder.Code, http.StatusConflict, recorder.Body.String())
+	}
+	if !strings.Contains(recorder.Body.String(), `"code":"timetable_version_already_published"`) ||
+		!strings.Contains(recorder.Body.String(), "already Published") {
+		t.Fatalf("response must explain that this version is already Published, not report a stale chain: %s", recorder.Body.String())
+	}
+}
+
 func TestTimetablePublicationEndpointsRejectInvalidPayloadBeforeService(t *testing.T) {
 	for _, tc := range []struct{name, path, body string; impact bool}{
 		{name:"preview missing effective date", path:"/school/timetable/versions/502/publication-preview", body:`{}`, impact:true},
