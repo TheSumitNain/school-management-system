@@ -1229,7 +1229,14 @@ func (r *AcademicRepository) ApplyPublishedEditWorkspace(ctx context.Context, ac
 	if err:=lockSchoolScheduleWriteAndVerifyTimezone(ctx,tx,schoolID,timezone);err!=nil{return nil,err}
 	var payload json.RawMessage
 	if err:=tx.QueryRow(ctx,`SELECT snapshot FROM public.read_timetable_published_edit_workspace($1,$2,$3::uuid)`,actorID,schoolID,strings.TrimSpace(workspaceID)).Scan(&payload);err!=nil{
-		if errors.Is(err,pgx.ErrNoRows){return nil,ErrTimetableNotFound};return nil,fmt.Errorf("read workspace for Apply: %w",err)
+		if errors.Is(err,pgx.ErrNoRows){
+			existing:=&TimetablePublishedEditWorkspaceApplyResult{}
+			if resultErr:=tx.QueryRow(ctx,`SELECT workspace_state,successor_publication_id,to_char(effective_date,'YYYY-MM-DD') FROM public.read_timetable_published_edit_workspace_apply_result($1,$2,$3::uuid,$4)`,actorID,schoolID,strings.TrimSpace(workspaceID),input.ExpectedRevision).Scan(&existing.State,&existing.SuccessorPublicationID,&existing.EffectiveDate);resultErr==nil{
+				if commitErr:=tx.Commit(ctx);commitErr!=nil{return nil,fmt.Errorf("commit idempotent Published edit workspace Apply result: %w",commitErr)}
+				return existing,nil
+			}else if errors.Is(resultErr,pgx.ErrNoRows){return nil,ErrTimetableNotFound}else{return nil,fmt.Errorf("read completed workspace Apply result: %w",resultErr)}
+		}
+		return nil,fmt.Errorf("read workspace for Apply: %w",err)
 	}
 	var workspace struct{AcademicYearID int64 `json:"academic_year_id"`;SourceVersionID int64 `json:"source_version_id"`;SourcePublicationID int64 `json:"source_publication_id"`;SourceLifecycleHeadEventID int64 `json:"source_lifecycle_head_event_id"`;ContentRevision int64 `json:"content_revision"`}
 	if err:=json.Unmarshal(payload,&workspace);err!=nil{return nil,fmt.Errorf("decode workspace for Apply: %w",err)}
