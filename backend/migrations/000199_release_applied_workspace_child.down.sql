@@ -26,14 +26,14 @@ AS $v199_down_child$
   )
 $v199_down_child$;
 
-CREATE OR REPLACE FUNCTION public.list_timetable_versions(BIGINT,BIGINT)
+CREATE OR REPLACE FUNCTION public.list_timetable_versions(p_school_id BIGINT,p_academic_year_id BIGINT)
 RETURNS SETOF public.timetable_versions
 LANGUAGE SQL
 SECURITY DEFINER
 SET search_path=pg_catalog,public
 AS $v199_down_list$
   SELECT v.* FROM public.timetable_versions v
-   WHERE v.school_id=$1 AND v.academic_year_id=$2
+   WHERE v.school_id=p_school_id AND v.academic_year_id=p_academic_year_id
      AND NOT EXISTS (SELECT 1 FROM public.timetable_version_archives a WHERE a.school_id=v.school_id AND a.timetable_version_id=v.id)
      AND NOT EXISTS (SELECT 1 FROM public.timetable_published_edit_workspaces w WHERE w.school_id=v.school_id AND w.child_version_id=v.id)
    ORDER BY v.scope_type,v.scope_key,v.priority DESC,v.day_scope_type,v.weekday_mask,v.revision_number DESC,v.id DESC
