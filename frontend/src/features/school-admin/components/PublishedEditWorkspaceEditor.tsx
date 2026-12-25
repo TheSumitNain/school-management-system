@@ -88,6 +88,7 @@ export function PublishedEditWorkspaceEditor({ sourceVersionID, academicYearID, 
     if (!workspace || saving) return;
     setSaving(true);
     setError("");
+    setPreview(null);
     try {
       await task(workspace.content_revision, workspace.id);
       await loadSnapshot(workspace.id);
