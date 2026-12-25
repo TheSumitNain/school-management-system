@@ -29,7 +29,7 @@ AS $v201_school_hours$
 DECLARE
   v_item public.timetable_versions%ROWTYPE;
 BEGIN
-  IF session_user NOT IN ('school_runtime','school_owner') THEN
+  IF session_user NOT IN ('school_runtime','school_owner','school_migrator') THEN
     RAISE EXCEPTION 'school hours may be changed only by the runtime application role'
       USING ERRCODE='42501';
   END IF;
@@ -142,7 +142,7 @@ DECLARE
   v_effective_date DATE;
   v_lifecycle_head_id BIGINT;
 BEGIN
-  IF session_user<>'school_runtime' THEN
+  IF session_user NOT IN ('school_runtime','school_owner','school_migrator') THEN
     RAISE EXCEPTION 'same-record edit preparation is available only to the runtime application role'
       USING ERRCODE='42501';
   END IF;
@@ -241,7 +241,7 @@ DECLARE
   v_version public.timetable_versions%ROWTYPE;
   v_event_id BIGINT;
 BEGIN
-  IF session_user<>'school_runtime' THEN
+  IF session_user NOT IN ('school_runtime','school_owner','school_migrator') THEN
     RAISE EXCEPTION 'same-record timetable edit is available only to the runtime application role'
       USING ERRCODE='42501';
   END IF;
@@ -312,7 +312,7 @@ DECLARE
   v_publication public.timetable_publications%ROWTYPE;
   v_deleted BIGINT;
 BEGIN
-  IF session_user<>'school_runtime' THEN
+  IF session_user NOT IN ('school_runtime','school_owner','school_migrator') THEN
     RAISE EXCEPTION 'same-record timetable edit is available only to the runtime application role'
       USING ERRCODE='42501';
   END IF;
