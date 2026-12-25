@@ -423,3 +423,8 @@ V194 introduces the first dedicated workspace-scoped content mutation. Period cr
 The API endpoint is `POST /school/timetable/edit-workspaces/:workspaceID/periods/mutate`. Request includes `expected_content_revision`, `operation` (`create|update|delete`), and operation-specific period fields. Response returns the updated period (null on delete) and the next `content_revision`.
 
 This is only the first workspace mutation family. Timing-set operations, weekday edits, allocation create/update/delete, readiness/preview and atomic Apply remain outstanding. V194 is source-only and unapplied; do not treat this as a usable editor until migrations, Go tests and frontend integration pass.
+
+
+## V194 period lock-key audit correction (2026-12-25)
+
+The workspace period mutation must acquire the same transaction advisory lock as the V120 period overlap trigger. The canonical key is `hashtextextended(school_id::text || ':' || academic_year_id::text, 0)`; using a namespaced prefix would create a different lock and fail to serialize with ordinary period writes. V194's unapplied up migration now uses the canonical key. This is a source correction only; no migration was executed.
