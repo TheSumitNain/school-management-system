@@ -194,7 +194,7 @@ func TestWorkspaceConfigurationMutationFunctionIsRestrictedAndRevisionFenced(t *
 	if !exists || !runtimeExecute || publisherExecute || runtimeTableRead {
 		t.Fatalf("workspace configuration mutation ACL: exists=%t runtime_execute=%t publisher_execute=%t runtime_table_read=%t",exists,runtimeExecute,publisherExecute,runtimeTableRead)
 	}
-	for _, required := range []string{"p_expected_revision","content_revision","expires_at","editor_principal_id","FOR UPDATE","school-schedule-write:","weekday_mask","timetable_periods"} {
+	for _, required := range []string{"p_expected_revision","content_revision","expires_at","editor_principal_id","FOR UPDATE","school-schedule-write:","weekday_mask","timetable_periods","weekday configuration cannot change while timetable allocations use its current timing set"} {
 		if !strings.Contains(definition,required) {
 			t.Fatalf("workspace configuration mutation routine missing %q ownership/revision/scope/dependency guard",required)
 		}
