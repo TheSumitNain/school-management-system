@@ -584,7 +584,7 @@ test("Versions filters timetables by academic year and refresh keeps the selecte
   await page.route("**/api/**", async route => {
     const request = route.request();
     const url = new URL(request.url());
-    const path = url.pathname.replace(/^\\/api/, "");
+    const path = url.pathname.replace(/^\/api/, "");
     const method = request.method();
     if (path === "/auth/refresh") return route.fulfill({ status: 401, json: { message: "No active session" } });
     if (path === "/auth/login" && method === "POST") return route.fulfill({ json: { access_token: "versions-year-filter-token", token_type: "Bearer", principal: { principal_id: 41, principal_type: "staff", status: "active", school_id: 10 } } });
