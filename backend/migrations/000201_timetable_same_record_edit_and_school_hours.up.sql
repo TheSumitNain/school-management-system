@@ -397,11 +397,27 @@ BEGIN
        'public.finish_timetable_version_same_record_edit(bigint,bigint,bigint,bigint,date,text,bigint,text,bytea,bytea,timestamptz,bytea)','EXECUTE') THEN
     RAISE EXCEPTION 'V201 same-record edit wrappers must be runtime-only SECURITY DEFINER boundaries';
   END IF;
-  IF NOT pg_catalog.has_function_privilege('school_runtime',
-       'public.set_timetable_version_school_hours(bigint,bigint,bigint,bigint,time,time)','EXECUTE')
-     OR pg_catalog.has_function_privilege('school_timetable_publisher',
-       'public.set_timetable_version_school_hours(bigint,bigint,bigint,bigint,time,time)','EXECUTE')
-     OR pg_catalog.has_function_privilege('school_runtime',
+  IF NOT EXISTS (
+       SELECT 1
+         FROM pg_catalog.pg_proc function_row
+         JOIN pg_catalog.pg_namespace namespace_row
+           ON namespace_row.oid=function_row.pronamespace
+        WHERE namespace_row.nspname='public'
+          AND function_row.proname='set_timetable_version_school_hours'
+          AND function_row.proargtypes::TEXT='20 20 20 20 1083 1083'
+          AND pg_catalog.has_function_privilege('school_runtime',function_row.oid,'EXECUTE')
+     )
+     OR EXISTS (
+       SELECT 1
+         FROM pg_catalog.pg_proc function_row
+         JOIN pg_catalog.pg_namespace namespace_row
+           ON namespace_row.oid=function_row.pronamespace
+        WHERE namespace_row.nspname='public'
+          AND function_row.proname='set_timetable_version_school_hours'
+          AND function_row.proargtypes::TEXT='20 20 20 20 1083 1083'
+          AND pg_catalog.has_function_privilege('school_timetable_publisher',function_row.oid,'EXECUTE')
+     )
+     OR pg_catalog.has_table_privilege('school_runtime',
        'public.timetable_versions','UPDATE') THEN
     RAISE EXCEPTION 'V201 school-hours mutation boundary is not least-privilege';
   END IF;
