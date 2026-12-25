@@ -1,13 +1,13 @@
-## CURRENT STATUS — active Published edit workspace source audit (2026-12-25)
+## CURRENT STATUS — revision-path and hidden-workspace audit (2026-12-25)
 
-- Latest user pull completed successfully through `545035fc9`.
-- Both focused already-Published error tests passed on the user's local machine. Windows printed an executable cleanup `unlinkat` warning after each successful result; no repeat required.
-- Source audit confirms version-owned data spans `timetable_versions`, `timetable_timing_sets`, `timetable_version_weekdays`, `timetable_periods`, and `timetable_entries`; V117 immutability and schedule-mutex triggers protect these rows. V172/V173 immutable snapshots cover the complete publication episode.
-- Existing V167 inactive clone cannot be reused for active Published editing: it rejects active publications, shifts configured dates forward, archives the source, and clears source alerts.
-- Stronger next candidate is a hidden draft workspace revision cloned from the active Published source, with existing CRUD IDs/API reused, source status/snapshot untouched, exact dates retained, and internal workspace hidden from user-visible lists/readers. Atomic Apply must append a new immutable publication episode and preserve a single logical timetable identity.
-- Detailed source constraints and the proposed workspace boundary are appended to `docs/project/TIMETABLE_PUBLISHED_EDIT_STAGING_DESIGN.md`.
-- No code, migration, local DB, publication or user data changed in this audit.
-- NEXT: inspect V166/V167 archive/revision constraints and list/alert/auto-publish/readiness consumers; then specify stable logical identity and safe successor publication semantics before implementation.
+- User successfully pulled through `545035fc9`.
+- Focused repository and handler tests for the already-Published error both passed; Windows Go emitted only post-test executable cleanup lock warnings.
+- Confirmed: V168 explicitly dropped the old inactive-clone SQL function. The Go repository method still calls that removed function, so it cannot be used as the active Published staging implementation.
+- V119's list function returns all timetable version rows; no hidden workspace filtering is built into that SQL function. V122 CRUD functions require Draft status. V181 transitions a predecessor to Draft only after a successor publication event; this is distinct from opening Published Edit.
+- Hidden draft workspace remains a candidate, but needs a new scoped workspace relationship, a new clone function that preserves the active source and exact dates, list/alert/scheduler/readiness filtering, and atomic successor publication.
+- Details appended to `docs/project/TIMETABLE_PUBLISHED_EDIT_STAGING_DESIGN.md`.
+- No source-code implementation, migration, local DB operation, or timetable data mutation performed in this audit.
+- NEXT: locate the live `list_timetable_versions_with_state` definition and audit every worker/list/preview/alert path before fixing the workspace identity and publication chain contract.
 
 ---
 
