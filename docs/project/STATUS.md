@@ -13317,3 +13317,13 @@ Batch 1 follow-through (2026-12-24):
 - COMMITS: V184 up 8ed8ad50490c2b93cc59f83fbbf56e90c84f0800; V184 down bf82680c48881f974df8b2539c6118fb02e253b7; migration guard assertion corrections 9c0e33d9dcd5ad175ddf3354531727ba0e022d7c and 15053a2f7a8c9c62419ce043d300021de7ea0a9b; Go selected-date helper 797838a99bb645ff5624b9bfc3a9365d23fc0841; design 669f2a98428051170c136ec0e2e2dccf0912100c.
 - VALIDATION: no Go tests run, no migration applied, no DB operation.
 - NEXT: refactor publication writer into caller-owned transaction helpers and implement workspace preview/Apply orchestration; then validate the complete forward migration set and tests before any local DB migration.
+
+
+## Atomic publication helper + Published replacement preview groundwork (2026-12-25)
+
+- Refactored PublishTimetableVersion to delegate the signed append to publishTimetableVersionInTx. The public path still authorizes, acquires the timezone-row + school schedule mutex and commits as before; a future workspace Apply can use the transaction-owned helper after a signed source withdrawal, without opening a second transaction.
+- Added LoadTimetablePublicationReplacementImpact. It validates that the source version is still Published and its publication is the current lifecycle-head event, appends a hypothetical signed withdrawal only to the in-memory event chain at the exact selected date, then runs the shared planner and resolver. It does not mutate the source or DB.
+- Replacement preview skips active future-substitution blockers that V177 will cancel atomically when the source withdrawal is actually appended; open uncovered-period blockers remain. Standard publication preview behavior is unchanged.
+- COMMITS: same-day resolver ee1dd966aa6624181793c2745801d60804c29aaa; resolver tests 7383463779ececc66981690bec7eb1975ec46d20; transaction-owned publish helper 75e52e2d32680efd5bbc018c5ff79f150d156880; replacement preview 44287b2f38880bc1ca44fac17875e5efbb4c833d; design 5646a2c8e56cdc8c4dc5f3bc5fbe51b14bf03369.
+- VALIDATION: no tests/compile run; no migrations applied; no local DB operations.
+- NEXT: implement workspace persistence + owner-bound routes, then atomic Apply orchestration using explicit-date withdrawal and transaction-owned publish helper. Add integration coverage for preview and full rollback. Only after full source review should tests/migration be run locally with explicit approval.
