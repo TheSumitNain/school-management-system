@@ -916,7 +916,41 @@ func main() {
 	}
 
 	if *steps > 0 {
+		startVersion, startDirty, versionErr := m.Version()
+		if versionErr != nil {
+			log.Fatal("Could not inspect migration state before bounded migration: ", versionErr)
+		}
+		if startDirty {
+			log.Fatalf("Bounded migration refused: database is dirty at version %d", startVersion)
+		}
+		stepSource, sourceErr := source.Open(sourceURL)
+		if sourceErr != nil {
+			log.Fatal("Could not open migration source for bounded-step verification: ", sourceErr)
+		}
+		expectedVersion := startVersion
+		for i := 0; i < *steps; i++ {
+			nextVersion, nextErr := stepSource.Next(expectedVersion)
+			if nextErr != nil {
+				_ = stepSource.Close()
+				log.Fatalf("Could not determine expected migration step %d from version %d: %v", i+1, expectedVersion, nextErr)
+			}
+			expectedVersion = nextVersion
+		}
+		if closeErr := stepSource.Close(); closeErr != nil {
+			log.Fatal("Could not close bounded-step migration source: ", closeErr)
+		}
+		fmt.Fprintf(os.Stdout, "Bounded migration preflight: start=%d requested_steps=%d expected_end=%d\\n", startVersion, *steps, expectedVersion)
 		err = m.Steps(*steps)
+		if err == nil || err == migrate.ErrNoChange {
+			actualVersion, actualDirty, actualErr := m.Version()
+			if actualErr != nil {
+				log.Fatal("Could not verify migration state after bounded migration: ", actualErr)
+			}
+			fmt.Fprintf(os.Stdout, "Bounded migration result: version=%d dirty=%t\\n", actualVersion, actualDirty)
+			if actualDirty || actualVersion != expectedVersion {
+				log.Fatalf("Bounded migration step-count mismatch: expected version=%d dirty=false, found version=%d dirty=%t", expectedVersion, actualVersion, actualDirty)
+			}
+		}
 	} else {
 		err = m.Up()
 	}
