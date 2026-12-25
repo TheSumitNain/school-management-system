@@ -736,3 +736,62 @@ func (r *AcademicRepository) DeleteTimetableVersion(ctx context.Context,actorID,
  if err:=tx.Commit(ctx);err!=nil{return fmt.Errorf("commit timetable tombstone: %w",err)}
  return nil
 }
+
+
+type TimetablePublishedEditWorkspace struct {
+	ID string `json:"id"`
+	SchoolID int64 `json:"school_id"`
+	AcademicYearID int64 `json:"academic_year_id"`
+	SourceVersionID int64 `json:"source_version_id"`
+	SourcePublicationID int64 `json:"source_publication_id"`
+	SourceLifecycleHeadEventID int64 `json:"source_lifecycle_head_event_id"`
+	ContentRevision int64 `json:"content_revision"`
+	State string `json:"state"`
+	ExpiresAt time.Time `json:"expires_at"`
+}
+
+// OpenTimetablePublishedEditWorkspace creates or resumes an actor-bound private child.
+// The child version ID is deliberately scanned only into a local variable and is
+// never included in the returned API model.
+func (r *AcademicRepository) OpenTimetablePublishedEditWorkspace(ctx context.Context, actorID, schoolID, yearID, sourceVersionID int64) (*TimetablePublishedEditWorkspace, error) {
+	if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 || yearID <= 0 || sourceVersionID <= 0 {
+		return nil, ErrInvalidTimetableInput
+	}
+	if err := timetableAuthorize(ctx, r.db, actorID, schoolID, "timetable.manage"); err != nil {
+		return nil, err
+	}
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("begin Published edit workspace: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if err := lockAcademicScheduleWrite(ctx, tx, schoolID); err != nil {
+		return nil, err
+	}
+	item := &TimetablePublishedEditWorkspace{SchoolID: schoolID, AcademicYearID: yearID, SourceVersionID: sourceVersionID, State: "editing"}
+	var childVersionID int64
+	err = tx.QueryRow(ctx, `
+		SELECT workspace_id::text,child_version_id,source_publication_id,
+		       source_lifecycle_head_event_id,content_revision,expires_at
+		  FROM public.open_timetable_published_edit_workspace($1,$2,$3,$4)
+	`, actorID, schoolID, yearID, sourceVersionID).Scan(
+		&item.ID, &childVersionID, &item.SourcePublicationID,
+		&item.SourceLifecycleHeadEventID, &item.ContentRevision, &item.ExpiresAt,
+	)
+	if err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) {
+			switch pgErr.Code {
+			case "42501":
+				return nil, ErrTimetableAccessDenied
+			case "40001", "55000", "23505", "23503", "23514":
+				return nil, fmt.Errorf("%w: %s", ErrTimetableRevisionBlocked, pgErr.Message)
+			}
+		}
+		return nil, fmt.Errorf("open Published edit workspace: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, fmt.Errorf("commit Published edit workspace: %w", err)
+	}
+	return item, nil
+}
