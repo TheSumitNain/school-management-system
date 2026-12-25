@@ -313,6 +313,9 @@ func (r *AcademicRepository) WithdrawTimetablePublication(
  if err:=timetableAuthorize(ctx,tx,actorID,schoolID,"timetable.manage");err!=nil{return 0,err}
  timezone,_,calendarErr:=attendanceCalendarSnapshot(ctx,time.Now().UTC());if calendarErr!=nil{return 0,calendarErr}
  if err:=lockSchoolScheduleWriteAndVerifyTimezone(ctx,tx,schoolID,timezone);err!=nil{return 0,err}
+	var academicYearID int64
+	if err:=tx.QueryRow(ctx,`SELECT academic_year_id FROM public.timetable_versions WHERE id=$1 AND school_id=$2`,versionID,schoolID).Scan(&academicYearID);err!=nil{return 0,timetableWriteError(err)}
+	if err:=rejectTimetableWorkspaceSource(ctx,tx,schoolID,academicYearID,versionID);err!=nil{return 0,err}
  eventID,err:=r.withdrawTimetablePublicationInTx(ctx,tx,actorID,schoolID,versionID,reason)
  if err!=nil{return 0,err}
  if err:=tx.Commit(ctx);err!=nil{return 0,fmt.Errorf("commit timetable publication withdrawal: %w",err)}
