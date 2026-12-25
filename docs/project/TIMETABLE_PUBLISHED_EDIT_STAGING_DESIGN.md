@@ -142,3 +142,38 @@ No implementation or database change was made in this follow-up audit.
 
 A hidden draft workspace revision remains a candidate, not an approved final schema. It requires a new forward migration that creates and scopes the workspace relationship, a new safe clone function for an active Published source that does not archive/withdraw it or alter its dates, explicit filtering from all user-facing lists and scheduled publication/alert workers, and an atomic Apply path that publishes a successor episode. The workspace relation must preserve stable logical identity and prevent direct use of the internal revision ID outside its owning editor session.
 
+
+
+## Additional list, scheduler and alert isolation audit (2026-12-25)
+
+### Confirmed live version-list behavior
+
+- The live Go repository method calls `public.list_timetable_versions_with_state(school_id, academic_year_id)`, not V119's raw list function directly.
+- V165 defines `list_timetable_versions_with_state` as a projection over `list_timetable_versions`; V165's list function excludes only rows present in `timetable_version_archives`. It has no workspace/revision-session exclusion or logical-parent grouping.
+- Therefore, inserting a normal unarchived Draft workspace would immediately expose it in the admin Versions list, including its own status and ID. Hiding it in React alone is insufficient because the backend list remains authoritative and other callers may use the same function.
+- V165's `is_currently_published` calculation is version/publication-lineage based. A staged child revision must not be mistaken for a second user-facing timetable or alter the source's Published/current presentation.
+
+### Confirmed Auto-publish worker and schedule boundary
+
+- V140's `schedule_timetable_version_publication` accepts only an unarchived, non-legacy Draft version with no publication row. It binds the schedule by the internal timetable version ID and Start Date.
+- V149's version metadata trigger automatically creates/cancels/reschedules a durable schedule when `auto_publish`, Start Date or End Date changes. A workspace must not inherit `auto_publish=true` or accidentally invoke this trigger while being cloned; staged edits must not create an independently publishable job.
+- V141's `claim_due_timetable_publication_schedules` claims every due scheduled row (or expired processing lease) from the schedule table. It does not join/filter timetable versions for archive/workspace state. The Go worker then calls the normal publication path using the schedule's version ID and effective date.
+- Consequently, list filtering alone is not a safety boundary. Workspace IDs must be excluded/rejected at schedule creation, claim/worker execution, and the final publication append. Existing source schedules must remain attached to the source identity until a successful Apply deliberately replaces the schedule lifecycle.
+
+### Confirmed alert boundary
+
+- V156's alert refresher joins every scheduled/failed schedule to its timetable version and creates upcoming/failed alerts without an archive/workspace filter. It also uses the global publication lineage to create expiry reminders.
+- V156's alert-list function returns all unacknowledged school alerts (up to 100); it does not revalidate whether the referenced timetable version is hidden or archived.
+- V158 intentionally keeps upcoming Auto-publish reminders non-dismissible throughout their qualifying seven-day window. Workspace isolation must preserve that approved reminder behavior for real schedules while ensuring no workspace-owned schedule/alert is ever created.
+- A hidden workspace must not delete, acknowledge, rewrite or replace the source timetable's existing alert history.
+
+### Implementation consequences / required guards
+
+1. Add a dedicated workspace identity/relationship with a unique open workspace per logical timetable, source version/publication/lifecycle-head binding, editor/school/academic-year scope, and explicit open/applied/discarded/expired state.
+2. Make the live version-list projection return only logical user-facing timetable records and expose the source's Published status while a workspace is open. Do not rely on archive rows as a workspace marker.
+3. Prevent Auto-publish metadata triggers and schedule APIs from creating jobs for workspace revisions; reject workspace IDs in the worker claim/final publish path as defense in depth.
+4. Ensure alert refresh/list logic never emits workspace alerts, while preserving source alerts and the persistent seven-day reminder contract.
+5. Audit readiness, impact preview, direct version GET, periods/weekdays/entries GET, deletion, substitution-history checks and every other version-ID endpoint for workspace-aware authorization. A workspace ID must not be usable as a normal version ID by another editor or by generic routes.
+6. Apply must atomically validate the source head, staged content and exact displayed date, append the successor publication/snapshot, and close the workspace. A failed Apply must leave source publication, source status, source schedules and source alerts unchanged.
+
+No code, migration, test, local DB, schedule, alert, publication or timetable data was changed in this audit. The hidden workspace remains a design candidate; implementation is still blocked on the complete endpoint/lineage audit.
