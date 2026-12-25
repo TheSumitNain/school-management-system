@@ -1,10 +1,15 @@
 package repository
 
 import (
+	"errors"
 	"fmt"
 	"sort"
 	"time"
 )
+
+// ErrTimetablePublicationVersionAlreadyPublished distinguishes an attempt to
+// publish a version that already has Published status from a stale lineage token.
+var ErrTimetablePublicationVersionAlreadyPublished = errors.New("timetable version is already published")
 
 // TimetablePublication is the immutable scope snapshot needed by the
 // date resolver. It intentionally excludes mutable timetable-entry data.
@@ -464,7 +469,7 @@ func PrepareTimetablePublicationAppend(
 		return nil, fmt.Errorf("publication priority is outside the supported range")
 	}
 	if candidate.VersionStatus != "draft" {
-		if candidate.VersionStatus == "published" { return nil, ErrTimetablePublicationConflict }
+		if candidate.VersionStatus == "published" { return nil, ErrTimetablePublicationVersionAlreadyPublished }
 		return nil, fmt.Errorf("only a draft timetable version can be published")
 	}
 	if candidate.LegacyCompatibility {
