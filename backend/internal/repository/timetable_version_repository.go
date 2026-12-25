@@ -1248,7 +1248,7 @@ func (r *AcademicRepository) ApplyPublishedEditWorkspace(ctx context.Context, ac
 	txRepository:=NewAcademicRepository(tx)
 	impact,err:=txRepository.LoadTimetablePublicationReplacementImpact(applyCtx,actorID,schoolID,workspace.AcademicYearID,childVersionID,workspace.SourceVersionID,workspace.SourcePublicationID,TimetablePublicationImpactInput{EffectiveFrom:input.EffectiveFrom,Reason:reason})
 	if err!=nil{return nil,err};if !impact.CanPublish{return nil,ErrTimetablePublicationBlocked}
-	withdrawalEventID,err:=r.withdrawTimetablePublicationInTxAtDate(applyCtx,tx,actorID,schoolID,workspace.SourceVersionID,"Published timetable replaced through its edit workspace.",input.EffectiveFrom);if err!=nil{return nil,err}
+	withdrawalEventID,err:=r.withdrawTimetablePublicationForWorkspaceApplyInTxAtDate(applyCtx,tx,actorID,schoolID,workspace.SourceVersionID,strings.TrimSpace(workspaceID),input.ExpectedRevision,sourceHeadID,"Published timetable replaced through its edit workspace.",input.EffectiveFrom);if err!=nil{return nil,err}
 	publication,err:=r.publishTimetableVersionInTx(applyCtx,tx,actorID,schoolID,childVersionID,PublishTimetableVersionInput{EffectiveFrom:input.EffectiveFrom,Reason:reason});if err!=nil{return nil,err}
 	result:=&TimetablePublishedEditWorkspaceApplyResult{State:"applied",SuccessorPublicationID:publication.ID,EffectiveDate:publication.EffectiveFrom}
 	var closedState string;var closedAt time.Time
