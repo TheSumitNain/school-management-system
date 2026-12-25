@@ -1,3 +1,16 @@
+## CURRENT STATUS — same-record Published editing approved; implementation pending (2026-12-25)
+
+- Latest user requirement supersedes the Published Edit Workspace implementation documented below: Draft and Published must use the same original timetable card and same edit flow. Do not create/use a separate Edit Workspace UI, child version, revision, Preview/Apply flow, or Published-to-Draft transition.
+- Published edits must preserve the same timetable version ID and Published status. Backend saves must safely update operational resolution while preserving every prior immutable publication snapshot and lifecycle event; use an atomic, authorized same-record write/publication boundary. Never weaken the published-content guard without a replacement security boundary.
+- Weekly Timetable remains a full-week view without a date picker. It automatically shows the timetable effective for the current week/date. Future timetable reminders remain visible throughout the 7-day lead-up and after transition notices are shown.
+- Upcoming/applied notices must reach only affected teachers and class/section-linked users, not only Admin. Current branch has no persisted generic notification centre; existing timetable publication alerts are admin-oriented and frontend shared notifications are transient toasts only.
+- The historical workspace source-audit notes below describe the superseded implementation and are not current requirements. Preserve workspace/publication historical data; do not drop tables or delete audit evidence as part of migration.
+- Branch: feature/academic-assignment-lifecycle. Local checkout and DB are confirmed at V200 (`dirty=false`); V201+ is not yet created/applied. No production/deployment action is authorized.
+- Documentation decision commit: acc56079b0d83458f74f1fded349640c4092ceed (`docs/project/TIMETABLE_PUBLISHED_EDIT_STAGING_DESIGN.md`). This is documentation only; no application source, migration, DB or tests have changed yet.
+- NEXT: audit all existing timetable mutation SQL functions, publication chain/snapshot resolver, and notification recipient relationships; design and implement V201+ atomic same-version Published save; migrate repository/service/handler/client; unify frontend Draft/Published editor; add persistent audience-filtered notices; add focused tests. Do not mark complete until local Go/frontend checks, migration preflight/rehearsal, and relevant browser tests pass.
+
+---
+
 ## CURRENT STATUS — V199 applied locally; V200 next (2026-12-25)
 
 - User applied exactly one migration step from version 199: command reported start=199, requested_steps=1, final version=200, dirty=false, exit code 0. This means V199 is applied; V200 has not been executed.
