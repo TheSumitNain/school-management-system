@@ -1224,3 +1224,42 @@ export function applyPublishedEditWorkspace(workspaceID: string, input: Publishe
     { method: "POST", body: JSON.stringify(input) },
   );
 }
+
+export type PublishedEditWorkspaceMutationInput = { expected_content_revision: number };
+export function discardPublishedEditWorkspace(workspaceID: string) {
+  return api<{ status: "success"; result: { state: string; closed_at: string } }>(
+    `/school/timetable/edit-workspaces/${encodeURIComponent(workspaceID)}`, { method: "DELETE" },
+  );
+}
+export type PublishedEditWorkspaceConfigurationMutation = PublishedEditWorkspaceMutationInput & {
+  operation: "timing_set_create" | "timing_set_update" | "timing_set_delete" | "weekday_set";
+  timing_set_id?: number; name?: string; sort_order?: number; iso_weekday?: number;
+  day_state?: "working" | "non_working"; weekday_timing_set_id?: number | null;
+};
+export function mutatePublishedEditWorkspaceConfiguration(workspaceID: string, input: PublishedEditWorkspaceConfigurationMutation) {
+  return api<{ status: "success"; item: unknown; content_revision: number }>(
+    `/school/timetable/edit-workspaces/${encodeURIComponent(workspaceID)}/configuration/mutate`,
+    { method: "POST", body: JSON.stringify(input) },
+  );
+}
+export type PublishedEditWorkspacePeriodMutation = PublishedEditWorkspaceMutationInput & {
+  operation: "create" | "update" | "delete"; period_id?: number; timing_set_id?: number;
+  period_number?: number; name?: string; starts_at?: string; ends_at?: string; is_break?: boolean;
+};
+export function mutatePublishedEditWorkspacePeriod(workspaceID: string, input: PublishedEditWorkspacePeriodMutation) {
+  return api<{ status: "success"; period: unknown; content_revision: number }>(
+    `/school/timetable/edit-workspaces/${encodeURIComponent(workspaceID)}/periods/mutate`,
+    { method: "POST", body: JSON.stringify(input) },
+  );
+}
+export type PublishedEditWorkspaceAllocationMutation = PublishedEditWorkspaceMutationInput & {
+  operation: "create" | "update" | "delete"; entry_id?: number; section_id?: number; subject_id?: number;
+  teacher_principal_id?: number; teacher_subject_assignment_id?: number; period_id?: number;
+  day_of_week?: number; room?: string | null;
+};
+export function mutatePublishedEditWorkspaceAllocation(workspaceID: string, input: PublishedEditWorkspaceAllocationMutation) {
+  return api<{ status: "success"; allocation: unknown; content_revision: number }>(
+    `/school/timetable/edit-workspaces/${encodeURIComponent(workspaceID)}/allocations/mutate`,
+    { method: "POST", body: JSON.stringify(input) },
+  );
+}
