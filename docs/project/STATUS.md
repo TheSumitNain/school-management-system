@@ -13434,3 +13434,5 @@ Batch 1 follow-through (2026-12-24):
 - COMMITS: V194 up 50d529869e583eae57b6c474570309acc4597bc8, down 06ea1694af0b3d1bd76927672dbe8ada65421ca9; repository 2d2cc593825148d11ff42699385fc291c90a0340; service 1ef408442640c6c9defec8600e7f790f72c91159; handler cea1a9650e35a77cdb75afec904202f4a063460a; route 5db519c85637829c75bfeae4e25abec11358ff29; integration test f7abf9b41f9a7f56521433eb5c9717e2b6e9b8f9.
 - VALIDATION: source edits and static inspection only. No Go compile/test, PostgreSQL migration execution, database mutation or frontend integration has been performed. V185–V194 remain unapplied.
 - NEXT: workspace-specific timing-set CRUD, weekday edits and allocation CRUD using the same opaque-ID + expected-revision contract; then preview and atomic Apply.
+
+- V194 follow-up correction: workspace period mutations now acquire the exact existing `timetable-periods:{school}:{academic_year}` advisory lock used by generic period operations, in addition to the school schedule mutex. Invalid time strings are converted to a stable validation error before writes (commit 84fdd262039be92d543036904c602d0bf541b914).
