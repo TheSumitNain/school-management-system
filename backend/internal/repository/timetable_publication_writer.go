@@ -315,6 +315,44 @@ func (r *AcademicRepository) withdrawTimetablePublicationInTxAtDate(
 }
 
 // WithdrawTimetablePublication moves the same Published timetable record to Draft.
+
+func (r *AcademicRepository) withdrawTimetablePublicationForWorkspaceApplyInTxAtDate(
+	ctx context.Context, tx pgx.Tx, actorID, schoolID, versionID int64,
+	workspaceID string, expectedRevision, expectedLifecycleHeadID int64, reason, selectedEffectiveDate string,
+) (int64, error) {
+	normalizedReason, err := normalizeTimetablePublicationReason(reason)
+	if err != nil { return 0, err }
+	if strings.TrimSpace(workspaceID)=="" || expectedRevision<=0 || expectedLifecycleHeadID<=0 || selectedEffectiveDate=="" {
+		return 0, ErrInvalidTimetableInput
+	}
+	var publicationID int64
+	if err:=tx.QueryRow(ctx,`SELECT publication_id FROM public.lock_timetable_publication_for_withdrawal($1,$2)`,schoolID,versionID).Scan(&publicationID);err!=nil {
+		if errors.Is(err,pgx.ErrNoRows){return 0,ErrTimetableNotFound}
+		return 0,fmt.Errorf("load Published workspace source for withdrawal: %w",err)
+	}
+	nonce,err:=NewTimetablePublicationAssertionNonce()
+	if err!=nil{return 0,err}
+	issuedAt:=time.Now().UTC().Truncate(time.Second)
+	assertion:=TimetablePublicationWithdrawalAssertion{
+		KeyID:r.publicationKeyID,ActorPrincipalID:actorID,SchoolID:schoolID,
+		TimetableVersionID:versionID,PublicationID:publicationID,
+		ExpectedLifecycleHeadID:&expectedLifecycleHeadID,
+		EffectiveSchoolDate:selectedEffectiveDate,Reason:normalizedReason,IssuedAt:issuedAt,Nonce:nonce,
+	}
+	_,signature,err:=SignTimetablePublicationWithdrawalAssertion(assertion,r.publicationSigningKey)
+	if err!=nil{return 0,err}
+	var eventID int64
+	err=tx.QueryRow(ctx,`
+		SELECT public.withdraw_timetable_publication_for_workspace_apply(
+			$1,$2,$3,$4,$5,$6,$7,$8,$9,$10::date,$11,$12,$13::uuid,$14
+		)
+	`,assertion.KeyID,r.publicationSigningKey,signature,assertion.IssuedAt,assertion.Nonce[:],
+		actorID,schoolID,versionID,publicationID,selectedEffectiveDate,normalizedReason,
+		expectedLifecycleHeadID,strings.TrimSpace(workspaceID),expectedRevision).Scan(&eventID)
+	if err!=nil{return 0,timetablePublicationWithdrawalWriteError(fmt.Errorf("append deferred workspace source withdrawal: %w",err))}
+	return eventID,nil
+}
+
 func (r *AcademicRepository) WithdrawTimetablePublication(
  ctx context.Context,actorID,schoolID,versionID int64,reason string,
 )(int64,error){
