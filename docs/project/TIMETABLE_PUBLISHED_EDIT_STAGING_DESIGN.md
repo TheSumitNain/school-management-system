@@ -449,3 +449,17 @@ The V195 configuration mutation is now wired through the Go repository, service,
 - V195's allocation-preservation guard is present: changing a weekday away from its current working/timing-set assignment is blocked while child allocations remain on that weekday.
 
 This does not make the workspace editor complete. The frontend currently does not call any workspace endpoint and still withdraws a Published timetable to Draft in `openVersionSettingsEditor`; that behavior violates the approved source-preserving edit contract. Do not remove that old flow until the replacement editor is complete enough to avoid editing the Published source through generic APIs. Remaining work: add workspace metadata/date-window mutation, allocation create/update/delete, workspace readiness/impact preview, exact-date atomic Apply, then connect the frontend to open/read/mutate/discard and Apply. Add focused handler/repository tests and run static/build validation before requesting local migration execution. No migration, DB, CI or timetable data operation was performed in this checkpoint.
+
+
+## V196 workspace metadata mutation checkpoint — 2026-12-25
+
+V196 adds an actor-bound, opaque-UUID and content-revision-fenced metadata mutation for the staged child:
+
+- `PATCH /school/timetable/edit-workspaces/:workspaceID/metadata`
+- Updates the workspace child's name and inclusive Start Date–End Date only. End Date cannot precede Start Date.
+- The staged child keeps Auto-publish disabled. The source Published timetable and its date window are never updated by this operation.
+- The SQL routine serializes with the shared school schedule mutex and V120 academic-year period mutex, locks the workspace and child, validates active editor/state/expiry/revision, increments content_revision, and writes audit metadata atomically.
+- Runtime receives EXECUTE only; direct runtime UPDATE on timetable_versions and SELECT on the workspace registry remain denied.
+- Repository, service and handler wiring plus a restricted-function integration assertion have been added.
+
+V196 and its down migration are source-only. No migration, Go test, build, CI, local database, or timetable data operation has been run. The endpoint is not yet frontend-connected. Remaining: workspace allocation mutations, readiness/impact preview, exact-date atomic Apply, and then full frontend integration. Do not remove the old Published-to-Draft frontend path until the workspace editor can fully replace it without exposing generic child-version writes.
