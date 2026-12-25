@@ -841,6 +841,73 @@ type TimetablePublishedEditWorkspaceCloseResult struct {
 	ClosedAt time.Time `json:"closed_at"`
 }
 
+// MutateTimetablePublishedEditWorkspacePeriod edits a period through the opaque workspace ID.
+func (r *AcademicRepository) MutateTimetablePublishedEditWorkspacePeriod(
+	ctx context.Context, actorID, schoolID int64, workspaceID string, expectedRevision int64,
+	operation string, periodID, timingSetID int64, number int, name, startsAt, endsAt string, isBreak bool,
+) (json.RawMessage, int64, error) {
+	if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 ||
+		strings.TrimSpace(workspaceID) == "" || expectedRevision <= 0 {
+		return nil, 0, ErrInvalidTimetableInput
+	}
+	if operation != "create" && operation != "update" && operation != "delete" {
+		return nil, 0, ErrInvalidTimetableInput
+	}
+	if err := timetableAuthorize(ctx, r.db, actorID, schoolID, "timetable.manage"); err != nil {
+		return nil, 0, err
+	}
+	tx, err := r.db.Begin(ctx)
+	if err != nil { return nil, 0, fmt.Errorf("begin workspace period mutation: %w", err) }
+	defer func() { _ = tx.Rollback(ctx) }()
+	if err := lockAcademicScheduleWrite(ctx, tx, schoolID); err != nil { return nil, 0, err }
+
+	var period json.RawMessage
+	var revision int64
+	err = tx.QueryRow(ctx, `
+		SELECT period,content_revision
+		  FROM public.mutate_timetable_published_edit_workspace_period(
+		    $1,$2,$3::uuid,$4,$5,$6,$7,$8,$9,$10,$11,$12
+		  )
+	`, actorID, schoolID, strings.TrimSpace(workspaceID), expectedRevision,
+		operation, nullablePositiveID(periodID), nullablePositiveID(timingSetID),
+		nullablePositiveInt(number), nullableNonEmptyString(name), nullableNonEmptyString(startsAt),
+		nullableNonEmptyString(endsAt), isBreak).Scan(&period, &revision)
+	if err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) {
+			switch pgErr.Code {
+			case "22P02", "23514": return nil, 0, ErrInvalidTimetableInput
+			case "42501": return nil, 0, ErrTimetableAccessDenied
+			case "P0002": return nil, 0, ErrTimetableNotFound
+			case "40001": return nil, 0, ErrTimetableConflict
+			case "55000": return nil, 0, fmt.Errorf("%w: %s", ErrTimetableRevisionBlocked, pgErr.Message)
+			case "23503": return nil, 0, ErrTimetablePeriodInUse
+			}
+		}
+		return nil, 0, fmt.Errorf("mutate Published edit workspace period: %w", timetableWriteError(err))
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, 0, fmt.Errorf("commit workspace period mutation: %w", err)
+	}
+	return period, revision, nil
+}
+
+func nullablePositiveID(value int64) any {
+	if value <= 0 { return nil }
+	return value
+}
+
+func nullablePositiveInt(value int) any {
+	if value <= 0 { return nil }
+	return value
+}
+
+func nullableNonEmptyString(value string) any {
+	value = strings.TrimSpace(value)
+	if value == "" { return nil }
+	return value
+}
+
 // DiscardTimetablePublishedEditWorkspace closes only the actor-owned workspace.
 // The SQL routine serializes with publication and removes child-owned draft
 // content while preserving the Published source and opaque workspace tombstone.
