@@ -500,15 +500,34 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   expect(versionEntries).toHaveLength(1);
   expect(versionEntries[0].id).toBe(502);
 
+  const saveAutoPublishSetting = async (enabled: boolean) => {
+    await versionCards.nth(0).locator(".timetable-version-card-actions").getByRole("button", { name: "Edit settings" }).click();
+    const basicDetails = page.getByRole("dialog", { name: "Edit timetable" });
+    const autoPublish = basicDetails.getByRole("switch", { name: "Auto-publish on Start Date" });
+    const currentValue = await autoPublish.isChecked();
+    if (currentValue !== enabled) {
+      if (enabled) await autoPublish.check({ force: true });
+      else await autoPublish.uncheck({ force: true });
+    }
+    await expect(autoPublish).toBeChecked({ checked: enabled });
+    await expect(basicDetails.getByRole("button", { name: "Save changes" })).toBeEnabled();
+    await basicDetails.getByRole("button", { name: "Save changes" }).click();
+    await expect(basicDetails).toHaveCount(0);
+  };
   const setAutoPublish = async (enabled: boolean) => {
     await versionCards.nth(0).locator(".timetable-version-card-actions").getByRole("button", { name: "Edit settings" }).click();
     const basicDetails = page.getByRole("dialog", { name: "Edit timetable" });
     const autoPublish = basicDetails.getByRole("switch", { name: "Auto-publish on Start Date" });
-    if (enabled) await autoPublish.check({ force: true });
-    else await autoPublish.uncheck({ force: true });
-    await expect(autoPublish).toBeChecked({ checked: enabled });
-    await basicDetails.getByRole("button", { name: "Save changes" }).click();
-    await expect(basicDetails).toHaveCount(0);
+    if (await autoPublish.isChecked() === enabled) {
+      await autoPublish.setChecked(!enabled, { force: true });
+      await expect(basicDetails.getByRole("button", { name: "Save changes" })).toBeEnabled();
+      await basicDetails.getByRole("button", { name: "Save changes" }).click();
+      await expect(basicDetails).toHaveCount(0);
+    } else {
+      await basicDetails.getByRole("button", { name: "Cancel" }).click();
+      await expect(basicDetails).toHaveCount(0);
+    }
+    await saveAutoPublishSetting(enabled);
   };
   await setAutoPublish(true);
   await expect(workspace.getByRole("checkbox", { name: "Automatically publish this timetable on the selected date" })).toHaveCount(0);
