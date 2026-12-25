@@ -437,3 +437,44 @@ func TestV182ValidationIsLocalAndRollbackOnly(t *testing.T) {
 		t.Error("V182 validation must never commit its transaction")
 	}
 }
+
+
+func TestV183GrantsPublisherOnlyTheLifecycleReader(t *testing.T) {
+	migrationsDir := filepath.Join("..", "..", "migrations")
+	upPath := filepath.Join(migrationsDir, "000183_timetable_lifecycle_reader_publisher_execute.up.sql")
+	downPath := filepath.Join(migrationsDir, "000183_timetable_lifecycle_reader_publisher_execute.down.sql")
+
+	up, err := os.ReadFile(upPath)
+	if err != nil {
+		t.Fatalf("read V183 up migration: %v", err)
+	}
+	upSQL := string(up)
+	for _, required := range []string{
+		"current_user <> 'school_owner'",
+		"read_timetable_publication_lifecycle_snapshot(bigint)",
+		"pg_get_userbyid(p.proowner)",
+		"p.prosecdef",
+		"search_path=pg_catalog, public, pg_temp",
+		"GRANT EXECUTE ON FUNCTION public.read_timetable_publication_lifecycle_snapshot(BIGINT)",
+		"TO school_timetable_publisher",
+		"has_function_privilege('school_runtime'",
+		"has_table_privilege('school_timetable_publisher'",
+	} {
+		if !strings.Contains(upSQL, required) {
+			t.Errorf("V183 up migration is missing %q", required)
+		}
+	}
+	if strings.Contains(upSQL, "GRANT SELECT") || strings.Contains(upSQL, "GRANT ALL") {
+		t.Error("V183 must not grant direct lifecycle table access")
+	}
+
+	down, err := os.ReadFile(downPath)
+	if err != nil {
+		t.Fatalf("read V183 down migration: %v", err)
+	}
+	downSQL := string(down)
+	if !strings.Contains(downSQL, "REVOKE ALL ON FUNCTION public.read_timetable_publication_lifecycle_snapshot(BIGINT)") ||
+		!strings.Contains(downSQL, "FROM school_timetable_publisher") {
+		t.Error("V183 down migration must revoke only publisher execution on the lifecycle reader")
+	}
+}
