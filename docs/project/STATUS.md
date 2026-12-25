@@ -1,3 +1,14 @@
+## IMPLEMENTATION PROGRESS — Versions year filter (2026-12-25)
+
+- Commit `881a5f9e8da880268085e224f42c0f086d3c28db`: added an Academic Year selector above the Versions cards and a Refresh action.
+- Commit `9bccdb57bbfabfd068f8dc6697357060a1d5afdd`: corrected the selector to use the component's loaded `years` state (the initial UI patch referenced a nonexistent `activeYears` variable).
+- Commit `fe457980d3b47008ce2b785b0f4c7c37275f72ea`: added Playwright coverage for switching academic years and refreshing while preserving the selected year.
+- Commit `86d71aa9d2d086b04d20105392cfd23bd78f0e4d`: corrected the API path matcher in that test.
+- These are source changes only. Playwright/typecheck/build have not been executed in this environment; test is committed but not yet verified by execution.
+- Backend same-record Published editing, V201, School Start/End persistence/projection, unified card/grid editing, and Weekly Timetable details card remain pending. Do not claim this scope complete.
+
+---
+
 ## FINAL PRODUCT DECISION — simplify timetable management (2026-12-25)
 
 - User has finalized that timetable records are edited/deleted in place. If there are three timetable records, editing any Draft or Published timetable must leave exactly those same three timetable records. Never create a clone, hidden child timetable, revision version, or duplicate timetable in the database for editing.
