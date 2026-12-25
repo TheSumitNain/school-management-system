@@ -1208,7 +1208,7 @@ export type PublishedEditWorkspaceApplyInput = { expected_content_revision: numb
 export type PublishedEditWorkspaceImpact = {
   version_name: string; start_date: string; end_date: string; effective_from: string; effective_until_exclusive: string;
   affected_dates: string[]; affected_sections: number[]; affected_teachers: number[]; affected_rooms: string[];
-  conflicts: Array<{ date: string; conflict: { kind: string; first_entry_id: number; second_entry_id: number } }>;
+  conflicts: Array<{ date: string; conflict: { first_entry_id: number; second_entry_id: number; starts_at: string; ends_at: string; resource_types: string[] } }>;
   blockers: Array<{ date: string; timetable_entry_id: number; kind: string; code: string; message: string }>;
   warnings: string[]; can_apply: boolean; readiness: unknown;
 };
