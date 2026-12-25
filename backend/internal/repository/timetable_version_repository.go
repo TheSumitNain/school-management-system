@@ -892,6 +892,97 @@ func (r *AcademicRepository) MutateTimetablePublishedEditWorkspacePeriod(
 	return period, revision, nil
 }
 
+
+type TimetablePublishedEditWorkspaceConfigurationInput struct {
+	Operation string
+	TimingSetID int64
+	Name string
+	SortOrder int
+	ISOWeekday int
+	DayState string
+	WeekdayTimingSetID *int64
+}
+
+// MutateTimetablePublishedEditWorkspaceConfiguration changes timing sets or
+// one weekday only inside the actor-owned opaque workspace and revision.
+func (r *AcademicRepository) MutateTimetablePublishedEditWorkspaceConfiguration(
+	ctx context.Context, actorID, schoolID int64, workspaceID string, expectedRevision int64,
+	input TimetablePublishedEditWorkspaceConfigurationInput,
+) (json.RawMessage, int64, error) {
+	if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 ||
+		strings.TrimSpace(workspaceID) == "" || expectedRevision <= 0 {
+		return nil, 0, ErrInvalidTimetableInput
+	}
+	switch input.Operation {
+	case "timing_set_create":
+		if strings.TrimSpace(input.Name) == "" || len(strings.TrimSpace(input.Name)) > 80 || input.SortOrder <= 0 {
+			return nil, 0, ErrInvalidTimetableInput
+		}
+	case "timing_set_update":
+		if input.TimingSetID <= 0 || strings.TrimSpace(input.Name) == "" ||
+			len(strings.TrimSpace(input.Name)) > 80 || input.SortOrder <= 0 {
+			return nil, 0, ErrInvalidTimetableInput
+		}
+	case "timing_set_delete":
+		if input.TimingSetID <= 0 { return nil, 0, ErrInvalidTimetableInput }
+	case "weekday_set":
+		if input.ISOWeekday < 1 || input.ISOWeekday > 7 { return nil, 0, ErrInvalidTimetableInput }
+		switch input.DayState {
+		case "working":
+			if input.WeekdayTimingSetID == nil || *input.WeekdayTimingSetID <= 0 {
+				return nil, 0, ErrInvalidTimetableInput
+			}
+		case "non_working":
+			if input.WeekdayTimingSetID != nil { return nil, 0, ErrInvalidTimetableInput }
+		default:
+			return nil, 0, ErrInvalidTimetableInput
+		}
+	default:
+		return nil, 0, ErrInvalidTimetableInput
+	}
+	if err := timetableAuthorize(ctx, r.db, actorID, schoolID, "timetable.manage"); err != nil {
+		return nil, 0, err
+	}
+	tx, err := r.db.Begin(ctx)
+	if err != nil { return nil, 0, fmt.Errorf("begin workspace configuration mutation: %w", err) }
+	defer func() { _ = tx.Rollback(ctx) }()
+	if err := lockAcademicScheduleWrite(ctx, tx, schoolID); err != nil { return nil, 0, err }
+
+	var item json.RawMessage
+	var revision int64
+	var weekday any
+	if input.ISOWeekday > 0 { weekday = int16(input.ISOWeekday) }
+	err = tx.QueryRow(ctx, `
+		SELECT item,content_revision
+		  FROM public.mutate_timetable_published_edit_workspace_configuration(
+		    $1,$2,$3::uuid,$4,$5,$6,$7,$8,$9,$10,$11
+		  )
+	`, actorID, schoolID, strings.TrimSpace(workspaceID), expectedRevision,
+		input.Operation, workspaceNullablePositiveID(input.TimingSetID),
+		workspaceNullableNonEmptyString(input.Name), workspaceNullablePositiveInt(input.SortOrder),
+		weekday, workspaceNullableNonEmptyString(input.DayState), input.WeekdayTimingSetID,
+	).Scan(&item, &revision)
+	if err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) {
+			switch pgErr.Code {
+			case "22P02", "23514": return nil, 0, ErrInvalidTimetableInput
+			case "42501": return nil, 0, ErrTimetableAccessDenied
+			case "P0002": return nil, 0, ErrTimetableNotFound
+			case "40001": return nil, 0, ErrTimetableConflict
+			case "55000": return nil, 0, fmt.Errorf("%w: %s", ErrTimetableRevisionBlocked, pgErr.Message)
+			case "23503": return nil, 0, ErrTimetablePeriodInUse
+			}
+		}
+		return nil, 0, fmt.Errorf("mutate Published edit workspace configuration: %w", timetableWriteError(err))
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, 0, fmt.Errorf("commit workspace configuration mutation: %w", err)
+	}
+	return item, revision, nil
+}
+
+
 func workspaceNullablePositiveID(value int64) any {
 	if value <= 0 { return nil }
 	return value
