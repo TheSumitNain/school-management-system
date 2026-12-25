@@ -455,3 +455,20 @@ func (s *TimetableService) MutatePublishedEditWorkspaceAllocation(
 	if !ok { return nil,0,repository.ErrTimetableAccessDenied }
 	return repo.MutateTimetablePublishedEditWorkspaceAllocation(ctx,actorID,schoolID,workspaceID,expectedRevision,input)
 }
+
+type timetablePublishedEditWorkspaceApplyRepository interface {
+	LoadPublishedEditWorkspaceImpact(context.Context,int64,int64,string,int64,string)(*repository.TimetablePublishedEditWorkspaceImpact,error)
+	ApplyPublishedEditWorkspace(context.Context,int64,int64,string,repository.TimetablePublishedEditWorkspaceApplyInput)(*repository.TimetablePublishedEditWorkspaceApplyResult,error)
+}
+
+func (s *TimetableService) PublishedEditWorkspaceImpact(ctx context.Context,actorID,schoolID int64,workspaceID string,revision int64,effectiveFrom string)(*repository.TimetablePublishedEditWorkspaceImpact,error){
+	if s==nil||s.repository==nil{return nil,repository.ErrTimetableAccessDenied}
+	repo,ok:=s.repository.(timetablePublishedEditWorkspaceApplyRepository);if !ok{return nil,repository.ErrTimetableAccessDenied}
+	return repo.LoadPublishedEditWorkspaceImpact(ctx,actorID,schoolID,workspaceID,revision,effectiveFrom)
+}
+
+func (s *TimetableService) ApplyPublishedEditWorkspace(ctx context.Context,actorID,schoolID int64,workspaceID string,input repository.TimetablePublishedEditWorkspaceApplyInput)(*repository.TimetablePublishedEditWorkspaceApplyResult,error){
+	if s==nil||s.repository==nil{return nil,repository.ErrTimetableAccessDenied}
+	repo,ok:=s.repository.(timetablePublishedEditWorkspaceApplyRepository);if !ok{return nil,repository.ErrTimetableAccessDenied}
+	return repo.ApplyPublishedEditWorkspace(ctx,actorID,schoolID,workspaceID,input)
+}
