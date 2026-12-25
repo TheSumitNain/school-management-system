@@ -1,3 +1,10 @@
+## CURRENT STATUS — V181 exact backfill trigger probe (2026-12-25)
+
+- The prior rollback-only rehearsal confirms the V181 guard rewrite is installed in isolation and the lifecycle successor predicates match for versions 8 and 9, but the full backfill UPDATE is still rejected by the Published guard. No V181 changes are persisted; local migration state remains 180/false.
+- Added a source-only diagnostic to `backend/cmd/migrate/main.go` (commit `f9244b1c`): after installing only the rewritten guard inside the rollback-only transaction, it executes the exact backfill UPDATE separately for each candidate version under a per-row savepoint, records accepted/rejected status and the PostgreSQL error, then rolls each probe back. The outer transaction still always rolls back. It does not create the supersession trigger or write audit/history rows.
+- NEXT: pull commit `f9244b1c`, run the focused V181 tests and rollback-only validator once, then use the exact per-version probe result to make the smallest justified migration correction. Do not apply V181, use dirty recovery, force migration metadata, delete lifecycle history, or disable triggers until the rollback-only rehearsal passes.
+- No local database, migration, timetable data, production, or deployment operation was performed by this source update.
+
 ## CURRENT STATUS — V181 timetable in-place edit and supersession lifecycle (2026-12-24)
 
 - Latest local attempt returned `Dirty database version 181`. A subsequent guarded recovery did not modify the database; its same-process direct SQL and golang-migrate checks both saw `180 / false`. A fresh diagnostic also confirmed `180 / false`. Treat V181 as unapplied and the operational database as clean; do not force or manually edit migration metadata.
