@@ -129,3 +129,16 @@ A hidden draft workspace revision is the stronger candidate for the next design 
 - Define cleanup/expiry under least-privilege roles, idempotent Apply, and retry after an ambiguous network response.
 
 No implementation or database change was made in this follow-up audit.
+
+## Additional revision-path audit — V168 retirement and V181 supersession (2026-12-25)
+
+- V168 explicitly drops `public.create_timetable_revision_from_inactive(bigint,bigint,bigint)`. Its migration comment says the clone capability was retired in favor of the then-approved same-record lifecycle. The repository method `CreateTimetableRevisionFromInactive` still calls this dropped function, so it is not a usable staging primitive on the current schema.
+- V119's `list_timetable_versions` returns every version row in the academic year. There is no built-in hidden-workspace filtering in that function. A hidden workspace would require a dedicated relationship/state and a safe replacement list function (or a strictly scoped projection); simply creating a normal draft will expose it in the timetable list.
+- V122 configuration functions explicitly require `timetable_versions.status='draft'` for timing-set creation and weekday updates. V117 protects the corresponding published content. This supports a hidden draft workspace revision as a way to reuse existing draft CRUD only if every read/list/preview/schedule/alert endpoint is also workspace-aware.
+- V181 installs `draft_superseded_timetable_version()`: when a genuinely new Published successor event is appended, the immediate predecessor version may transition to Draft. This transition occurs as part of successor publication, not when opening Edit. Keep this distinction: opening Published edit leaves status Published; after a successful successor publication, predecessor lifecycle behavior follows the explicit supersession rules.
+- The current version listing in Go calls `list_timetable_versions_with_state`, which is not defined in V119. Its actual definition must be located in the complete migration set/current schema before changing list behavior; do not assume V119 is the only implementation.
+
+### Updated implementation direction
+
+A hidden draft workspace revision remains a candidate, not an approved final schema. It requires a new forward migration that creates and scopes the workspace relationship, a new safe clone function for an active Published source that does not archive/withdraw it or alter its dates, explicit filtering from all user-facing lists and scheduled publication/alert workers, and an atomic Apply path that publishes a successor episode. The workspace relation must preserve stable logical identity and prevent direct use of the internal revision ID outside its owning editor session.
+
