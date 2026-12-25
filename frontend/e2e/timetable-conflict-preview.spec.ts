@@ -18,9 +18,9 @@ test("weekly timetable displays the published operational schedule and filters s
       username: "e2e-published-week-admin",
       permissions: ["timetable.read", "timetable.manage", "academic_years.read", "classes.read"],
     } });
-    if (path === "/school/academic-years") return route.fulfill({ json: { academic_years: [
-      { id: 7, name: "2026–2027", starts_on: "2026-04-01", ends_on: "2027-03-31", status: "active", is_current: true },
-    ] } });
+    if (path === "/school/timetable/current-year") return route.fulfill({ json: { academic_year: {
+      id: 7, name: "2026–2027", starts_on: "2026-04-01", ends_on: "2027-03-31", status: "active", is_current: true,
+    } } });
     if (path === "/school/sections") return route.fulfill({ json: { sections: [
       { id: 20, school_id: 10, academic_year_id: 7, class_id: 6, class_name: "Class 6", name: "A", is_active: true },
       { id: 21, school_id: 10, academic_year_id: 7, class_id: 6, class_name: "Class 6", name: "B", is_active: true },
@@ -71,9 +71,6 @@ test("timetable read-only permission exposes the schedule without mutation contr
     const request = route.request();
     const url = new URL(request.url());
     const path = url.pathname.replace(/^\/api/, "");
-    if (path === "/school/timetable/operational-week" && request.method() === "GET") {
-      return route.fulfill({ json: { timetable: { week_start: "2026-12-14", periods: [], entries: [], has_published_timetable: false } } });
-    }
     if (path === "/auth/refresh") return route.fulfill({ status: 401, json: { message: "No active session" } });
     if (path === "/auth/login" && request.method() === "POST") return route.fulfill({ json: {
       access_token: "e2e-timetable-readonly-token", token_type: "Bearer",
@@ -124,9 +121,6 @@ test("timetable load error can be retried without leaving stale partial data", a
     const request = route.request();
     const url = new URL(request.url());
     const path = url.pathname.replace(/^\/api/, "");
-    if (path === "/school/timetable/operational-week" && request.method() === "GET") {
-      return route.fulfill({ json: { timetable: { week_start: "2026-12-14", periods: [], entries: [], has_published_timetable: false } } });
-    }
     if (path === "/auth/refresh") return route.fulfill({ status: 401, json: { message: "No active session" } });
     if (path === "/auth/login" && request.method() === "POST") return route.fulfill({ json: {
       access_token: "e2e-timetable-retry-token", token_type: "Bearer",
@@ -177,9 +171,6 @@ test("timetable retry recovers when the initial academic-year request fails", as
     const request = route.request();
     const url = new URL(request.url());
     const path = url.pathname.replace(/^\/api/, "");
-    if (path === "/school/timetable/operational-week" && request.method() === "GET") {
-      return route.fulfill({ json: { timetable: { week_start: "2026-12-14", periods: [], entries: [], has_published_timetable: false } } });
-    }
     if (path === "/auth/refresh") return route.fulfill({ status: 401, json: { message: "No active session" } });
     if (path === "/auth/login" && request.method() === "POST") return route.fulfill({ json: {
       access_token: "e2e-timetable-year-retry-token", token_type: "Bearer",
