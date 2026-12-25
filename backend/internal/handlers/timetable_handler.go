@@ -150,6 +150,8 @@ func timetableError(c *gin.Context,err error,resource string){
 		c.JSON(http.StatusBadRequest, gin.H{"status":"error","code":"timetable_scope_unsupported","message":"Only one School Default + All Week timetable is supported. Include every class and section in that timetable."})
 	case errors.Is(err, repository.ErrTimetablePublicationScheduleNotCancellable):
 		c.JSON(http.StatusConflict, gin.H{"status":"error","code":"timetable_publication_schedule_not_cancellable","message":"This schedule can no longer be cancelled because the worker has started processing it or it has already completed."})
+	case errors.Is(err, repository.ErrTimetablePublicationVersionAlreadyPublished):
+		c.JSON(http.StatusConflict, gin.H{"status":"error","code":"timetable_version_already_published","message":"This timetable version is already Published. It cannot be published again as a draft; edit the Published timetable instead."})
 	case errors.Is(err, repository.ErrTimetablePublicationConflict):
 		var overlap *repository.TimetablePublicationOverlapError
 		if errors.As(err, &overlap) {
