@@ -182,7 +182,12 @@ BEGIN
            updated_at=statement_timestamp()
      WHERE id=v_previous_version_id
        AND school_id=NEW.school_id
-       AND status='published';
+       AND status='published'
+       AND NOT EXISTS (
+         SELECT 1
+           FROM public.timetable_version_archives archived_version
+          WHERE archived_version.timetable_version_id=v_previous_version_id
+       );
 
     IF FOUND THEN
       INSERT INTO public.audit_events(
@@ -240,6 +245,11 @@ WITH candidates AS (
      AND successor_publication.school_id=successor_event.school_id
    WHERE version.status='published'
      AND successor_publication.timetable_version_id<>version.id
+     AND NOT EXISTS (
+       SELECT 1
+         FROM public.timetable_version_archives archived_version
+        WHERE archived_version.timetable_version_id=version.id
+     )
    ORDER BY version.id,published_event.id DESC
 ), superseded AS (
   UPDATE public.timetable_versions version
