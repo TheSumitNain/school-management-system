@@ -563,6 +563,7 @@ func main() {
 	steps := flag.Int("steps", 0, "apply at most this many migrations; zero applies all pending migrations")
 	recoverV169Dirty := flag.Bool("recover-v169-dirty", false, "reset only the verified local V169 dirty marker to version 168")
 	recoverV181Dirty := flag.Bool("recover-v181-dirty", false, "reset only the verified local V181 dirty marker to version 180 when V181 changes are absent")
+	recoverV192Dirty := flag.Bool("recover-v192-dirty", false, "reset only the verified local V192 dirty marker to version 191 when all V192 function patches are absent")
 	validateV181 := flag.Bool("validate-v181-transaction", false, "execute V181 against local school_management in a transaction that is always rolled back")
 	validateV182 := flag.Bool("validate-v182-transaction", false, "execute V182 against local school_management in a transaction that is always rolled back")
 	diagnoseMigrationState := flag.Bool("diagnose-migration-state", false, "compare golang-migrate state with the migration connection state without modifying the database")
@@ -570,13 +571,13 @@ func main() {
 	if *steps < 0 {
 		log.Fatal("-steps must be zero or a positive integer")
 	}
-	if (*recoverV169Dirty || *recoverV181Dirty || *validateV181 || *validateV182) && *steps != 0 {
+	if (*recoverV169Dirty || *recoverV181Dirty || *recoverV192Dirty || *validateV181 || *validateV182) && *steps != 0 {
 		log.Fatal("dirty recovery flags cannot be combined with -steps")
 	}
-	if (*validateV181 && (*recoverV169Dirty || *recoverV181Dirty || *diagnoseMigrationState || *validateV182)) || (*validateV182 && (*recoverV169Dirty || *recoverV181Dirty || *diagnoseMigrationState)) || (*diagnoseMigrationState && (*recoverV169Dirty || *recoverV181Dirty)) {
+	if (*validateV181 && (*recoverV169Dirty || *recoverV181Dirty || *recoverV192Dirty || *diagnoseMigrationState || *validateV182)) || (*validateV182 && (*recoverV169Dirty || *recoverV181Dirty || *recoverV192Dirty || *diagnoseMigrationState)) || (*diagnoseMigrationState && (*recoverV169Dirty || *recoverV181Dirty || *recoverV192Dirty)) {
 		log.Fatal("V181 validation, diagnostics, and dirty recovery flags cannot be combined")
 	}
-	if *recoverV169Dirty && *recoverV181Dirty {
+	if (*recoverV169Dirty && *recoverV181Dirty) || (*recoverV169Dirty && *recoverV192Dirty) || (*recoverV181Dirty && *recoverV192Dirty) {
 		log.Fatal("only one dirty recovery flag may be used at a time")
 	}
 
@@ -659,6 +660,75 @@ func main() {
 		} else {
 			fmt.Fprintf(os.Stdout, "golang-migrate Version(): version=%d dirty=%t\n", migrateVersion, migrateDirty)
 		}
+		return
+	}
+
+	if *recoverV192Dirty {
+		host := strings.ToLower(strings.TrimSpace(cfg.DBHost))
+		if cfg.DBName != "school_management" || cfg.DBPort != "5432" || (host != "127.0.0.1" && host != "localhost" && host != "::1") {
+			log.Fatal("-recover-v192-dirty is restricted to local school_management on port 5432")
+		}
+		if strings.TrimSpace(os.Getenv("DB_MIGRATION_ROLE")) != "school_owner" {
+			log.Fatal("-recover-v192-dirty requires DB_MIGRATION_ROLE=school_owner")
+		}
+		verifyDB, openErr := sql.Open("postgres", dbURL.String())
+		if openErr != nil {
+			log.Fatal("Could not open V192 recovery verification connection: ", openErr)
+		}
+		defer verifyDB.Close()
+
+		var databaseName, currentUser, sessionUser, serverAddress string
+		var directVersion int64
+		var directDirty bool
+		directErr := verifyDB.QueryRow(`
+			SELECT current_database(), current_user, session_user,
+			       COALESCE(inet_server_addr()::text, 'local-socket'), version, dirty
+			  FROM public.schema_migrations
+		`).Scan(&databaseName, &currentUser, &sessionUser, &serverAddress, &directVersion, &directDirty)
+		if directErr != nil {
+			log.Fatal("Could not read direct V192 recovery state: ", directErr)
+		}
+		version, dirty, versionErr := m.Version()
+		if versionErr != nil {
+			log.Fatal("Could not inspect V192 migration state: ", versionErr)
+		}
+		fmt.Fprintf(os.Stdout, "V192 recovery state: database=%s current_user=%s session_user=%s server=%s direct_sql=%d/%t golang_migrate=%d/%t\\n",
+			databaseName, currentUser, sessionUser, serverAddress, directVersion, directDirty, version, dirty)
+		if databaseName != "school_management" || currentUser != "school_owner" || sessionUser != cfg.DBUser || serverAddress != "127.0.0.1/32" {
+			log.Fatal("V192 recovery refused: unexpected database or connection identity; no changes made")
+		}
+		if directVersion != int64(version) || directDirty != dirty || version != 192 || !dirty {
+			log.Fatal("V192 recovery refused: expected matching migration state 192/dirty=true; no changes made")
+		}
+		var safe bool
+		verifyErr := verifyDB.QueryRow(`
+			SELECT
+			  to_regprocedure('public.is_timetable_published_edit_workspace_child(bigint,bigint,bigint)') IS NOT NULL
+			  AND (
+			    SELECT count(*)=4
+			      FROM pg_catalog.pg_proc p
+			     WHERE p.oid IN (
+			       to_regprocedure('public.update_timetable_version_draft(bigint,bigint,bigint,bigint,text,bigint,text,smallint,integer,text)'),
+			       to_regprocedure('public.create_timetable_timing_set(bigint,bigint,bigint,bigint,text,integer)'),
+			       to_regprocedure('public.update_timetable_timing_set(bigint,bigint,bigint,bigint,bigint,text,integer)'),
+			       to_regprocedure('public.set_timetable_version_weekday(bigint,bigint,bigint,bigint,smallint,text,bigint)')
+			     )
+			       AND p.prosecdef
+			       AND pg_catalog.pg_get_userbyid(p.proowner)='school_owner'
+			       AND COALESCE(array_to_string(p.proconfig,','),'') LIKE '%search_path=pg_catalog, public%'
+			       AND position('is_timetable_published_edit_workspace_child' IN pg_catalog.pg_get_functiondef(p.oid))=0
+			  )
+		`).Scan(&safe)
+		if verifyErr != nil {
+			log.Fatal("Could not verify V192 rollback state: ", verifyErr)
+		}
+		if !safe {
+			log.Fatal("V192 recovery refused: all four original SECURITY DEFINER functions were not verified unpatched; no changes made")
+		}
+		if forceErr := m.Force(191); forceErr != nil {
+			log.Fatal("Could not reset verified V192 dirty marker to version 191: ", forceErr)
+		}
+		fmt.Fprintln(os.Stdout, "Verified all four V192 function patches are absent; local dirty marker reset to version 191. No migration SQL was executed.")
 		return
 	}
 
