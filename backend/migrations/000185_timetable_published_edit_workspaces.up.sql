@@ -118,7 +118,6 @@ BEGIN
   IF NEW.auto_publish AND EXISTS (
     SELECT 1 FROM public.timetable_published_edit_workspaces w
      WHERE w.school_id=NEW.school_id AND w.child_version_id=NEW.id
-       AND w.state='editing'
   ) THEN
     RAISE EXCEPTION 'Published edit workspace cannot enable Auto-publish'
       USING ERRCODE='55000';
