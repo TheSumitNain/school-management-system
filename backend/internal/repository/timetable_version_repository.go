@@ -21,6 +21,14 @@ func rejectTimetableWorkspaceChild(ctx context.Context, q timetableWorkspaceQuer
  if hidden { return ErrTimetableAccessDenied }; return nil
 }
 
+func rejectTimetableWorkspaceSource(ctx context.Context, q timetableWorkspaceQueryer, schoolID, yearID, versionID int64) error {
+	var locked bool
+	err := q.QueryRow(ctx, `SELECT public.has_active_timetable_published_edit_workspace_source($1,$2,$3)`, schoolID, yearID, versionID).Scan(&locked)
+	if err != nil { return fmt.Errorf("verify Published timetable workspace source lock: %w", err) }
+	if locked { return fmt.Errorf("%w: this Published timetable is being edited in an active workspace; discard the workspace or use its Apply action", ErrTimetableRevisionBlocked) }
+	return nil
+}
+
 type TimetableVersion struct {
 	ID int64 `json:"id"`
 	SchoolID int64 `json:"school_id"`
