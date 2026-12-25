@@ -4,7 +4,6 @@ DO $v202_down$
 DECLARE
   v_definition TEXT;
   v_updated_definition TEXT;
-  v_function REGPROCEDURE;
 BEGIN
   IF EXISTS (
     SELECT 1
@@ -24,22 +23,19 @@ BEGIN
     RAISE EXCEPTION 'cannot roll back V202 while historical publication episodes reference superseded Draft timetable versions';
   END IF;
 
-  FOREACH v_function IN ARRAY ARRAY[
-    'public.v134_assignment_end_has_active_published_dependency(bigint,bigint,bigint,date)'::regprocedure,
-    'public.v135_timetable_entry_is_operational_on_date(bigint,bigint,date)'::regprocedure
-  ] LOOP
-    SELECT pg_catalog.pg_get_functiondef(v_function) INTO v_definition;
-    v_updated_definition := pg_catalog.regexp_replace(
-      v_definition,
-      'AND\s*\(\s*p\.effective_from',
-      'AND (v.status <> ''published'' OR p.effective_from',
-      'i'
-    );
-    IF v_updated_definition = v_definition THEN
-      RAISE EXCEPTION 'V202 could not restore the prior mutable-status predicate in %',v_function;
-    END IF;
-    EXECUTE v_updated_definition;
-  END LOOP;
+  SELECT pg_catalog.pg_get_functiondef(
+    'public.v134_assignment_end_has_active_published_dependency(bigint,bigint,bigint,date)'::regprocedure
+  ) INTO v_definition;
+  v_updated_definition := pg_catalog.regexp_replace(
+    v_definition,
+    'AND\s*\(\s*p\.effective_from',
+    'AND (v.status <> ''published'' OR p.effective_from',
+    'i'
+  );
+  IF v_updated_definition = v_definition THEN
+    RAISE EXCEPTION 'V202 could not restore the prior mutable-status predicate in the V134 assignment-end resolver';
+  END IF;
+  EXECUTE v_updated_definition;
 END;
 $v202_down$;
 
