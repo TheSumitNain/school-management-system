@@ -1,3 +1,12 @@
+## CURRENT STATUS — V197 workspace allocation mutation added (2026-12-25)
+
+- Added V197 up/down migration for workspace-scoped allocation create/update/delete with opaque workspace ID and optimistic content revision.
+- Added database checks for active editor, workspace state/expiry/revision, active class-subject-teacher assignment, child-owned teaching period, and working weekday timing-set match. Existing unique constraints prevent duplicate class/teacher slots.
+- Allocation deletion is blocked when substitution history exists; updates are blocked while an active substitution references the allocation.
+- Added repository/service/handler/API route and restricted-function integration assertion.
+- Source-only change. V197 has NOT been applied; no Go tests/build, CI, local DB or timetable data operation was run.
+- NEXT: readiness/impact preview, exact-date atomic Apply, then complete frontend workspace integration. Keep Published source Published throughout edit; do not use generic child-version APIs.
+
 ## CURRENT STATUS — V196 workspace metadata mutation added (2026-12-25)
 
 - Added V196 up/down migration for actor-owned opaque-workspace name and inclusive date-window edits. The child remains Auto-publish off; source Published record/date range is untouched.
