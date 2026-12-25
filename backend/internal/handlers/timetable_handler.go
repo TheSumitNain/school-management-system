@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -31,6 +32,11 @@ type timetableVersionManagementService interface {
 	CreateVersion(context.Context, int64, int64, repository.CreateTimetableVersionInput) (*repository.TimetableVersion, error)
 }
 
+
+
+type timetablePublishedEditWorkspaceSnapshotService interface {
+	ReadPublishedEditWorkspace(context.Context, int64, int64, string) (*repository.TimetablePublishedEditWorkspaceSnapshot, error)
+}
 
 type timetablePublishedEditWorkspaceService interface {
 	OpenPublishedEditWorkspace(context.Context, int64, int64, int64, int64) (*repository.TimetablePublishedEditWorkspace, error)
@@ -119,6 +125,135 @@ func(h *TimetableHandler) ready(c *gin.Context)(int64,int64,bool){
 	if h==nil||h.service==nil{c.JSON(http.StatusServiceUnavailable,gin.H{"status":"error","message":"Timetable management is unavailable"});return 0,0,false}
 	return actor,school,true
 }
+var timetableWorkspaceUUIDPattern = regexp.MustCompile(`(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}package handlers
+
+import (
+	"context"
+	"errors"
+	"log"
+	"net/http"
+	"regexp"
+	"strconv"
+	"strings"
+
+	"school-management-system/internal/middleware"
+	"school-management-system/internal/repository"
+	"school-management-system/internal/schooltime"
+
+	"github.com/gin-gonic/gin"
+)
+
+type TimetableManagementService interface {
+	CurrentYear(context.Context,int64,int64)(*repository.AcademicYear,error)
+	ListPeriods(context.Context,int64,int64,int64)([]repository.TimetablePeriod,error)
+	SavePeriod(context.Context,int64,int64,int64,int64,int,string,string,string,bool)(*repository.TimetablePeriod,error)
+	ReorderPeriod(context.Context,int64,int64,int64,int64,string)([]repository.TimetablePeriod,error)
+	ListEntries(context.Context,int64,int64,int64,int64,int64)([]repository.TimetableEntry,error)
+	WorkloadReport(context.Context,int64,int64,int64)([]repository.TeacherWorkloadReportRow,error)
+	SaveEntry(context.Context,int64,int64,int64,int64,int64,int64,int64,int64,int64,int,*string)(*repository.TimetableEntry,error)
+	DeleteEntry(context.Context,int64,int64,int64,int64)error
+}
+
+type timetableVersionManagementService interface {
+	ListVersions(context.Context, int64, int64, int64) ([]repository.TimetableVersion, error)
+	CreateVersion(context.Context, int64, int64, repository.CreateTimetableVersionInput) (*repository.TimetableVersion, error)
+}
+
+
+
+type timetablePublishedEditWorkspaceSnapshotService interface {
+	ReadPublishedEditWorkspace(context.Context, int64, int64, string) (*repository.TimetablePublishedEditWorkspaceSnapshot, error)
+}
+
+type timetablePublishedEditWorkspaceService interface {
+	OpenPublishedEditWorkspace(context.Context, int64, int64, int64, int64) (*repository.TimetablePublishedEditWorkspace, error)
+}
+
+type timetableVersionDeleteService interface {
+	DeleteTimetableVersion(context.Context, int64, int64, int64) error
+}
+
+type timetableVersionUpdateService interface {
+	UpdateVersion(context.Context, int64, int64, int64, repository.CreateTimetableVersionInput) (*repository.TimetableVersion, error)
+}
+
+type timetableVersionConfigurationService interface {
+ ListVersionEntries(context.Context,int64,int64,int64,int64)([]repository.TimetableEntry,error)
+ SaveVersionEntry(context.Context,int64,int64,int64,int64,int64,int64,int64,int64,int,*string)(*repository.TimetableEntry,error)
+ DeleteVersionEntry(context.Context,int64,int64,int64,int64,int64)error
+ ListVersionPeriods(context.Context,int64,int64,int64,int64)([]repository.TimetablePeriod,error)
+ SaveTimingSetPeriod(context.Context,int64,int64,int64,int64,int64,int64,int,string,string,string,bool)(*repository.TimetablePeriod,error)
+ GetVersionReadiness(context.Context,int64,int64,int64,int64)(*repository.TimetableVersionReadiness,error)
+	ListTimingSets(context.Context,int64,int64,int64,int64)([]repository.TimetableTimingSet,error)
+	ListVersionWeekdays(context.Context,int64,int64,int64,int64)([]repository.TimetableVersionWeekday,error)
+	CreateTimingSet(context.Context,int64,int64,int64,int64,string,int)(*repository.TimetableTimingSet,error)
+	SetVersionWeekday(context.Context,int64,int64,int64,int64,int,string,*int64)(*repository.TimetableVersionWeekday,error)
+	UpdateTimingSet(context.Context,int64,int64,int64,int64,int64,string,int)(*repository.TimetableTimingSet,error)
+}
+
+type timetablePublicationScheduleService interface {
+	ScheduleVersionPublication(context.Context, int64, int64, int64, string, string) (*repository.TimetablePublicationScheduleResult, error)
+	ListVersionPublicationSchedules(context.Context, int64, int64, int64) ([]repository.TimetablePublicationSchedule, error)
+	CancelVersionPublicationSchedule(context.Context, int64, int64, int64) error
+	ListTimetablePublicationAlerts(context.Context,int64,int64)([]repository.TimetablePublicationAlert,error)
+	AcknowledgeTimetablePublicationAlert(context.Context,int64,int64,int64) error
+}
+
+type timetablePublicationWithdrawalService interface {
+	MoveVersionToDraft(context.Context, int64, int64, int64) (int64, error)
+}
+
+type timetablePublicationManagementService interface {
+	PublicationImpact(context.Context, int64, int64, int64, repository.TimetablePublicationImpactInput) (*repository.TimetablePublicationImpactSnapshot, error)
+	PublishVersion(context.Context, int64, int64, int64, repository.PublishTimetableVersionInput) (*repository.TimetablePublication, error)
+}
+
+type timetableSubstitutionLessonOptionsService interface { SubstitutionLessonOptions(context.Context,int64,int64,int64,string,int,int,int64)(repository.TimetableEntryOptionsPage,error) }
+
+type timetableMySubstitutionCoverService interface {
+	MySubstitutionCovers(context.Context, int64, int64, int64, int, int) (repository.StaffSubstitutionPage, error)
+}
+
+type timetableResolvedEntriesService interface {
+	ResolvedEntriesForDate(context.Context, int64, int64, int64, int64, string) ([]repository.TimetableEntry, error)
+}
+
+type timetableOperationalWeekService interface {
+	OperationalWeek(context.Context, int64, int64, int64, int64, string) (*repository.OperationalTimetableWeek, error)
+}
+
+type timetableOperationalWorkloadService interface {
+	OperationalWorkloadReport(context.Context, int64, int64, int64, string) ([]repository.TeacherWorkloadReportRow, error)
+}
+
+
+
+
+type timetableTimingSetPeriodReorderService interface {
+ ReorderTimingSetPeriod(context.Context, int64, int64, int64, int64, int64, int64, string) ([]repository.TimetablePeriod, error)
+}
+
+type TimetableHandler struct{service TimetableManagementService}
+func timetableOperationContext(c *gin.Context) context.Context {
+	ctx := c.Request.Context()
+	calendar, err := middleware.SchoolCalendarFromContext(c)
+	if err != nil { return ctx }
+	operationCtx, err := schooltime.WithCalendar(ctx, calendar)
+	if err != nil { return ctx }
+	return operationCtx
+}
+
+func NewTimetableHandler(service TimetableManagementService)*TimetableHandler{return &TimetableHandler{service:service}}
+
+func(h *TimetableHandler) ready(c *gin.Context)(int64,int64,bool){
+	v,ok:=c.Get(middleware.ContextPrincipalIDKey);actor,aok:=v.(int64)
+	v,ok2:=c.Get(middleware.ContextSchoolIDKey);school,sok:=v.(int64)
+	if !ok||!ok2||!aok||!sok||actor<=0||school<=0{c.JSON(http.StatusUnauthorized,gin.H{"status":"error","message":"School staff authentication required"});return 0,0,false}
+	if h==nil||h.service==nil{c.JSON(http.StatusServiceUnavailable,gin.H{"status":"error","message":"Timetable management is unavailable"});return 0,0,false}
+	return actor,school,true
+}
+)
+
 func timetablePathID(c *gin.Context,key string)(int64,bool){v,e:=strconv.ParseInt(c.Param(key),10,64);return v,e==nil&&v>0}
 func timetableQueryID(c *gin.Context,key string)(int64,bool){raw:=strings.TrimSpace(c.Query(key));if raw==""{return 0,false};v,e:=strconv.ParseInt(raw,10,64);return v,e==nil&&v>0}
 func timetableError(c *gin.Context,err error,resource string){
@@ -871,4 +1006,26 @@ func (h *TimetableHandler) OpenPublishedEditWorkspace(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusCreated, gin.H{"status":"success","workspace":workspace})
+}
+
+
+func (h *TimetableHandler) ReadPublishedEditWorkspace(c *gin.Context) {
+	actor, schoolID, ok := h.ready(c)
+	if !ok { return }
+	workspaceID := strings.TrimSpace(c.Param("workspaceID"))
+	if !timetableWorkspaceUUIDPattern.MatchString(workspaceID) {
+		c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid timetable edit workspace ID"})
+		return
+	}
+	service, supported := h.service.(timetablePublishedEditWorkspaceSnapshotService)
+	if !supported {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"status":"error","message":"Published timetable editing is unavailable"})
+		return
+	}
+	snapshot, err := service.ReadPublishedEditWorkspace(timetableOperationContext(c), actor, schoolID, workspaceID)
+	if err != nil {
+		timetableError(c, err, "Published timetable edit workspace")
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"status":"success","workspace":snapshot.Payload})
 }
