@@ -131,7 +131,8 @@ func validateV181Transaction(cfg config.Config, dbURL *url.URL, m *migrate.Migra
 			         successor_event.id AS successor_event_id,
 			         successor_event.predecessor_event_id,
 			         successor_event.publication_id AS successor_publication_id,
-			         successor_publication.timetable_version_id AS successor_version_id
+			         successor_publication.timetable_version_id AS successor_version_id,
+			         to_jsonb(version) AS old_version_json
 			    FROM public.timetable_versions version
 			    JOIN public.timetable_publications publication
 			      ON publication.timetable_version_id=version.id
@@ -159,6 +160,34 @@ func validateV181Transaction(cfg config.Config, dbURL *url.URL, m *migrate.Migra
 			       (actor_principal_id IS NOT NULL) AS actor_present,
 			       (successor_publication_id<>superseded_publication_id) AS distinct_publication,
 			       (successor_version_id<>version_id) AS distinct_version,
+			       (old_version_json->>'status'='published') AS old_status_published,
+			       (actor_principal_id IS NOT NULL) AS updater_available,
+			       (
+			         (old_version_json || jsonb_build_object(
+			           'status','draft','auto_publish',FALSE,
+			           'updated_by_principal_id',actor_principal_id,
+			           'updated_at',statement_timestamp()
+			         )) - ARRAY['status','auto_publish','updated_by_principal_id','updated_at']::TEXT[]
+			       ) IS NOT DISTINCT FROM
+			       (old_version_json - ARRAY['status','auto_publish','updated_by_principal_id','updated_at']::TEXT[])
+			         AS non_lifecycle_fields_unchanged,
+			       EXISTS (
+			         SELECT 1
+			           FROM public.timetable_publication_lifecycle_events superseding_event
+			           JOIN public.timetable_publication_lifecycle_events prior_publish_event
+			             ON prior_publish_event.id=superseding_event.predecessor_event_id
+			            AND prior_publish_event.school_id=superseding_event.school_id
+			           JOIN public.timetable_publications prior_publication
+			             ON prior_publication.id=prior_publish_event.publication_id
+			            AND prior_publication.school_id=prior_publish_event.school_id
+			          WHERE superseding_event.school_id=candidates.school_id
+			            AND superseding_event.event_type='published'
+			            AND superseding_event.actor_principal_id=candidates.actor_principal_id
+			            AND prior_publish_event.event_type='published'
+			            AND prior_publication.timetable_version_id=candidates.version_id
+			            AND prior_publication.academic_year_id=candidates.version_academic_year_id
+			            AND superseding_event.publication_id<>prior_publication.id
+			       ) AS independent_successor_predicate_matches,
 			       old_auto_publish,old_updated_by
 			  FROM candidates
 			 ORDER BY version_id
@@ -173,13 +202,14 @@ func validateV181Transaction(cfg config.Config, dbURL *url.URL, m *migrate.Migra
 			var versionID, schoolID, versionAY, publicationID, publicationAY, publishedEventID, successorEventID, actorID, successorPublicationID, successorVersionID int64
 			var predecessorEventID sql.NullInt64
 			var ayMatches, actorPresent, distinctPublication, distinctVersion bool
+			var oldStatusPublished, updaterAvailable, fieldsUnchanged, successorPredicateMatches bool
 			var oldAutoPublish sql.NullBool
 			var oldUpdatedBy sql.NullInt64
-			if scanErr := rows.Scan(&versionID,&schoolID,&versionAY,&publicationID,&publicationAY,&publishedEventID,&successorEventID,&predecessorEventID,&actorID,&successorPublicationID,&successorVersionID,&ayMatches,&actorPresent,&distinctPublication,&distinctVersion,&oldAutoPublish,&oldUpdatedBy); scanErr != nil {
+			if scanErr := rows.Scan(&versionID,&schoolID,&versionAY,&publicationID,&publicationAY,&publishedEventID,&successorEventID,&predecessorEventID,&actorID,&successorPublicationID,&successorVersionID,&ayMatches,&actorPresent,&distinctPublication,&distinctVersion,&oldStatusPublished,&updaterAvailable,&fieldsUnchanged,&successorPredicateMatches,&oldAutoPublish,&oldUpdatedBy); scanErr != nil {
 				return fmt.Errorf("V181 SQL failed (%v); read supersession diagnostic row: %w", err, scanErr)
 			}
-			details = append(details, fmt.Sprintf("version=%d school=%d version_ay=%d publication=%d publication_ay=%d publish_event=%d successor_event=%d predecessor_event=%v actor=%d successor_publication=%d successor_version=%d academic_year_matches=%t actor_present=%t distinct_publication=%t distinct_version=%t old_auto_publish=%v old_updated_by=%v",
-				versionID,schoolID,versionAY,publicationID,publicationAY,publishedEventID,successorEventID,predecessorEventID,actorID,successorPublicationID,successorVersionID,ayMatches,actorPresent,distinctPublication,distinctVersion,oldAutoPublish,oldUpdatedBy))
+			details = append(details, fmt.Sprintf("version=%d school=%d version_ay=%d publication=%d publication_ay=%d publish_event=%d successor_event=%d predecessor_event=%v actor=%d successor_publication=%d successor_version=%d academic_year_matches=%t actor_present=%t distinct_publication=%t distinct_version=%t old_status_published=%t updater_available=%t non_lifecycle_fields_unchanged=%t independent_successor_predicate_matches=%t old_auto_publish=%v old_updated_by=%v",
+				versionID,schoolID,versionAY,publicationID,publicationAY,publishedEventID,successorEventID,predecessorEventID,actorID,successorPublicationID,successorVersionID,ayMatches,actorPresent,distinctPublication,distinctVersion,oldStatusPublished,updaterAvailable,fieldsUnchanged,successorPredicateMatches,oldAutoPublish,oldUpdatedBy))
 		}
 		if rowsErr := rows.Err(); rowsErr != nil {
 			return fmt.Errorf("V181 SQL failed (%v); read supersession diagnostic rows: %w", err, rowsErr)
