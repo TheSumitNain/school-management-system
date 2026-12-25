@@ -305,3 +305,46 @@ No source code, migration, test or database operation was performed during this 
 - Replacement preview omits future active-substitution blockers that V177 will cancel through the signed source withdrawal at Apply; open uncovered-period blockers remain visible and blocking. Normal non-replacement publication preview retains its existing blocker behavior.
 - This preview helper is repository-level groundwork only. It is not yet connected to a workspace record, handler route or frontend. The Apply orchestration must revalidate source/workspace binding under the mutex, call withdrawTimetablePublicationInTxAtDate with the exact same date, then call publishTimetableVersionInTx with that date, close the workspace and commit once.
 - Source edits were not compiled or tested locally. No migration was applied and no DB state changed.
+
+
+## Implementation boundary consolidation — normalized hidden revision and archive correction (2026-12-25)
+
+### Archive/delete audit correction
+
+The earlier V166 implementation is destructive, but it is not the live deletion implementation after V178. V178 replaces `public.delete_school_timetable_version` with a history-preserving tombstone operation:
+
+- Published versions must first pass through the signed lifecycle withdrawal path; the tombstone function itself refuses a still-Published version.
+- The tombstone requires the school schedule mutex, fences queued/processing Auto-publish schedules, disables Auto-publish, and inserts/updates `timetable_version_archives` with `removal_action='deleted'`.
+- It preserves timetable rows, publication ledger/lifecycle evidence, substitution and uncovered-period history, and writes an audit event. The V166 audited wrapper calls the current function by name, so it reaches the V178 replacement.
+- V165's archive table and V178 tombstone guard intentionally retain archived/deleted content while excluding it from the normal version list. Do not reimplement deletion by restoring or editing the V164 destructive body.
+
+Therefore, the previous concern that current delete/archive still physically deletes publication and substitution history is superseded by V178 and is not an outstanding defect. The active-editor design must continue to preserve the same evidence model.
+
+### Chosen workspace storage and API boundary
+
+Use a normalized hidden child revision, not a JSON-only payload. It reuses the existing version-owned schema for timing sets, weekdays, periods and allocations, preserving stable database identities and the editor's current data model. A dedicated workspace relation is the authority that distinguishes this child from an ordinary Draft.
+
+The workspace relation must bind, at minimum: workspace opaque ID; internal child version ID; source version ID; source publication ID; source Published lifecycle event/head ID; school and academic year; authorized editor principal; state; creation/update/expiry timestamps; optimistic content revision; and an idempotency key for Apply. Composite foreign keys must bind source/child versions and publication to the same school/year. A unique active workspace constraint must prevent parallel sessions for the same source publication/editor policy.
+
+The internal child version must preserve the source's exact configured Start Date/End Date and scope/name semantics at creation. It must not inherit Auto-publish or create a schedule/alert. It must not archive, withdraw, change status, or mutate the source version/publication. The child is not a new user-facing timetable or a user-visible revision number.
+
+All workspace reads/writes must use dedicated workspace-ID routes and repository methods that resolve and lock the workspace row, then verify school, year, actor, state, expiry, source publication/head, and child identity. Do not expose the internal child version ID as the API resource identifier. Generic version list/get/readiness/preview/publish/schedule/delete endpoints must explicitly exclude workspace children, even when an internal child ID is guessed. Workspace endpoints must not call generic endpoints in a way that bypasses this boundary.
+
+The existing version-owned CRUD SQL can be reused only behind workspace-aware repository methods that first prove the workspace binding and then operate on the internal child ID in the same transaction. Child timing-set/period/entry IDs may be returned within the workspace response because they are scoped to that opaque workspace; every mutation must additionally prove the resource belongs to that child version. Do not treat a child ID alone as authorization.
+
+### Isolation checklist for the migration and implementation
+
+- Normal list and direct GET, period/weekday/entry reads, readiness and impact preview exclude workspace children.
+- Create/update/reschedule schedule functions, metadata triggers, due-worker claims, publication finalization, and publication alerts exclude workspace children. Workspace creation always forces `auto_publish=false` and creates no schedule.
+- Normal publish, manual Apply, withdraw, delete/archive, and substitution-target APIs reject workspace children.
+- Workspace cancellation/expiry tombstones or safely removes only uncommitted child content after confirming it has no publication, substitution, schedule, or audit-history dependencies; source evidence is never affected.
+- Workspace writes and Apply acquire the existing school schedule mutex before workspace/source row locks, using one documented lock order shared with publication and substitution paths.
+- Apply checks source lifecycle head and workspace content revision under lock, validates all child content and date-window/overlap constraints, then performs signed source withdrawal at the exact user-selected effective date followed by successor publication/snapshot and workspace close in one transaction. The source remains Published until this transaction commits.
+- The V177 withdrawal trigger remains the single audited path for future substitution cancellation; it cancels only active future covers from the selected effective date and retains all past/history rows. The same transaction must roll back cancellation if successor publication fails.
+- Preview must use the same hypothetical event sequence and same validation rules as Apply. A stale preview/head, changed content revision, overlap, or failed validation must leave the source and workspace unchanged.
+
+### Route shape (contract, not yet implemented)
+
+Use a dedicated resource namespace such as `/school/timetable/versions/:versionID/edit-workspace` for create/open and `/school/timetable/edit-workspaces/:workspaceID/...` for metadata, weekdays, timing sets, periods, allocations, readiness, preview, Apply and discard. The source version ID is used only to open the workspace; all subsequent reads/writes use the opaque workspace ID. Do not return the child version ID in normal version-list responses or workspace payloads.
+
+No workspace schema, route, handler, repository method, frontend change, migration application or data mutation is implemented by this design consolidation.
