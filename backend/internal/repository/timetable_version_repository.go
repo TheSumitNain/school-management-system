@@ -1,6 +1,7 @@
 package repository
 
 import (
+	"encoding/json"
 	"context"
 	"errors"
 	"fmt"
@@ -794,4 +795,33 @@ func (r *AcademicRepository) OpenTimetablePublishedEditWorkspace(ctx context.Con
 		return nil, fmt.Errorf("commit Published edit workspace: %w", err)
 	}
 	return item, nil
+}
+
+
+type TimetablePublishedEditWorkspaceSnapshot struct {
+	Payload json.RawMessage
+}
+
+// ReadTimetablePublishedEditWorkspace resolves the opaque UUID and actor in a
+// SECURITY DEFINER reader. The child version ID is never returned in the payload.
+func (r *AcademicRepository) ReadTimetablePublishedEditWorkspace(ctx context.Context, actorID, schoolID int64, workspaceID string) (*TimetablePublishedEditWorkspaceSnapshot, error) {
+	if r == nil || r.db == nil || actorID <= 0 || schoolID <= 0 || strings.TrimSpace(workspaceID) == "" {
+		return nil, ErrInvalidTimetableInput
+	}
+	if err := timetableAuthorize(ctx, r.db, actorID, schoolID, "timetable.manage"); err != nil {
+		return nil, err
+	}
+	var payload json.RawMessage
+	err := r.db.QueryRow(ctx, `
+		SELECT snapshot
+		  FROM public.read_timetable_published_edit_workspace($1,$2,$3::uuid)
+	`, actorID, schoolID, strings.TrimSpace(workspaceID)).Scan(&payload)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) { return nil, ErrTimetableNotFound }
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "22P02" { return nil, ErrInvalidTimetableInput }
+		return nil, fmt.Errorf("read Published edit workspace: %w", err)
+	}
+	if len(payload) == 0 { return nil, ErrTimetableNotFound }
+	return &TimetablePublishedEditWorkspaceSnapshot{Payload: payload}, nil
 }
