@@ -36,6 +36,8 @@ DECLARE
   v_revision BIGINT;
   v_period JSONB;
   v_in_use BOOLEAN;
+  v_starts_at TIME;
+  v_ends_at TIME;
 BEGIN
   IF p_actor_principal_id IS NULL OR p_actor_principal_id<=0
      OR p_school_id IS NULL OR p_school_id<=0 OR p_workspace_id IS NULL
@@ -55,7 +57,7 @@ BEGIN
     pg_catalog.hashtextextended('school-schedule-write:'||p_school_id::TEXT,0)
   );
   PERFORM pg_catalog.pg_advisory_xact_lock(
-    pg_catalog.hashtextextended('timetable-period-set:'||p_school_id::TEXT||':'||
+    pg_catalog.hashtextextended('timetable-periods:'||p_school_id::TEXT||':'||
       (SELECT w.academic_year_id::TEXT FROM public.timetable_published_edit_workspaces w
         WHERE w.id=p_workspace_id AND w.school_id=p_school_id),0)
   );
@@ -104,9 +106,17 @@ BEGIN
   ELSE
     IF p_timing_set_id IS NULL OR p_timing_set_id<=0 OR p_period_number IS NULL OR p_period_number<=0
        OR NULLIF(pg_catalog.btrim(p_name),'') IS NULL OR pg_catalog.char_length(p_name)>80
-       OR p_starts_at IS NULL OR p_ends_at IS NULL OR p_is_break IS NULL
-       OR p_starts_at::TIME>=p_ends_at::TIME THEN
+       OR p_starts_at IS NULL OR p_ends_at IS NULL OR p_is_break IS NULL THEN
       RAISE EXCEPTION 'invalid period details; end time must be after start time' USING ERRCODE='23514';
+    END IF;
+    BEGIN
+      v_starts_at:=p_starts_at::TIME;
+      v_ends_at:=p_ends_at::TIME;
+    EXCEPTION WHEN invalid_datetime_format OR datetime_field_overflow THEN
+      RAISE EXCEPTION 'invalid period start or end time' USING ERRCODE='23514';
+    END;
+    IF v_starts_at>=v_ends_at THEN
+      RAISE EXCEPTION 'period end time must be after start time' USING ERRCODE='23514';
     END IF;
     IF NOT EXISTS(SELECT 1 FROM public.timetable_timing_sets ts
        WHERE ts.id=p_timing_set_id AND ts.school_id=p_school_id
