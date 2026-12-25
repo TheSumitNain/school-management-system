@@ -33,9 +33,14 @@ DECLARE
   v_event_id BIGINT;
   v_cancelled INTEGER;
 BEGIN
-  IF p_workspace_id IS NULL OR p_expected_revision IS NULL OR p_expected_revision<=0 THEN
+  IF p_workspace_id IS NULL OR p_expected_revision IS NULL OR p_expected_revision<=0
+     OR p_school_id IS NULL OR p_school_id<=0 THEN
     RAISE EXCEPTION 'invalid workspace Apply withdrawal identity' USING ERRCODE='23514';
   END IF;
+
+  PERFORM pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended('school-schedule-write:'||p_school_id::TEXT,0)
+  );
 
   SELECT * INTO v_workspace
     FROM public.timetable_published_edit_workspaces w
