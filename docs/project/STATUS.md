@@ -1,3 +1,9 @@
+## Frontend API client checkpoint — 2026-12-25
+
+- Added typed frontend API clients for workspace open/read, metadata/configuration/period/allocation mutations, discard, replacement preview and Apply.
+- The TimetableManagementPage has NOT yet been switched to these workspace clients. Its current Published "Edit settings" path still invokes the legacy Move-to-Draft flow; do not use that path as the final product behavior until the page integration batch replaces it with workspace staging.
+- No frontend build/typecheck was run.
+
 ## CURRENT STATUS — V198 workspace replacement preview and atomic Apply added (2026-12-25)
 
 - Added actor-bound Published-edit workspace replacement preview using the existing hypothetical source-withdrawal impact planner. Preview response deliberately omits the staged child timetable version ID and internal publication plan.
