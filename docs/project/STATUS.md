@@ -13346,3 +13346,16 @@ Batch 1 follow-through (2026-12-24):
 - The new replacement preview is not yet wired to a workspace record, service/HTTP route or frontend. The next implementation block is workspace create/owner-bound CRUD and atomic Apply; no user-visible workflow is complete yet.
 - COMMITS: caller-owned publish helper 75e52e2d32680efd5bbc018c5ff79f150d156880; replacement preview 44287b2f38880bc1ca44fac17875e5efbb4c833d; design 5646a2c8e56cdc8c4dc5f3bc5fbe51b14bf03369; this status update pending.
 - VALIDATION: source-only review. No Go tests, frontend tests, migrations or DB operations were run. V184 remains unapplied.
+
+
+## RUNNING — V185 Published edit workspace storage foundation (2026-12-25)
+
+- Added V185 up/down migration files. The normalized workspace relation binds opaque UUID, school/year, source version, exact source publication, exact source lifecycle event, hidden child version, editor principal, state, content revision, idempotency key and expiry.
+- Added composite foreign keys so a workspace cannot cross school/year, source-publication/version, or lifecycle-event/publication boundaries.
+- Added a partial unique index preventing multiple active workspaces for the same source publication.
+- Normal `list_timetable_versions` now excludes workspace child versions; the existing state-list wrapper inherits that filter.
+- Added a database guard preventing an already-registered editing workspace child from enabling Auto-publish. Workspace creation must insert the child with Auto-publish OFF before registering the workspace.
+- Workspace table has no direct privileges for runtime/publisher roles; future dedicated functions/repository methods must provide actor-bound access.
+- This is storage/list-isolation groundwork only. No workspace creation/read/write/apply/discard API, child cloning, direct-ID read/write isolation, readiness/preview/scheduler/worker/alert/substitution isolation, or frontend wiring exists yet. Do not apply V185 until those coordinated boundaries and migration tests are ready.
+- No tests, compile, migration execution or database mutation performed.
+- NEXT: add owner-controlled SECURITY DEFINER workspace open/read/write functions and Go repository/service/handler routes; then close generic direct-ID access and add worker/alert/readiness/preview isolation before frontend integration.
