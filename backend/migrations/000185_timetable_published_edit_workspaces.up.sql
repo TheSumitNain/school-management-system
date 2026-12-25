@@ -107,7 +107,7 @@ ALTER FUNCTION public.list_timetable_versions(BIGINT,BIGINT) SET search_path=pg_
 REVOKE ALL ON FUNCTION public.list_timetable_versions(BIGINT,BIGINT) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.list_timetable_versions(BIGINT,BIGINT) TO school_runtime;
 
--- A hidden child can never acquire an Auto-publish schedule through metadata edits.
+-- A workspace-linked child can never acquire an Auto-publish schedule through metadata edits.
 CREATE FUNCTION public.guard_timetable_edit_workspace_auto_publish()
 RETURNS trigger
 LANGUAGE plpgsql
