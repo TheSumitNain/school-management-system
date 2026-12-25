@@ -13438,3 +13438,12 @@ Batch 1 follow-through (2026-12-24):
 - V194 follow-up correction: workspace period mutations now acquire the exact existing `timetable-periods:{school}:{academic_year}` advisory lock used by generic period operations, in addition to the school schedule mutex. Invalid time strings are converted to a stable validation error before writes (commit 84fdd262039be92d543036904c602d0bf541b914).
 
 - V194 static-review follow-ups: timing-set row locking now uses an explicit `PERFORM ... FOR UPDATE` before period writes, and null operations / foreign timing-set IDs are rejected as input errors (commits 688a979afc70e39f15afd616a1cc6bde48ed5782 and db82190197aad0592e82fe26598411765844a840). A further lock-key audit corrected the period advisory lock to use the exact V120 key (`school_id || ':' || academic_year_id`) rather than a different prefixed key; this makes workspace period writes serialize with the existing period-overlap trigger.
+
+
+## RUNNING — opaque workspace timing-set and weekday editing (2026-12-25)
+
+- V195 adds one SECURITY DEFINER configuration mutation routine addressed only by opaque workspace UUID, actor, school and expected content revision.
+- Supports timing-set create/update/delete and per-weekday working/non-working assignment. Working weekdays must select a timing set owned by the same hidden workspace child; non-working weekdays cannot retain a timing-set reference; out-of-scope weekdays cannot be changed.
+- Timing-set deletion is blocked while any period or weekday still references it. All changes increment workspace content_revision and write audit evidence in the same transaction. School schedule and exact V120 school/year period mutexes are acquired before mutation.
+- Runtime receives EXECUTE only; publisher EXECUTE and direct workspace table SELECT remain denied. Added PostgreSQL integration-test source for routine existence, ACL and key revision/scope/dependency guards.
+- **NOT YET COMPLETE:** Go repository/service/handler/API wiring and frontend editor integration are still pending. V195 has not been executed; no Go tests, SQL migration execution or DB mutation performed.
