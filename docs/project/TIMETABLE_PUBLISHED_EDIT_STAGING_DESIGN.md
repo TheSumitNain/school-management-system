@@ -408,3 +408,6 @@ V190 adds a database trigger preventing schedule insertion or retargeting for ev
 These guards are additive to the source-preserving workspace model. A workspace child has no schedule, publication, alert or substitution history by construction; the triggers prevent later generic/operational flows from attaching those records. The V186 predicate intentionally does not filter by workspace state, so expired, discarded and applied children remain private.
 
 Still not complete: worker/alert function body audit beyond the schedule trigger, all direct generic read SQL routines, workspace mutation wrappers, content revision enforcement, atomic Apply and end-to-end concurrency tests. Do not treat these source changes as rollout-ready until migrations and tests have actually run.
+
+
+The source itself is now guarded while an editing workspace is active: V193 exposes a private source-workspace predicate, and generic withdrawal/Move to Draft and generic Delete reject the source until the workspace is discarded or atomically applied. The future Apply path must call the transaction-owned withdrawal helper only after it has validated the opaque workspace UUID, actor, source publication/head, content revision and exact effective date; no generic publisher bypass exists.
