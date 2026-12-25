@@ -241,6 +241,9 @@ func TestStaffSubstitutionDatabaseGuardUsesOperationalClockOverlapPostgresIntegr
 	`,publicationID,fixture.schoolID,academicYearStartDate);err!=nil {
 		t.Fatalf("insert school-wide publication lineage root: %v",err)
 	}
+	if err:=appendTimetablePublicationLifecycleFixture(ctx,tx,fixture.schoolID,publicationID);err!=nil {
+		t.Fatalf("append clock-overlap publication lifecycle event: %v",err)
+	}
 	if _,err:=tx.Exec(ctx,`
 		UPDATE public.timetable_versions
 		   SET status='published',updated_by_principal_id=$2,updated_at=statement_timestamp()

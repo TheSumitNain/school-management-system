@@ -184,6 +184,7 @@ func (r *AcademicRepository) CreateTimetableVersion(ctx context.Context, actorID
 	normalizedStart, normalizedEnd, hoursErr := normalizeTimetableSchoolHours(input.SchoolStartAt, input.SchoolEndAt)
 	if hoursErr != nil { return nil, hoursErr }
 	input.SchoolStartAt, input.SchoolEndAt = normalizedStart, normalizedEnd
+	if input.AutoPublish && normalizedStart == nil { return nil, ErrTimetablePublicationBlocked }
 	if input.StartDate == nil || input.EndDate == nil || strings.TrimSpace(*input.StartDate) == "" || strings.TrimSpace(*input.EndDate) == "" { return nil, ErrInvalidTimetableInput }
 	startDate, startErr := time.Parse("2006-01-02", strings.TrimSpace(*input.StartDate))
 	endDate, endErr := time.Parse("2006-01-02", strings.TrimSpace(*input.EndDate))
@@ -285,6 +286,7 @@ func (r *AcademicRepository) UpdateTimetableVersion(ctx context.Context, actorID
 	normalizedStart, normalizedEnd, hoursErr := normalizeTimetableSchoolHours(input.SchoolStartAt, input.SchoolEndAt)
 	if hoursErr != nil { return nil, hoursErr }
 	input.SchoolStartAt, input.SchoolEndAt = normalizedStart, normalizedEnd
+	if input.AutoPublish && normalizedStart == nil { return nil, ErrTimetablePublicationBlocked }
 	if input.StartDate == nil || input.EndDate == nil || strings.TrimSpace(*input.StartDate) == "" || strings.TrimSpace(*input.EndDate) == "" { return nil, ErrInvalidTimetableInput }
 	startDate, startErr := time.Parse("2006-01-02", strings.TrimSpace(*input.StartDate))
 	endDate, endErr := time.Parse("2006-01-02", strings.TrimSpace(*input.EndDate))

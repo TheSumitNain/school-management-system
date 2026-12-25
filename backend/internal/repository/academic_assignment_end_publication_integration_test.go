@@ -317,6 +317,9 @@ func (f *v134AssignmentEndFixture) addSchoolWideSuccessorPublication(t *testing.
 	`,publicationID,f.schoolID,predecessorID,successorDate);err!=nil {
 		t.Fatalf("append school-wide successor lineage: %v",err)
 	}
+	if err:=appendTimetablePublicationLifecycleFixture(f.ctx,tx,f.schoolID,publicationID);err!=nil {
+		t.Fatalf("append school-wide successor lifecycle event: %v",err)
+	}
 	if _,err:=tx.Exec(f.ctx,`
 		UPDATE public.timetable_versions SET status='published',updated_by_principal_id=$2,updated_at=statement_timestamp()
 		 WHERE id=$1 AND school_id=$3 AND status='draft'

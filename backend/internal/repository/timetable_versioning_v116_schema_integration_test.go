@@ -97,7 +97,13 @@ func TestTimetableVersioningV116FoundationPostgresIntegration(t *testing.T) {
 	`,publicationID,fixture.schoolID,fixture.academicYearID);err!=nil {
 		t.Fatalf("insert global publication lineage root: %v",err)
 	}
-
+	lifecycleTx,err:=fixture.pool.Begin(ctx)
+	if err!=nil { t.Fatalf("begin publication lifecycle fixture: %v",err) }
+	if err:=appendTimetablePublicationLifecycleFixture(ctx,lifecycleTx,fixture.schoolID,publicationID);err!=nil {
+		_ = lifecycleTx.Rollback(ctx)
+		t.Fatalf("append root publication lifecycle event: %v",err)
+	}
+	if err:=lifecycleTx.Commit(ctx);err!=nil { t.Fatalf("commit publication lifecycle fixture: %v",err) }
 
 	var attachedTimingSetID int64
 	if err := fixture.pool.QueryRow(ctx,

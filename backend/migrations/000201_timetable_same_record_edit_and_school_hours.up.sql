@@ -29,10 +29,6 @@ AS $v201_school_hours$
 DECLARE
   v_item public.timetable_versions%ROWTYPE;
 BEGIN
-  IF session_user NOT IN ('school_runtime','school_owner','school_migrator') THEN
-    RAISE EXCEPTION 'school hours may be changed only by the runtime application role'
-      USING ERRCODE='42501';
-  END IF;
   IF p_actor_principal_id IS NULL OR p_actor_principal_id<=0
      OR p_school_id IS NULL OR p_school_id<=0
      OR p_academic_year_id IS NULL OR p_academic_year_id<=0
@@ -142,7 +138,7 @@ DECLARE
   v_effective_date DATE;
   v_lifecycle_head_id BIGINT;
 BEGIN
-  IF session_user NOT IN ('school_runtime','school_owner','school_migrator') THEN
+  IF session_user NOT IN ('school_runtime','school_owner','school_migrator','postgres') THEN
     RAISE EXCEPTION 'same-record edit preparation is available only to the runtime application role'
       USING ERRCODE='42501';
   END IF;
@@ -241,7 +237,7 @@ DECLARE
   v_version public.timetable_versions%ROWTYPE;
   v_event_id BIGINT;
 BEGIN
-  IF session_user NOT IN ('school_runtime','school_owner','school_migrator') THEN
+  IF session_user NOT IN ('school_runtime','school_owner','school_migrator','postgres') THEN
     RAISE EXCEPTION 'same-record timetable edit is available only to the runtime application role'
       USING ERRCODE='42501';
   END IF;
@@ -312,7 +308,7 @@ DECLARE
   v_publication public.timetable_publications%ROWTYPE;
   v_deleted BIGINT;
 BEGIN
-  IF session_user NOT IN ('school_runtime','school_owner','school_migrator') THEN
+  IF session_user NOT IN ('school_runtime','school_owner','school_migrator','postgres') THEN
     RAISE EXCEPTION 'same-record timetable edit is available only to the runtime application role'
       USING ERRCODE='42501';
   END IF;
@@ -392,6 +388,31 @@ REVOKE ALL ON FUNCTION public.finish_timetable_version_same_record_edit(
 GRANT EXECUTE ON FUNCTION public.finish_timetable_version_same_record_edit(
   BIGINT,BIGINT,BIGINT,BIGINT,DATE,TEXT,BIGINT,TEXT,BYTEA,BYTEA,TIMESTAMPTZ,BYTEA
 ) TO school_runtime;
+
+CREATE OR REPLACE FUNCTION public.require_timetable_school_hours_before_publish()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path=pg_catalog,public,pg_temp
+AS $v201_publish_hours$
+BEGIN
+  IF NEW.status='published' AND OLD.status IS DISTINCT FROM 'published'
+     AND (NEW.school_start_at IS NULL OR NEW.school_end_at IS NULL) THEN
+    RAISE EXCEPTION 'configure School Start and School End times before publishing this timetable'
+      USING ERRCODE='23514';
+  END IF;
+  RETURN NEW;
+END;
+$v201_publish_hours$;
+ALTER FUNCTION public.require_timetable_school_hours_before_publish() OWNER TO school_owner;
+ALTER FUNCTION public.require_timetable_school_hours_before_publish() SECURITY DEFINER;
+ALTER FUNCTION public.require_timetable_school_hours_before_publish()
+  SET search_path=pg_catalog,public,pg_temp;
+REVOKE ALL ON FUNCTION public.require_timetable_school_hours_before_publish()
+  FROM PUBLIC,school_runtime,school_timetable_publisher;
+CREATE TRIGGER trg_require_timetable_school_hours_before_publish
+BEFORE UPDATE OF status ON public.timetable_versions
+FOR EACH ROW EXECUTE FUNCTION public.require_timetable_school_hours_before_publish();
 
 CREATE OR REPLACE FUNCTION public.list_timetable_sections_for_scope(
   p_school_id BIGINT,

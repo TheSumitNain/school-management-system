@@ -9,12 +9,52 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 const timetablePublicationIntegrationKeyID = "integration-timetable-publisher-2026"
 
 var timetablePublicationIntegrationKey = bytes.Repeat([]byte{0x6d}, timetablePublicationAssertionKeyMinBytes)
+
+
+func appendTimetablePublicationLifecycleFixture(ctx context.Context, tx pgx.Tx, schoolID, publicationID int64) error {
+	var effectiveDate, reason string
+	var actorID int64
+	var predecessorPublicationID *int64
+	if err := tx.QueryRow(ctx, `
+		SELECT to_char(publication.effective_from,'YYYY-MM-DD'),
+		       publication.published_by_principal_id,
+		       publication.reason,
+		       lineage.predecessor_publication_id
+		  FROM public.timetable_publications publication
+		  JOIN public.timetable_publication_school_lineage lineage
+		    ON lineage.school_id=publication.school_id
+		   AND lineage.publication_id=publication.id
+		 WHERE publication.school_id=$1 AND publication.id=$2
+	`, schoolID, publicationID).Scan(&effectiveDate,&actorID,&reason,&predecessorPublicationID); err != nil {
+		return err
+	}
+	var predecessorEventID any
+	if predecessorPublicationID != nil {
+		var eventID int64
+		if err := tx.QueryRow(ctx, `
+			SELECT id FROM public.timetable_publication_lifecycle_events
+			 WHERE school_id=$1 AND publication_id=$2 AND event_type='published'
+		`, schoolID,*predecessorPublicationID).Scan(&eventID); err != nil {
+			return err
+		}
+		predecessorEventID=eventID
+	}
+	_,err:=tx.Exec(ctx, `
+		INSERT INTO public.timetable_publication_lifecycle_events(
+			school_id,event_type,publication_id,predecessor_event_id,
+			effective_school_date,actor_principal_id,reason,recorded_at,provenance
+		)
+		VALUES($1,'published',$2,$3,$4::date,$5,btrim($6),statement_timestamp(),'migration_backfill')
+	`,schoolID,publicationID,predecessorEventID,effectiveDate,actorID,reason)
+	return err
+}
 
 // newTimetablePublicationIntegrationRepository provisions a deterministic key
 // fingerprint only inside the disposable PostgreSQL integration database.

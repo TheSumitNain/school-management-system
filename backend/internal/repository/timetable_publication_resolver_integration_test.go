@@ -73,6 +73,9 @@ func TestResolvePublishedTimetableForDatePostgresIntegration(t *testing.T) {
 	`, publicationID, fixture.schoolID, yearStart); err != nil {
 		t.Fatalf("insert global publication lineage fixture: %v", err)
 	}
+	if err:=appendTimetablePublicationLifecycleFixture(fixture.ctx,tx,fixture.schoolID,publicationID);err!=nil {
+		t.Fatalf("append resolver publication lifecycle event: %v",err)
+	}
 	if _, err := tx.Exec(fixture.ctx, `
 		UPDATE public.timetable_versions
 		SET status = 'published', updated_by_principal_id = $2, updated_at = statement_timestamp()
