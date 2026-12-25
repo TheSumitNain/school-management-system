@@ -711,6 +711,9 @@ func (r *AcademicRepository) DeleteTimetableVersion(ctx context.Context,actorID,
  if err:=tx.QueryRow(ctx,`
   SELECT status FROM public.lock_timetable_version_for_lifecycle($1,$2)
  `,schoolID,versionID).Scan(&status);err!=nil{return timetableWriteError(err)}
+ var yearID int64
+ if err:=tx.QueryRow(ctx,`SELECT academic_year_id FROM public.timetable_versions WHERE id=$1 AND school_id=$2`,versionID,schoolID).Scan(&yearID);err!=nil{return timetableWriteError(err)}
+ if err:=rejectTimetableWorkspaceChild(ctx,tx,schoolID,yearID,versionID);err!=nil{return err}
  if status=="published"{
   if _,err:=r.withdrawTimetablePublicationInTx(ctx,tx,actorID,schoolID,versionID,
    "Timetable deleted by an authorized school administrator");err!=nil{return err}
