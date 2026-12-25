@@ -244,6 +244,7 @@ func TestV181PublishedGuardAddsIndependentSuccessorBranch(t *testing.T) {
 		"IF OLD.status=''published'' THEN",
 		"FROM public.timetable_publication_lifecycle_events superseding_event",
 		"prior_publication.academic_year_id=OLD.academic_year_id",
+		"scope_key",
 	} {
 		if !strings.Contains(upSQL, required) {
 			t.Errorf("V181 up migration is missing scoped guard rewrite fragment %q", required)
@@ -274,6 +275,7 @@ func TestV181GuardRowDiffInstrumentation(t *testing.T) {
 		"V181_ACTUAL_GUARD_ROW_DIFF",
 		"jsonb_each(to_jsonb(OLD))",
 		"jsonb_each(to_jsonb(NEW))",
+		"scope_key",
 		"IF TG_OP='UPDATE'",
 	} {
 		if !strings.Contains(got, required) {
