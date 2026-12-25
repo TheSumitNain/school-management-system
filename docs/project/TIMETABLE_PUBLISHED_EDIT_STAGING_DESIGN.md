@@ -1,3 +1,11 @@
+## FOLLOW-UP — weekly workspace grid and retry safety (2026-12-25)
+
+- Replaced the day-card allocation layout with a period-row / working-weekday-column grid. Period edit/delete controls and allocation add/edit/delete actions are available directly in the grid; section-override workspaces restrict the section selector to the source section.
+- Apply keeps its preview on request failure so the same exact revision/date can be retried and retrieve the durable result after a lost response. Workspace mutations clear stale previews; a reload action recovers the latest snapshot/revision after an uncertain mutation response.
+- Empty preview arrays are handled safely. The editor can be closed without discarding the server-side workspace and reopened to resume it.
+- COMMITS: weekly grid ed24e033c21aa9971852cef88beec0bdd61b1adf; weekly grid styles 358069610ef54cd6002bfadb68c1dc46be276d68; idempotent Apply retry/reload recovery 2cc0653397b82d61ecf2cb8f3185c20490fc77a2; safe empty preview handling 8b33af36edb9034daecc583802af22766aa855d3.
+- VALIDATION: source inspection only; no frontend typecheck/build or browser tests were run.
+
 ## FOLLOW-UP — Published workspace frontend contract review (2026-12-25)
 
 - Compared the workspace editor request/response types with the actual Gin handler and SQL snapshot projection. Confirmed the open response UUID, snapshot shape, weekday timing-set field name, period/allocation payload keys, preview blockers, and discard/apply response wrappers.
