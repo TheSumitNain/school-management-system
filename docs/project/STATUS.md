@@ -1,3 +1,20 @@
+## FINAL PRODUCT DECISION — simplify timetable management (2026-12-25)
+
+- User has finalized that timetable records are edited/deleted in place. If there are three timetable records, editing any Draft or Published timetable must leave exactly those same three timetable records. Never create a clone, hidden child timetable, revision version, or duplicate timetable in the database for editing.
+- Draft and Published use the same original card, same expanded Weekly Class Schedule grid, same period/weekday/class/allocation controls, and same Edit settings modal. No separate Published editor/workspace, staging UI, preview/apply edit flow, or republish click for routine edits.
+- Published edits save atomically to the same timetable version ID and preserve Published status. Existing publication/audit evidence must remain immutable and historical; it is not a reason to create another timetable record. Operational resolution must show the updated content safely at the exact effective date, without overlap or a gap.
+- Delete applies to the selected original timetable, Draft or Published. A Published timetable must be safely withdrawn/deactivated before deleting the same version; preserve required publication/audit history and substitution history.
+- School Start (first bell) and School End (dismissal bell) are basic timetable settings, common to all working days (not weekday-specific). Do not add a prayer/assembly activity scheduler in Phase 1.
+- Weekly Timetable: show a compact details card immediately above the weekly grid with timetable name, status, duration/academic year, effective start/end dates, School Start and School End times. Continue to show the full Monday–Saturday week; no date picker.
+- Versions: show an Academic Year selector above the timetable cards and a Refresh action. Timetable cards are filtered by selected academic year. Refresh reloads the selected year and its timetable/configuration data without resetting the selection.
+- The selected academic year may be changed directly in Versions; it is not required to navigate back to Weekly Timetable first.
+- Local DB was confirmed by the user at schema_migrations version 200, dirty=false. Treat V200 as applied locally; do not repeat V200. Any new schema work starts at V201. No production/deployment is authorized.
+- Current implementation audit: Published edit still routes through PublishedEditWorkspaceEditor and its hidden child-version model; the ordinary grid's edit controls are Draft-only. This conflicts with the final decision and must be replaced end-to-end, not merely hidden in the UI.
+- No application source, migration, or database change has yet been made for this final scope. The old workspace code/migrations are historical implementation artifacts; do not create further workspaces or new child timetable versions. Preserve historical evidence while designing a same-record edit path.
+- Implementation order: (1) V201+ secured same-version mutation/publication path and School Start/End persistence/snapshot projection; (2) Go repository/service/handler and API types; (3) unified Draft/Published card/grid and settings modal; (4) Weekly Timetable details card; (5) Versions academic-year selector and Refresh; (6) targeted backend/frontend tests and local migration preflight. Update this status only with verified completed work.
+
+---
+
 ## SOURCE AUDIT — same-version publication constraints (2026-12-25)
 
 - V128 originally enforced one publication per version, but V176 deliberately removes that unique index and adds publication episodes/republication for withdrawn versions. This provides a historical precedent for multiple immutable publication snapshots for one timetable version, but does not itself implement same-record Published editing.
