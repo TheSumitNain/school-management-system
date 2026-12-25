@@ -1227,7 +1227,7 @@ export function applyPublishedEditWorkspace(workspaceID: string, input: Publishe
 
 export type PublishedEditWorkspaceMutationInput = { expected_content_revision: number };
 export function discardPublishedEditWorkspace(workspaceID: string) {
-  return api<{ status: "success"; result: { state: string; closed_at: string } }>(
+  return api<{ status: "success"; state: string; closed_at: string; message: string }>(
     `/school/timetable/edit-workspaces/${encodeURIComponent(workspaceID)}`, { method: "DELETE" },
   );
 }
