@@ -13397,3 +13397,15 @@ Batch 1 follow-through (2026-12-24):
 - NEXT: workspace-scoped mutations (periods, weekdays, allocations) must use the opaque workspace UUID and bump content_revision under the same transaction/lock; then Apply preview + atomic signed withdrawal/successor publication with the exact selected effective date. Continue scheduler/alert/substitution isolation and end-to-end tests before rollout.
 
 - FOLLOW-UP FIXES: V187 rejects reuse of expired editing workspaces until explicit close (dfb5245a1e3b85925074fadbbd68a721203d75c3); V186 predicate hides closed states too (c53526f62fd0b54af8648826043de1c7d107d373); V189 also refuses discard when alert history exists (bcd0568cf7f5c823907914640c3d8d302b3829d2, fab9dc9ac3e651010fa5841f73ac2e87b71687d4); handler was restored/repaired after a malformed regex insertion (8b42219c52ad5060703b993ec9fcb74f44ba9c79); added open-response non-leak test (758ee401cd9845a1a6e8f43943e78f7d750c887c); open/resume now returns HTTP 200 consistently (217a475857bfd03600e547c86d9b373be3a7629d).
+
+
+## RUNNING — schedule/substitution isolation and generic SQL writer guards (2026-12-25)
+
+- V190 adds an owner-controlled trigger on `timetable_publication_schedules`; any INSERT or retarget to a workspace-linked child is rejected, including expired/discarded child states. Generic schedule-create and per-version schedule-list repository paths also call the workspace-child predicate.
+- V191 adds an owner-controlled trigger on `staff_substitutions`; a substitution cannot target a recurring entry owned by any workspace-linked child.
+- V185 Auto-publish trigger now blocks every registered workspace child state, not only `editing`.
+- V192 patches the generic SECURITY DEFINER writers for version metadata, timing-set create/update and weekday update to reject workspace children internally. This prevents direct invocation of those existing generic SQL routines from bypassing the Go repository guard.
+- Added PostgreSQL integration-test source asserting schedule/substitution triggers are enabled and V186 predicate does not filter closed states.
+- COMMITS: V190 up 4439c1fa1654f533a4d0eea76c988f5b8c0a8131, down 9fd35f9ff474dd13da9cfa0dab747881105a6ff5; V191 up e82b277f0f3230b6d5527c44da413f98d50c3f7e, down 84dbd1eac3774e4d89abbdb11e3868f0671cf505; V192 up 2a6b814bbd685902ab6d7c074577146af66af50d, down 5bab55adb70078d5e2493dc190d52e29196db11a; V185 trigger corrections d516bd9c22525b6b887c04338f29eb4aba105478 and bd0be0d620245555490d05dac5907e56714608f6; schedule repository guard a4bd8f4e98029884c019c2fb46098794a073a42d; integration test 96a3d01af1f92cf06844f470aeaab3e72d3a3d5e.
+- VALIDATION: static source inspection only. No Go compile/test, PostgreSQL migration execution, migration rollback test, DB changes, frontend integration, or end-to-end test has been performed. V185–V192 remain unapplied.
+- STILL OUTSTANDING: workspace-scoped mutation endpoints and revision increments; preview; atomic Apply with signed exact-date withdrawal + successor publication + workspace close; full alert/worker direct-entry-point audit; full workspace concurrency/stale-head/expiry tests; frontend editor integration.
