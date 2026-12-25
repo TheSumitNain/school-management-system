@@ -36,6 +36,7 @@ DECLARE
   v_revision BIGINT;
   v_mask SMALLINT;
   v_set_id BIGINT;
+  v_existing_weekday_timing_set_id BIGINT;
 BEGIN
   IF p_actor_principal_id IS NULL OR p_actor_principal_id<=0
      OR p_school_id IS NULL OR p_school_id<=0 OR p_workspace_id IS NULL
@@ -142,6 +143,21 @@ BEGIN
       END IF;
     ELSIF p_weekday_timing_set_id IS NOT NULL THEN
       RAISE EXCEPTION 'non-working weekday cannot reference a timing set' USING ERRCODE='23514';
+    END IF;
+    SELECT wd.timing_set_id INTO v_existing_weekday_timing_set_id
+      FROM public.timetable_version_weekdays wd
+     WHERE wd.school_id=p_school_id AND wd.academic_year_id=v_workspace.academic_year_id
+       AND wd.timetable_version_id=v_workspace.child_version_id
+       AND wd.iso_weekday=p_iso_weekday
+     FOR UPDATE;
+    IF NOT FOUND THEN RAISE EXCEPTION 'workspace weekday row not found' USING ERRCODE='P0002'; END IF;
+    IF EXISTS(SELECT 1 FROM public.timetable_entries e
+      WHERE e.school_id=p_school_id AND e.academic_year_id=v_workspace.academic_year_id
+        AND e.timetable_version_id=v_workspace.child_version_id AND e.day_of_week=p_iso_weekday)
+       AND (p_day_state<>'working'
+         OR p_weekday_timing_set_id IS DISTINCT FROM v_existing_weekday_timing_set_id) THEN
+      RAISE EXCEPTION 'weekday configuration cannot change while timetable allocations use its current timing set'
+        USING ERRCODE='55000';
     END IF;
     UPDATE public.timetable_version_weekdays wd
        SET day_state=p_day_state,timing_set_id=p_weekday_timing_set_id,
