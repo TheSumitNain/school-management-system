@@ -40,7 +40,7 @@ BEGIN
   IF p_actor_principal_id IS NULL OR p_actor_principal_id<=0
      OR p_school_id IS NULL OR p_school_id<=0 OR p_workspace_id IS NULL
      OR p_expected_revision IS NULL OR p_expected_revision<=0
-     OR p_operation NOT IN ('create','update','delete') THEN
+     OR p_operation IS NULL OR p_operation NOT IN ('create','update','delete') THEN
     RAISE EXCEPTION 'invalid workspace allocation mutation input' USING ERRCODE='23514';
   END IF;
   IF p_operation IN ('create','update') AND (
