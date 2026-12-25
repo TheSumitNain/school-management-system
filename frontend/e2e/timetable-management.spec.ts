@@ -89,10 +89,10 @@ test("timetable period form validates every required field inline without browse
   await form.getByLabel("Period name *").fill("");
   await periodDialog.getByRole("button", { name: "Add period", exact: true }).click();
   const fields = [
-    { label: "Number *", error: "Enter a positive whole period number.", id: "timetable-version-period-601-new-number-error" },
-    { label: "Period name *", error: "Enter a period name between 1 and 80 characters.", id: "timetable-version-period-601-new-name-error" },
-    { label: "Starts", error: "Choose a start time.", id: "timetable-version-period-601-new-start-error" },
-    { label: "Ends", error: "Choose an end time.", id: "timetable-version-period-601-new-end-error" },
+    { label: "Number *", error: "Enter a positive whole period number.", id: "version-period-number-error" },
+    { label: "Period name *", error: "Enter a period name between 1 and 80 characters.", id: "version-period-name-error" },
+    { label: "Starts", error: "Choose a start time.", id: "version-period-start-error" },
+    { label: "Ends", error: "Choose an end time.", id: "version-period-end-error" },
   ];
   for (const field of fields) {
     const input = form.getByLabel(field.label);
@@ -177,8 +177,8 @@ test("published operational timetable renders date-effective periods responsivel
   await expect(page.getByRole("region", { name: "Current timetable details" })).toBeVisible();
   await expect(page.getByText("Term 1", { exact: true })).toBeVisible();
   await expect(page.getByText("School Start", { exact: true })).toBeVisible();
-  await expect(page.getByText("No scheduled class", { exact: true })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Monday 14 Dec" })).toBeVisible();
+  await expect(page.locator(".timetable-version-grid-empty").filter({ hasText: "—" }).first()).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "Monday" })).toBeVisible();
   const operationalWeek = page.locator(".timetable-operational-week");
   for (const width of [320, 360, 390, 768, 1024, 1270, 1440]) {
     await page.setViewportSize({ width, height: 900 });

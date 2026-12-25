@@ -29,9 +29,9 @@ const errorText = (error: unknown) => error instanceof Error ? error.message : "
 const isOngoingTimetableAssignment = (assignment: TeacherSubjectAssignment) => !assignment.revoked_at && assignment.effective_to == null;
 
 
-type VersionTimePickerProps = { value: string; onChange: (value: string) => void; ariaLabel: string; disabled?: boolean };
+type VersionTimePickerProps = { value: string; onChange: (value: string) => void; ariaLabel: string; disabled?: boolean; invalid?: boolean; describedBy?: string };
 
-function VersionTimePicker({ value, onChange, ariaLabel, disabled = false }: VersionTimePickerProps) {
+function VersionTimePicker({ value, onChange, ariaLabel, disabled = false, invalid = false, describedBy }: VersionTimePickerProps) {
   const [open, setOpen] = useState(false);
   const [popoverPosition, setPopoverPosition] = useState<{ top: number; left: number; width: number } | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -85,7 +85,7 @@ function VersionTimePicker({ value, onChange, ariaLabel, disabled = false }: Ver
   }
 
   return <div className="timetable-version-time-picker" ref={rootRef}>
-    <button type="button" className="timetable-version-time-trigger" aria-label={ariaLabel} aria-haspopup="dialog" aria-expanded={open} disabled={disabled} onClick={() => setOpen(current => !current)}>
+    <button type="button" className="timetable-version-time-trigger" aria-label={ariaLabel} aria-invalid={invalid || undefined} aria-describedby={describedBy} aria-haspopup="dialog" aria-expanded={open} disabled={disabled} onClick={() => setOpen(current => !current)}>
       <span>{display}</span><CalendarClock size={15} aria-hidden="true"/>
     </button>
     {open && popoverPosition && createPortal(<div ref={popoverRef} className="timetable-version-time-popover" style={{ position: "fixed", top: popoverPosition.top, left: popoverPosition.left, width: popoverPosition.width }} role="dialog" aria-label={`Choose ${ariaLabel.toLowerCase()}`}>
@@ -1587,8 +1587,8 @@ export function TimetableManagementPage({ permissions }: Props) {
         {(() => { const timingSetID = versionPeriodDialogTimingSetID!; const draft = getVersionPeriodDraft(timingSetID); return <div className="timetable-version-period-new">
           <label>Number *<input id={"timetable-version-period-" + timingSetID + "-new-number"} type="number" min="1" step="1" required value={draft.period_number} aria-invalid={Boolean(versionPeriodFieldErrors.period_number)} aria-describedby={versionPeriodFieldErrors.period_number ? "version-period-number-error" : undefined} disabled={configurationSaving} onChange={event => updateVersionPeriodDraft(timingSetID,"period_number",event.target.value)}/>{versionPeriodFieldErrors.period_number && <small className="app-field-error" id="version-period-number-error" role="alert">{versionPeriodFieldErrors.period_number}</small>}</label>
           <label>Period name *<input id={"timetable-version-period-" + timingSetID + "-new-name"} required value={draft.name} maxLength={80} aria-invalid={Boolean(versionPeriodFieldErrors.name)} aria-describedby={versionPeriodFieldErrors.name ? "version-period-name-error" : undefined} disabled={configurationSaving} onChange={event => updateVersionPeriodDraft(timingSetID,"name",event.target.value)}/>{versionPeriodFieldErrors.name && <small className="app-field-error" id="version-period-name-error" role="alert">{versionPeriodFieldErrors.name}</small>}</label>
-          <label>Starts *<VersionTimePicker ariaLabel="Starts" value={draft.starts_at} disabled={configurationSaving} onChange={value => updateVersionPeriodDraft(timingSetID,"starts_at",value)}/>{versionPeriodFieldErrors.starts_at && <small className="app-field-error" role="alert">{versionPeriodFieldErrors.starts_at}</small>}</label>
-          <label>Ends *<VersionTimePicker ariaLabel="Ends" value={draft.ends_at} disabled={configurationSaving} onChange={value => updateVersionPeriodDraft(timingSetID,"ends_at",value)}/>{versionPeriodFieldErrors.ends_at && <small className="app-field-error" role="alert">{versionPeriodFieldErrors.ends_at}</small>}</label>
+          <label>Starts *<VersionTimePicker ariaLabel="Starts" value={draft.starts_at} disabled={configurationSaving} invalid={Boolean(versionPeriodFieldErrors.starts_at)} describedBy={versionPeriodFieldErrors.starts_at ? "version-period-start-error" : undefined} onChange={value => updateVersionPeriodDraft(timingSetID,"starts_at",value)}/>{versionPeriodFieldErrors.starts_at && <small className="app-field-error" id="version-period-start-error" role="alert">{versionPeriodFieldErrors.starts_at}</small>}</label>
+          <label>Ends *<VersionTimePicker ariaLabel="Ends" value={draft.ends_at} disabled={configurationSaving} invalid={Boolean(versionPeriodFieldErrors.ends_at)} describedBy={versionPeriodFieldErrors.ends_at ? "version-period-end-error" : undefined} onChange={value => updateVersionPeriodDraft(timingSetID,"ends_at",value)}/>{versionPeriodFieldErrors.ends_at && <small className="app-field-error" id="version-period-end-error" role="alert">{versionPeriodFieldErrors.ends_at}</small>}</label>
           <label className="timetable-checkbox"><input type="checkbox" checked={draft.is_break} disabled={configurationSaving} onChange={event => updateVersionPeriodDraft(timingSetID,"is_break",event.target.checked)}/>This is a break period</label>
           {configurationError && <div className="timetable-feedback error" role="alert">{configurationError}</div>}
           <div className="timetable-version-dialog-actions"><button type="button" className="timetable-secondary" onClick={() => setVersionPeriodDialogTimingSetID(null)} disabled={configurationSaving}>Cancel</button><button type="button" className="timetable-primary" onClick={() => void createVersionPeriod(timingSetID)} disabled={configurationSaving}>{configurationSaving ? "Saving…" : "Add period"}</button></div>

@@ -575,7 +575,7 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await versionCards.nth(0).locator(".timetable-version-card-actions").getByRole("button", { name: "Edit settings" }).click();
   const publishedEditDialog = page.getByRole("dialog", { name: "Edit timetable" });
   await expect(publishedEditDialog).toBeVisible();
-  await expect(publishedEditDialog.getByLabel("Apply changes from")).toHaveValue("2026-12-25");
+  await expect(publishedEditDialog.getByLabel("Apply changes from")).toContainText("25 Dec 2026");
   await publishedEditDialog.getByLabel("Timetable name *").fill("Regular Published Edit");
   await publishedEditDialog.getByRole("button", { name: "Save changes" }).click();
   await expect(publishedEditDialog).toHaveCount(0);
