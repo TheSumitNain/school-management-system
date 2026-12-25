@@ -153,8 +153,9 @@ jobs:
             SELECT pg_catalog.pg_get_functiondef(
               'public.v135_timetable_entry_is_operational_on_date(bigint,bigint,date)'::regprocedure
             ) INTO operational_definition;
-            IF position('timetable_publication_school_lineage' IN operational_definition)=0 THEN
-              RAISE EXCEPTION 'V154 global operational timetable resolver is not installed at migration version %',installed_version;
+            IF position('resolve_timetable_publication_snapshot_id_for_date' IN operational_definition)=0
+               OR position('timetable_publication_content_snapshots' IN operational_definition)=0 THEN
+              RAISE EXCEPTION 'V174 lifecycle and immutable-snapshot operational resolver is not installed at migration version %',installed_version;
             END IF;
 
             IF NOT EXISTS (
