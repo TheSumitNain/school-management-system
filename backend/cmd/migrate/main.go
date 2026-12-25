@@ -939,14 +939,14 @@ func main() {
 		if closeErr := stepSource.Close(); closeErr != nil {
 			log.Fatal("Could not close bounded-step migration source: ", closeErr)
 		}
-		fmt.Fprintf(os.Stdout, "Bounded migration preflight: start=%d requested_steps=%d expected_end=%d\\n", startVersion, *steps, expectedVersion)
+		fmt.Fprintf(os.Stdout, "Bounded migration preflight: start=%d requested_steps=%d expected_end=%d\n", startVersion, *steps, expectedVersion)
 		err = m.Steps(*steps)
 		if err == nil || err == migrate.ErrNoChange {
 			actualVersion, actualDirty, actualErr := m.Version()
 			if actualErr != nil {
 				log.Fatal("Could not verify migration state after bounded migration: ", actualErr)
 			}
-			fmt.Fprintf(os.Stdout, "Bounded migration result: version=%d dirty=%t\\n", actualVersion, actualDirty)
+			fmt.Fprintf(os.Stdout, "Bounded migration result: version=%d dirty=%t\n", actualVersion, actualDirty)
 			if actualDirty || actualVersion != expectedVersion {
 				log.Fatalf("Bounded migration step-count mismatch: expected version=%d dirty=false, found version=%d dirty=%t", expectedVersion, actualVersion, actualDirty)
 			}
