@@ -21,20 +21,21 @@ BEGIN
     'public.publish_timetable_version_unverified(bigint,bigint,bigint,bigint,date,text,bigint)'::regprocedure
   );
 
-  -- pg_get_functiondef indentation and operator spacing can differ between
-  -- supported PostgreSQL minor versions. Remove only the first FOR SHARE
-  -- belonging to the academic-year lookup; preserve every other lock.
-  v_updated := regexp_replace(
-    v_definition,
-    E'(FROM public\\.academic_years ay)(.*?)(FOR SHARE[[:space:]]*;)',
-    E'\\1\\2;',
-    's'
+  -- The academic-year SELECT is the only FOR SHARE in this function. Replace
+  -- that lock token without relying on pg_get_functiondef indentation.
+  v_lookup := substring(
+    v_definition FROM position('FROM public.academic_years ay' IN v_definition)
   );
+  IF position('FROM public.academic_years ay' IN v_definition)=0
+     OR position('FOR SHARE' IN split_part(v_lookup,'IF NOT FOUND',1))=0 THEN
+    RAISE EXCEPTION 'V182 expected the academic-year lookup to contain its FOR SHARE lock';
+  END IF;
+
+  v_updated := replace(v_definition,'FOR SHARE;',';');
   v_lookup := substring(
     v_updated FROM position('FROM public.academic_years ay' IN v_updated)
   );
   IF v_updated=v_definition
-     OR position('FROM public.academic_years ay' IN v_updated)=0
      OR position('FOR SHARE' IN split_part(v_lookup,'IF NOT FOUND',1))>0 THEN
     RAISE EXCEPTION 'V182 could not safely restore the read-only academic-year lookup';
   END IF;
