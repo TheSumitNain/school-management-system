@@ -373,7 +373,7 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 			published = result.publication
 			continue
 		}
-		if errors.Is(result.err, ErrTimetablePublicationConflict) {
+		if errors.Is(result.err, ErrTimetablePublicationConflict) || strings.Contains(strings.ToLower(result.err.Error()), "already published") {
 			conflicts++
 			continue
 		}

@@ -54,6 +54,7 @@ type TimetableVersion struct {
 	SchoolEndAt *string `json:"school_end_at,omitempty"`
 	SchoolLocalToday string `json:"school_local_today,omitempty"`
 	IsCurrentPublication bool `json:"is_currently_published"`
+	PublishedEffectiveFrom *string `json:"published_effective_from,omitempty"`
 }
 
 type CreateTimetableVersionInput struct {
@@ -138,7 +139,7 @@ func scanTimetableVersionList(row interface{ Scan(...any) error }) (*TimetableVe
  err:=row.Scan(&item.ID,&item.SchoolID,&item.AcademicYearID,&item.ScopeType,&item.SectionID,&item.DayScopeType,
  &item.WeekdayMask,&item.Priority,&item.Name,&item.RevisionNumber,&item.Status,&item.LegacyCompatibility,
  &item.SourceVersionID,&item.CreatedByPrincipalID,&item.UpdatedByPrincipalID,&item.CreatedAt,&item.UpdatedAt,
- &item.StartDate,&item.EndDate,&item.AutoPublish,&item.SchoolStartAt,&item.SchoolEndAt,&item.IsCurrentPublication)
+ &item.StartDate,&item.EndDate,&item.AutoPublish,&item.SchoolStartAt,&item.SchoolEndAt,&item.IsCurrentPublication,&item.PublishedEffectiveFrom)
  if err!=nil{return nil,timetableWriteError(err)};return &item,nil
 }
 
@@ -148,6 +149,14 @@ const timetableVersionColumns = `
 	source_version_id, created_by_principal_id, updated_by_principal_id, created_at, updated_at,
 	to_char(start_date, 'YYYY-MM-DD'), to_char(end_date, 'YYYY-MM-DD'), auto_publish,
 	to_char(school_start_at, 'HH24:MI'), to_char(school_end_at, 'HH24:MI')
+`
+
+const timetableVersionListColumns = `
+	v.id,v.school_id,v.academic_year_id,v.scope_type,v.section_id,v.day_scope_type,
+	v.weekday_mask,v.priority,v.name,v.revision_number,v.status,v.legacy_compatibility,
+	v.source_version_id,v.created_by_principal_id,v.updated_by_principal_id,v.created_at,v.updated_at,
+	to_char(v.start_date,'YYYY-MM-DD'),to_char(v.end_date,'YYYY-MM-DD'),v.auto_publish,
+	to_char(v.school_start_at,'HH24:MI'),to_char(v.school_end_at,'HH24:MI')
 `
 
 func (r *AcademicRepository) ListTimetableVersions(ctx context.Context, actorID, schoolID, yearID int64) ([]TimetableVersion, error) {
@@ -162,7 +171,29 @@ func (r *AcademicRepository) ListTimetableVersions(ctx context.Context, actorID,
 	if !yearExists { return nil, ErrTimetableNotFound }
 	_, schoolLocalToday, calendarErr := attendanceCalendarSnapshot(ctx, time.Now().UTC())
 	if calendarErr != nil { return nil, calendarErr }
-	rows, err := r.db.Query(ctx, `SELECT `+timetableVersionColumns+`, is_currently_published FROM public.list_timetable_versions_with_state($1,$2)`, schoolID, yearID)
+	rows, err := r.db.Query(ctx, `
+		WITH lifecycle AS MATERIALIZED (
+			SELECT * FROM public.read_timetable_publication_lifecycle_snapshot($1)
+		)
+		SELECT `+timetableVersionListColumns+`,
+		       (v.status='published' AND active.publication_effective_from<=$3::date),
+		       CASE WHEN v.status='published' THEN to_char(active.publication_effective_from,'YYYY-MM-DD') END
+		  FROM public.list_timetable_versions($1,$2) v
+		  LEFT JOIN LATERAL (
+			SELECT published.publication_effective_from
+			  FROM lifecycle published
+			 WHERE published.timetable_version_id=v.id
+			   AND published.event_type='published'
+			   AND NOT EXISTS (
+				 SELECT 1 FROM lifecycle withdrawn
+				  WHERE withdrawn.publication_id=published.publication_id
+				    AND withdrawn.event_type='withdrawn'
+			   )
+			 ORDER BY published.publication_id DESC
+			 LIMIT 1
+		  ) active ON TRUE
+		 ORDER BY v.scope_type,v.priority DESC,v.name,v.id
+	`, schoolID, yearID, schoolLocalToday)
 	if err != nil { return nil, fmt.Errorf("list timetable versions: %w", err) }
 	defer rows.Close()
 	items := make([]TimetableVersion, 0)
@@ -820,7 +851,21 @@ func (r *AcademicRepository) CreateTimetableRevisionFromInactive(ctx context.Con
 }
 
 // DeleteTimetableVersion withdraws Published timetables when needed, then hides the same record with an audited tombstone while retaining all timetable and operational history.
-func (r *AcademicRepository) DeleteTimetableVersion(ctx context.Context,actorID,schoolID,versionID int64)error{
+func (r *AcademicRepository) DeleteTimetableVersion(ctx context.Context, actorID, schoolID, versionID int64) error {
+	// A schedule worker may append a publication while this delete waits for the
+	// school write mutex. The first transaction then rolls back on its stale
+	// lifecycle head; retry once in a fresh transaction against the new head.
+	for attempt := 0; attempt < 2; attempt++ {
+		err := r.deleteTimetableVersionOnce(ctx, actorID, schoolID, versionID)
+		if errors.Is(err, ErrTimetablePublicationConflict) && attempt == 0 {
+			continue
+		}
+		return err
+	}
+	return ErrTimetablePublicationConflict
+}
+
+func (r *AcademicRepository) deleteTimetableVersionOnce(ctx context.Context,actorID,schoolID,versionID int64)error{
  if r==nil||r.db==nil||actorID<=0||schoolID<=0||versionID<=0{return ErrInvalidTimetableInput}
  if r.publicationDB==nil||r.publicationKeyID==""||len(r.publicationSigningKey)!=timetablePublicationAssertionKeyMinBytes{
   return ErrTimetablePublisherUnavailable

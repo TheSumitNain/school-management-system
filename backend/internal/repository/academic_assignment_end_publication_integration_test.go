@@ -381,13 +381,16 @@ func TestV134AssignmentEndPublicationDependencyGuardPostgresIntegration(t *testi
 		if err:=f.pool.QueryRow(f.ctx,`SELECT revoked_at FROM teacher_subject_assignments WHERE id=$1`,f.assignmentID).Scan(&revokedAt);err!=nil{t.Fatalf("verify revocation was rolled back: %v",err)}
 		if revokedAt!=nil{t.Fatal("blocked revocation changed assignment history")}
 	})
-	t.Run("superseded published version is retained unchanged",func(t *testing.T){
+	t.Run("superseded version returns to Draft and its immutable row is retained",func(t *testing.T){
 		f:=newV134AssignmentEndFixture(t)
 		versionID:=f.addVersionedEntry(t,true,false,false)
 		if err:=f.endAssignment();err!=nil{t.Fatalf("end assignment with a superseded immutable row: %v",err)}
 		var retained int
 		if err:=f.pool.QueryRow(f.ctx,`SELECT count(*) FROM timetable_entries WHERE teacher_subject_assignment_id=$1 AND timetable_version_id=$2`,f.assignmentID,versionID).Scan(&retained);err!=nil{t.Fatalf("verify superseded row retained: %v",err)}
 		if retained!=1{t.Fatalf("superseded timetable rows retained=%d; want 1 unchanged row",retained)}
+		var status string
+		if err:=f.pool.QueryRow(f.ctx,`SELECT status FROM timetable_versions WHERE id=$1 AND school_id=$2`,versionID,f.schoolID).Scan(&status);err!=nil{t.Fatalf("read superseded timetable status: %v",err)}
+		if status!="draft"{t.Fatalf("superseded timetable status=%q; want draft",status)}
 	})
 	t.Run("repository preview and confirmation block the selected published version",func(t *testing.T){
 		f:=newV134AssignmentEndFixture(t)
@@ -442,7 +445,7 @@ func TestV134AssignmentEndPublicationDependencyGuardPostgresIntegration(t *testi
 			f.ctx,f.actorID,f.schoolID,f.assignmentID,f.today,
 		)
 		if err!=nil{t.Fatalf("preview school-wide successor dependency: %v",err)}
-		if len(preview.Dependencies)!=1 || preview.Dependencies[0].DependencyKind!="published_superseded" {
+		if len(preview.Dependencies)!=1 || preview.Dependencies[0].DependencyKind!="draft" || preview.Dependencies[0].BlocksAssignmentEnd || preview.Dependencies[0].RequiresResolution {
 			t.Fatalf("school-wide successor should supersede the current version: %+v",preview.Dependencies)
 		}
 		if _,err:=NewAcademicRepository(f.pool).EndTeacherSubjectAssignmentWithResolutions(
@@ -459,7 +462,7 @@ func TestV134AssignmentEndPublicationDependencyGuardPostgresIntegration(t *testi
 			f.ctx,f.actorID,f.schoolID,f.assignmentID,f.today,
 		)
 		if err!=nil{t.Fatalf("preview superseded published dependency: %v",err)}
-		if len(preview.Dependencies)!=1 || preview.Dependencies[0].DependencyKind!="published_superseded" ||
+		if len(preview.Dependencies)!=1 || preview.Dependencies[0].DependencyKind!="draft" ||
 			preview.Dependencies[0].BlocksAssignmentEnd || preview.Dependencies[0].RequiresResolution {
 			t.Fatalf("superseded published dependency preview = %+v",preview.Dependencies)
 		}
