@@ -31,6 +31,11 @@ type timetableVersionManagementService interface {
 	CreateVersion(context.Context, int64, int64, repository.CreateTimetableVersionInput) (*repository.TimetableVersion, error)
 }
 
+
+type timetablePublishedEditWorkspaceService interface {
+	OpenPublishedEditWorkspace(context.Context, int64, int64, int64, int64) (*repository.TimetablePublishedEditWorkspace, error)
+}
+
 type timetableVersionDeleteService interface {
 	DeleteTimetableVersion(context.Context, int64, int64, int64) error
 }
@@ -838,4 +843,32 @@ func (h *TimetableHandler) AcknowledgePublicationAlert(c *gin.Context) {
 		timetableError(c,err,"Timetable publication alert"); return
 	}
 	c.JSON(http.StatusOK,gin.H{"status":"success","message":"Timetable alert acknowledged"})
+}
+
+
+func (h *TimetableHandler) OpenPublishedEditWorkspace(c *gin.Context) {
+	actor, schoolID, ok := h.ready(c)
+	if !ok { return }
+	versionID, valid := timetablePathID(c, "versionID")
+	if !valid {
+		c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid timetable version ID"})
+		return
+	}
+	var req struct { AcademicYearID int64 `json:"academic_year_id"` }
+	if c.ShouldBindJSON(&req) != nil || req.AcademicYearID <= 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"A valid academic_year_id is required"})
+		return
+	}
+	service, supported := h.service.(timetablePublishedEditWorkspaceService)
+	if !supported {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"status":"error","message":"Published timetable editing is unavailable"})
+		return
+	}
+	workspace, err := service.OpenPublishedEditWorkspace(timetableOperationContext(c), actor, schoolID, req.AcademicYearID, versionID)
+	if err != nil {
+		log.Printf("[timetable] OpenPublishedEditWorkspace failed: school_id=%d actor_id=%d version_id=%d academic_year_id=%d err=%v", schoolID, actor, versionID, req.AcademicYearID, err)
+		timetableError(c, err, "Published timetable edit workspace")
+		return
+	}
+	c.JSON(http.StatusCreated, gin.H{"status":"success","workspace":workspace})
 }
