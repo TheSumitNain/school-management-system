@@ -1,3 +1,10 @@
+## V199 applied-child lifecycle release — 2026-12-25
+
+- Static review found V185/V186 kept every workspace child hidden and blocked generic/operational access even after a successful Apply.
+- Added V199: the workspace-child predicate and normal Versions list now isolate only non-applied workspace children. Once V198 atomically marks a workspace applied, its successor becomes a normal listed Published timetable and is available to normal publication resolution and substitution workflows. Discarded/expired children remain hidden and guarded.
+- Added a rollback guard that refuses to restore the old hiding behavior after any successful Apply, plus a source-level boundary assertion.
+- This migration is source-only and has NOT been executed.
+
 ## Frontend API client checkpoint — 2026-12-25
 
 - Added typed frontend API clients for workspace open/read, metadata/configuration/period/allocation mutations, discard, replacement preview and Apply.
