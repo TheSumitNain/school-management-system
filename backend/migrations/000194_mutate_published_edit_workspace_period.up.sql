@@ -42,7 +42,7 @@ BEGIN
   IF p_actor_principal_id IS NULL OR p_actor_principal_id<=0
      OR p_school_id IS NULL OR p_school_id<=0 OR p_workspace_id IS NULL
      OR p_expected_revision IS NULL OR p_expected_revision<=0
-     OR p_operation NOT IN ('create','update','delete') THEN
+     OR p_operation IS NULL OR p_operation NOT IN ('create','update','delete') THEN
     RAISE EXCEPTION 'invalid workspace period mutation input' USING ERRCODE='23514';
   END IF;
   IF NOT EXISTS (
@@ -124,7 +124,7 @@ BEGIN
        AND ts.timetable_version_id=v_workspace.child_version_id
      FOR UPDATE;
     IF NOT FOUND THEN
-      RAISE EXCEPTION 'timing set does not belong to this workspace' USING ERRCODE='23503';
+      RAISE EXCEPTION 'timing set does not belong to this workspace' USING ERRCODE='23514';
     END IF;
     IF p_operation='create' THEN
       INSERT INTO public.timetable_periods(school_id,academic_year_id,period_number,name,starts_at,ends_at,is_break,timing_set_id)
