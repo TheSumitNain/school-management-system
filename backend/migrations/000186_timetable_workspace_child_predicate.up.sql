@@ -27,7 +27,6 @@ AS $v186_workspace_child$
      WHERE w.school_id=p_school_id
        AND w.academic_year_id=p_academic_year_id
        AND w.child_version_id=p_version_id
-       AND w.state='editing'
   )
 $v186_workspace_child$;
 
