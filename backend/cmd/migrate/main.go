@@ -72,6 +72,32 @@ func extractV181PublishedGuardBlock(migrationSQL string) (string, error) {
 }
 
 
+
+ // instrumentV181GuardRowDiff inserts a rollback-only diagnostic immediately
+// before the successor branch. It reports every OLD/NEW column difference
+// visible to the trigger, without changing the migration itself.
+func instrumentV181GuardRowDiff(definition string) (string, error) {
+	const marker = "      IF TG_OP='UPDATE'"
+	if strings.Count(definition, marker) != 1 {
+		return "", fmt.Errorf("expected exactly one V181 successor UPDATE branch marker")
+	}
+	const probe = `      RAISE EXCEPTION 'V181_ACTUAL_GUARD_ROW_DIFF: %',
+        COALESCE((
+          SELECT string_agg(
+                   format('%s old=%s new=%s',
+                     COALESCE(old_field.key,new_field.key),
+                     COALESCE(old_field.value::TEXT,'<missing>'),
+                     COALESCE(new_field.value::TEXT,'<missing>')),
+                   '; ' ORDER BY COALESCE(old_field.key,new_field.key))
+            FROM jsonb_each(to_jsonb(OLD)) old_field
+            FULL JOIN jsonb_each(to_jsonb(NEW)) new_field USING (key)
+           WHERE COALESCE(old_field.key,new_field.key) <> ALL (
+                   ARRAY['status','auto_publish','updated_by_principal_id','updated_at']::TEXT[])
+             AND old_field.value IS DISTINCT FROM new_field.value
+        ), '<none>');
+      IF TG_OP='UPDATE'`
+	return strings.Replace(definition, marker, probe, 1), nil
+}
  // summarizeV181GuardDefinition captures the rewritten published-version branch and
 // the ordered BEFORE triggers so rollback-only diagnostics show the exact guard
 // text PostgreSQL installed, not merely the presence of an insertion marker.
@@ -209,6 +235,16 @@ func validateV181Transaction(cfg config.Config, dbURL *url.URL, m *migrate.Migra
 					summarizeV181GuardDefinition(rewrittenDefinition),
 					triggerOrder,
 				)
+ 
+				instrumentedDefinition, instrumentErr := instrumentV181GuardRowDiff(rewrittenDefinition)
+				if instrumentErr != nil {
+					guardRewriteDiagnostic += "; row_diff_instrumentation_error=" + instrumentErr.Error()
+				} else if _, instrumentExecErr := tx.Exec(instrumentedDefinition); instrumentExecErr != nil {
+					guardRewriteDiagnostic += "; row_diff_instrumentation_install_error=" + instrumentExecErr.Error()
+				} else {
+					guardRewriteDiagnostic += "; actual_trigger_row_diff=instrumented"
+				}
+
 			}
 			// Keep the isolated rewritten guard installed while probing each exact
 			// backfill UPDATE below. The outer transaction is rollback-only, so
