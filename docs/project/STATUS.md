@@ -1,3 +1,12 @@
+## CURRENT STATUS — V181 archived timetable protection correction (2026-12-25)
+
+- Read-only database inspection confirmed timetable version 8 has a timetable_version_archives row with removal_action='archived'; version 9 has no archive row. The V178 tombstone guard intentionally rejects every UPDATE to archived versions.
+- V181 backfill previously selected archived version 8, so its legitimate supersession-to-Draft update was rejected. Do not weaken or bypass the tombstone guard and do not modify/delete archive or lifecycle history.
+- Corrected V181 source so both the existing-record backfill and the live supersession trigger skip archived predecessor versions. Non-archived superseded versions remain eligible for the normal audited Draft transition.
+- Added a focused migration source test asserting both archive exclusions. No down-migration change is needed because no database object is added for this filter.
+- **VALIDATION:** source edits only; not yet pulled, tested, or rehearsed. Local database remains at migration state 180/false; V181 is NOT applied.
+- **NEXT:** pull the new commit, run go test ./cmd/migrate, then rerun the rollback-only V181 validator. Confirm version 8 is skipped and version 9's exact UPDATE probe succeeds. Apply no migration until the complete rollback-only validator passes.
+
 ## CURRENT STATUS — V181 exact guard/trigger diagnostic (2026-12-25)
 
 - The previous rollback-only run confirmed the isolated V181 guard rewrite executes and reports the successor branch marker, but exact backfill UPDATE probes still hit the Published immutability exception. The existing diagnostic only checked marker presence and did not show the actual installed branch body or ordered triggers.
