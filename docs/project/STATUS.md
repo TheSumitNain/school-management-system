@@ -1,3 +1,15 @@
+## CURRENT STATUS — V182 publish HTTP 500 correction (2026-12-25)
+
+- Root cause confirmed from the installed `public.publish_timetable_version_unverified(...)` definition: its academic-year lookup used `FOR SHARE`, which requires UPDATE privilege on `academic_years`. `school_owner` intentionally has SELECT=true and UPDATE=false. Do not grant UPDATE.
+- V182 restores the plain read-only academic-year SELECT while preserving the school schedule-write mutex, SECURITY DEFINER ownership/search_path and the existing least-privilege ACL.
+- V182 migration UP/DOWN source matching initially used literal backslash-n sequences; corrected both files to use actual newlines. Focused migration tests passed and `-validate-v182-transaction` passed in a rollback-only transaction.
+- User's subsequent local diagnostic reports `public.schema_migrations=182/false` and `golang-migrate Version()=182/false`, connected to local `school_management` as `school_owner` (session_user `school_migrator`). Treat V182 as applied and clean. Do not rerun or force migration metadata.
+- The initial `go run ./cmd/migrate -steps 1` printed `file does not exist`, but the later direct diagnostic conclusively reports 182/false. The migration source directory and V182 UP file both exist. Do not spend further time on migration runner diagnosis unless a later migration actually needs it.
+- Publish API outcome is NOT YET VERIFIED after V182. Handler `PublishVersion` already logs the full underlying error as `[timetable] PublishVersion failed: ... err=%v`; generic HTTP 500 response masks that detail from the browser. Next action: retry Publish once from the existing timetable UI and inspect the API server terminal for that exact log line. Do not change timetable data or retry repeatedly. Use the logged PostgreSQL error to make the next targeted correction.
+- Untracked local backups/artifacts remain untouched. No production/deployment operation.
+
+---
+
 ## CURRENT STATUS — V181 archived timetable protection correction (2026-12-25)
 
 - Read-only database inspection confirmed timetable version 8 has a timetable_version_archives row with removal_action='archived'; version 9 has no archive row. The V178 tombstone guard intentionally rejects every UPDATE to archived versions.
