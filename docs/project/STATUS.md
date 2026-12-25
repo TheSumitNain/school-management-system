@@ -1,3 +1,14 @@
+## CURRENT STATUS — V199 applied locally; V200 next (2026-12-25)
+
+- User applied exactly one migration step from version 199: command reported start=199, requested_steps=1, final version=200, dirty=false, exit code 0. This means V199 is applied; V200 has not been executed.
+- Pre-V199 backup was successfully created and verified with pg_restore: `D:\\school-management-system-backups\\school_management_before_v199_20261225.dump` (1,188,003 bytes).
+- Post-V199 read-only checks passed: workspace child predicate and version list function exist; applied workspace rows=0; school_runtime can execute the list function but cannot directly SELECT the private workspace table.
+- V200 source migration `000200_defer_workspace_source_draft_transition.up.sql` adds a publisher-only, actor/workspace/revision/source-head-bound withdrawal function. It appends the signed withdrawal without changing source status; the V181 successor append performs Published→Draft only after successor publication succeeds. V200 down refuses rollback once an applied workspace exists.
+- V200 remains PENDING and unapplied. No V200 SQL, Go integration test, frontend validation, or CI has been run as part of the V199 operation. Do not execute V201 or later.
+- NEXT: complete the focused V200 migration/repository boundary validation, then take and verify a fresh pre-V200 backup before applying exactly one migration step after explicit local-DB operation approval. No production/deployment action is authorized.
+
+---
+
 ## FIXED — Published workspace design-token check (2026-12-25)
 
 - The first local `npm run typecheck` attempt stopped in `check:styles` before TypeScript compilation. The new workspace CSS contained fallback colors and raw hex colors.
