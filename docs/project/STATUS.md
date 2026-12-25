@@ -1,3 +1,11 @@
+## FIXED — Published workspace design-token check (2026-12-25)
+
+- The first local `npm run typecheck` attempt stopped in `check:styles` before TypeScript compilation. The new workspace CSS contained fallback colors and raw hex colors.
+- Replaced all workspace editor color values/fallbacks with existing centralized semantic tokens: `--color-border`, `--color-surface`, `--color-surface-muted`, `--color-text-muted`, `--color-danger-soft`, and `--color-danger`.
+- Rechecked the edited CSS against the token checker's raw-color pattern and confirmed no remaining raw color declarations or missing token definitions by source inspection.
+- Commit: `43ca848a8481c21557c22dcf19b18aaab0fdb4b2`.
+- NOT YET VERIFIED locally: rerun `npm run typecheck`; the checker and TypeScript compiler have not been executed in this environment.
+
 ## FOLLOW-UP — weekly workspace grid and retry safety (2026-12-25)
 
 - Replaced the day-card allocation layout with a period-row / working-weekday-column grid. Period edit/delete controls and allocation add/edit/delete actions are available directly in the grid; section-override workspaces restrict the section selector to the source section.
