@@ -1,3 +1,12 @@
+## CURRENT STATUS — V181 exact guard/trigger diagnostic (2026-12-25)
+
+- The previous rollback-only run confirmed the isolated V181 guard rewrite executes and reports the successor branch marker, but exact backfill UPDATE probes still hit the Published immutability exception. The existing diagnostic only checked marker presence and did not show the actual installed branch body or ordered triggers.
+- Added `summarizeV181GuardDefinition` to capture the exact rewritten `OLD.status='published'` branch through its exception boundary. The rollback-only validator now also reports all non-internal `timetable_versions` triggers in PostgreSQL trigger-name order. This will distinguish malformed branch placement/text from another BEFORE trigger rejecting first.
+- Added a focused source test for the guard excerpt diagnostic.
+- Commits: diagnostic `5319046ba636ce0a70ee22ac93895e5662e425b8`; test `077e35161375484878ae3fe83c5acf202948eea0`.
+- VALIDATION: source edits only; not yet pulled or run. Local DB remains `180 / false` and untouched. V181 is NOT applied.
+- NEXT: pull latest branch, run focused `go test ./cmd/migrate -run 'TestV181' -count=1`, then rerun the rollback-only V181 validator once. Inspect the new branch excerpt and trigger order before changing migration SQL. Do not apply V181, run dirty recovery/force, alter trigger state, or modify lifecycle data.
+
 ## CURRENT STATUS — V181 rollback-only probe correction (2026-12-25)
 
 - Found a diagnostic ordering bug in `backend/cmd/migrate/main.go`: after successfully re-running the isolated V181 published-guard rewrite, the validator rolled back that rewrite before executing the exact backfill UPDATE probes. Consequently, the probes exercised the original V180 guard rather than the rewritten V181 guard, so their rejection did not diagnose the V181 branch.
