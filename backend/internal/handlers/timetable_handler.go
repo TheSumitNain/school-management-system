@@ -1021,3 +1021,40 @@ func (h *TimetableHandler) MutatePublishedEditWorkspacePeriod(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"status":"success","period":period,"content_revision":revision})
 }
 
+
+type timetablePublishedEditWorkspaceMetadataService interface {
+	MutatePublishedEditWorkspaceMetadata(context.Context, int64, int64, string, int64, repository.TimetablePublishedEditWorkspaceMetadata) (json.RawMessage, int64, error)
+}
+
+func (h *TimetableHandler) MutatePublishedEditWorkspaceMetadata(c *gin.Context) {
+	actor, schoolID, ok := h.ready(c)
+	if !ok { return }
+	workspaceID := strings.TrimSpace(c.Param("workspaceID"))
+	if !timetableWorkspaceUUIDPattern.MatchString(workspaceID) {
+		c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Invalid timetable edit workspace ID"})
+		return
+	}
+	var req struct {
+		ExpectedRevision int64 `json:"expected_content_revision"`
+		Name string `json:"name"`
+		StartDate string `json:"start_date"`
+		EndDate string `json:"end_date"`
+	}
+	if c.ShouldBindJSON(&req) != nil || req.ExpectedRevision <= 0 ||
+		strings.TrimSpace(req.Name) == "" || len(strings.TrimSpace(req.Name)) > 120 ||
+		len(req.StartDate) != 10 || len(req.EndDate) != 10 {
+		c.JSON(http.StatusBadRequest, gin.H{"status":"error","message":"Enter a timetable name, Start Date and End Date"})
+		return
+	}
+	service, supported := h.service.(timetablePublishedEditWorkspaceMetadataService)
+	if !supported {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"status":"error","message":"Published timetable workspace metadata editing is unavailable"})
+		return
+	}
+	item, revision, err := service.MutatePublishedEditWorkspaceMetadata(
+		timetableOperationContext(c), actor, schoolID, workspaceID, req.ExpectedRevision,
+		repository.TimetablePublishedEditWorkspaceMetadata{Name:req.Name,StartDate:req.StartDate,EndDate:req.EndDate},
+	)
+	if err != nil { timetableError(c, err, "Published timetable workspace metadata"); return }
+	c.JSON(http.StatusOK, gin.H{"status":"success","item":item,"content_revision":revision})
+}
