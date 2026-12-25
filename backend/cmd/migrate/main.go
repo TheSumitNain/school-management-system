@@ -800,7 +800,7 @@ func main() {
 		if versionErr != nil {
 			log.Fatal("Could not inspect V199 migration state: ", versionErr)
 		}
-		fmt.Fprintf(os.Stdout, "V199 recovery state: database=%s current_user=%s session_user=%s server=%s direct_sql=%d/%t golang_migrate=%d/%t\\n",
+		fmt.Fprintf(os.Stdout, "V199 recovery state: database=%s current_user=%s session_user=%s server=%s direct_sql=%d/%t golang_migrate=%d/%t\n",
 			databaseName, currentUser, sessionUser, serverAddress, directVersion, directDirty, version, dirty)
 		if databaseName != "school_management" || currentUser != "school_owner" || sessionUser != cfg.DBUser || serverAddress != "127.0.0.1/32" {
 			log.Fatal("V199 recovery refused: unexpected database or connection identity; no changes made")
