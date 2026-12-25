@@ -212,6 +212,9 @@ func TestV181ValidationUsesRollbackOnlyLocalTransaction(t *testing.T) {
 		"SAVEPOINT v181_apply",
 		"ROLLBACK TO SAVEPOINT v181_apply",
 		"supersession diagnostics:",
+		"extractV181PublishedGuardBlock(",
+		"isolated rewrite succeeded:",
+		"ROLLBACK TO SAVEPOINT v181_apply",
 		"version_academic_year_id=publication_academic_year_id",
 		"defer tx.Rollback()",
 		"tx.Rollback()",
@@ -257,5 +260,40 @@ func TestV181PublishedGuardAddsIndependentSuccessorBranch(t *testing.T) {
 	downSQL := string(down)
 	if !strings.Contains(downSQL, "v_successor_branch") || !strings.Contains(downSQL, "v_updated := replace(v_updated,v_successor_branch,'')") {
 		t.Error("V181 down migration must remove only the independent successor guard branch")
+	}
+}
+
+
+func TestV181GuardDiagnosticExtractsOnlyPublishedGuardBlock(t *testing.T) {
+	migrationPath := filepath.Join("..", "..", "migrations", "000181_timetable_superseded_version_draft.up.sql")
+	migrationSQL, err := os.ReadFile(migrationPath)
+	if err != nil {
+		t.Fatalf("read V181 up migration: %v", err)
+	}
+	block, err := extractV181PublishedGuardBlock(string(migrationSQL))
+	if err != nil {
+		t.Fatalf("extract published guard block: %v", err)
+	}
+	if !strings.HasPrefix(block, "DO $v181_published_guard$") {
+		t.Fatalf("extracted block has unexpected prefix: %q", block[:min(len(block), 80)])
+	}
+	if !strings.HasSuffix(block, "$v181_published_guard$;") {
+		t.Fatalf("extracted block has unexpected suffix")
+	}
+	if strings.Contains(block, "CREATE FUNCTION public.draft_superseded_timetable_version()") ||
+		strings.Contains(block, "WITH candidates AS") {
+		t.Fatal("guard diagnostic must not include the supersession trigger or backfill")
+	}
+}
+
+func TestV181GuardDiagnosticRejectsMissingBlockMarkers(t *testing.T) {
+	for _, migrationSQL := range []string{
+		"",
+		"DO $v181_published_guard$ BEGIN NULL; END;",
+		"$v181_published_guard$;",
+	} {
+		if _, err := extractV181PublishedGuardBlock(migrationSQL); err == nil {
+			t.Errorf("extractV181PublishedGuardBlock(%q) unexpectedly succeeded", migrationSQL)
+		}
 	}
 }
