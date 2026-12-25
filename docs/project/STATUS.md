@@ -13372,3 +13372,12 @@ Batch 1 follow-through (2026-12-24):
 - COMMITS: V185 storage 0e8a55992a963964197b84e203bd7f2215896739, V185 down 6d3bafc1cbc03f5837e10b7ff8ac78107fe61b4e, V185 status 01e832c10144b0408652624d9443e5847fb82887; V186 up c98b00e8d78741aeadc455be65d37730ddfb1abc, V186 down 84783168f836e468d8fa6db46ece5698f1186d1c; generic read/write/publish isolation commits 81d877ed53744646a43275bef362a62bd0fb60ea, 4c56e8a0d25a54aa26e221b90db347b7155b6094, 69609f5d61b6a7fb2ff8de29bffcb5a443c31be6, 979281b35e62369957db303024311a03bc57e2be, 3f880c0921fbbec0d4a1f1d2653152b9bc088b7d, f6c23a2a8f540f835ae64f6721409b3b72b94c81, 5d4d6f9efbae77339738e00b49a166a69ab46ecf, 5e5a4b76218c2cb129140809d014331168f3b62a, cdfc382b3c7026f5a8387458788dc03bddb1ab88, 425a94c80e91e122a227288b5a5e0ed95851e6ec, d0c744f73f122688cabf62007ee0f324a3cfb65c, b8eb0e3f51e8a63c78c93ba28b6223730bb7a941.
 - VALIDATION: source edits only; no Go compile/tests, migration execution, frontend tests or DB mutation performed. V185/V186 remain unapplied.
 - NEXT BATCH: implement workspace open/create with exact source publication/lifecycle-head checks and full content clone; then opaque workspace read/write/discard endpoints and workspace-specific editor methods. Only after that implement atomic Apply and complete worker/alert/substitution direct-entry-point audit.
+
+
+## Workspace isolation batch follow-up (2026-12-25)
+
+- Added a generic tombstone/delete guard so a hidden editing child cannot be archived through the ordinary Delete timetable endpoint.
+- Removed the premature generic-publisher bypass placeholder. The generic publication helper always rejects workspace children. Atomic Apply must be implemented as a distinct transaction-owned replacement writer using the validated workspace source/head/date, not by opening a general-purpose bypass.
+- V186 ACL assertion was tightened to rely on explicit PUBLIC revoke plus runtime execute and runtime table-isolation assertions.
+- COMMITS: delete guard f78cf48c9b39fbdb2e9f61e050afa027dcfc7c72; generic publisher hardening d4a16d388545a0678d52403b797944b431508dfa; status correction e645ab70b0b18d57e0e0509f01f1145b69420f22; design correction e6aba13764b5ad310d4c3fa2744c0f5f27f72e32; V186 ACL assertion correction f9429b7b6a473d3a1524697cf23b7eae85bf828d.
+- VALIDATION: static source review only. No Go build/test, migration test, DB migration, or frontend test. Do not pull and run migrations as a release step yet; the workspace lifecycle is still incomplete.
