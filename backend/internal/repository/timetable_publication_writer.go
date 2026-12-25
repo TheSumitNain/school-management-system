@@ -130,10 +130,6 @@ func (r *AcademicRepository) publishTimetableVersionInTx(
 	if r.publicationKeyID == "" || len(r.publicationSigningKey) != timetablePublicationAssertionKeyMinBytes {
 		return nil, ErrTimetablePublisherUnavailable
 	}
-	if !isTimetableWorkspaceApply(ctx) {
-		if err := rejectTimetableWorkspaceChild(ctx, tx, schoolID, func() int64 { var y int64; _ = tx.QueryRow(ctx, `SELECT academic_year_id FROM public.timetable_versions WHERE id=$1 AND school_id=$2`, versionID, schoolID).Scan(&y); return y }(), versionID); err != nil { return nil, err }
-	}
-
 	if lease, scheduled := timetablePublicationScheduleLeaseFromContext(ctx); scheduled {
 		if lease.ScheduleID <= 0 || lease.LeaseToken == "" {
 			return nil, ErrTimetablePublicationScheduleLeaseLost
@@ -155,6 +151,9 @@ func (r *AcademicRepository) publishTimetableVersionInTx(
 		WHERE id=$1 AND school_id=$2
 	`, versionID, schoolID).Scan(&academicYearID); err != nil {
 		return nil, timetableWriteError(err)
+	}
+	if !isTimetableWorkspaceApply(ctx) {
+		if err := rejectTimetableWorkspaceChild(ctx, tx, schoolID, academicYearID, versionID); err != nil { return nil, err }
 	}
 	txRepository := NewAcademicRepository(tx)
 	impact, err := txRepository.LoadTimetablePublicationImpact(
