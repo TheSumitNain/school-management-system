@@ -200,3 +200,29 @@ func TestWorkspaceConfigurationMutationFunctionIsRestrictedAndRevisionFenced(t *
 		}
 	}
 }
+
+func TestWorkspaceMetadataMutationFunctionIsRestrictedAndRevisionFenced(t *testing.T) {
+	fixture := newStaffLeaveIntegrationFixture(t)
+	var exists, runtimeExecute, publisherExecute, runtimeWorkspaceRead, runtimeVersionUpdate bool
+	var definition string
+	if err := fixture.pool.QueryRow(fixture.ctx, `
+		SELECT
+		  to_regprocedure('public.mutate_timetable_published_edit_workspace_metadata(bigint,bigint,uuid,bigint,text,date,date)') IS NOT NULL,
+		  has_function_privilege('school_runtime','public.mutate_timetable_published_edit_workspace_metadata(bigint,bigint,uuid,bigint,text,date,date)','EXECUTE'),
+		  has_function_privilege('school_timetable_publisher','public.mutate_timetable_published_edit_workspace_metadata(bigint,bigint,uuid,bigint,text,date,date)','EXECUTE'),
+		  has_table_privilege('school_runtime','public.timetable_published_edit_workspaces','SELECT'),
+		  has_table_privilege('school_runtime','public.timetable_versions','UPDATE'),
+		  pg_catalog.pg_get_functiondef('public.mutate_timetable_published_edit_workspace_metadata(bigint,bigint,uuid,bigint,text,date,date)'::regprocedure)
+	`).Scan(&exists,&runtimeExecute,&publisherExecute,&runtimeWorkspaceRead,&runtimeVersionUpdate,&definition); err != nil {
+		t.Fatalf("inspect workspace metadata mutation boundary: %v", err)
+	}
+	if !exists || !runtimeExecute || publisherExecute || runtimeWorkspaceRead || runtimeVersionUpdate {
+		t.Fatalf("workspace metadata mutation boundary exists=%t runtime_execute=%t publisher_execute=%t runtime_workspace_read=%t runtime_version_update=%t",
+			exists,runtimeExecute,publisherExecute,runtimeWorkspaceRead,runtimeVersionUpdate)
+	}
+	for _, required := range []string{"content_revision","expires_at","editor_principal_id","start_date","end_date","auto_publish = false","school-schedule-write:"} {
+		if !strings.Contains(strings.ToLower(definition),strings.ToLower(required)) {
+			t.Fatalf("workspace metadata mutation definition missing %q",required)
+		}
+	}
+}
