@@ -74,6 +74,15 @@ type CreateTimetableVersionInput struct {
 }
 
 
+func isStrictTimetableHHMM(value string) bool {
+	if len(value) != 5 || value[2] != ':' { return false }
+	for index := 0; index < len(value); index++ {
+		if index == 2 { continue }
+		if value[index] < '0' || value[index] > '9' { return false }
+	}
+	return true
+}
+
 func normalizeTimetableSchoolHours(startAt, endAt *string) (*string, *string, error) {
 	normalize := func(value *string) *string {
 		if value == nil { return nil }
@@ -87,6 +96,7 @@ func normalizeTimetableSchoolHours(startAt, endAt *string) (*string, *string, er
 		return nil, nil, ErrInvalidTimetableInput
 	}
 	if startAt == nil { return nil, nil, nil }
+	if !isStrictTimetableHHMM(*startAt) || !isStrictTimetableHHMM(*endAt) { return nil, nil, ErrInvalidTimetableInput }
 	start, startErr := time.Parse("15:04", *startAt)
 	end, endErr := time.Parse("15:04", *endAt)
 	if startErr != nil || endErr != nil || !start.Before(end) {
@@ -174,7 +184,6 @@ func (r *AcademicRepository) CreateTimetableVersion(ctx context.Context, actorID
 	normalizedStart, normalizedEnd, hoursErr := normalizeTimetableSchoolHours(input.SchoolStartAt, input.SchoolEndAt)
 	if hoursErr != nil { return nil, hoursErr }
 	input.SchoolStartAt, input.SchoolEndAt = normalizedStart, normalizedEnd
-	if input.AutoPublish && input.SchoolStartAt == nil { return nil, ErrTimetablePublicationBlocked }
 	if input.StartDate == nil || input.EndDate == nil || strings.TrimSpace(*input.StartDate) == "" || strings.TrimSpace(*input.EndDate) == "" { return nil, ErrInvalidTimetableInput }
 	startDate, startErr := time.Parse("2006-01-02", strings.TrimSpace(*input.StartDate))
 	endDate, endErr := time.Parse("2006-01-02", strings.TrimSpace(*input.EndDate))
@@ -234,7 +243,7 @@ func (r *AcademicRepository) CreateTimetableVersion(ctx context.Context, actorID
 			}
 			return nil,impactErr
 		}
-		if !impact.CanPublish { return nil, ErrTimetablePublicationBlocked }
+		if !impact.CanPublish { if len(impact.Conflicts)>0 { return nil, ErrTimetableAutoPublishOverlap }; return nil, ErrTimetablePublicationBlocked }
 	}
 
 	if err := tx.Commit(ctx); err != nil { return nil, fmt.Errorf("commit timetable version create: %w", err) }
@@ -276,7 +285,6 @@ func (r *AcademicRepository) UpdateTimetableVersion(ctx context.Context, actorID
 	normalizedStart, normalizedEnd, hoursErr := normalizeTimetableSchoolHours(input.SchoolStartAt, input.SchoolEndAt)
 	if hoursErr != nil { return nil, hoursErr }
 	input.SchoolStartAt, input.SchoolEndAt = normalizedStart, normalizedEnd
-	if input.AutoPublish && input.SchoolStartAt == nil { return nil, ErrTimetablePublicationBlocked }
 	if input.StartDate == nil || input.EndDate == nil || strings.TrimSpace(*input.StartDate) == "" || strings.TrimSpace(*input.EndDate) == "" { return nil, ErrInvalidTimetableInput }
 	startDate, startErr := time.Parse("2006-01-02", strings.TrimSpace(*input.StartDate))
 	endDate, endErr := time.Parse("2006-01-02", strings.TrimSpace(*input.EndDate))
@@ -342,7 +350,7 @@ func (r *AcademicRepository) UpdateTimetableVersion(ctx context.Context, actorID
 			}
 			return nil,impactErr
 		}
-		if !impact.CanPublish { return nil, ErrTimetablePublicationBlocked }
+		if !impact.CanPublish { if len(impact.Conflicts)>0 { return nil, ErrTimetableAutoPublishOverlap }; return nil, ErrTimetablePublicationBlocked }
 	}
 		if err := tx.Commit(ctx); err != nil { return nil, fmt.Errorf("commit timetable version update: %w", err) }
 	return item, nil
