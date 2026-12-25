@@ -542,7 +542,6 @@ export function TimetableManagementPage({ permissions }: Props) {
     if (!nextYearID || nextYearID === yearID) return;
     setYearID(nextYearID);
     setSelectedVersionID(0);
-    setWorkspaceSourceVersionID(0);
     setVersions([]);
     setTimingSets([]);
     setVersionWeekdays([]);
@@ -1505,7 +1504,6 @@ export function TimetableManagementPage({ permissions }: Props) {
                         .map(day => ({ day, period: versionPeriods.filter(item => item.timing_set_id === day.timing_set_id).sort((a,b) => a.period_number-b.period_number || a.id-b.id)[rowIndex] }))
                         .filter(item => item.period);
                       const uniqueRowPeriods = rowPeriods.filter((item, index, all) => all.findIndex(candidate => candidate.period?.id === item.period?.id) === index);
-                      const draftStatus = versions.find(version => version.id === selectedVersionID)?.status;
                       return <tr key={rowIndex}>
                       <th scope="row"><div className="timetable-version-grid-row-periods">{uniqueRowPeriods.length ? uniqueRowPeriods.map(({day, period}) => {
                         if (!period) return null;
