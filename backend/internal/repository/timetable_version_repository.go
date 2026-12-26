@@ -852,9 +852,9 @@ func (r *AcademicRepository) CreateTimetableRevisionFromInactive(ctx context.Con
 
 // DeleteTimetableVersion withdraws Published timetables when needed, then hides the same record with an audited tombstone while retaining all timetable and operational history.
 func (r *AcademicRepository) DeleteTimetableVersion(ctx context.Context, actorID, schoolID, versionID int64) error {
-	// A schedule worker may append a publication while this delete waits for the
-	// school write mutex. The first transaction then rolls back on its stale
-	// lifecycle head; retry once in a fresh transaction against the new head.
+	// A schedule worker may append a publication while this delete waits for
+	// the school write mutex. Retry serialization/lifecycle conflicts in a fresh
+	// transaction so each attempt reads the current publication-chain head.
 	for attempt := 0; attempt < 3; attempt++ {
 		err := r.deleteTimetableVersionOnce(ctx, actorID, schoolID, versionID)
 		// The worker and deletion both serialize on the school mutex. If a
@@ -900,7 +900,8 @@ func (r *AcademicRepository) deleteTimetableVersionOnce(ctx context.Context,acto
   var pgErr *pgconn.PgError
   if errors.As(err,&pgErr){
    switch pgErr.Code{
-   case "40001","55000","23P01":return ErrTimetablePublicationConflict
+   case "40001","55000","23P01":
+    return fmt.Errorf("%w: %s", ErrTimetablePublicationConflict, pgErr.Message)
    }
   }
   return fmt.Errorf("tombstone timetable version: %w",timetableWriteError(err))

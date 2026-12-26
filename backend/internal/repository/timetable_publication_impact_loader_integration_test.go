@@ -481,8 +481,11 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 		t.Fatalf("operational week selection mismatch: sectionA=%v sectionB=%v draft=%v entries=%+v",
 			seenSectionA, seenSectionB, seenDraft, operationalWeek.Entries)
 	}
+	daysUntilMonday := (8 - int(today.Weekday())) % 7
+	if daysUntilMonday == 0 { daysUntilMonday = 7 }
+	workloadWeekOf := today.AddDate(0, 0, daysUntilMonday).Format("2006-01-02")
 	workloads, err := NewAcademicRepository(fixture.pool).ListOperationalTeacherWorkloadReport(
-		ctx, fixture.adminPrincipalID, fixture.schoolID, academicYearID, effectiveFrom,
+		ctx, fixture.adminPrincipalID, fixture.schoolID, academicYearID, workloadWeekOf,
 	)
 	if err != nil { t.Fatalf("load date-effective operational workload report: %v", err) }
 	mondayWorkload, tuesdayWorkload := false, false
