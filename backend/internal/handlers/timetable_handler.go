@@ -866,6 +866,44 @@ func (h *TimetableHandler) AcknowledgePublicationAlert(c *gin.Context) {
 	c.JSON(http.StatusOK,gin.H{"status":"success","message":"Timetable alert acknowledged"})
 }
 
+// Parent notification endpoints use an explicit school selector because a
+// Parent principal may be linked to multiple schools and has no staff school
+// context in the authentication middleware. The database revalidates the
+// live guardian/enrollment chain for every request.
+func (h *TimetableHandler) ListParentPublicationAlerts(c *gin.Context) {
+	principalValue,exists:=c.Get(middleware.ContextPrincipalIDKey)
+	principalID,ok:=principalValue.(int64)
+	principalType,_:=c.Get(middleware.ContextPrincipalTypeKey)
+	schoolID,valid:=timetablePathID(c,"schoolID")
+	if !exists || !ok || principalID<=0 || principalType!="parent" || !valid {
+		c.JSON(http.StatusForbidden,gin.H{"status":"error","message":"An authenticated Parent account and valid school are required"})
+		return
+	}
+	service,supported:=h.service.(timetablePublicationScheduleService)
+	if !supported { c.JSON(http.StatusServiceUnavailable,gin.H{"status":"error","message":"Timetable alerts are unavailable"}); return }
+	items,err:=service.ListTimetablePublicationAlerts(timetableOperationContext(c),principalID,schoolID)
+	if err!=nil { timetableError(c,err,"Timetable publication alert"); return }
+	c.JSON(http.StatusOK,gin.H{"status":"success","alerts":items})
+}
+
+func (h *TimetableHandler) AcknowledgeParentPublicationAlert(c *gin.Context) {
+	principalValue,exists:=c.Get(middleware.ContextPrincipalIDKey)
+	principalID,ok:=principalValue.(int64)
+	principalType,_:=c.Get(middleware.ContextPrincipalTypeKey)
+	schoolID,schoolValid:=timetablePathID(c,"schoolID")
+	alertID,alertValid:=timetablePathID(c,"alertID")
+	if !exists || !ok || principalID<=0 || principalType!="parent" || !schoolValid || !alertValid {
+		c.JSON(http.StatusForbidden,gin.H{"status":"error","message":"An authenticated Parent account and valid school/alert are required"})
+		return
+	}
+	service,supported:=h.service.(timetablePublicationScheduleService)
+	if !supported { c.JSON(http.StatusServiceUnavailable,gin.H{"status":"error","message":"Timetable alerts are unavailable"}); return }
+	if err:=service.AcknowledgeTimetablePublicationAlert(timetableOperationContext(c),principalID,schoolID,alertID);err!=nil {
+		timetableError(c,err,"Timetable publication alert"); return
+	}
+	c.JSON(http.StatusOK,gin.H{"status":"success","message":"Timetable alert acknowledged"})
+}
+
 
 func (h *TimetableHandler) OpenPublishedEditWorkspace(c *gin.Context) {
 	actor, schoolID, ok := h.ready(c)
