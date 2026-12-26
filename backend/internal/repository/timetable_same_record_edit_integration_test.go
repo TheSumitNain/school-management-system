@@ -454,19 +454,6 @@ func TestPublishedTimetableSettingsAndPeriodsEditSameRecordPostgresIntegration(t
 			t.Fatalf("create %s notification student: %v", label, err)
 		}
 		if err := fixture.pool.QueryRow(ctx, `
-			WITH new_principal AS (
-				INSERT INTO public.auth_principals(principal_type,status)
-				VALUES('parent','active') RETURNING id
-			), new_parent_account AS (
-				INSERT INTO public.parent_accounts(principal_id,mobile_number,mobile_verified_at)
-				SELECT id,$1,statement_timestamp() FROM new_principal
-				RETURNING principal_id
-			)
-			SELECT principal_id FROM new_parent_account
-		`, mobile).Scan(&parentPrincipalID); err != nil {
-			t.Fatalf("create %s verified Parent principal/account: %v", label, err)
-		}
-		if err := fixture.pool.QueryRow(ctx, `
 			INSERT INTO public.guardians(
 				school_id,full_name,mobile_number,mobile_number_e164,
 				parent_portal_enabled_at,parent_portal_enabled_by
@@ -489,12 +476,13 @@ func TestPublishedTimetableSettingsAndPeriodsEditSameRecordPostgresIntegration(t
 			"Same-record Class "+suffix, sectionName, schoolToday); err != nil {
 			t.Fatalf("enroll %s notification student: %v", label, err)
 		}
-		if _, err := fixture.pool.Exec(ctx, `
-			INSERT INTO public.parent_guardian_links(principal_id,guardian_id,school_id,link_method)
-			VALUES($1,$2,$3,'school_approved')
-		`, parentPrincipalID, guardianID, fixture.schoolID); err != nil {
-			t.Fatalf("link %s parent principal to guardian: %v", label, err)
+		// Provision the Parent principal, verified mobile subtype, role, and official
+		// guardian link through the same transaction boundary used by production.
+		parentRegistration, err := NewParentRegistrationRepository(fixture.pool).ProvisionVerifiedMobile(ctx, mobile)
+		if err != nil {
+			t.Fatalf("provision %s verified Parent account and guardian link: %v", label, err)
 		}
+		parentPrincipalID = parentRegistration.Principal.ID
 		return parentPrincipalID
 	}
 	affectedParentPrincipalID := createLinkedParent(sectionID, "A", "affected")
