@@ -58,14 +58,12 @@ BEGIN
     JOIN public.timetable_versions v
       ON v.id=p.timetable_version_id AND v.school_id=p.school_id
      AND v.academic_year_id=p.academic_year_id
+    JOIN public.timetable_publication_content_snapshots snap
+      ON snap.publication_id=p.id AND snap.school_id=p.school_id
+     AND snap.academic_year_id=p.academic_year_id
+     AND snap.timetable_version_id=p.timetable_version_id
     WHERE p.school_id=v_school.id
-      AND p.effective_from<=v_today AND p.effective_from>=v_today-7
-      AND (p.effective_until_exclusive IS NULL OR p.effective_until_exclusive>v_today)
-      AND NOT EXISTS (
-        SELECT 1 FROM public.timetable_publication_lifecycle_events e
-         WHERE e.school_id=p.school_id AND e.publication_id=p.id
-           AND e.event_type='withdrawn'
-      )
+      AND p.effective_from<=v_today
     ON CONFLICT(school_id,dedupe_key) DO NOTHING;
     GET DIAGNOSTICS v_rows=ROW_COUNT;
     v_count:=v_count+v_rows;
@@ -473,13 +471,8 @@ BEGIN
          (a.alert_type='timetable_applied' AND EXISTS (
            SELECT 1 FROM public.timetable_publications p
             WHERE p.id=a.publication_id AND p.school_id=p_school_id
-              AND p.effective_from<=v_today AND p.effective_from>=v_today-7
-              AND (p.effective_until_exclusive IS NULL OR p.effective_until_exclusive>v_today)
-              AND NOT EXISTS (
-                SELECT 1 FROM public.timetable_publication_lifecycle_events e
-                 WHERE e.school_id=p.school_id AND e.publication_id=p.id AND e.event_type='withdrawn'
-              )
-         ))
+               AND p.effective_from<=v_today
+          ))
        )
        AND (a.alert_type='auto_publish_upcoming' OR recipient_state.acknowledged_at IS NULL)
        AND public.timetable_publication_alert_is_for_principal(p_actor_principal_id,p_school_id,a.id)
