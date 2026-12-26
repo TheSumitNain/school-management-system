@@ -136,8 +136,18 @@ func TestPublishedTimetableSettingsAndPeriodsEditSameRecordPostgresIntegration(t
 	if err != nil {
 		t.Fatalf("publish original timetable: %v", err)
 	}
-	if initialPublication == nil || initialPublication.TimetableVersionID != version.ID {
-		t.Fatalf("initial publication did not reference original version %d: %+v", version.ID, initialPublication)
+	if initialPublication == nil || initialPublication.ID <= 0 {
+		t.Fatalf("initial publication returned an invalid publication identity: %+v", initialPublication)
+	}
+	var initialPublicationMatches int
+	if err := fixture.pool.QueryRow(ctx, `
+		SELECT count(*) FROM public.timetable_publications
+		 WHERE id=$1 AND school_id=$2 AND timetable_version_id=$3
+	`, initialPublication.ID, fixture.schoolID, version.ID).Scan(&initialPublicationMatches); err != nil {
+		t.Fatalf("verify initial publication uses the original timetable record: %v", err)
+	}
+	if initialPublicationMatches != 1 {
+		t.Fatalf("initial publication rows for original timetable %d = %d; want one", version.ID, initialPublicationMatches)
 	}
 
 	var versionCountBefore int
