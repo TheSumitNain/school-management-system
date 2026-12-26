@@ -454,6 +454,10 @@ func setupRouterWithHandlers(
 		router.GET("/school/timetable/versions/:versionID/publication-schedules", timetableAuth, middleware.RequirePermission("timetable.manage"), timetableHandler.ListVersionPublicationSchedules)
 		router.GET("/school/timetable/publication-alerts", timetableAuth, timetableHandler.ListPublicationAlerts)
 		router.POST("/school/timetable/publication-alerts/:alertID/acknowledge", timetableAuth, timetableHandler.AcknowledgePublicationAlert)
+		// Parent accounts select the school explicitly; the database validates
+		// the active Parent Guardian link and enrollment chain for that school.
+		router.GET("/parent/schools/:schoolID/timetable/publication-alerts", authMiddleware(), timetableHandler.ListParentPublicationAlerts)
+		router.POST("/parent/schools/:schoolID/timetable/publication-alerts/:alertID/acknowledge", authMiddleware(), timetableHandler.AcknowledgeParentPublicationAlert)
 		router.GET("/school/timetable/timing-sets", timetableAuth, middleware.RequirePermission("timetable.manage"), timetableHandler.ListTimingSets)
 		router.POST("/school/timetable/versions/:versionID/timing-sets", timetableAuth, middleware.RequirePermission("timetable.manage"), timetableHandler.CreateTimingSet)
 		router.PATCH("/school/timetable/versions/:versionID/timing-sets/:timingSetID", timetableAuth, middleware.RequirePermission("timetable.manage"), timetableHandler.UpdateTimingSet)
