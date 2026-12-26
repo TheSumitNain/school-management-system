@@ -368,11 +368,11 @@ func TestV206AppliedTimetableAlertPersistsUntilRecipientAcknowledgesPostgresInte
 	defer cancel()
 	repo:=NewAcademicRepository(fixture.pool)
 
-	var today,timezone string
+	var today string
 	if err:=fixture.pool.QueryRow(ctx,`
-		SELECT (statement_timestamp() AT TIME ZONE s.timezone)::date::text,s.timezone
+		SELECT (statement_timestamp() AT TIME ZONE s.timezone)::date::text
 		FROM public.schools s WHERE s.id=$1
-	`,fixture.schoolID).Scan(&today,&timezone);err!=nil {
+	`,fixture.schoolID).Scan(&today);err!=nil {
 		t.Fatalf("load school-local date: %v",err)
 	}
 	todayDate,err:=time.Parse("2006-01-02",today)
