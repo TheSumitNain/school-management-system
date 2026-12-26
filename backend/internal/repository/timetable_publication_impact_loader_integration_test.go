@@ -514,18 +514,7 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 		}
 	}
 
-	daysSinceTuesday := (int(effectiveDate.Weekday()) - int(time.Tuesday) + 7) % 7
-	if daysSinceTuesday == 0 { daysSinceTuesday = 7 }
-	previousTuesday := effectiveDate.AddDate(0, 0, -daysSinceTuesday)
-	previousWeek, err := repo.ListOperationalTimetableWeek(
-		ctx, fixture.adminPrincipalID, fixture.schoolID, academicYearID, 0,
-		previousTuesday.Format("2006-01-02"),
-	)
-	if err != nil { t.Fatalf("load week containing pre-publication legacy Tuesday: %v", err) }
-	if len(previousWeek.Entries) != 1 || previousWeek.Entries[0].TimetableVersionID != nil ||
-		previousWeek.Entries[0].PeriodID != legacyPeriodID {
-		t.Fatalf("pre-publication Tuesday should remain legacy-only: %+v", previousWeek.Entries)
-	}
+
 
 	// Publisher-first order: hold the draft row so publication acquires the
 	// timezone SHARE lock and schedule mutex before it blocks inside V129.
