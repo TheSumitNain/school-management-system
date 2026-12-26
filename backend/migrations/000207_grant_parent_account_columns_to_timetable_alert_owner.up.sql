@@ -1,11 +1,11 @@
 BEGIN;
 
--- V206's SECURITY DEFINER audience/list routines are owned by school_owner.
--- They must verify a linked parent's mobile verification state, but the
--- runtime and publisher roles must not receive direct access to parent data.
-GRANT SELECT (principal_id, mobile_verified_at)
-  ON TABLE public.parent_accounts TO school_owner;
-
+-- parent_accounts is a legacy postgres-owned table. The migration role
+-- school_owner cannot grant privileges on it. A local/production DBA must
+-- pre-provision only these two column privileges before applying V207:
+--   GRANT SELECT (principal_id, mobile_verified_at)
+--     ON TABLE public.parent_accounts TO school_owner;
+-- Keep runtime and publisher roles without direct access.
 DO $v207_assert$
 BEGIN
   IF NOT pg_catalog.has_column_privilege(
@@ -14,7 +14,7 @@ BEGIN
      OR NOT pg_catalog.has_column_privilege(
        'school_owner','public.parent_accounts','mobile_verified_at','SELECT'
      ) THEN
-    RAISE EXCEPTION 'V207 school_owner is missing the parent-account columns required by recipient-scoped timetable alerts';
+    RAISE EXCEPTION 'V207 requires DBA pre-provisioning: school_owner needs SELECT on parent_accounts.principal_id and mobile_verified_at';
   END IF;
 
   IF pg_catalog.has_column_privilege(
