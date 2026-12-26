@@ -13662,3 +13662,13 @@ Verified against branch head `aaaa55bd44dde3ae921f933e5fdf80c05ef6ade7` and the 
 1. Run focused local acceptance smoke tests against the approved local database: confirm Published edits preserve exact timetable row count/IDs, Published status, effective date, immutable publication history and substitution history; confirm affected teacher/linked-parent notices and independent acknowledgement against real school data.
 2. Verify recipient alert behavior and the seven-day Auto-publish reminder lifecycle in the running application. Do not repeat completed migration or CI work without a relevant change.
 3. Keep the unrelated Staff Leave date-picker assertion separate. Continue Timetable and Staff Substitution only; do not reopen the approved substitution UI redesign.
+
+
+## RUNNING — V207 timetable alert owner privilege correction (2026-12-26)
+
+- Root cause confirmed from the local API log: `ListPublicationAlerts` failed inside V206 recipient filtering with PostgreSQL `permission denied for table parent_accounts (SQLSTATE 42501)`.
+- V206's SECURITY DEFINER audience/list routines run as `school_owner` and need only `parent_accounts.principal_id` and `parent_accounts.mobile_verified_at` to verify linked-parent eligibility.
+- V207 grants SELECT on only those two columns to `school_owner`; it explicitly asserts that `school_runtime` and `school_timetable_publisher` receive no such column privileges. Down migration revokes the scoped grant.
+- COMMITS: up 2d61b6f6fb5010e0a3a182e643d2715195843ce8; down bef3744e22b2bdc2ae741ca82a87f31f3f9448ec.
+- **NOT YET APPLIED LOCALLY OR CI-VERIFIED.** Pull the branch, inspect the migration, take a fresh local backup, then apply V207 through the normal migration workflow. Do not run a manual GRANT as a workaround.
+- After migration, verify `GET /school/timetable/publication-alerts` returns 200 and the versions list remains 200. The earlier 409 was followed by successful 200 responses for versions/readiness; timezone is not the current blocker. If 409 recurs, capture the school timezone query result and authenticated calendar context separately.
