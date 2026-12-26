@@ -616,4 +616,27 @@ func TestPublishedTimetableSettingsAndPeriodsEditSameRecordPostgresIntegration(t
 		t.Fatalf("upcoming reminder disappeared after attempted dismissal: %+v", teacherAlerts)
 	}
 
+	// Deletion must also ignore the retired source-workspace lock, withdraw
+	// the current publication, and preserve the legacy workspace/publication
+	// history while tombstoning the same original timetable record.
+	if err := repo.DeleteTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, version.ID); err != nil {
+		t.Fatalf("delete same Published timetable with a retired workspace row: %v", err)
+	}
+	var deletedArchiveCount, retainedPublicationCount, retainedWorkspaceCount int
+	if err := fixture.pool.QueryRow(ctx, `
+		SELECT
+			(SELECT count(*) FROM public.timetable_version_archives
+			  WHERE school_id=$1 AND timetable_version_id=$2 AND removal_action='deleted'),
+			(SELECT count(*) FROM public.timetable_publications
+			  WHERE school_id=$1 AND timetable_version_id=$2),
+			(SELECT count(*) FROM public.timetable_published_edit_workspaces
+			  WHERE school_id=$1 AND source_version_id=$2 AND state='editing')
+	`, fixture.schoolID, version.ID).Scan(&deletedArchiveCount, &retainedPublicationCount, &retainedWorkspaceCount); err != nil {
+		t.Fatalf("verify delete preserves legacy workspace and publication history: %v", err)
+	}
+	if deletedArchiveCount != 1 || retainedPublicationCount != 3 || retainedWorkspaceCount != 1 {
+		t.Fatalf("delete with retired workspace did not preserve expected history: archives=%d publications=%d workspaces=%d; want 1/3/1",
+			deletedArchiveCount, retainedPublicationCount, retainedWorkspaceCount)
+	}
+
 }
