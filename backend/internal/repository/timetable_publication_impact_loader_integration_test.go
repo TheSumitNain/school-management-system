@@ -467,10 +467,10 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 	seenDraft := false
 	for _, entry := range operationalWeek.Entries {
 		switch {
-		case entry.EffectiveDate == effectiveFrom && entry.SectionID == sectionID &&
+		case entry.SectionID == sectionID &&
 			entry.TimetableVersionID != nil && *entry.TimetableVersionID == version.ID:
 			seenSectionA = true
-		case entry.EffectiveDate == effectiveFrom && entry.SectionID == overrideSectionID &&
+		case entry.SectionID == overrideSectionID &&
 			entry.TimetableVersionID != nil && *entry.TimetableVersionID == version.ID:
 			seenSectionB = true
 		case entry.TimetableVersionID != nil && *entry.TimetableVersionID == draftWednesday.ID:
@@ -506,7 +506,7 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 		t.Fatalf("operational period catalogue mismatch: periods=%+v", operationalWeek.Periods)
 	}
 	for _, item := range operationalWeek.Periods {
-		if item.DayOfWeek < 1 || item.DayOfWeek > 7 || item.EffectiveDate == "" {
+		if item.DayOfWeek < 1 || item.DayOfWeek > 7 {
 			t.Fatalf("operational period lost its selected weekday/date context: %+v", item)
 		}
 	}

@@ -521,9 +521,9 @@ func timetablePublicationWithdrawalWriteError(err error) error {
 		case "PZ001", "42501":
 			return ErrTimetablePublicationAuthorization
 		case "40001", "55000":
-			// A stale/replayed withdrawal or a version that is no longer Published
-			// is a lifecycle conflict, not an internal server error.
-			return ErrTimetablePublicationConflict
+			// Preserve the database reason for server-side diagnostics while
+			// retaining errors.Is compatibility for conflict handling/retries.
+			return fmt.Errorf("%w: %s", ErrTimetablePublicationConflict, pgErr.Message)
 		}
 	}
 	return timetableWriteError(err)

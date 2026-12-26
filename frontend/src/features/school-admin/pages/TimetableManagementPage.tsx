@@ -488,8 +488,8 @@ export function TimetableManagementPage({ permissions }: Props) {
       let result = await getTimetableVersions(yearID);
       let available = result.versions ?? [];
 
-      // Opening Versions is read-only. Selecting Edit settings on a Published
-      // record silently withdraws it and opens the same record as Draft.
+      // Opening Versions is read-only. Published records remain Published
+      // and use the same in-place editor as Draft records when changed.
       setVersions(available);
       const initial = available.find(version => version.status === "draft")
         ?? available.find(version => version.is_currently_published)
@@ -829,7 +829,7 @@ export function TimetableManagementPage({ permissions }: Props) {
   }
 
   async function moveVersionPeriod(timingSetID: number, period: TimetablePeriod, direction: "up" | "down") {
-    if (!selectedVersionID || configurationSaving || versions.find(item => item.id === selectedVersionID)?.status !== "draft") return;
+    if (!selectedVersionID || configurationSaving) return;
     setConfigurationSaving(true);
     setConfigurationError("");
     try {
@@ -1237,8 +1237,8 @@ export function TimetableManagementPage({ permissions }: Props) {
           </section>}
           {(() => {
             const publishedWeek = operationalWeek!;
-            const gridDays = visibleWeekdays
-              .map(({day,index}) => ({
+            const gridDays = weekdays.slice(0, 6)
+              .map((day,index) => ({
                 day,
                 index,
                 periods: (publishedWeek.periods ?? []).filter(period => period.day_of_week === index + 1)

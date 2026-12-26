@@ -182,6 +182,7 @@ test("published operational timetable renders date-effective periods responsivel
   for (const day of ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]) {
     await expect(page.getByRole("columnheader", { name: day })).toBeVisible();
   }
+  await expect(page.getByRole("columnheader", { name: "Sunday" })).toHaveCount(0);
   const operationalWeek = page.locator(".timetable-operational-week");
   for (const width of [320, 360, 390, 768, 1024, 1270, 1440]) {
     await page.setViewportSize({ width, height: 900 });

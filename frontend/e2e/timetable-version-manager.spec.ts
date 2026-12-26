@@ -26,6 +26,7 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   let scheduled = false;
   let scheduleCancelled = false;
   let reorderPayload: Record<string, unknown> | null = null;
+  let publishedReorderPayload: Record<string, unknown> | null = null;
   let deletedPeriodID: number | null = null;
   let updatedPeriod: Record<string, unknown> | null = null;
   let createdVersionPeriod: Record<string, unknown> | null = null;
@@ -173,10 +174,15 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
     }
     if (path === "/school/timetable/versions/701/timing-sets/801/periods/901/reorder" && method === "POST") {
       reorderPayload = request.postDataJSON() as Record<string, unknown>;
-      versionPeriods = [
-        { ...periodTwo, period_number: 1 },
-        { ...periodOne, period_number: 2 },
-      ];
+      if (published) publishedReorderPayload = reorderPayload;
+      const currentIndex = versionPeriods.findIndex(period => period.id === 901);
+      const direction = String(reorderPayload.direction);
+      const targetIndex = direction === "up" ? currentIndex - 1 : currentIndex + 1;
+      if (currentIndex >= 0 && targetIndex >= 0 && targetIndex < versionPeriods.length) {
+        const reordered = [...versionPeriods];
+        [reordered[currentIndex], reordered[targetIndex]] = [reordered[targetIndex], reordered[currentIndex]];
+        versionPeriods = reordered.map((period, index) => ({ ...period, period_number: index + 1 }));
+      }
       await route.fulfill({ json: { periods: versionPeriods } });
       return;
     }
@@ -570,6 +576,9 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await expect(publishedPeriodDialog).toHaveCount(0);
   await expect(weekGrid).toContainText("Period 1 published edit");
   expect(updatedPeriod).toMatchObject({ id: 901, name: "Period 1 published edit" });
+  await weekGrid.getByRole("button", { name: "Move Period 1 published edit up" }).click();
+  expect(publishedReorderPayload).toEqual({ academic_year_id: 2026, direction: "up" });
+  await expect(weekGrid.locator("tbody tr").first().locator("th")).toContainText("Period 1 published edit");
 
   const versionsBeforePublishedEdit = await workspace.locator(".timetable-version-list-item").count();
   await versionCards.nth(0).locator(".timetable-version-card-actions").getByRole("button", { name: "Edit settings" }).click();
