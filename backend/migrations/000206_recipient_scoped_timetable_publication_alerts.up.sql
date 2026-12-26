@@ -155,7 +155,7 @@ BEGIN
         JOIN public.student_guardians sg
           ON sg.student_id=st.id AND sg.school_id=st.school_id AND sg.revoked_at IS NULL
         JOIN public.guardians g
-          ON g.id=sg.guardian_id AND g.school_id=sg.school_id AND g.status='active'
+          ON g.id=sg.guardian_id AND g.school_id=sg.school_id AND g.status='active' AND g.parent_portal_enabled_at IS NOT NULL
         JOIN public.parent_guardian_links pgl
           ON pgl.guardian_id=g.id AND pgl.school_id=g.school_id AND pgl.revoked_at IS NULL
         JOIN public.auth_principals ap
@@ -208,7 +208,7 @@ BEGIN
         JOIN public.student_guardians sg
           ON sg.student_id=st.id AND sg.school_id=st.school_id AND sg.revoked_at IS NULL
         JOIN public.guardians g
-          ON g.id=sg.guardian_id AND g.school_id=sg.school_id AND g.status='active'
+          ON g.id=sg.guardian_id AND g.school_id=sg.school_id AND g.status='active' AND g.parent_portal_enabled_at IS NOT NULL
         JOIN public.parent_guardian_links pgl
           ON pgl.guardian_id=g.id AND pgl.school_id=g.school_id AND pgl.revoked_at IS NULL
         JOIN public.auth_principals ap
@@ -410,7 +410,7 @@ BEGIN
              JOIN public.student_guardians sg ON sg.guardian_id=g.id AND sg.school_id=g.school_id
              JOIN public.students st ON st.id=sg.student_id AND st.school_id=sg.school_id
             WHERE pgl.principal_id=ap.id AND pgl.school_id=p_school_id
-              AND pgl.revoked_at IS NULL AND g.status='active'
+              AND pgl.revoked_at IS NULL AND g.status='active' AND g.parent_portal_enabled_at IS NOT NULL
               AND sg.revoked_at IS NULL AND st.status='active'
          ))
        )
@@ -528,7 +528,7 @@ BEGIN
              JOIN public.student_guardians sg ON sg.guardian_id=g.id AND sg.school_id=g.school_id
              JOIN public.students st ON st.id=sg.student_id AND st.school_id=sg.school_id
             WHERE pgl.principal_id=ap.id AND pgl.school_id=p_school_id
-              AND pgl.revoked_at IS NULL AND g.status='active'
+              AND pgl.revoked_at IS NULL AND g.status='active' AND g.parent_portal_enabled_at IS NOT NULL
               AND sg.revoked_at IS NULL AND st.status='active'
          ))
        )
