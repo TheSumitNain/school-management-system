@@ -31,3 +31,13 @@
 - Run focused local real-data acceptance smoke tests: verify Published edits preserve the exact timetable row count/IDs, Published status, effective date, immutable publication history and substitution history; verify affected teacher/linked-parent notices and independent acknowledgement.
 - Verify the seven-day Auto-publish reminder lifecycle in the running application.
 - Do not rerun unrelated Staff Management tests as part of timetable work. Continue focusing on Timetable and Staff Substitution.
+
+
+## V207 follow-up — recipient alert parent-account ACL (2026-12-26)
+
+- Local runtime log reproduced the V206 alert failure: `permission denied for table parent_accounts (SQLSTATE 42501)` while iterating `ListPublicationAlerts`.
+- The affected V206 SECURITY DEFINER functions are owned by `school_owner`; parent audience checks require only `parent_accounts.principal_id` and `parent_accounts.mobile_verified_at`.
+- V207 grants column-level SELECT on those two columns to `school_owner` only. Migration assertions ensure neither `school_runtime` nor `school_timetable_publisher` receives the columns. Rollback revokes the scoped grant.
+- Commits: up `2d61b6f6fb5010e0a3a182e643d2715195843ce8`, down `bef3744e22b2bdc2ae741ca82a87f31f3f9448ec`; status doc commit `44a2c25e0b50182796f75d5168d40e4301b19172`.
+- Not yet locally applied or CI-verified. Do not manually grant privileges; use the migration after a fresh local backup.
+- The versions endpoint later returned HTTP 200 in the same captured session, so the earlier timezone 409 is not the currently reproduced blocker. Re-check only if it recurs.
