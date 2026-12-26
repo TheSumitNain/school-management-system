@@ -476,7 +476,7 @@ func TestPublishedTimetableSettingsAndPeriodsEditSameRecordPostgresIntegration(t
 		}
 		if _, err := fixture.pool.Exec(ctx, `
 			INSERT INTO public.student_guardians(school_id,student_id,guardian_id,relationship_type,is_primary_contact)
-			VALUES($1,$2,$3,'parent',TRUE)
+			VALUES($1,$2,$3,'mother',TRUE)
 		`, fixture.schoolID, studentID, guardianID); err != nil {
 			t.Fatalf("link %s student to guardian: %v", label, err)
 		}
