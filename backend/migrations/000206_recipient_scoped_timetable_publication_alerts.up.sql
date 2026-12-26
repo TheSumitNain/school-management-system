@@ -465,7 +465,6 @@ BEGIN
               AND v.academic_year_id=p.academic_year_id
             WHERE p.id=a.publication_id AND p.school_id=p_school_id
               AND p.effective_from<=v_today
-              AND (p.effective_until_exclusive IS NULL OR p.effective_until_exclusive>v_today)
               AND v.end_date>v_today AND v.end_date<=v_today+7
               AND NOT EXISTS (
                 SELECT 1 FROM public.timetable_publication_lifecycle_events e
