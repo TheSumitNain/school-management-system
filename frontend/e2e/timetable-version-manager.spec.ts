@@ -576,9 +576,9 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await expect(publishedPeriodDialog).toHaveCount(0);
   await expect(weekGrid).toContainText("Period 1 published edit");
   expect(updatedPeriod).toMatchObject({ id: 901, name: "Period 1 published edit" });
-  await weekGrid.getByRole("button", { name: "Move Period 1 published edit up" }).click();
-  expect(publishedReorderPayload).toEqual({ academic_year_id: 2026, direction: "up" });
-  await expect(weekGrid.locator("tbody tr").first().locator("th")).toContainText("Period 1 published edit");
+  await weekGrid.getByRole("button", { name: "Move Period 1 published edit down" }).click();
+  expect(publishedReorderPayload).toEqual({ academic_year_id: 2026, direction: "down" });
+  await expect(weekGrid.locator("tbody tr").nth(1).locator("th")).toContainText("Period 1 published edit");
 
   const versionsBeforePublishedEdit = await workspace.locator(".timetable-version-list-item").count();
   await versionCards.nth(0).locator(".timetable-version-card-actions").getByRole("button", { name: "Edit settings" }).click();
