@@ -127,6 +127,7 @@ export function TimetableManagementPage({ permissions }: Props) {
   const [assignments, setAssignments] = useState<TeacherSubjectAssignment[]>([]);
   const [mySubstitutionCovers, setMySubstitutionCovers] = useState<StaffSubstitution[]>([]);
   const [activeTab, setActiveTab] = useState<"schedule" | "versions">("schedule");
+  const previousActiveTabRef = useRef(activeTab);
   const [versions, setVersions] = useState<TimetableVersion[]>([]);
   const [versionsLoading, setVersionsLoading] = useState(false);
   const [versionSaving, setVersionSaving] = useState(false);
@@ -442,10 +443,12 @@ export function TimetableManagementPage({ permissions }: Props) {
   }, [yearID, sectionID]);
 
   useEffect(() => {
+    const returnedToSchedule = previousActiveTabRef.current !== activeTab && activeTab === "schedule";
+    previousActiveTabRef.current = activeTab;
     if (!yearID || activeTab !== "schedule") return;
-    // Refresh quietly so a timetable whose effective date or End Date changes
-    // while the page remains open is reflected without clearing the visible grid.
-    void loadOperationalWeek(yearID, sectionID, true);
+    // Refresh immediately when returning from Versions, then poll quietly so
+    // effective-date changes appear without clearing the visible weekly grid.
+    if (returnedToSchedule) void loadOperationalWeek(yearID, sectionID, true);
     const refreshInterval = window.setInterval(() => {
       void loadOperationalWeek(yearID, sectionID, true);
     }, 60_000);
