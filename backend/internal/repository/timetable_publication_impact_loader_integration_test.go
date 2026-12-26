@@ -85,14 +85,9 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 	if err != nil {
 		t.Fatalf("parse school-local today: %v", err)
 	}
-	daysUntilMonday := (8 - int(today.Weekday())) % 7
-	if daysUntilMonday == 0 {
-		daysUntilMonday = 7
-	}
-	effectiveDate, err := time.Parse("2006-01-02", today.AddDate(0, 0, daysUntilMonday).Format("2006-01-02"))
-	if err != nil {
-		t.Fatalf("parse first publication effective date: %v", err)
-	}
+	// The recurring Weekly Timetable view always resolves the publication
+	// effective on school-local today; it does not preview a future week.
+	effectiveDate := today
 	effectiveFrom := effectiveDate.Format("2006-01-02")
 	firstEndDate := effectiveDate.AddDate(0, 0, 6).Format("2006-01-02")
 	secondEffectiveFrom := effectiveDate.AddDate(0, 0, 7).Format("2006-01-02")
@@ -516,12 +511,17 @@ func TestTimetablePublicationImpactAndAtomicPublishPostgresIntegration(t *testin
 		}
 	}
 
-	previousWeekOf := timeMustAddDays(t, effectiveFrom, -7)
-	previousWeek, err := repo.ListOperationalTimetableWeek(ctx, fixture.adminPrincipalID, fixture.schoolID, academicYearID, 0, previousWeekOf)
-	if err != nil { t.Fatalf("load pre-publication legacy week: %v", err) }
-	if previousWeek.HasPublishedTimetable || len(previousWeek.Entries) != 1 ||
-		previousWeek.Entries[0].TimetableVersionID != nil || previousWeek.Entries[0].PeriodID != legacyPeriodID {
-		t.Fatalf("pre-publication week should remain legacy-only: %+v", previousWeek)
+	daysSinceTuesday := (int(effectiveDate.Weekday()) - int(time.Tuesday) + 7) % 7
+	if daysSinceTuesday == 0 { daysSinceTuesday = 7 }
+	previousTuesday := effectiveDate.AddDate(0, 0, -daysSinceTuesday)
+	previousDateEntries, err := repo.ListPublishedTimetableEntriesForDate(
+		ctx, fixture.adminPrincipalID, fixture.schoolID, academicYearID, sectionID,
+		previousTuesday.Format("2006-01-02"),
+	)
+	if err != nil { t.Fatalf("load pre-publication legacy Tuesday: %v", err) }
+	if len(previousDateEntries) != 1 || previousDateEntries[0].TimetableVersionID != nil ||
+		previousDateEntries[0].PeriodID != legacyPeriodID {
+		t.Fatalf("pre-publication Tuesday should remain legacy-only: %+v", previousDateEntries)
 	}
 
 	// Publisher-first order: hold the draft row so publication acquires the

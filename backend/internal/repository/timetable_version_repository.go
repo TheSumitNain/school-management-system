@@ -855,9 +855,13 @@ func (r *AcademicRepository) DeleteTimetableVersion(ctx context.Context, actorID
 	// A schedule worker may append a publication while this delete waits for the
 	// school write mutex. The first transaction then rolls back on its stale
 	// lifecycle head; retry once in a fresh transaction against the new head.
-	for attempt := 0; attempt < 2; attempt++ {
+	for attempt := 0; attempt < 3; attempt++ {
 		err := r.deleteTimetableVersionOnce(ctx, actorID, schoolID, versionID)
-		if errors.Is(err, ErrTimetablePublicationConflict) && attempt == 0 {
+		// The worker and deletion both serialize on the school mutex. If a
+		// transaction began before the worker's publication commit, PostgreSQL
+		// can surface the stale lifecycle head as either publication- or
+		// general-transaction conflict. Retry only in a fresh transaction.
+		if (errors.Is(err, ErrTimetablePublicationConflict) || errors.Is(err, ErrTimetableConflict)) && attempt < 2 {
 			continue
 		}
 		return err
