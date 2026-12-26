@@ -21,8 +21,8 @@
 
 ## Verification
 
-- Backend CI passed in run 51889592867, including migration application, Go tests, PostgreSQL integration tests and vet.
-- Frontend TypeScript/Vite production build passed in run 51889592871. Three Playwright shards passed. The remaining shard had an unrelated Staff Management last-working-date calendar assertion and a stale timetable alert-region label; the E2E assertion has now been updated to the new “Timetable updates” label and awaits the next run.
+- Backend CI passed in push run `51890162462`; the matching pull-request run `51890167831` completed migration application, Go tests, PostgreSQL integration tests and `go vet` successfully (runner cleanup was the only remaining step at last inspection).
+- Frontend run `51890167836`: TypeScript/Vite production build passed and all timetable-related Playwright coverage passed, including the updated “Timetable updates” alert-region assertion. Three shards passed completely; shard 4 had 62 passing tests and one unrelated Staff Management last-working-date calendar assertion at `staff-management.spec.ts:8725` (the expected disabled date button was not rendered). Keep this unrelated Staff Leave failure out of the Timetable/Substitution scope.
 - Local database has not been changed: last confirmed schema is V200, dirty=false. V201–V206 still require local preflight and application.
 - No production database or deployment has been touched.
 
