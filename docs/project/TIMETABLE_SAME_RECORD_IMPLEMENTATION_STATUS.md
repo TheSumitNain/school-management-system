@@ -41,3 +41,10 @@
 - Commits: up `2d61b6f6fb5010e0a3a182e643d2715195843ce8`, down `bef3744e22b2bdc2ae741ca82a87f31f3f9448ec`; status doc commit `44a2c25e0b50182796f75d5168d40e4301b19172`.
 - Not yet locally applied or CI-verified. Do not manually grant privileges; use the migration after a fresh local backup.
 - The versions endpoint later returned HTTP 200 in the same captured session, so the earlier timezone 409 is not the currently reproduced blocker. Re-check only if it recurs.
+## Legacy workspace lock correction — 2026-12-26
+
+- V204 retired the Published Edit Workspace API, but the Go repository still rejected source timetable edits, publication withdrawals and deletion whenever an old workspace row remained in `editing` state.
+- Removed that obsolete source-lock check from the current same-record settings/period mutation path, publication withdrawal path and timetable deletion path. Existing workspace rows and child records remain retained as legacy history; no cleanup, merge, clone or new timetable revision is performed.
+- The hidden-child guard remains in place so legacy child timetable IDs cannot be edited or exposed through normal timetable APIs.
+- Added PostgreSQL integration coverage that seeds a legacy workspace row, verifies Published same-record editing succeeds on the original timetable ID, then verifies deletion withdraws/tombstones that same record while retaining the legacy workspace and publication history.
+- Pending: run the focused PostgreSQL integration test and backend package tests, then repeat local ID 16 edit/delete and ID 19 settings/Weekly Timetable acceptance checks.
