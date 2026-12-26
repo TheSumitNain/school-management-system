@@ -13688,3 +13688,13 @@ Verified against branch head `aaaa55bd44dde3ae921f933e5fdf80c05ef6ade7` and the 
 - V208 commits: up `ac236a557dc42f37daadb312dade6815329df199`; down `cda8b2b1ed1352abbabfec7f38fd035b1c970b0d`.
 - NEXT local steps: pull V208; DBA pre-provision only `parent_guardian_links(principal_id, guardian_id, school_id, revoked_at)` to `school_owner`; apply exactly one migration; verify version 208 clean and confirm runtime/publisher remain denied; then retest the publication-alerts GET endpoint.
 - No broad table grant, table ownership transfer, production change, or deployment has been performed. V208 CI status has not yet been verified.
+
+## RUNNING — same-record acceptance: legacy workspace lock correction (2026-12-26)
+
+- Local real-data inspection found a stale legacy workspace for source timetable ID 16 (`state=editing`, child ID 17). Both IDs 16 and 17 are Draft and each retains 1 timing set, 3 periods and 3 allocations. ID 19 (`feb timetable`) remains Published and currently has 1 timing set, 1 period and 1 allocation in the database.
+- The old Go source-workspace guard incorrectly blocked source timetable settings edits, publication withdrawal and deletion even though V204 retired the workspace API and the approved workflow is same-record editing.
+- Removed that obsolete guard from timetable version update, generic timetable mutations, publication withdrawal and deletion. The hidden-child guard remains. No DB rows were cleaned up or changed by this code patch.
+- Added PostgreSQL integration coverage that seeds a legacy workspace row, edits the original Published timetable in place, then deletes/withdraws that same record while asserting the legacy workspace row and publication history remain.
+- Source commits: `f8db7d0d` (repository update/delete guard removal), `d4320810` (publication writer guard removal), `b4c58c3c` and `943f48f8` (integration coverage), `acbe4e2b` (same-record status documentation).
+- Backend PR CI run `51910565775` and frontend PR CI run `51910565772` were queued/in progress at last check. Do not claim verification until the backend PostgreSQL integration job completes.
+- NEXT: confirm CI; then pull the branch locally and run the focused same-record PostgreSQL integration test plus backend tests. Repeat local acceptance on IDs 16/19: edit settings, periods, allocations, delete the superseded Draft, verify Weekly Timetable changes and preserve substitution/publication history. No new timetable or production DB mutation.
