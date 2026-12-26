@@ -40,24 +40,9 @@ BEGIN
     END IF;
     v_today:=(statement_timestamp() AT TIME ZONE v_school.timezone)::DATE;
 
-    DELETE FROM public.timetable_publication_alerts a
-     WHERE a.school_id=v_school.id
-       AND a.alert_type='timetable_applied'
-       AND NOT EXISTS (
-         SELECT 1
-           FROM public.timetable_publications p
-           JOIN public.timetable_versions v
-             ON v.id=p.timetable_version_id AND v.school_id=p.school_id
-            AND v.academic_year_id=p.academic_year_id
-          WHERE p.id=a.publication_id AND p.school_id=v_school.id
-            AND p.effective_from<=v_today AND p.effective_from>=v_today-7
-            AND (p.effective_until_exclusive IS NULL OR p.effective_until_exclusive>v_today)
-            AND NOT EXISTS (
-              SELECT 1 FROM public.timetable_publication_lifecycle_events e
-               WHERE e.school_id=p.school_id AND e.publication_id=p.id
-                 AND e.event_type='withdrawn'
-            )
-       );
+    -- Applied notices are publication history, not transient reminders.
+    -- Never delete them when a later publication supersedes or withdraws an episode;
+    -- each recipient keeps the notice until they acknowledge it.
 
     INSERT INTO public.timetable_publication_alerts(
       school_id,alert_type,dedupe_key,title,message,
@@ -67,7 +52,7 @@ BEGIN
       'timetable-applied:'||p.id::TEXT,
       'New timetable is now active',
       format('Timetable "%s" became active on %s. Check the updated weekly timetable for your class or section.',
-        v.name,to_char(p.effective_from,'DD Mon YYYY')),
+        COALESCE(snap.content_snapshot->'version'->>'name',v.name),to_char(p.effective_from,'DD Mon YYYY')),
       v.id,p.id,p.effective_from
     FROM public.timetable_publications p
     JOIN public.timetable_versions v
