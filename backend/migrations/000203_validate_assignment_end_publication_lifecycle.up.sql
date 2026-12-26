@@ -55,7 +55,7 @@ BEGIN
     'public.v134_assignment_end_has_active_published_dependency(bigint,bigint,bigint,date)'::regprocedure
   ) INTO v_definition;
   IF position('timetable_publication_lifecycle_events' IN v_definition)=0
-     OR position('immutable lifecycle publish event' IN v_definition)=0
+     OR position('immutable lifecycle publish evidence' IN v_definition)=0
      OR position('v.status <> ''published''' IN lower(v_definition))>0 THEN
     RAISE EXCEPTION 'V203 assignment-end resolver must validate immutable lifecycle evidence without mutable status';
   END IF;
