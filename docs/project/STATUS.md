@@ -13644,22 +13644,20 @@ Batch 1 follow-through (2026-12-24):
 
 ## TIMETABLE IMPLEMENTATION CHECKPOINT — 2026-12-26
 
-Verified on branch checkpoint \`7887466f7ec2e9d01f8878f970ec9a0e87a88146\`:
+Verified on branch head `0efa2a6863af6b9db956ddbc6d3544ceaf8bb6ed`:
 
-- V201–V205 migrations and corresponding backend/frontend changes are present on the branch. Backend CI run \`51885565835\` passed Go tests, PostgreSQL migration/integration tests, and \`go vet\`.
-- V201 adds School Start and School End at timetable-version level, validates both values as a pair with Start before End, captures them in publication snapshots, and exposes them in the operational-week projection. Existing timetable rows are not assigned invented times.
-- Published timetable settings and configuration changes now use an atomic same-record lifecycle: signed withdrawal, mutation of the same version ID, readiness/conflict validation, and signed publication of that same version before transaction commit. Period and allocation mutations use the same wrapper. Published status is restored in the same transaction; immutable publication/audit history remains.
-- The Versions page uses the same card/grid and settings editor for Draft and Published records. Published editing has no clone or child timetable; the UI test checks that the version-card count remains unchanged and that Published period/settings edits succeed.
-- Weekly Timetable includes the current timetable details card (name, Published status, academic year, configured date range, effective date, School Start and School End) above the Monday–Saturday recurring grid. Sunday is omitted. The weekly page remains read-only; editing stays in Versions.
-- V204 revokes application-role access to the retired Published Edit Workspace entrypoints. Historical workspace tables/code are retained for compatibility and audit; no new workspace should be created.
-- Versions Academic Year selector and Refresh preserve the selected/expanded timetable.
-- Frontend CI run \`51885565859\`: TypeScript and Vite production build passed; three Playwright shards passed. The remaining shard had 62 passing tests and one unrelated Staff Leave date-picker test failure at \`staff-management.spec.ts:8725\` (expected a disabled calendar day that was not rendered). Do not expand this into timetable scope.
-- Upcoming Auto-publish reminders remain persistent through the seven-day window and cannot be dismissed early. Existing reminder implementation is still exposed through the School Admin Timetable alerts UI; recipient-targeted teacher/student/linked-user notifications and a general persistent notification centre remain pending and must be designed separately without exposing unrelated school timetable data.
-- No persistent local database has been migrated or modified by this CI work. Local DB operation remains subject to backup/preflight and explicit user approval.
+- V201–V206 migrations and corresponding backend/frontend changes are present on the branch. Backend push CI run `51890162462` passed; matching PR run `51890167831` completed migrations, Go tests, PostgreSQL integration tests and `go vet` successfully.
+- V201 adds School Start and School End at timetable-version level, validates both as a pair with Start before End, captures them in publication snapshots and exposes them in the operational-week projection. Existing timetable rows are not assigned invented times.
+- Published timetable settings, period and allocation changes use an atomic same-record lifecycle: signed withdrawal, mutation of the same version ID, readiness/conflict validation and signed publication of that same version before transaction commit. Published status is restored in the same transaction; immutable publication/audit history remains.
+- No edit clone, child timetable, revision row or duplicate version is created. Legacy Published Edit Workspace and Move to Draft routes/DB entrypoints are retired; historical tables remain for audit/compatibility only.
+- Versions uses the same card/grid and settings editor for Draft and Published. Weekly Timetable shows the current effective Monday–Saturday grid and timetable details card; it remains read-only. Versions Academic Year selector and Refresh preserve selection/expanded state.
+- V206 adds recipient-scoped notifications: affected active teachers and linked parents of actively enrolled students see only relevant allocated-entry/section changes. Each recipient acknowledges independently. Applied notices persist per recipient until acknowledged. Upcoming Auto-publish reminders remain visible for the full seven-day lead-up and cannot be dismissed early.
+- Frontend CI run `51890167836`: TypeScript/Vite production build and timetable-related Playwright tests passed, including the updated “Timetable updates” alert region. Three shards passed completely; shard 4 had 62 passing tests and one unrelated Staff Management last-working-date calendar assertion at `staff-management.spec.ts:8725` (expected disabled date button was not rendered). Do not expand this into timetable/substitution scope.
+- Dedicated implementation detail and verification: `docs/project/TIMETABLE_SAME_RECORD_IMPLEMENTATION_STATUS.md`.
+- Local database remains unchanged; last confirmed schema is V200, dirty=false. V201–V206 still require local preflight and application. No production database or deployment has been touched.
 
 ### Remaining acceptance work
 
-1. Add/verify recipient-targeted timetable-change notifications for only affected teachers and applicable linked users, including the post-effective-date applied notice. Keep the current admin reminder behavior.
-2. Run the focused local browser acceptance after the user pulls the branch and applies the pending migrations to the approved local database following backup/preflight. Confirm Published edit preserves the exact timetable row count/IDs, status, effective date, publication history, and substitution history.
-3. Treat the unrelated Staff Leave date-picker Playwright failure separately; do not change Staff Leave as part of the timetable/substitution batch.
-
+1. Do not run local migrations or modify `school_management` without explicit approval. After the user pulls and approves the local DB preflight, apply V201–V206 and run focused smoke tests.
+2. Verify in the approved local environment that Published edits preserve exact timetable row count/IDs, Published status, effective date, immutable publication history and substitution history; verify affected teacher/linked-parent notices and independent acknowledgement against real school data.
+3. Keep the unrelated Staff Leave date-picker assertion separate. Continue Timetable and Staff Substitution only; do not reopen the substitution UI redesign or rerun unrelated tests without a relevant change.
