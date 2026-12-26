@@ -158,6 +158,8 @@ BEGIN
           ON pgl.guardian_id=g.id AND pgl.school_id=g.school_id AND pgl.revoked_at IS NULL
         JOIN public.auth_principals ap
           ON ap.id=pgl.principal_id AND ap.principal_type='parent' AND ap.status='active'
+        JOIN public.parent_accounts parent_account
+          ON parent_account.principal_id=ap.id AND parent_account.mobile_verified_at IS NOT NULL
        WHERE e.school_id=p_school_id AND e.academic_year_id=v_academic_year_id
          AND e.timetable_version_id=v_timetable_version_id
          AND pgl.principal_id=p_actor_principal_id
@@ -211,6 +213,8 @@ BEGIN
           ON pgl.guardian_id=g.id AND pgl.school_id=g.school_id AND pgl.revoked_at IS NULL
         JOIN public.auth_principals ap
           ON ap.id=pgl.principal_id AND ap.principal_type='parent' AND ap.status='active'
+        JOIN public.parent_accounts parent_account
+          ON parent_account.principal_id=ap.id AND parent_account.mobile_verified_at IS NOT NULL
        WHERE pgl.principal_id=p_actor_principal_id
     ) THEN
       RETURN TRUE;
@@ -408,6 +412,7 @@ BEGIN
              JOIN public.student_guardians sg ON sg.guardian_id=g.id AND sg.school_id=g.school_id
              JOIN public.students st ON st.id=sg.student_id AND st.school_id=sg.school_id
             WHERE pgl.principal_id=ap.id AND pgl.school_id=p_school_id
+               AND EXISTS (SELECT 1 FROM public.parent_accounts pa WHERE pa.principal_id=ap.id AND pa.mobile_verified_at IS NOT NULL)
               AND pgl.revoked_at IS NULL AND g.status='active' AND g.parent_portal_enabled_at IS NOT NULL
               AND sg.revoked_at IS NULL AND st.status='active'
          ))
@@ -521,6 +526,7 @@ BEGIN
              JOIN public.student_guardians sg ON sg.guardian_id=g.id AND sg.school_id=g.school_id
              JOIN public.students st ON st.id=sg.student_id AND st.school_id=sg.school_id
             WHERE pgl.principal_id=ap.id AND pgl.school_id=p_school_id
+               AND EXISTS (SELECT 1 FROM public.parent_accounts pa WHERE pa.principal_id=ap.id AND pa.mobile_verified_at IS NOT NULL)
               AND pgl.revoked_at IS NULL AND g.status='active' AND g.parent_portal_enabled_at IS NOT NULL
               AND sg.revoked_at IS NULL AND st.status='active'
          ))
