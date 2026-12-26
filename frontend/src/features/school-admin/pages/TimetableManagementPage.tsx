@@ -275,7 +275,7 @@ export function TimetableManagementPage({ permissions }: Props) {
   const teacherSlotConflict = Boolean(teacherSlotConflictEntry);
   const sectionSlotConflict = Boolean(sectionSlotConflictEntry);
 
-  async function loadOperationalWeek(nextYearID: number, nextSectionID: number) {
+  async function loadOperationalWeek(nextYearID: number, nextSectionID: number, quiet = false) {
     operationalWeekRequestRef.current?.abort();
     if (!nextYearID) {
       setOperationalWeek(null);
@@ -284,17 +284,22 @@ export function TimetableManagementPage({ permissions }: Props) {
     }
     const controller = new AbortController();
     operationalWeekRequestRef.current = controller;
-    setOperationalWeekLoading(true);
-    setOperationalWeek(null);
-    setError("");
+    if (!quiet) {
+      setOperationalWeekLoading(true);
+      setOperationalWeek(null);
+      setError("");
+    }
     try {
       const result = await getOperationalTimetableWeek(nextYearID, nextSectionID, controller.signal);
-      if (!controller.signal.aborted) setOperationalWeek(result.timetable ?? null);
+      if (!controller.signal.aborted) {
+        setOperationalWeek(result.timetable ?? null);
+        setError("");
+      }
     } catch (reason) {
       if (!controller.signal.aborted) setError(errorText(reason));
     } finally {
       if (!controller.signal.aborted) {
-        setOperationalWeekLoading(false);
+        if (!quiet) setOperationalWeekLoading(false);
         if (operationalWeekRequestRef.current === controller) operationalWeekRequestRef.current = null;
       }
     }
@@ -435,6 +440,17 @@ export function TimetableManagementPage({ permissions }: Props) {
     void loadOperationalWeek(yearID, sectionID);
     return () => operationalWeekRequestRef.current?.abort();
   }, [yearID, sectionID]);
+
+  useEffect(() => {
+    if (!yearID || activeTab !== "schedule") return;
+    // Refresh quietly so a timetable whose effective date or End Date changes
+    // while the page remains open is reflected without clearing the visible grid.
+    void loadOperationalWeek(yearID, sectionID, true);
+    const refreshInterval = window.setInterval(() => {
+      void loadOperationalWeek(yearID, sectionID, true);
+    }, 60_000);
+    return () => window.clearInterval(refreshInterval);
+  }, [yearID, sectionID, activeTab]);
 
   async function loadVersionConfiguration(version: TimetableVersion) {
     setSelectedVersionID(version.id);
