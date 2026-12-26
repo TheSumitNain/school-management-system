@@ -850,7 +850,10 @@ func (h *TimetableHandler) ListPublicationAlerts(c *gin.Context) {
 	service,supported:=h.service.(timetablePublicationScheduleService)
 	if !supported { c.JSON(http.StatusServiceUnavailable,gin.H{"status":"error","message":"Timetable alerts are unavailable"}); return }
 	items,err:=service.ListTimetablePublicationAlerts(timetableOperationContext(c),actor,schoolID)
-	if err!=nil { timetableError(c,err,"Timetable publication alert"); return }
+	if err!=nil {
+		log.Printf("[timetable] ListPublicationAlerts failed: school_id=%d actor_id=%d err=%v",schoolID,actor,err)
+		timetableError(c,err,"Timetable publication alert"); return
+	}
 	c.JSON(http.StatusOK,gin.H{"status":"success","alerts":items})
 }
 
