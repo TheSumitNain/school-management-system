@@ -23,10 +23,11 @@
 
 - Backend CI passed in push run `51890162462`; the matching pull-request run `51890167831` completed migration application, Go tests, PostgreSQL integration tests and `go vet` successfully (runner cleanup was the only remaining step at last inspection).
 - Frontend run `51890167836`: TypeScript/Vite production build passed and all timetable-related Playwright coverage passed, including the updated “Timetable updates” alert-region assertion. Three shards passed completely; shard 4 had 62 passing tests and one unrelated Staff Management last-working-date calendar assertion at `staff-management.spec.ts:8725` (the expected disabled date button was not rendered). Keep this unrelated Staff Leave failure out of the Timetable/Substitution scope.
-- Local database has not been changed: last confirmed schema is V200, dirty=false. V201–V206 still require local preflight and application.
-- No production database or deployment has been touched.
+- Local migration application: V206 rollback-only SQL validation passed and confirmed the database/migration marker remained unchanged. A one-time DBA-run local grant gave `school_owner` REFERENCES on `public.auth_principals`, required by the recipient-state foreign key. V206 then applied successfully. Both direct `schema_migrations` and golang-migrate diagnostics confirm `version=206, dirty=false` (2026-12-26). The guarded recovery command refused because the DB was already at `205/false`; it made no changes. The subsequent one-step migrate attempt found no V207 migration file, and the diagnostic confirmed V206 clean.
+- This local migration work did not touch production or deployment. Runtime and publisher direct SELECT privileges on `auth_principals` were not expanded.
 
 ## Remaining
 
-- Complete local migration preflight and focused manual smoke tests before providing pull/migration commands.
+- Run focused local real-data acceptance smoke tests: verify Published edits preserve the exact timetable row count/IDs, Published status, effective date, immutable publication history and substitution history; verify affected teacher/linked-parent notices and independent acknowledgement.
+- Verify the seven-day Auto-publish reminder lifecycle in the running application.
 - Do not rerun unrelated Staff Management tests as part of timetable work. Continue focusing on Timetable and Staff Substitution.
