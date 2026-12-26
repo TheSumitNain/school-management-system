@@ -1,6 +1,20 @@
+## V207 DBA PRE-PROVISIONING FIX — 2026-12-26
+
+- Local ownership audit: 54 public tables are owned by postgres and 23 by school_owner; public.parent_accounts is postgres-owned. school_owner is not a member of postgres and has no SELECT on parent_accounts.principal_id or mobile_verified_at.
+- Root cause: V207 originally attempted GRANT from school_owner, which cannot grant privileges on a postgres-owned table. The migration transaction rolled back, leaving version=207, dirty=true and no V207 column grants.
+- V207 up migration now asserts that a DBA has pre-provisioned only SELECT(principal_id, mobile_verified_at) for school_owner. It explicitly rejects direct SELECT for school_runtime and school_timetable_publisher. Down migration intentionally does not revoke the DBA-managed grant.
+- Required local DBA preflight, before retrying V207:
+  `GRANT SELECT (principal_id, mobile_verified_at) ON TABLE public.parent_accounts TO school_owner;`
+  Run as a PostgreSQL table owner/superuser (normally postgres). Do not change table ownership and do not grant table-level SELECT or any privileges to runtime/publisher.
+- Local recovery sequence: first pull the corrected migrations; run the guarded `go run ./cmd/migrate -recover-v207-dirty` while the two owner column grants are still absent; then apply the DBA pre-provisioning grant; then run `go run ./cmd/migrate -steps=1`. Verify schema_migrations=207/false and the exact positive/negative column privileges. Do not run the recovery flag after applying the DBA grant: its guard intentionally requires the original rolled-back state.
+- The migration CLI test package passed assertions locally, but Windows reported a locked temporary test executable during cleanup; rerun only if needed after closing the process holding that executable.
+- No ownership changes or database changes have been made as part of this source fix. Local recovery and DBA grant are still pending user execution.
+
+---
+
 ## CURRENT IMPLEMENTATION STATUS — 2026-12-26
 
-The authoritative, current timetable status is [TIMETABLE_SAME_RECORD_IMPLEMENTATION_STATUS.md](TIMETABLE_SAME_RECORD_IMPLEMENTATION_STATUS.md). It supersedes older dated audit statements below where they conflict. V201–V206 are implemented and CI-verified. The user's local database has now been migrated through V206 and independently diagnosed as version=206, dirty=false on 2026-12-26. V206 required a one-time local DBA pre-provisioning grant of REFERENCES on public.auth_principals to school_owner; runtime and publisher direct SELECT privileges were not expanded. Recipient-scoped alerts cover affected teachers and linked parents; parent portal UI remains deferred. Focused real-data acceptance smoke tests remain pending.
+The authoritative, current timetable status is [TIMETABLE_SAME_RECORD_IMPLEMENTATION_STATUS.md](TIMETABLE_SAME_RECORD_IMPLEMENTATION_STATUS.md). It supersedes older dated audit statements below where they conflict. V201–V206 are implemented and CI-verified. The user's local database was migrated through V206. V207 is currently blocked locally at version=207, dirty=true after its initial GRANT failed against the legacy postgres-owned public.parent_accounts table. V206 established the one-time DBA pre-provisioning pattern for legacy postgres-owned tables. Recipient-scoped alerts cover affected teachers and linked parents; parent portal UI remains deferred. Focused real-data acceptance smoke tests remain pending.
 
 ---
 
