@@ -712,6 +712,90 @@ func recoverV206DirtyMarker(cfg config.Config, dbURL *url.URL, m *migrate.Migrat
 	return nil
 }
 
+
+// recoverV207DirtyMarker resets only the failed local V207 dirty marker after
+// proving that none of V207's column grants were applied. It executes no SQL DDL.
+func recoverV207DirtyMarker(cfg config.Config, dbURL *url.URL, m *migrate.Migrate) error {
+	host := strings.ToLower(strings.TrimSpace(cfg.DBHost))
+	if cfg.DBName != "school_management" || cfg.DBPort != "5432" ||
+		(host != "127.0.0.1" && host != "localhost" && host != "::1") {
+		return fmt.Errorf("V207 dirty recovery is restricted to local school_management on port 5432")
+	}
+	if strings.TrimSpace(os.Getenv("DB_MIGRATION_ROLE")) != "school_owner" {
+		return fmt.Errorf("V207 dirty recovery requires DB_MIGRATION_ROLE=school_owner")
+	}
+
+	db, err := sql.Open("postgres", dbURL.String())
+	if err != nil {
+		return fmt.Errorf("open V207 recovery verification connection: %w", err)
+	}
+	defer db.Close()
+
+	var databaseName, currentUser, sessionUser, serverAddress string
+	var directVersion int64
+	var directDirty bool
+	err = db.QueryRow(`
+		SELECT current_database(), current_user, session_user,
+		       COALESCE(inet_server_addr()::text, 'local-socket'), version, dirty
+		  FROM public.schema_migrations
+	`).Scan(&databaseName, &currentUser, &sessionUser, &serverAddress, &directVersion, &directDirty)
+	if err != nil {
+		return fmt.Errorf("read direct V207 recovery state: %w", err)
+	}
+
+	version, dirty, err := m.Version()
+	if err != nil {
+		return fmt.Errorf("inspect V207 migration state: %w", err)
+	}
+	if databaseName != "school_management" || currentUser != "school_owner" ||
+		sessionUser != cfg.DBUser || serverAddress != "127.0.0.1/32" ||
+		directVersion != 207 || !directDirty || version != 207 || !dirty ||
+		directVersion != int64(version) || directDirty != dirty {
+		return fmt.Errorf("V207 recovery refused: unexpected database/session/state database=%s current_user=%s session_user=%s server=%s direct=%d/%t migrate=%d/%t; no changes made",
+			databaseName, currentUser, sessionUser, serverAddress, directVersion, directDirty, version, dirty)
+	}
+
+	var rolledBack bool
+	err = db.QueryRow(`
+		SELECT to_regclass('public.parent_accounts') IS NOT NULL
+		  AND EXISTS (
+		    SELECT 1 FROM pg_catalog.pg_attribute
+		     WHERE attrelid='public.parent_accounts'::regclass
+		       AND attname='principal_id' AND NOT attisdropped
+		  )
+		  AND EXISTS (
+		    SELECT 1 FROM pg_catalog.pg_attribute
+		     WHERE attrelid='public.parent_accounts'::regclass
+		       AND attname='mobile_verified_at' AND NOT attisdropped
+		  )
+		  AND NOT pg_catalog.has_column_privilege(
+		        'school_owner','public.parent_accounts','principal_id','SELECT')
+		  AND NOT pg_catalog.has_column_privilege(
+		        'school_owner','public.parent_accounts','mobile_verified_at','SELECT')
+		  AND NOT pg_catalog.has_column_privilege(
+		        'school_runtime','public.parent_accounts','principal_id','SELECT')
+		  AND NOT pg_catalog.has_column_privilege(
+		        'school_runtime','public.parent_accounts','mobile_verified_at','SELECT')
+		  AND NOT pg_catalog.has_column_privilege(
+		        'school_timetable_publisher','public.parent_accounts','principal_id','SELECT')
+		  AND NOT pg_catalog.has_column_privilege(
+		        'school_timetable_publisher','public.parent_accounts','mobile_verified_at','SELECT')
+	`).Scan(&rolledBack)
+	if err != nil {
+		return fmt.Errorf("verify V207 pre-migration privilege state: %w", err)
+	}
+	if !rolledBack {
+		return fmt.Errorf("V207 recovery refused: one or more V207 grants may be present or required columns are missing; no changes made")
+	}
+
+	if err := m.Force(206); err != nil {
+		return fmt.Errorf("reset verified V207 dirty marker to version 206: %w", err)
+	}
+	fmt.Fprintln(os.Stdout, "Verified V207 grants are absent for owner, runtime, and publisher roles; local dirty marker reset to version 206. No migration SQL was executed.")
+	return nil
+}
+
+
 func main() {
 	steps := flag.Int("steps", 0, "apply at most this many migrations; zero applies all pending migrations")
 	recoverV169Dirty := flag.Bool("recover-v169-dirty", false, "reset only the verified local V169 dirty marker to version 168")
@@ -719,6 +803,7 @@ func main() {
 	recoverV192Dirty := flag.Bool("recover-v192-dirty", false, "reset only the verified local V192 dirty marker to version 191 when all V192 function patches are absent")
 	recoverV199Dirty := flag.Bool("recover-v199-dirty", false, "reset only the verified local V199 dirty marker to version 198 when all V199 function changes are absent")
 	recoverV206Dirty := flag.Bool("recover-v206-dirty", false, "reset only the verified local V206 dirty marker to version 205 when the complete V206 transaction is absent")
+	recoverV207Dirty := flag.Bool("recover-v207-dirty", false, "reset only the verified local V207 dirty marker to version 206 when all V207 column grants are absent")
 	validateV181 := flag.Bool("validate-v181-transaction", false, "execute V181 against local school_management in a transaction that is always rolled back")
 	validateV182 := flag.Bool("validate-v182-transaction", false, "execute V182 against local school_management in a transaction that is always rolled back")
 	validateV206 := flag.Bool("validate-v206-transaction", false, "execute V206 against local school_management in a transaction that is always rolled back")
@@ -726,19 +811,19 @@ func main() {
 	diagnoseV192V193Catalog := flag.Bool("diagnose-v192-v193-catalog", false, "read-only verification of V192 writer guards and V193 catalog objects")
 	diagnoseMigrationSequence := flag.Bool("diagnose-migration-sequence", false, "read-only listing of migration source versions and the next version after 191")
 	flag.Parse()
-	if *validateV206 && (*steps != 0 || *recoverV169Dirty || *recoverV181Dirty || *recoverV192Dirty || *recoverV199Dirty || *recoverV206Dirty || *validateV181 || *validateV182 || *diagnoseMigrationState || *diagnoseV192V193Catalog || *diagnoseMigrationSequence) {
+	if *validateV206 && (*steps != 0 || *recoverV169Dirty || *recoverV181Dirty || *recoverV192Dirty || *recoverV199Dirty || *recoverV206Dirty || *recoverV207Dirty || *validateV181 || *validateV182 || *diagnoseMigrationState || *diagnoseV192V193Catalog || *diagnoseMigrationSequence) {
 		log.Fatal("-validate-v206-transaction cannot be combined with other migration flags")
 	}
 	if *steps < 0 {
 		log.Fatal("-steps must be zero or a positive integer")
 	}
-	if (*recoverV169Dirty || *recoverV181Dirty || *recoverV192Dirty || *recoverV199Dirty || *recoverV206Dirty || *validateV181 || *validateV182 || *diagnoseV192V193Catalog || *diagnoseMigrationSequence) && *steps != 0 {
+	if (*recoverV169Dirty || *recoverV181Dirty || *recoverV192Dirty || *recoverV199Dirty || *recoverV206Dirty || *recoverV207Dirty || *validateV181 || *validateV182 || *diagnoseV192V193Catalog || *diagnoseMigrationSequence) && *steps != 0 {
 		log.Fatal("dirty recovery flags cannot be combined with -steps")
 	}
-	if (*validateV181 && (*recoverV169Dirty || *recoverV181Dirty || *recoverV192Dirty || *recoverV199Dirty || *recoverV206Dirty || *diagnoseMigrationState || *diagnoseV192V193Catalog || *diagnoseMigrationSequence || *validateV182)) || (*validateV182 && (*recoverV169Dirty || *recoverV181Dirty || *recoverV192Dirty || *recoverV199Dirty || *recoverV206Dirty || *diagnoseMigrationState || *diagnoseV192V193Catalog || *diagnoseMigrationSequence)) || (*diagnoseMigrationState && (*recoverV169Dirty || *recoverV181Dirty || *recoverV192Dirty || *recoverV199Dirty || *recoverV206Dirty || *diagnoseV192V193Catalog || *diagnoseMigrationSequence)) || (*diagnoseV192V193Catalog && (*recoverV169Dirty || *recoverV181Dirty || *recoverV192Dirty || *recoverV199Dirty || *recoverV206Dirty || *diagnoseMigrationState || *diagnoseMigrationSequence)) || (*diagnoseMigrationSequence && (*recoverV169Dirty || *recoverV181Dirty || *recoverV192Dirty || *recoverV199Dirty || *recoverV206Dirty || *diagnoseMigrationState || *diagnoseV192V193Catalog)) {
+	if (*validateV181 && (*recoverV169Dirty || *recoverV181Dirty || *recoverV192Dirty || *recoverV199Dirty || *recoverV206Dirty || *recoverV207Dirty || *diagnoseMigrationState || *diagnoseV192V193Catalog || *diagnoseMigrationSequence || *validateV182)) || (*validateV182 && (*recoverV169Dirty || *recoverV181Dirty || *recoverV192Dirty || *recoverV199Dirty || *recoverV206Dirty || *diagnoseMigrationState || *diagnoseV192V193Catalog || *diagnoseMigrationSequence)) || (*diagnoseMigrationState && (*recoverV169Dirty || *recoverV181Dirty || *recoverV192Dirty || *recoverV199Dirty || *recoverV206Dirty || *recoverV207Dirty || *diagnoseV192V193Catalog || *diagnoseMigrationSequence)) || (*diagnoseV192V193Catalog && (*recoverV169Dirty || *recoverV181Dirty || *recoverV192Dirty || *recoverV199Dirty || *recoverV206Dirty || *diagnoseMigrationState || *diagnoseMigrationSequence)) || (*diagnoseMigrationSequence && (*recoverV169Dirty || *recoverV181Dirty || *recoverV192Dirty || *recoverV199Dirty || *recoverV206Dirty || *diagnoseMigrationState || *diagnoseV192V193Catalog)) {
 		log.Fatal("V181 validation, diagnostics, and dirty recovery flags cannot be combined")
 	}
-	if (*recoverV169Dirty && *recoverV181Dirty) || (*recoverV169Dirty && *recoverV192Dirty) || (*recoverV169Dirty && *recoverV199Dirty) || (*recoverV169Dirty && *recoverV206Dirty) || (*recoverV181Dirty && *recoverV192Dirty) || (*recoverV181Dirty && *recoverV199Dirty) || (*recoverV181Dirty && *recoverV206Dirty) || (*recoverV192Dirty && *recoverV199Dirty) || (*recoverV192Dirty && *recoverV206Dirty) || (*recoverV199Dirty && *recoverV206Dirty) {
+	if (*recoverV169Dirty && *recoverV181Dirty) || (*recoverV169Dirty && *recoverV192Dirty) || (*recoverV169Dirty && *recoverV199Dirty) || (*recoverV169Dirty && *recoverV206Dirty) || (*recoverV181Dirty && *recoverV192Dirty) || (*recoverV181Dirty && *recoverV199Dirty) || (*recoverV181Dirty && *recoverV206Dirty) || (*recoverV192Dirty && *recoverV199Dirty) || (*recoverV192Dirty && *recoverV206Dirty) || (*recoverV199Dirty && *recoverV206Dirty) || (*recoverV169Dirty && *recoverV207Dirty) || (*recoverV181Dirty && *recoverV207Dirty) || (*recoverV192Dirty && *recoverV207Dirty) || (*recoverV199Dirty && *recoverV207Dirty) || (*recoverV206Dirty && *recoverV207Dirty) {
 		log.Fatal("only one dirty recovery flag may be used at a time")
 	}
 
@@ -811,6 +896,13 @@ func main() {
 
 	if *recoverV206Dirty {
 		if err := recoverV206DirtyMarker(cfg, dbURL, m); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
+
+	if *recoverV207Dirty {
+		if err := recoverV207DirtyMarker(cfg, dbURL, m); err != nil {
 			log.Fatal(err)
 		}
 		return
