@@ -563,6 +563,82 @@ func validateV182Transaction(cfg config.Config, dbURL *url.URL, m *migrate.Migra
 	return nil
 }
 
+// validateV206Transaction executes V206 without its outer BEGIN/COMMIT inside a
+// rollback-only transaction. This exposes the exact SQL/assertion failure while
+// preserving the dirty marker and all schema objects.
+func validateV206Transaction(cfg config.Config, dbURL *url.URL, m *migrate.Migrate) error {
+	host := strings.ToLower(strings.TrimSpace(cfg.DBHost))
+	if cfg.DBName != "school_management" || cfg.DBPort != "5432" ||
+		(host != "127.0.0.1" && host != "localhost" && host != "::1") {
+		return fmt.Errorf("V206 transaction validation is restricted to local school_management on port 5432")
+	}
+	if strings.TrimSpace(os.Getenv("DB_MIGRATION_ROLE")) != "school_owner" {
+		return fmt.Errorf("V206 transaction validation requires DB_MIGRATION_ROLE=school_owner")
+	}
+	version, dirty, err := m.Version()
+	if err != nil {
+		return fmt.Errorf("inspect migration state before V206 validation: %w", err)
+	}
+	if version != 206 || !dirty {
+		return fmt.Errorf("V206 transaction validation requires migration state 206/true; found %d/%t", version, dirty)
+	}
+
+	db, err := sql.Open("postgres", dbURL.String())
+	if err != nil {
+		return fmt.Errorf("open V206 validation connection: %w", err)
+	}
+	defer db.Close()
+	tx, err := db.Begin()
+	if err != nil {
+		return fmt.Errorf("begin V206 rollback-only transaction: %w", err)
+	}
+	defer tx.Rollback()
+
+	var databaseName, currentUser, sessionUser, serverAddress string
+	var tableVersion int64
+	var tableDirty bool
+	err = tx.QueryRow(`
+		SELECT current_database(), current_user, session_user,
+		       COALESCE(inet_server_addr()::text, 'local-socket'), version, dirty
+		  FROM public.schema_migrations
+	`).Scan(&databaseName, &currentUser, &sessionUser, &serverAddress, &tableVersion, &tableDirty)
+	if err != nil {
+		return fmt.Errorf("read V206 validation preflight: %w", err)
+	}
+	if databaseName != "school_management" || currentUser != "school_owner" ||
+		sessionUser != cfg.DBUser || serverAddress != "127.0.0.1/32" ||
+		tableVersion != 206 || !tableDirty {
+		return fmt.Errorf("V206 validation preflight rejected unexpected database/session/state: database=%s current_user=%s session_user=%s server=%s state=%d/%t",
+			databaseName, currentUser, sessionUser, serverAddress, tableVersion, tableDirty)
+	}
+
+	migrationSQL, err := os.ReadFile(filepath.Join("migrations", "000206_recipient_scoped_timetable_publication_alerts.up.sql"))
+	if err != nil {
+		return fmt.Errorf("read V206 up migration: %w", err)
+	}
+	sqlText := strings.TrimSpace(string(migrationSQL))
+	if !strings.HasPrefix(strings.ToUpper(sqlText), "BEGIN;") ||
+		!strings.HasSuffix(strings.ToUpper(sqlText), "COMMIT;") {
+		return fmt.Errorf("V206 migration must have its expected outer BEGIN/COMMIT wrapper")
+	}
+	sqlText = strings.TrimSpace(sqlText[len("BEGIN;"):])
+	sqlText = strings.TrimSpace(sqlText[:len(sqlText)-len("COMMIT;")])
+	if _, err := tx.Exec(sqlText); err != nil {
+		return fmt.Errorf("V206 SQL failed inside rollback-only transaction: %w", err)
+	}
+	if err := tx.Rollback(); err != nil {
+		return fmt.Errorf("rollback V206 validation transaction: %w", err)
+	}
+	version, dirty, err = m.Version()
+	if err != nil {
+		return fmt.Errorf("inspect migration state after V206 rollback: %w", err)
+	}
+	if version != 206 || !dirty {
+		return fmt.Errorf("V206 validation did not preserve migration state at 206/true; found %d/%t", version, dirty)
+	}
+	return nil
+}
+
 func main() {
 	steps := flag.Int("steps", 0, "apply at most this many migrations; zero applies all pending migrations")
 	recoverV169Dirty := flag.Bool("recover-v169-dirty", false, "reset only the verified local V169 dirty marker to version 168")
@@ -571,10 +647,14 @@ func main() {
 	recoverV199Dirty := flag.Bool("recover-v199-dirty", false, "reset only the verified local V199 dirty marker to version 198 when all V199 function changes are absent")
 	validateV181 := flag.Bool("validate-v181-transaction", false, "execute V181 against local school_management in a transaction that is always rolled back")
 	validateV182 := flag.Bool("validate-v182-transaction", false, "execute V182 against local school_management in a transaction that is always rolled back")
+	validateV206 := flag.Bool("validate-v206-transaction", false, "execute V206 against local school_management in a transaction that is always rolled back")
 	diagnoseMigrationState := flag.Bool("diagnose-migration-state", false, "compare golang-migrate state with the migration connection state without modifying the database")
 	diagnoseV192V193Catalog := flag.Bool("diagnose-v192-v193-catalog", false, "read-only verification of V192 writer guards and V193 catalog objects")
 	diagnoseMigrationSequence := flag.Bool("diagnose-migration-sequence", false, "read-only listing of migration source versions and the next version after 191")
 	flag.Parse()
+	if *validateV206 && (*steps != 0 || *recoverV169Dirty || *recoverV181Dirty || *recoverV192Dirty || *recoverV199Dirty || *validateV181 || *validateV182 || *diagnoseMigrationState || *diagnoseV192V193Catalog || *diagnoseMigrationSequence) {
+		log.Fatal("-validate-v206-transaction cannot be combined with other migration flags")
+	}
 	if *steps < 0 {
 		log.Fatal("-steps must be zero or a positive integer")
 	}
@@ -654,6 +734,14 @@ func main() {
 		}
 	}()
 
+
+	if *validateV206 {
+		if err := validateV206Transaction(cfg, dbURL, m); err != nil {
+			log.Fatal(err)
+		}
+		fmt.Fprintln(os.Stdout, "V206 SQL validation passed inside a rollback-only transaction; database and migration state remain unchanged")
+		return
+	}
 
 	if *validateV182 {
 		if err := validateV182Transaction(cfg, dbURL, m); err != nil {
