@@ -20,7 +20,7 @@ func TestPublishedTimetableSettingsAndPeriodsEditSameRecordPostgresIntegration(t
 	}
 	yearStart := parsedToday.AddDate(0, 0, -30).Format("2006-01-02")
 	yearEnd := parsedToday.AddDate(0, 0, 335).Format("2006-01-02")
-	endDate := parsedToday.AddDate(0, 0, 30).Format("2006-01-02")
+	endDate := parsedToday.AddDate(0, 0, 2).Format("2006-01-02")
 	suffix := fmt.Sprint(time.Now().UnixNano())
 
 	var academicYearID int64
@@ -345,4 +345,241 @@ func TestPublishedTimetableSettingsAndPeriodsEditSameRecordPostgresIntegration(t
 		t.Fatalf("same-record edit left marker/archive/period rows=%d/%d/%d; want 0/0/1",
 			pendingEditMarkers, deletionArchives, timingSetPeriodRows)
 	}
+
+	// Create a non-overlapping future Auto-publish timetable so the same
+	// affected recipients can see both the applied notice and the full-window
+	// upcoming reminder.
+	futureStartDate := parsedToday.AddDate(0, 0, 3).Format("2006-01-02")
+	futureVersion, err := repo.CreateTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
+		AcademicYearID: academicYearID,
+		ScopeType: "school_default",
+		DayScopeType: "all_week",
+		WeekdayMask: 127,
+		Priority: 0,
+		Name: "Upcoming affected timetable",
+		StartDate: &futureStartDate,
+		EndDate: &yearEnd,
+		SchoolStartAt: &newSchoolStart,
+		SchoolEndAt: &newSchoolEnd,
+	})
+	if err != nil {
+		t.Fatalf("create upcoming Auto-publish timetable: %v", err)
+	}
+	futureTimingSet, err := repo.CreateTimetableTimingSet(ctx, fixture.adminPrincipalID, fixture.schoolID,
+		academicYearID, futureVersion.ID, "Upcoming clock", 1)
+	if err != nil {
+		t.Fatalf("create upcoming timetable timing set: %v", err)
+	}
+	futureWeekdays := make([]TimetableVersionWeekday, 0, 7)
+	for weekday := 1; weekday <= 7; weekday++ {
+		item := TimetableVersionWeekday{
+			SchoolID: fixture.schoolID,
+			AcademicYearID: academicYearID,
+			TimetableVersionID: futureVersion.ID,
+			ISOWeekday: weekday,
+			DayState: "non_working",
+		}
+		if weekday == 1 {
+			item.DayState = "working"
+			item.TimingSetID = &futureTimingSet.ID
+		}
+		futureWeekdays = append(futureWeekdays, item)
+	}
+	if _, err := repo.SetTimetableVersionWeekday(ctx, fixture.adminPrincipalID, fixture.schoolID,
+		academicYearID, futureVersion.ID, 1, "working", &futureTimingSet.ID); err != nil {
+		t.Fatalf("set upcoming Monday working: %v", err)
+	}
+	for weekday := 2; weekday <= 7; weekday++ {
+		if _, err := repo.SetTimetableVersionWeekday(ctx, fixture.adminPrincipalID, fixture.schoolID,
+			academicYearID, futureVersion.ID, weekday, "non_working", nil); err != nil {
+			t.Fatalf("set upcoming weekday %d non-working: %v", weekday, err)
+		}
+	}
+	futurePeriod, err := repo.SaveTimetableTimingSetPeriod(ctx, fixture.adminPrincipalID, fixture.schoolID,
+		0, academicYearID, futureVersion.ID, futureTimingSet.ID, 1, "Upcoming period", "09:10", "09:50", false)
+	if err != nil {
+		t.Fatalf("create upcoming timetable period: %v", err)
+	}
+	if _, err := repo.SaveTimetableVersionEntry(ctx, fixture.adminPrincipalID, fixture.schoolID,
+		0, academicYearID, futureVersion.ID, sectionID, assignmentID, futurePeriod.ID, 1, nil); err != nil {
+		t.Fatalf("create upcoming timetable allocation: %v", err)
+	}
+	futureVersion, err = repo.UpdateTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, futureVersion.ID,
+		CreateTimetableVersionInput{
+			AcademicYearID: academicYearID,
+			ScopeType: "school_default",
+			DayScopeType: "all_week",
+			WeekdayMask: 127,
+			Priority: 0,
+			Name: "Upcoming affected timetable",
+			StartDate: &futureStartDate,
+			EndDate: &yearEnd,
+			AutoPublish: true,
+			SchoolStartAt: &newSchoolStart,
+			SchoolEndAt: &newSchoolEnd,
+			Weekdays: futureWeekdays,
+		})
+	if err != nil {
+		t.Fatalf("schedule upcoming Auto-publish timetable: %v", err)
+	}
+	if !futureVersion.AutoPublish {
+		t.Fatalf("upcoming timetable Auto-publish was not saved: %+v", futureVersion)
+	}
+	var futureScheduleID int64
+	if err := fixture.pool.QueryRow(ctx, `
+		SELECT id FROM public.timetable_publication_schedules
+		 WHERE school_id=$1 AND academic_year_id=$2 AND timetable_version_id=$3
+		   AND effective_from=$4::date AND status='scheduled'
+	`, fixture.schoolID, academicYearID, futureVersion.ID, futureStartDate).Scan(&futureScheduleID); err != nil {
+		t.Fatalf("verify upcoming Auto-publish schedule: %v", err)
+	}
+
+	// Link one authenticated parent to the timetable's section and another to
+	// an unaffected section. Only the first parent should receive the alerts.
+	var otherSectionID int64
+	if err := fixture.pool.QueryRow(ctx, `
+		INSERT INTO public.sections(school_id,academic_year_id,class_id,name)
+		VALUES($1,$2,$3,'B') RETURNING id
+	`, fixture.schoolID, academicYearID, classID).Scan(&otherSectionID); err != nil {
+		t.Fatalf("create unrelated section: %v", err)
+	}
+	createLinkedParent := func(targetSectionID int64, sectionName, label string) int64 {
+		t.Helper()
+		mobile := fmt.Sprintf("+919%09d", (time.Now().UnixNano()+int64(len(label))*1009)%1_000_000_000)
+		var studentID, guardianID, parentPrincipalID int64
+		if err := fixture.pool.QueryRow(ctx, `
+			INSERT INTO public.students(school_id,admission_number,full_name)
+			VALUES($1,$2,$3) RETURNING id
+		`, fixture.schoolID, "NTF-"+label+"-"+suffix, "Notification Student "+label).Scan(&studentID); err != nil {
+			t.Fatalf("create %s notification student: %v", label, err)
+		}
+		if err := fixture.pool.QueryRow(ctx, `
+			INSERT INTO public.auth_principals(principal_type,status)
+			VALUES('parent','active') RETURNING id
+		`).Scan(&parentPrincipalID); err != nil {
+			t.Fatalf("create %s parent principal: %v", label, err)
+		}
+		if _, err := fixture.pool.Exec(ctx, `
+			INSERT INTO public.parent_accounts(principal_id,mobile_number,mobile_verified_at)
+			VALUES($1,$2,statement_timestamp())
+		`, parentPrincipalID, mobile); err != nil {
+			t.Fatalf("create %s verified parent account: %v", label, err)
+		}
+		if err := fixture.pool.QueryRow(ctx, `
+			INSERT INTO public.guardians(
+				school_id,full_name,mobile_number,mobile_number_e164,
+				parent_portal_enabled_at,parent_portal_enabled_by
+			) VALUES($1,$2,$3,$3,statement_timestamp(),$4) RETURNING id
+		`, fixture.schoolID, "Notification Guardian "+label, mobile, fixture.adminPrincipalID).Scan(&guardianID); err != nil {
+			t.Fatalf("create %s portal-enabled guardian: %v", label, err)
+		}
+		if _, err := fixture.pool.Exec(ctx, `
+			INSERT INTO public.student_guardians(school_id,student_id,guardian_id,relationship_type,is_primary_contact)
+			VALUES($1,$2,$3,'parent',TRUE)
+		`, fixture.schoolID, studentID, guardianID); err != nil {
+			t.Fatalf("link %s student to guardian: %v", label, err)
+		}
+		if _, err := fixture.pool.Exec(ctx, `
+			INSERT INTO public.student_enrollments(
+				school_id,student_id,academic_year_id,class_id,section_id,
+				class_name_snapshot,section_name_snapshot,enrolled_at
+			) VALUES($1,$2,$3,$4,$5,$6,$7,$8::date)
+		`, fixture.schoolID, studentID, academicYearID, classID, targetSectionID,
+			"Same-record Class "+suffix, sectionName, schoolToday); err != nil {
+			t.Fatalf("enroll %s notification student: %v", label, err)
+		}
+		if _, err := fixture.pool.Exec(ctx, `
+			INSERT INTO public.parent_guardian_links(principal_id,guardian_id,school_id,link_method)
+			VALUES($1,$2,$3,'school_approved')
+		`, parentPrincipalID, guardianID, fixture.schoolID); err != nil {
+			t.Fatalf("link %s parent principal to guardian: %v", label, err)
+		}
+		return parentPrincipalID
+	}
+	affectedParentPrincipalID := createLinkedParent(sectionID, "A", "affected")
+	unrelatedParentPrincipalID := createLinkedParent(otherSectionID, "B", "unrelated")
+
+	hasAlertType := func(items []TimetablePublicationAlert, alertType string) (TimetablePublicationAlert, bool) {
+		for _, item := range items {
+			if item.AlertType == alertType {
+				return item, true
+			}
+		}
+		return TimetablePublicationAlert{}, false
+	}
+	teacherAlerts, err := repo.ListTimetablePublicationAlerts(ctx, fixture.staffPrincipalID, fixture.schoolID)
+	if err != nil {
+		t.Fatalf("list recipient-scoped alerts for affected teacher: %v", err)
+	}
+	parentAlerts, err := repo.ListTimetablePublicationAlerts(ctx, affectedParentPrincipalID, fixture.schoolID)
+	if err != nil {
+		t.Fatalf("list recipient-scoped alerts for affected parent: %v", err)
+	}
+	unrelatedParentAlerts, err := repo.ListTimetablePublicationAlerts(ctx, unrelatedParentPrincipalID, fixture.schoolID)
+	if err != nil {
+		t.Fatalf("list recipient-scoped alerts for unrelated parent: %v", err)
+	}
+	adminAlerts, err := repo.ListTimetablePublicationAlerts(ctx, fixture.adminPrincipalID, fixture.schoolID)
+	if err != nil {
+		t.Fatalf("list school-admin timetable alerts: %v", err)
+	}
+	teacherApplied, teacherHasApplied := hasAlertType(teacherAlerts, "timetable_applied")
+	_, teacherHasUpcoming := hasAlertType(teacherAlerts, "auto_publish_upcoming")
+	parentApplied, parentHasApplied := hasAlertType(parentAlerts, "timetable_applied")
+	_, parentHasUpcoming := hasAlertType(parentAlerts, "auto_publish_upcoming")
+	_, adminHasApplied := hasAlertType(adminAlerts, "timetable_applied")
+	_, adminHasUpcoming := hasAlertType(adminAlerts, "auto_publish_upcoming")
+	if !teacherHasApplied || !teacherHasUpcoming || !parentHasApplied || !parentHasUpcoming ||
+		!adminHasApplied || !adminHasUpcoming {
+		t.Fatalf("affected recipients did not receive both applied/upcoming alerts: teacher=%+v parent=%+v admin=%+v",
+			teacherAlerts, parentAlerts, adminAlerts)
+	}
+	if len(unrelatedParentAlerts) != 0 {
+		t.Fatalf("unrelated parent received timetable alerts for another section: %+v", unrelatedParentAlerts)
+	}
+
+	if err := repo.AcknowledgeTimetablePublicationAlert(ctx, fixture.staffPrincipalID, fixture.schoolID, teacherApplied.ID); err != nil {
+		t.Fatalf("teacher acknowledges own applied notice: %v", err)
+	}
+	teacherAlerts, err = repo.ListTimetablePublicationAlerts(ctx, fixture.staffPrincipalID, fixture.schoolID)
+	if err != nil {
+		t.Fatalf("reload teacher alerts after acknowledgement: %v", err)
+	}
+	parentAlerts, err = repo.ListTimetablePublicationAlerts(ctx, affectedParentPrincipalID, fixture.schoolID)
+	if err != nil {
+		t.Fatalf("reload parent alerts after teacher acknowledgement: %v", err)
+	}
+	if _, exists := hasAlertType(teacherAlerts, "timetable_applied"); exists {
+		t.Fatalf("teacher still sees own acknowledged applied notice: %+v", teacherAlerts)
+	}
+	if _, exists := hasAlertType(parentAlerts, "timetable_applied"); !exists {
+		t.Fatalf("teacher acknowledgement incorrectly hid the parent's applied notice: %+v", parentAlerts)
+	}
+	if err := repo.AcknowledgeTimetablePublicationAlert(ctx, affectedParentPrincipalID, fixture.schoolID, parentApplied.ID); err != nil {
+		t.Fatalf("parent acknowledges own applied notice: %v", err)
+	}
+	parentAlerts, err = repo.ListTimetablePublicationAlerts(ctx, affectedParentPrincipalID, fixture.schoolID)
+	if err != nil {
+		t.Fatalf("reload parent alerts after acknowledgement: %v", err)
+	}
+	if _, exists := hasAlertType(parentAlerts, "timetable_applied"); exists {
+		t.Fatalf("parent still sees own acknowledged applied notice: %+v", parentAlerts)
+	}
+
+	_, upcomingAlertExists := hasAlertType(teacherAlerts, "auto_publish_upcoming")
+	if !upcomingAlertExists {
+		t.Fatalf("teacher lost upcoming reminder after applied notice acknowledgement: %+v", teacherAlerts)
+	}
+	upcomingAlert, _ := hasAlertType(teacherAlerts, "auto_publish_upcoming")
+	if err := repo.AcknowledgeTimetablePublicationAlert(ctx, fixture.staffPrincipalID, fixture.schoolID, upcomingAlert.ID); err == nil {
+		t.Fatal("upcoming seven-day reminder was dismissible")
+	}
+	teacherAlerts, err = repo.ListTimetablePublicationAlerts(ctx, fixture.staffPrincipalID, fixture.schoolID)
+	if err != nil {
+		t.Fatalf("reload teacher alerts after attempted upcoming dismissal: %v", err)
+	}
+	if _, exists := hasAlertType(teacherAlerts, "auto_publish_upcoming"); !exists {
+		t.Fatalf("upcoming reminder disappeared after attempted dismissal: %+v", teacherAlerts)
+	}
+
 }
