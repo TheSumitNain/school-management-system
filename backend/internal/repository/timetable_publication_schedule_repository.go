@@ -240,7 +240,7 @@ func (r *AcademicRepository) RefreshTimetablePublicationAlerts(ctx context.Conte
 func (r *AcademicRepository) ListTimetablePublicationAlerts(ctx context.Context,actorID,schoolID int64) ([]TimetablePublicationAlert,error) {
 	items:=make([]TimetablePublicationAlert,0)
 	if r==nil || r.db==nil || actorID<=0 || schoolID<=0 { return items,ErrInvalidTimetableInput }
-	if err:=timetableAuthorize(ctx,r.db,actorID,schoolID,"timetable.manage");err!=nil { return items,err }
+	
 	// Refresh on read as well as in the background worker so an admin opening
 	// the timetable page receives reminders even after a worker restart.
 	var refreshed int
@@ -268,7 +268,7 @@ func (r *AcademicRepository) ListTimetablePublicationAlerts(ctx context.Context,
 
 func (r *AcademicRepository) AcknowledgeTimetablePublicationAlert(ctx context.Context,actorID,schoolID,alertID int64) error {
 	if r==nil || r.db==nil || actorID<=0 || schoolID<=0 || alertID<=0 { return ErrInvalidTimetableInput }
-	if err:=timetableAuthorize(ctx,r.db,actorID,schoolID,"timetable.manage");err!=nil { return err }
+	
 	var acknowledged bool
 	if err:=r.db.QueryRow(ctx,`
 		SELECT public.acknowledge_timetable_publication_alert($1,$2,$3)

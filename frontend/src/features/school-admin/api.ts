@@ -620,7 +620,7 @@ export type TimetablePublicationSchedule = {
 };
 export type TimetablePublicationAlert = {
   id: number; school_id: number;
-  alert_type: "auto_publish_upcoming" | "timetable_expiring" | "auto_publish_failed";
+  alert_type: "auto_publish_upcoming" | "timetable_expiring" | "auto_publish_failed" | "timetable_applied";
   title: string; message: string; timetable_version_id?: number | null;
   schedule_id?: number | null; publication_id?: number | null;
   alert_date: string; created_at: string;

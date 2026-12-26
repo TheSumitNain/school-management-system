@@ -314,7 +314,7 @@ export function TimetableManagementPage({ permissions }: Props) {
   }
 
   useEffect(() => {
-    if (!canManage) { setPublicationAlerts([]); return; }
+    if (!canRead) { setPublicationAlerts([]); return; }
     let alive = true;
     const refreshAlerts = () => {
       getTimetablePublicationAlerts()
@@ -322,11 +322,11 @@ export function TimetableManagementPage({ permissions }: Props) {
         .catch(reason => { if (alive) setPublicationAlertsError(errorText(reason)); });
     };
     refreshAlerts();
-    // Keep the live admin feed in sync with the background worker even when
+    // Keep the recipient feed in sync with the background worker even when
     // the Timetable page stays open as a reminder enters its seven-day window.
     const refreshInterval = window.setInterval(refreshAlerts, 60_000);
     return () => { alive = false; window.clearInterval(refreshInterval); };
-  }, [canManage, activeTab]);
+  }, [canRead, activeTab]);
 
   useEffect(() => {
     let alive = true;
@@ -1210,8 +1210,8 @@ export function TimetableManagementPage({ permissions }: Props) {
         
       </div>
 
-      {canManage && publicationAlerts.length > 0 && <section className="timetable-publication-alerts" aria-label="Timetable alerts">
-        <div className="timetable-publication-alerts-heading"><b>Timetable alerts</b><span>{publicationAlerts.length} pending</span></div>
+      {publicationAlerts.length > 0 && <section className="timetable-publication-alerts" aria-label="Timetable updates">
+        <div className="timetable-publication-alerts-heading"><b>Timetable updates</b><span>{publicationAlerts.length} pending</span></div>
         {publicationAlerts.map(alert => <article className={`timetable-publication-alert ${alert.alert_type}`} key={alert.id}>
           <div><strong>{alert.title}</strong><p>{alert.message}</p><small>{alert.alert_date}</small></div>
           {alert.alert_type !== "auto_publish_upcoming" && <button type="button" className="timetable-secondary" onClick={() => {
@@ -1221,7 +1221,7 @@ export function TimetableManagementPage({ permissions }: Props) {
           }}>Dismiss</button>}
         </article>)}
       </section>}
-      {canManage && publicationAlertsError && <p className="timetable-alerts-load-error" role="status">Timetable alerts could not be loaded: {publicationAlertsError}</p>}
+      {canRead && publicationAlertsError && <p className="timetable-alerts-load-error" role="status">Timetable alerts could not be loaded: {publicationAlertsError}</p>}
 
       {canManage && <nav className="timetable-workspace-tabs" aria-label="Timetable workspace"><button type="button" className={activeTab === "schedule" ? "active" : ""} aria-pressed={activeTab === "schedule"} onClick={() => setActiveTab("schedule")}>Weekly timetable</button><button type="button" className={activeTab === "versions" ? "active" : ""} aria-pressed={activeTab === "versions"} disabled={!yearID} title={!yearID ? "Select an academic year in Weekly timetable first." : undefined} onClick={() => void openVersionManager()}>Versions</button></nav>}
       {(canManage ? activeTab === "schedule" : true) && <>
