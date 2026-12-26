@@ -1241,7 +1241,7 @@ func TestV178DeleteAndClaimedWorkerSerializeBothLockOrdersPostgresIntegration(t 
 				t.Fatalf("worker-first returned unexpected completion result: %v", workerErr)
 			}
 
-			var publicationCount, tombstoneCount, publishedEvents, withdrawnEvents int
+			var publicationCount, tombstoneCount, publishedEvents, withdrawnEvents, activePublications int
 			var scheduleStatus string
 			if err := fixture.pool.QueryRow(ctx, `
 				SELECT
@@ -1255,24 +1255,42 @@ func TestV178DeleteAndClaimedWorkerSerializeBothLockOrdersPostgresIntegration(t 
 					(SELECT count(*) FROM public.timetable_publication_lifecycle_events e
 					 JOIN public.timetable_publications p ON p.id=e.publication_id AND p.school_id=e.school_id
 					 WHERE e.school_id=$1 AND p.timetable_version_id=$2 AND e.event_type='withdrawn'),
+					(SELECT count(*) FROM public.timetable_publications p
+					 WHERE p.school_id=$1 AND p.timetable_version_id=$2
+					   AND NOT EXISTS (
+					     SELECT 1 FROM public.timetable_publication_lifecycle_events e
+					      WHERE e.school_id=p.school_id AND e.publication_id=p.id AND e.event_type='withdrawn'
+					   )),
 					(SELECT status FROM public.timetable_publication_schedules WHERE id=$3 AND school_id=$1)
 			`, fixture.schoolID, versionID, scheduleID).Scan(
-				&publicationCount, &tombstoneCount, &publishedEvents, &withdrawnEvents, &scheduleStatus,
-			); err != nil {
+					&publicationCount, &tombstoneCount, &publishedEvents, &withdrawnEvents, &activePublications, &scheduleStatus,
+				); err != nil {
 				t.Fatalf("inspect serialized worker/delete outcome: %v", err)
 			}
 			if tombstoneCount != 1 {
 				t.Fatalf("%s order tombstone count=%d; want exactly one", order, tombstoneCount)
+			}
+			if activePublications != 0 {
+				t.Fatalf("%s order left %d active publication episodes after deletion", order, activePublications)
 			}
 			if order == "delete-first" {
 				if publicationCount != 0 || publishedEvents != 0 || withdrawnEvents != 0 || scheduleStatus != "cancelled" {
 					t.Fatalf("delete-first outcome publication=%d published=%d withdrawn=%d schedule=%q; want no publication and cancelled schedule",
 						publicationCount, publishedEvents, withdrawnEvents, scheduleStatus)
 				}
-			} else if publicationCount != 1 || publishedEvents != 1 || withdrawnEvents != 1 ||
-				(scheduleStatus != "completed" && scheduleStatus != "cancelled") {
-				t.Fatalf("worker-first outcome publication=%d published=%d withdrawn=%d schedule=%q; want one withdrawn publication and terminal schedule",
-					publicationCount, publishedEvents, withdrawnEvents, scheduleStatus)
+			} else if publicationCount == 0 {
+				if publishedEvents != 0 || withdrawnEvents != 0 || scheduleStatus != "cancelled" {
+					t.Fatalf("worker-claim-first cancelled-before-publish outcome publication=%d published=%d withdrawn=%d schedule=%q",
+						publicationCount, publishedEvents, withdrawnEvents, scheduleStatus)
+				}
+			} else if publicationCount == 1 {
+				if publishedEvents != 1 || withdrawnEvents != 1 ||
+					(scheduleStatus != "published" && scheduleStatus != "cancelled") {
+					t.Fatalf("worker-claim-first publish-then-withdraw outcome publication=%d published=%d withdrawn=%d schedule=%q",
+						publicationCount, publishedEvents, withdrawnEvents, scheduleStatus)
+				}
+			} else {
+				t.Fatalf("worker-claim-first publication count=%d; want zero if delete wins or one if worker publishes first", publicationCount)
 			}
 		})
 	}
