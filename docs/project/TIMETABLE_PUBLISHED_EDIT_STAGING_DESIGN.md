@@ -4,12 +4,14 @@ This section supersedes the historical staged-workspace design and all earlier s
 
 ### IMPLEMENTATION STATUS — 2026-12-26
 
-- V201–V205 now implement the same-record lifecycle boundary, School Start/End storage and snapshot projection, legacy workspace route/function disablement, and safe cancellation of claimed Auto-publish schedules during deletion.
-- The active frontend page no longer imports or renders a Published Edit Workspace. Draft and Published use the same settings/grid controls; the Weekly Timetable details card and Versions year filter/Refresh are implemented.
-- PostgreSQL integration coverage verifies that Published settings and period edits keep the same timetable row and Published status while appending immutable publication snapshots. Backend CI passed in runs 51886695747 and 51886690376.
-- Frontend production build passed. Timetable browser tests passed; the remaining Playwright failure is an unrelated Staff Management last-working-date calendar assertion.
-- Local DB remains V200, dirty=false; V201–V205 are not yet applied locally. No production/deployment changes.
-- Remaining feature work: persistent, recipient-scoped timetable notifications for affected teachers and linked parent/guardian accounts, including the full seven-day reminder window and post-effective-date applied notice. Then perform local migration preflight and focused manual tests.
+- V201–V206 implement same-record Published editing, School Start/End settings and snapshot projection, legacy workspace route/function disablement, safe Auto-publish cancellation during deletion, and recipient-scoped publication notifications.
+- The active frontend page no longer imports or renders a Published Edit Workspace. Draft and Published share the same settings/grid controls; the Weekly Timetable details card and Versions year selector/Refresh are implemented.
+- School Admin retains the oversight feed. Affected teachers and linked parents of actively enrolled students receive alerts only for timetable entries/sections that affect them. Acknowledgement is per recipient.
+- Upcoming Auto-publish reminders remain visible throughout the full seven-day lead-up, cannot be dismissed, and stop when the schedule is cancelled or due. Applied notices persist until each recipient acknowledges them.
+- Teacher timetable-read users see the Timetable updates panel. Parent list/acknowledgement API routes are supported; parent portal UI remains deferred with the broader parent app.
+- Backend CI passed in run 51889592867. Frontend production build passed; the E2E region-label assertion has been updated to “Timetable updates”. One unrelated Staff Management last-working-date calendar assertion remains.
+- Local DB remains V200, dirty=false; V201–V206 are not yet applied locally. No production/deployment changes.
+- Remaining: local migration preflight and focused manual smoke tests.
 
 ### Required user-facing behavior
 - Draft and Published timetables use the exact same editor and the same original timetable card.

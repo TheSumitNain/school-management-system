@@ -285,7 +285,7 @@ test("School Admin creates and reviews a draft timetable version", async ({ page
   await page.getByRole("button", { name: /Continue/ }).click();
   await page.getByRole("navigation", { name: "Main navigation" }).getByRole("button", { name: "Timetable", exact: true }).click();
 
-  const alertsPanel = page.getByRole("region", { name: "Timetable alerts" });
+  const alertsPanel = page.getByRole("region", { name: "Timetable updates" });
   await expect(alertsPanel).toContainText("Upcoming timetable auto-publish");
   await expect(alertsPanel).toContainText("Annual timetable");
   await expect(alertsPanel.getByRole("button", { name: "Dismiss" })).toHaveCount(0);
