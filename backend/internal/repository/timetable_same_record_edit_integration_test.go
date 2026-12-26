@@ -512,13 +512,19 @@ func TestPublishedTimetableSettingsAndPeriodsEditSameRecordPostgresIntegration(t
 	if err != nil {
 		t.Fatalf("list school-admin timetable alerts: %v", err)
 	}
-	teacherApplied, teacherHasApplied := hasAlertType(teacherAlerts, "timetable_applied")
+	teacherAppliedAlerts := make([]TimetablePublicationAlert, 0)
+	for _, alert := range teacherAlerts {
+		if alert.AlertType == "timetable_applied" { teacherAppliedAlerts = append(teacherAppliedAlerts, alert) }
+	}
+	parentAppliedAlerts := make([]TimetablePublicationAlert, 0)
+	for _, alert := range parentAlerts {
+		if alert.AlertType == "timetable_applied" { parentAppliedAlerts = append(parentAppliedAlerts, alert) }
+	}
 	_, teacherHasUpcoming := hasAlertType(teacherAlerts, "auto_publish_upcoming")
-	parentApplied, parentHasApplied := hasAlertType(parentAlerts, "timetable_applied")
 	_, parentHasUpcoming := hasAlertType(parentAlerts, "auto_publish_upcoming")
 	_, adminHasApplied := hasAlertType(adminAlerts, "timetable_applied")
 	_, adminHasUpcoming := hasAlertType(adminAlerts, "auto_publish_upcoming")
-	if !teacherHasApplied || !teacherHasUpcoming || !parentHasApplied || !parentHasUpcoming ||
+	if len(teacherAppliedAlerts)==0 || !teacherHasUpcoming || len(parentAppliedAlerts)==0 || !parentHasUpcoming ||
 		!adminHasApplied || !adminHasUpcoming {
 		t.Fatalf("affected recipients did not receive both applied/upcoming alerts: teacher=%+v parent=%+v admin=%+v",
 			teacherAlerts, parentAlerts, adminAlerts)
@@ -527,8 +533,10 @@ func TestPublishedTimetableSettingsAndPeriodsEditSameRecordPostgresIntegration(t
 		t.Fatalf("unrelated parent received timetable alerts for another section: %+v", unrelatedParentAlerts)
 	}
 
-	if err := repo.AcknowledgeTimetablePublicationAlert(ctx, fixture.staffPrincipalID, fixture.schoolID, teacherApplied.ID); err != nil {
-		t.Fatalf("teacher acknowledges own applied notice: %v", err)
+	for _, alert := range teacherAppliedAlerts {
+		if err := repo.AcknowledgeTimetablePublicationAlert(ctx, fixture.staffPrincipalID, fixture.schoolID, alert.ID); err != nil {
+			t.Fatalf("teacher acknowledges own applied notice %d: %v", alert.ID, err)
+		}
 	}
 	teacherAlerts, err = repo.ListTimetablePublicationAlerts(ctx, fixture.staffPrincipalID, fixture.schoolID)
 	if err != nil {
@@ -544,8 +552,10 @@ func TestPublishedTimetableSettingsAndPeriodsEditSameRecordPostgresIntegration(t
 	if _, exists := hasAlertType(parentAlerts, "timetable_applied"); !exists {
 		t.Fatalf("teacher acknowledgement incorrectly hid the parent's applied notice: %+v", parentAlerts)
 	}
-	if err := repo.AcknowledgeTimetablePublicationAlert(ctx, affectedParentPrincipalID, fixture.schoolID, parentApplied.ID); err != nil {
-		t.Fatalf("parent acknowledges own applied notice: %v", err)
+	for _, alert := range parentAppliedAlerts {
+		if err := repo.AcknowledgeTimetablePublicationAlert(ctx, affectedParentPrincipalID, fixture.schoolID, alert.ID); err != nil {
+			t.Fatalf("parent acknowledges own applied notice %d: %v", alert.ID, err)
+		}
 	}
 	parentAlerts, err = repo.ListTimetablePublicationAlerts(ctx, affectedParentPrincipalID, fixture.schoolID)
 	if err != nil {
