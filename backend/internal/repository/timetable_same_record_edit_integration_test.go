@@ -150,6 +150,41 @@ func TestPublishedTimetableSettingsAndPeriodsEditSameRecordPostgresIntegration(t
 		t.Fatalf("initial publication rows for original timetable %d = %d; want one", version.ID, initialPublicationMatches)
 	}
 
+	// Simulate a legacy Published-edit workspace left behind by the retired
+	// child-version workflow. It must not lock the original timetable's
+	// current same-record editor.
+	legacyChild, err := repo.CreateTimetableVersion(ctx, fixture.adminPrincipalID, fixture.schoolID, CreateTimetableVersionInput{
+		AcademicYearID: academicYearID,
+		ScopeType: "school_default",
+		DayScopeType: "all_week",
+		WeekdayMask: 127,
+		Priority: 0,
+		Name: "Legacy workspace child (test fixture)",
+		StartDate: &schoolToday,
+		EndDate: &endDate,
+	})
+	if err != nil {
+		t.Fatalf("create isolated legacy workspace child fixture: %v", err)
+	}
+	var sourceLifecycleHeadID int64
+	if err := fixture.pool.QueryRow(ctx, `
+		SELECT id FROM public.timetable_publication_lifecycle_events
+		 WHERE school_id=$1 AND publication_id=$2 AND event_type='published'
+		 ORDER BY id DESC LIMIT 1
+	`, fixture.schoolID, initialPublication.ID).Scan(&sourceLifecycleHeadID); err != nil {
+		t.Fatalf("read legacy workspace source lifecycle head: %v", err)
+	}
+	if _, err := fixture.pool.Exec(ctx, `
+		INSERT INTO public.timetable_published_edit_workspaces(
+			school_id,academic_year_id,source_version_id,source_publication_id,
+			source_lifecycle_head_event_id,child_version_id,editor_principal_id,
+			state,expires_at
+		) VALUES($1,$2,$3,$4,$5,$6,$7,'editing',statement_timestamp()+INTERVAL '1 day')
+	`, fixture.schoolID, academicYearID, version.ID, initialPublication.ID,
+		sourceLifecycleHeadID, legacyChild.ID, fixture.adminPrincipalID); err != nil {
+		t.Fatalf("seed retired Published-edit workspace lock: %v", err)
+	}
+
 	var versionCountBefore int
 	if err := fixture.pool.QueryRow(ctx, `
 		SELECT count(*) FROM public.timetable_versions
