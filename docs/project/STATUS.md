@@ -13678,11 +13678,13 @@ Verified against branch head `aaaa55bd44dde3ae921f933e5fdf80c05ef6ade7` and the 
 3. Keep the unrelated Staff Leave date-picker assertion separate. Continue Timetable and Staff Substitution only; do not reopen the approved substitution UI redesign.
 
 
-## RUNNING — V207 timetable alert owner privilege correction (2026-12-26)
+## RUNNING — V207/V208 timetable alert owner privilege corrections (2026-12-26)
 
-- Root cause confirmed from the local API log: `ListPublicationAlerts` failed inside V206 recipient filtering with PostgreSQL `permission denied for table parent_accounts (SQLSTATE 42501)`.
-- V206's SECURITY DEFINER audience/list routines run as `school_owner` and need only `parent_accounts.principal_id` and `parent_accounts.mobile_verified_at` to verify linked-parent eligibility.
-- V207 grants SELECT on only those two columns to `school_owner`; it explicitly asserts that `school_runtime` and `school_timetable_publisher` receive no such column privileges. Down migration revokes the scoped grant.
-- COMMITS: up 2d61b6f6fb5010e0a3a182e643d2715195843ce8; down bef3744e22b2bdc2ae741ca82a87f31f3f9448ec.
-- **NOT YET APPLIED LOCALLY OR CI-VERIFIED.** Pull the branch, inspect the migration, take a fresh local backup, then apply V207 through the normal migration workflow. Do not run a manual GRANT as a workaround.
-- After migration, verify `GET /school/timetable/publication-alerts` returns 200 and the versions list remains 200. The earlier 409 was followed by successful 200 responses for versions/readiness; timezone is not the current blocker. If 409 recurs, capture the school timezone query result and authenticated calendar context separately.
+- V207 local recovery: the guarded recovery command correctly refused because the database was already at `206/false`; it made no changes. A DBA then granted only `parent_accounts.principal_id` and `parent_accounts.mobile_verified_at` to `school_owner`.
+- V207 applied successfully. Local verification using the postgres account returned `schema_migrations.version=207, dirty=false`; both required `school_owner` column privileges are true, while both corresponding `school_runtime` and `school_timetable_publisher` privileges are false.
+- The publication-alerts endpoint still returns 500, with the new precise error `permission denied for table parent_guardian_links`. The other timetable endpoints (versions, weekdays, readiness, schedules, periods, entries and timing sets) return 200.
+- Local catalog inspection confirms `list_timetable_publication_alerts`, `timetable_publication_alert_is_for_principal` and `acknowledge_timetable_publication_alert` are SECURITY DEFINER functions owned by `school_owner`. They read only `parent_guardian_links.principal_id`, `guardian_id`, `school_id` and `revoked_at`. The table is owned by postgres; `school_owner`, runtime and publisher currently have no column SELECT privileges.
+- V208 adds a migration assertion for exactly those four column privileges on `school_owner` and explicitly rejects corresponding runtime/publisher access. It does not attempt to GRANT on the legacy postgres-owned table. Its down migration deliberately preserves the DBA-managed grant.
+- V208 commits: up `ac236a557dc42f37daadb312dade6815329df199`; down `cda8b2b1ed1352abbabfec7f38fd035b1c970b0d`.
+- NEXT local steps: pull V208; DBA pre-provision only `parent_guardian_links(principal_id, guardian_id, school_id, revoked_at)` to `school_owner`; apply exactly one migration; verify version 208 clean and confirm runtime/publisher remain denied; then retest the publication-alerts GET endpoint.
+- No broad table grant, table ownership transfer, production change, or deployment has been performed. V208 CI status has not yet been verified.
