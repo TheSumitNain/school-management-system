@@ -25,6 +25,16 @@
 - V205 migration assertions passed in CI. The local database has not been changed: last confirmed local schema is V200, dirty=false. V201–V205 still require local preflight and application.
 - No production database or deployment has been touched.
 
+
+## Recipient-notification source audit — 2026-12-26
+
+- Added [TIMETABLE_RECIPIENT_NOTIFICATIONS_DESIGN.md](TIMETABLE_RECIPIENT_NOTIFICATIONS_DESIGN.md) with the recipient contract and implementation sequence. The existing V156/V158 publication alerts remain Admin-only; the shared frontend toast helper is transient and is not a notification centre.
+- Source audit confirmed the immutable V172 publication snapshot stores allocation teacher and section identity under `content_snapshot.allocations[].entry`. Applied notices must resolve recipients from the exact publication snapshot, not the mutable same-record timetable row.
+- Parent recipients must be resolved through active enrollment → active student-guardian relationship → active portal-enabled guardian → active Parent Guardian link → active verified Parent account. Guardian contact records alone are not authenticated Parent accounts.
+- The current API router has Parent OTP authentication but no authenticated Parent notification route or school-selection context. A Parent API must validate the selected school against the live link chain; it must not reuse staff-only school auth or assume one home school. Parent UI is not currently present, so no new dashboard surface is being invented.
+- The V60 composite-key migration fix was committed as `673d7992546bff0a34603d5774cea1a3b7cadacf`; exact-head Backend CI run [51887409498](https://github.com/TheSumitNain/school-management-system/actions/runs/51887409498) completed **SUCCESS**. The index adds the exact composite uniqueness PostgreSQL requires for the tenant-scoped FK; local DB remains untouched.
+- No V206 migration or notification runtime code has been created yet. Next implementation batch: recipient-scoped storage/SECURITY DEFINER expansion + refresh/list/read functions, then repository/service/routes, staff notification surface, and integration tests. Existing Admin alerts remain unchanged.
+
 ## Remaining
 
 - Implement persisted timetable notifications for affected teachers and linked parent/guardian accounts, not a school-wide Admin-only broadcast. Upcoming Auto-publish reminders must remain visible for the full seven-day lead-up until due or cancelled; show an applied notice after the effective date. Audience must come from actual timetable teachers and affected class/section enrollments.
