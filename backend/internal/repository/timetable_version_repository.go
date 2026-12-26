@@ -21,14 +21,6 @@ func rejectTimetableWorkspaceChild(ctx context.Context, q timetableWorkspaceQuer
  if hidden { return ErrTimetableAccessDenied }; return nil
 }
 
-func rejectTimetableWorkspaceSource(ctx context.Context, q timetableWorkspaceQueryer, schoolID, yearID, versionID int64) error {
-	var locked bool
-	err := q.QueryRow(ctx, `SELECT public.has_active_timetable_published_edit_workspace_source($1,$2,$3)`, schoolID, yearID, versionID).Scan(&locked)
-	if err != nil { return fmt.Errorf("verify Published timetable workspace source lock: %w", err) }
-	if locked { return fmt.Errorf("%w: this Published timetable is being edited in an active workspace; discard the workspace or use its Apply action", ErrTimetableRevisionBlocked) }
-	return nil
-}
-
 type TimetableVersion struct {
 	ID int64 `json:"id"`
 	SchoolID int64 `json:"school_id"`
@@ -340,7 +332,6 @@ func (r *AcademicRepository) UpdateTimetableVersion(ctx context.Context, actorID
 	timezone, today, calendarErr := attendanceCalendarSnapshot(ctx, time.Now().UTC())
 	if calendarErr != nil { return nil, calendarErr }
 	if err := lockSchoolScheduleWriteAndVerifyTimezone(ctx, tx, schoolID, timezone); err != nil { return nil, err }
-	if err := rejectTimetableWorkspaceSource(ctx, tx, schoolID, input.AcademicYearID, versionID); err != nil { return nil, err }
 	edit, err := r.beginPublishedTimetableEditIfNeededInTx(ctx, tx, actorID, schoolID, input.AcademicYearID, versionID)
 	if err != nil { return nil, err }
 	if edit != nil && (input.EffectiveFrom == nil || *input.EffectiveFrom != edit.effectiveDate) { return nil, ErrTimetablePublicationConflict }
@@ -886,7 +877,6 @@ func (r *AcademicRepository) deleteTimetableVersionOnce(ctx context.Context,acto
  var yearID int64
  if err:=tx.QueryRow(ctx,`SELECT academic_year_id FROM public.timetable_versions WHERE id=$1 AND school_id=$2`,versionID,schoolID).Scan(&yearID);err!=nil{return timetableWriteError(err)}
  if err:=rejectTimetableWorkspaceChild(ctx,tx,schoolID,yearID,versionID);err!=nil{return err}
- if err:=rejectTimetableWorkspaceSource(ctx,tx,schoolID,yearID,versionID);err!=nil{return err}
  if status=="published"{
   if _,err:=r.withdrawTimetablePublicationInTx(ctx,tx,actorID,schoolID,versionID,
    "Timetable deleted by an authorized school administrator");err!=nil{return err}
