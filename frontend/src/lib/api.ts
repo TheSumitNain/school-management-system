@@ -1,5 +1,5 @@
 export type Principal = { principal_id: number; principal_type: "staff" | "platform_admin"; status: string; school_id?: number; username?: string; must_change_password?: boolean };
-export type AuthUser = { principal_id: number; principal_type: "staff" | "platform_admin"; school_id?: number; username?: string; must_change_password?: boolean; permissions: string[] };
+export type AuthUser = { principal_id: number; principal_type: "staff" | "platform_admin"; school_id?: number; school_timezone?: string; school_timezone_configured?: boolean; username?: string; must_change_password?: boolean; permissions: string[] };
 export type AuthTokens = { access_token: string; refresh_token?: string; token_type: "Bearer"; principal: Principal };
 export type MFAChallenge = { status: "mfa_required"; challenge_token: string; enrollment_required: boolean; secret?: string; provisioning_uri?: string; expires_at?: string };
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || "/api").replace(/\/$/, "");

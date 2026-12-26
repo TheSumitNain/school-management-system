@@ -13,9 +13,11 @@ Migration V54 introduced in-place editing and soft deactivation of removed curri
 
 ## Calendar date policy
 
-The current product-wide school calendar timezone is `Asia/Kolkata` (IST). Date-only application rules must derive the calendar day from the shared backend `internal/schooltime` package; database constraints for date of birth, physical measurements, student attendance and staff attendance use the explicit `Asia/Kolkata` calendar date rather than the PostgreSQL session timezone or database-server `CURRENT_DATE`. Do not rely on the Go host's local timezone. Both attendance modules classify past-date permissions using the same application-derived IST date. This is a deliberate current-release default, not yet a per-school configuration. Add persisted per-school IANA timezone configuration before onboarding schools outside India.
+The current product uses a **per-school IANA timezone** persisted in `schools.timezone`; there is no single product-wide calendar timezone. Date-only application rules must use the authenticated school's configured timezone through the shared backend `internal/schooltime` package. Database date guards use `school_local_date(school_id, instant)` and serialize with timezone changes through `lock_school_timezone_row(school_id)`; they must not use a fixed `Asia/Kolkata`, PostgreSQL session timezone or database-server `CURRENT_DATE`. Do not rely on the Go host's local timezone. A school with missing/invalid timezone configuration fails closed; do not silently fall back to IST or the host timezone. `Asia/Kolkata` is a valid value for schools configured in that timezone, not a global default.
 
-## Dated staff substitutions (V60)
+Migrations V95–V96 add nullable school timezone configuration and the school-local date helper. V97 onward migrates date-sensitive guards to school-local dates and includes an explicit timezone-reconciliation gate: reconcile every existing school's timezone to a reviewed valid IANA value before applying V97 and later migrations. V111 updates substitution principal/staff lifecycle and approved-leave guards; V112 updates the legacy user-login substitution guard. Both use `lock_school_timezone_row()` and `school_local_date()`, and assert that the fixed `Asia/Kolkata` comparison is absent. Never infer that a persistent local database has completed this rollout from CI evidence.
+
+## Dated staff substitutions (V60; lifecycle guards extended through V112)
 
 Migration V60 adds `staff_substitutions` as a dated cover record linked to an existing recurring timetable entry. It does not rewrite the recurring teacher. The database stores immutable snapshots of teacher names, class, section, subject, period and room so historical records do not depend on mutable profile or timetable display fields.
 
@@ -234,3 +236,18 @@ Current source-discovery findings (not an approved/imported snapshot):
 The validator's input contract is exactly:
 `state_code,state_name,igod_state_code,district_code,district_name,subdistrict_code,subdistrict_name,locality_code,locality_name,locality_type`.
 Each row represents one locality and repeats its State → District → Sub-District ancestors. LGD source codes are kept as strings so leading zeroes are preserved. The IGOD crosswalk column must use the existing V40 two-character source code. The validator does not assume the OGD portal's raw export uses this normalized layout: inspect and transform the exact official source snapshot separately, preserving its original file and checksum. This command is a pre-import gate only; it performs no inserts, updates, deactivations or deletes. A later importer must require a separately reviewed crosswalk and explicit apply action.
+
+
+## Controlled migration batches
+
+The migration runner supports `-steps N` to apply at most N pending migrations; without the flag it applies all pending migrations. This is required when a migration chain contains an explicit data-reconciliation gate.
+
+For the per-school timezone rollout from schema version 91:
+
+1. Confirm the target database and clean migration state with `go run ./cmd/dbstatus`.
+2. Apply exactly V92–V96 with `go run ./cmd/migrate -steps 5`.
+3. Reconcile every existing `schools.timezone` value to a reviewed valid IANA timezone. For the local ABC Public School record, the user explicitly confirmed `Asia/Kolkata`; verify the school ID/name before updating.
+4. Verify `school_local_date(school_id, statement_timestamp())` for every school and confirm no timezone is NULL, blank, padded or invalid.
+5. Only then run `go run ./cmd/migrate` to apply V97 onward, followed by `go run ./cmd/dbstatus`.
+
+Do not run the unbounded migration command before timezone reconciliation: V97 intentionally fails closed if any existing school lacks a valid timezone. If any migration reports an error or the database is dirty, stop and inspect the exact failed version; do not force the version or rerun blindly.

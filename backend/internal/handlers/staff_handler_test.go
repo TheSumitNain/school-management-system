@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"school-management-system/internal/models"
+	"school-management-system/internal/middleware"
 	"school-management-system/internal/repository"
 	"school-management-system/internal/services"
 
@@ -23,6 +24,7 @@ type fakeStaffAccountService struct {
 	username string
 	password string
 	calls int
+	disableCalls int
 	profile models.StaffProfile
 	profileTargetID int64
 	profileCalls int
@@ -69,6 +71,7 @@ func (f *fakeStaffAccountService) GetDirectorySummary(_ context.Context, actorID
 }
 
 func (f *fakeStaffAccountService) Disable(context.Context, int64, int64, int64) error {
+	f.disableCalls++
 	return f.err
 }
 
@@ -91,7 +94,7 @@ func TestStaffHandlerGetProfileUsesAuthenticatedSchoolAndReturnsCompleteProfile(
 	router := gin.New()
 	router.GET("/school/staff/:principalID", func(c *gin.Context) {
 		c.Set("auth_principal_id", int64(31))
-		c.Set("auth_school_id", int64(8))
+		c.Set("auth_school_id", int64(8)); c.Set(middleware.ContextSchoolTimezoneKey, "Asia/Kolkata"); c.Set(middleware.ContextSchoolTimezoneConfiguredKey, true)
 		c.Next()
 	}, NewStaffHandler(service).GetProfile)
 	rec := httptest.NewRecorder()
@@ -123,7 +126,7 @@ func TestStaffHandlerGetProfileRejectsMissingAuthInvalidTargetAndNotFound(t *tes
 	router = gin.New()
 	router.GET("/school/staff/:principalID", func(c *gin.Context) {
 		c.Set("auth_principal_id", int64(31))
-		c.Set("auth_school_id", int64(8))
+		c.Set("auth_school_id", int64(8)); c.Set(middleware.ContextSchoolTimezoneKey, "Asia/Kolkata"); c.Set(middleware.ContextSchoolTimezoneConfiguredKey, true)
 		c.Next()
 	}, handler.GetProfile)
 	rec = httptest.NewRecorder()
@@ -154,7 +157,7 @@ func TestStaffHandlerCreateSuccessDoesNotExposePassword(t *testing.T) {
 	router := gin.New()
 	router.POST("/school/staff", func(c *gin.Context) {
 		c.Set("auth_principal_id", int64(31))
-		c.Set("auth_school_id", int64(8))
+		c.Set("auth_school_id", int64(8)); c.Set(middleware.ContextSchoolTimezoneKey, "Asia/Kolkata"); c.Set(middleware.ContextSchoolTimezoneConfiguredKey, true)
 		c.Next()
 	}, NewStaffHandler(service).Create)
 	req := httptest.NewRequest(http.MethodPost, "/school/staff",
@@ -194,7 +197,7 @@ func TestStaffHandlerCreateRejectsMissingAuthMalformedAndServiceErrors(t *testin
 	router = gin.New()
 	router.POST("/school/staff", func(c *gin.Context) {
 		c.Set("auth_principal_id", int64(31))
-		c.Set("auth_school_id", int64(8))
+		c.Set("auth_school_id", int64(8)); c.Set(middleware.ContextSchoolTimezoneKey, "Asia/Kolkata"); c.Set(middleware.ContextSchoolTimezoneConfiguredKey, true)
 		c.Next()
 	}, handler.Create)
 	req := httptest.NewRequest(http.MethodPost, "/school/staff", strings.NewReader("{"))
@@ -245,7 +248,7 @@ func TestStaffHandlerDirectorySummaryUsesAuthenticatedSchoolAndReturnsCounts(t *
 	router := gin.New()
 	router.GET("/school/staff/summary", func(c *gin.Context) {
 		c.Set("auth_principal_id", int64(31))
-		c.Set("auth_school_id", int64(8))
+		c.Set("auth_school_id", int64(8)); c.Set(middleware.ContextSchoolTimezoneKey, "Asia/Kolkata"); c.Set(middleware.ContextSchoolTimezoneConfiguredKey, true)
 		c.Next()
 	}, NewStaffHandler(service).GetDirectorySummary)
 	rec := httptest.NewRecorder()
@@ -274,7 +277,7 @@ func TestStaffHandlerListUsesAuthenticatedSchoolAndReturnsPrincipalIDs(t *testin
 	router := gin.New()
 	router.GET("/school/staff", func(c *gin.Context) {
 		c.Set("auth_principal_id", int64(31))
-		c.Set("auth_school_id", int64(8))
+		c.Set("auth_school_id", int64(8)); c.Set(middleware.ContextSchoolTimezoneKey, "Asia/Kolkata"); c.Set(middleware.ContextSchoolTimezoneConfiguredKey, true)
 		c.Next()
 	}, NewStaffHandler(service).List)
 	rec := httptest.NewRecorder()
@@ -291,7 +294,7 @@ func TestStaffHandlerDirectoryPageForwardsAuthenticatedScopeAndFilters(t *testin
 	router := gin.New()
 	router.GET("/school/staff/directory", func(c *gin.Context) {
 		c.Set("auth_principal_id", int64(31))
-		c.Set("auth_school_id", int64(8))
+		c.Set("auth_school_id", int64(8)); c.Set(middleware.ContextSchoolTimezoneKey, "Asia/Kolkata"); c.Set(middleware.ContextSchoolTimezoneConfiguredKey, true)
 		c.Next()
 	}, NewStaffHandler(service).ListDirectoryPage)
 	req := httptest.NewRequest(http.MethodGet, "/school/staff/directory?search=teacher&employment_status=active&account_status=enabled&profile_status=complete&limit=25&offset=50", nil)
@@ -312,7 +315,7 @@ func TestStaffHandlerDirectoryPageRejectsMalformedPaginationBeforeService(t *tes
 	router := gin.New()
 	router.GET("/school/staff/directory", func(c *gin.Context) {
 		c.Set("auth_principal_id", int64(31))
-		c.Set("auth_school_id", int64(8))
+		c.Set("auth_school_id", int64(8)); c.Set(middleware.ContextSchoolTimezoneKey, "Asia/Kolkata"); c.Set(middleware.ContextSchoolTimezoneConfiguredKey, true)
 		c.Next()
 	}, NewStaffHandler(service).ListDirectoryPage)
 	for _, target := range []string{"/school/staff/directory?limit=abc", "/school/staff/directory?offset=1.5"} {
@@ -330,7 +333,7 @@ func TestStaffHandlerDisableRequiresAuthenticatedPrincipal(t *testing.T) {
 	router := gin.New()
 	router.DELETE("/school/staff/:principalID", func(c *gin.Context) {
 		c.Set("auth_principal_id", int64(31))
-		c.Set("auth_school_id", int64(8))
+		c.Set("auth_school_id", int64(8)); c.Set(middleware.ContextSchoolTimezoneKey, "Asia/Kolkata"); c.Set(middleware.ContextSchoolTimezoneConfiguredKey, true)
 		c.Next()
 	}, NewStaffHandler(service).Disable)
 	rec := httptest.NewRecorder()
@@ -341,6 +344,26 @@ func TestStaffHandlerDisableRequiresAuthenticatedPrincipal(t *testing.T) {
 }
 
 
+func TestStaffHandlerDisableRequiresConfiguredSchoolTimezone(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	service := &fakeStaffAccountService{}
+	router := gin.New()
+	router.DELETE("/school/staff/:principalID", func(c *gin.Context) {
+		c.Set(middleware.ContextPrincipalIDKey, int64(31))
+		c.Set(middleware.ContextSchoolIDKey, int64(8))
+		c.Set(middleware.ContextSchoolTimezoneConfiguredKey, false)
+		c.Next()
+	}, NewStaffHandler(service).Disable)
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, httptest.NewRequest(http.MethodDelete, "/school/staff/42", nil))
+	if rec.Code != http.StatusConflict {
+		t.Fatalf("disable status = %d, body=%s; want conflict for unresolved timezone", rec.Code, rec.Body.String())
+	}
+	if service.disableCalls != 0 {
+		t.Fatalf("disable service calls = %d; want 0 when timezone is unresolved", service.disableCalls)
+	}
+}
+
 func TestStaffHandlerUpdateAndEnableUseAuthenticatedScope(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	service := &fakeStaffAccountService{user: &models.User{
@@ -349,7 +372,7 @@ func TestStaffHandlerUpdateAndEnableUseAuthenticatedScope(t *testing.T) {
 	handler := NewStaffHandler(service)
 	auth := func(c *gin.Context) {
 		c.Set("auth_principal_id", int64(31))
-		c.Set("auth_school_id", int64(8))
+		c.Set("auth_school_id", int64(8)); c.Set(middleware.ContextSchoolTimezoneKey, "Asia/Kolkata"); c.Set(middleware.ContextSchoolTimezoneConfiguredKey, true)
 		c.Next()
 	}
 
@@ -386,7 +409,7 @@ func TestStaffHandlerUpdateProfileParsesAndPassesCompleteProfile(t *testing.T) {
 	router := gin.New()
 	router.PATCH("/school/staff/:principalID", func(c *gin.Context) {
 		c.Set("auth_principal_id", int64(31))
-		c.Set("auth_school_id", int64(8))
+		c.Set("auth_school_id", int64(8)); c.Set(middleware.ContextSchoolTimezoneKey, "Asia/Kolkata"); c.Set(middleware.ContextSchoolTimezoneConfiguredKey, true)
 		c.Next()
 	}, NewStaffHandler(service).Update)
 
@@ -428,7 +451,7 @@ func TestStaffHandlerUpdateProfileDoesNotExposePasswordHash(t *testing.T) {
 	router := gin.New()
 	router.PATCH("/school/staff/:principalID", func(c *gin.Context) {
 		c.Set("auth_principal_id", int64(31))
-		c.Set("auth_school_id", int64(8))
+		c.Set("auth_school_id", int64(8)); c.Set(middleware.ContextSchoolTimezoneKey, "Asia/Kolkata"); c.Set(middleware.ContextSchoolTimezoneConfiguredKey, true)
 		c.Next()
 	}, NewStaffHandler(service).Update)
 	req := httptest.NewRequest(http.MethodPatch, "/school/staff/27", strings.NewReader(
@@ -450,7 +473,7 @@ func TestStaffHandlerUpdateProfileRejectsMalformedJoiningDateBeforeService(t *te
 	router := gin.New()
 	router.PATCH("/school/staff/:principalID", func(c *gin.Context) {
 		c.Set("auth_principal_id", int64(31))
-		c.Set("auth_school_id", int64(8))
+		c.Set("auth_school_id", int64(8)); c.Set(middleware.ContextSchoolTimezoneKey, "Asia/Kolkata"); c.Set(middleware.ContextSchoolTimezoneConfiguredKey, true)
 		c.Next()
 	}, NewStaffHandler(service).Update)
 	req := httptest.NewRequest(http.MethodPatch, "/school/staff/27", strings.NewReader(
@@ -477,7 +500,7 @@ func TestStaffHandlerUpdateProfileRejectsInvalidEmploymentEndDetailsBeforeServic
 			router := gin.New()
 			router.PATCH("/school/staff/:principalID", func(c *gin.Context) {
 				c.Set("auth_principal_id", int64(31))
-				c.Set("auth_school_id", int64(8))
+				c.Set("auth_school_id", int64(8)); c.Set(middleware.ContextSchoolTimezoneKey, "Asia/Kolkata"); c.Set(middleware.ContextSchoolTimezoneConfiguredKey, true)
 				c.Next()
 			}, NewStaffHandler(service).Update)
 			req := httptest.NewRequest(http.MethodPatch, "/school/staff/27", strings.NewReader(tc.body))
@@ -497,7 +520,7 @@ func TestStaffHandlerEnableMapsPasswordAndNotFoundErrors(t *testing.T) {
 	router := gin.New()
 	router.POST("/school/staff/:principalID/enable", func(c *gin.Context) {
 		c.Set("auth_principal_id", int64(31))
-		c.Set("auth_school_id", int64(8))
+		c.Set("auth_school_id", int64(8)); c.Set(middleware.ContextSchoolTimezoneKey, "Asia/Kolkata"); c.Set(middleware.ContextSchoolTimezoneConfiguredKey, true)
 		c.Next()
 	}, NewStaffHandler(service).Enable)
 
@@ -563,7 +586,7 @@ func TestStaffHandlerCreateRejectsNilUserWithoutError(t *testing.T) {
 	router := gin.New()
 	router.POST("/school/staff", func(c *gin.Context) {
 		c.Set("auth_principal_id", int64(31))
-		c.Set("auth_school_id", int64(8))
+		c.Set("auth_school_id", int64(8)); c.Set(middleware.ContextSchoolTimezoneKey, "Asia/Kolkata"); c.Set(middleware.ContextSchoolTimezoneConfiguredKey, true)
 		c.Next()
 	}, NewStaffHandler(service).Create)
 	req := httptest.NewRequest(http.MethodPost, "/school/staff", strings.NewReader(`{"username":"teacher.one","initial_password":"A-Strong-Initial-Pass-123","full_name":"Rahul Sharma","employee_code":"EMP-001","designation":"Teacher","mobile_number":"9876543210","staff_type":"teaching"}`))
@@ -581,7 +604,7 @@ func TestStaffHandlerUpdateRejectsNilUserWithoutError(t *testing.T) {
 	router := gin.New()
 	router.PUT("/school/staff/:principalID", func(c *gin.Context) {
 		c.Set("auth_principal_id", int64(31))
-		c.Set("auth_school_id", int64(8))
+		c.Set("auth_school_id", int64(8)); c.Set(middleware.ContextSchoolTimezoneKey, "Asia/Kolkata"); c.Set(middleware.ContextSchoolTimezoneConfiguredKey, true)
 		c.Next()
 	}, NewStaffHandler(service).Update)
 	req := httptest.NewRequest(http.MethodPut, "/school/staff/27", strings.NewReader(`{"username":"teacher.updated"}`))
@@ -598,7 +621,7 @@ func TestStaffHandlerCreateRequiresStaffType(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	service := &fakeStaffAccountService{}
 	router := gin.New()
-	router.POST("/school/staff", func(c *gin.Context) { c.Set("auth_principal_id", int64(31)); c.Set("auth_school_id", int64(8)); c.Next() }, NewStaffHandler(service).Create)
+	router.POST("/school/staff", func(c *gin.Context) { c.Set("auth_principal_id", int64(31)); c.Set("auth_school_id", int64(8)); c.Set(middleware.ContextSchoolTimezoneKey, "Asia/Kolkata"); c.Set(middleware.ContextSchoolTimezoneConfiguredKey, true); c.Next() }, NewStaffHandler(service).Create)
 	req := httptest.NewRequest(http.MethodPost, "/school/staff", strings.NewReader(`{"username":"teacher.one","initial_password":"A-Strong-Initial-Pass-123","full_name":"Teacher One","employee_code":"EMP-001","designation":"Teacher","mobile_number":"9876543210"}`))
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
@@ -614,7 +637,7 @@ func TestStaffHandlerProfileUpdateReturnsEmployeeCodeConflictSeparately(t *testi
 	router := gin.New()
 	router.PATCH("/school/staff/:principalID", func(c *gin.Context) {
 		c.Set("auth_principal_id", int64(31))
-		c.Set("auth_school_id", int64(8))
+		c.Set("auth_school_id", int64(8)); c.Set(middleware.ContextSchoolTimezoneKey, "Asia/Kolkata"); c.Set(middleware.ContextSchoolTimezoneConfiguredKey, true)
 		c.Next()
 	}, NewStaffHandler(service).Update)
 	req := httptest.NewRequest(http.MethodPatch, "/school/staff/27", strings.NewReader(`{"employee_code":"EMP-001","full_name":"Teacher One","designation":"Teacher","mobile_number":"9876543210","staff_type":"teaching","employment_status":"active"}`))
@@ -635,7 +658,7 @@ func TestStaffHandlerProfileUpdateRejectsActiveTeachingAssignmentConflict(t *tes
 	router := gin.New()
 	router.PATCH("/school/staff/:principalID", func(c *gin.Context) {
 		c.Set("auth_principal_id", int64(31))
-		c.Set("auth_school_id", int64(8))
+		c.Set("auth_school_id", int64(8)); c.Set(middleware.ContextSchoolTimezoneKey, "Asia/Kolkata"); c.Set(middleware.ContextSchoolTimezoneConfiguredKey, true)
 		c.Next()
 	}, NewStaffHandler(service).Update)
 	req := httptest.NewRequest(http.MethodPatch, "/school/staff/27", strings.NewReader(`{"employee_code":"EMP-001","full_name":"Teacher One","designation":"Teacher","mobile_number":"9876543210","staff_type":"non_teaching","employment_status":"active"}`))
@@ -648,14 +671,14 @@ func TestStaffHandlerProfileUpdateRejectsActiveTeachingAssignmentConflict(t *tes
 	}
 }
 
-func TestStaffHandlerMapsActiveSubstitutionConflictsForDisableAndProfileInactivation(t *testing.T) {
+func TestStaffHandlerMapsActiveSubstitutionConflictsForDisableAndProfileChanges(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	auth := func(c *gin.Context) {
 		c.Set("auth_principal_id", int64(31))
-		c.Set("auth_school_id", int64(8))
+		c.Set("auth_school_id", int64(8)); c.Set(middleware.ContextSchoolTimezoneKey, "Asia/Kolkata"); c.Set(middleware.ContextSchoolTimezoneConfiguredKey, true)
 		c.Next()
 	}
-	for _, operation := range []string{"disable", "profile"} {
+	for _, operation := range []string{"disable", "profile", "employment-period"} {
 		t.Run(operation, func(t *testing.T) {
 			service := &fakeStaffAccountService{err: repository.ErrStaffProfileHasActiveSubstitutions}
 			router := gin.New()
@@ -672,13 +695,19 @@ func TestStaffHandlerMapsActiveSubstitutionConflictsForDisableAndProfileInactiva
 			}
 			router.PATCH("/school/staff/:principalID", auth, handler.Update)
 			body := `{"employee_code":"EMP-042","full_name":"Substitute Teacher","designation":"Teacher","mobile_number":"9876543210","staff_type":"teaching","employment_status":"inactive","joining_date":"2026-04-01"}`
+			if operation == "employment-period" {
+				body = `{"employee_code":"EMP-042","full_name":"Substitute Teacher","designation":"Teacher","mobile_number":"9876543210","staff_type":"teaching","employment_status":"active","joining_date":"2026-04-01","employment_end_date":"2027-01-03","employment_end_reason":"relieved"}`
+			}
 			req := httptest.NewRequest(http.MethodPatch, "/school/staff/42", strings.NewReader(body))
 			req.Header.Set("Content-Type", "application/json")
 			rec := httptest.NewRecorder()
 			router.ServeHTTP(rec, req)
 			if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "staff_has_active_substitutions") ||
 				!strings.Contains(rec.Body.String(), "Cancel or reassign") {
-				t.Fatalf("profile inactivation active-substitution response status=%d body=%s", rec.Code, rec.Body.String())
+				t.Fatalf("profile active-substitution response status=%d body=%s", rec.Code, rec.Body.String())
+			}
+			if operation == "employment-period" && !strings.Contains(strings.ToLower(rec.Body.String()), "employment dates") {
+				t.Fatalf("employment-period conflict must explain the date restriction, body=%s", rec.Body.String())
 			}
 		})
 	}

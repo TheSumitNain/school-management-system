@@ -552,24 +552,190 @@ export type EligibleSchoolTeacher = { principal_id: number; username: string };
 export type TeacherSubjectAssignment = { id: number; academic_year_id: number; section_id: number; section_name: string; class_name: string; subject_id: number; subject_name: string; teacher_principal_id: number; teacher_username: string; assigned_at?: string; effective_from: string; effective_to?: string | null; revoked_at?: string | null };
 export type ClassInchargeAssignment = { id: number; academic_year_id: number; section_id: number; section_name: string; class_name: string; teacher_principal_id: number; teacher_username: string; assigned_at?: string; revoked_at?: string | null; effective_from: string; effective_to?: string | null };
 export function getEligibleSchoolTeachers(signal?: AbortSignal) { return api<{ teachers: EligibleSchoolTeacher[] }>("/school/eligible-teachers", { signal }); }
-export function getTeacherSubjectAssignments(filters: { academicYearID?: number; sectionID?: number; teacherPrincipalID?: number } = {}, signal?: AbortSignal) { const params = new URLSearchParams(); if (filters.academicYearID) params.set("academic_year_id", String(filters.academicYearID)); if (filters.sectionID) params.set("section_id", String(filters.sectionID)); if (filters.teacherPrincipalID) params.set("teacher_principal_id", String(filters.teacherPrincipalID)); const query = params.toString(); return api<{ assignments: TeacherSubjectAssignment[] }>("/school/teacher-assignments" + (query ? "?" + query : ""), { signal }); }
+export type TeacherSubjectQualificationReview = { has_specialization_data: boolean; has_exact_subject_match: boolean };
+export function getTeacherSubjectQualificationReview(teacherPrincipalID: number, subjectID: number, signal?: AbortSignal) {
+  const params = new URLSearchParams({ teacher_principal_id: String(teacherPrincipalID), subject_id: String(subjectID) });
+  return api<{ review: TeacherSubjectQualificationReview }>(`/school/teacher-assignments/qualification-review?${params.toString()}`, { signal });
+}
+export type AssignmentPagination = { limit: number; offset: number; total: number };
+export function getTeacherSubjectAssignments(filters: { academicYearID?: number; sectionID?: number; subjectID?: number; teacherPrincipalID?: number; limit?: number; offset?: number } = {}, signal?: AbortSignal) { const params = new URLSearchParams(); if (filters.academicYearID) params.set("academic_year_id", String(filters.academicYearID)); if (filters.sectionID) params.set("section_id", String(filters.sectionID)); if (filters.subjectID) params.set("subject_id", String(filters.subjectID)); if (filters.teacherPrincipalID) params.set("teacher_principal_id", String(filters.teacherPrincipalID)); if (filters.limit !== undefined) params.set("limit", String(filters.limit)); if (filters.offset !== undefined) params.set("offset", String(filters.offset)); const query = params.toString(); return api<{ assignments: TeacherSubjectAssignment[]; pagination?: AssignmentPagination }>("/school/teacher-assignments" + (query ? "?" + query : ""), { signal }); }
 export function createTeacherSubjectAssignment(input: { academic_year_id: number; section_id: number; subject_id: number; teacher_principal_id: number; effective_from: string; effective_to?: string | null }) { return api<{ assignment: TeacherSubjectAssignment }>("/school/teacher-assignments", { method: "POST", body: JSON.stringify(input) }); }
 export function revokeTeacherSubjectAssignment(assignmentID: number) { return api<{ message: string }>("/school/teacher-assignments/" + assignmentID, { method: "DELETE" }); }
-export function getClassInchargeAssignments(academicYearID?: number, signal?: AbortSignal, teacherPrincipalID?: number) { const params = new URLSearchParams(); if (academicYearID) params.set("academic_year_id", String(academicYearID)); if (teacherPrincipalID) params.set("teacher_principal_id", String(teacherPrincipalID)); const query = params.toString(); return api<{ assignments: ClassInchargeAssignment[] }>("/school/class-incharge-assignments" + (query ? "?" + query : ""), { signal }); }
+export type TeacherAssignmentTimetableResolution = { timetable_entry_id:number; replacement_assignment_id?:number; remove?:boolean };
+export type EndTeacherSubjectAssignmentResult = { assignment_id:number; effective_to:string; replaced_entries:number; removed_entries:number };
+export function endTeacherSubjectAssignment(assignmentID: number, effectiveTo: string, resolutions:TeacherAssignmentTimetableResolution[] = []) { return api<{ message: string; result:EndTeacherSubjectAssignmentResult }>("/school/teacher-assignments/" + assignmentID + "/end", { method: "POST", body: JSON.stringify({ effective_to: effectiveTo, resolutions }) }); }
+export type TeacherAssignmentTimetableDependency = { id:number; section_id:number; section_name:string; class_name:string; subject_id:number; subject_name:string; day_of_week:number; period_id:number; period_number:number; period_name:string; starts_at:string; ends_at:string; room?:string|null; has_substitution_history:boolean; blocking_substitution_count:number; timetable_version_id?:number|null; dependency_kind:"legacy"|"published_active"|"published_superseded"|"draft"|"out_of_year"; requires_resolution:boolean; blocks_assignment_end:boolean };
+export type TeacherSubjectAssignmentDependencyPreview = { assignment_id:number; effective_to:string; academic_year_id:number; section_id:number; subject_id:number; teacher_principal_id:number; dependencies:TeacherAssignmentTimetableDependency[] };
+export function previewTeacherSubjectAssignmentDependencies(assignmentID:number,effectiveTo:string,signal?:AbortSignal) { const params = new URLSearchParams({effective_to:effectiveTo}); return api<{preview:TeacherSubjectAssignmentDependencyPreview}>(`/school/teacher-assignments/${assignmentID}/dependencies?${params.toString()}`,{signal}); }
+export function getClassInchargeAssignments(academicYearID?: number, signal?: AbortSignal, teacherPrincipalID?: number, pagination?: { limit?: number; offset?: number }) { const params = new URLSearchParams(); if (academicYearID) params.set("academic_year_id", String(academicYearID)); if (teacherPrincipalID) params.set("teacher_principal_id", String(teacherPrincipalID)); if (pagination?.limit !== undefined) params.set("limit", String(pagination.limit)); if (pagination?.offset !== undefined) params.set("offset", String(pagination.offset)); const query = params.toString(); return api<{ assignments: ClassInchargeAssignment[]; pagination?: AssignmentPagination }>("/school/class-incharge-assignments" + (query ? "?" + query : ""), { signal }); }
 export function createClassInchargeAssignment(input: { academic_year_id: number; section_id: number; teacher_principal_id: number; effective_from: string; effective_to?: string | null }) { return api<{ assignment: ClassInchargeAssignment }>("/school/class-incharge-assignments", { method: "POST", body: JSON.stringify(input) }); }
 export function revokeClassInchargeAssignment(assignmentID: number) { return api<{ message: string }>("/school/class-incharge-assignments/" + assignmentID, { method: "DELETE" }); }
+export function endClassInchargeAssignment(assignmentID: number, effectiveTo: string) { return api<{ message: string; effective_to: string }>("/school/class-incharge-assignments/" + assignmentID + "/end", { method: "POST", body: JSON.stringify({ effective_to: effectiveTo }) }); }
+export function replaceClassInchargeAssignment(assignmentID: number, teacherPrincipalID: number, effectiveFrom: string) {
+  return api<{ assignment: ClassInchargeAssignment; message: string }>(`/school/class-incharge-assignments/${assignmentID}/replace`, {
+    method: "POST", body: JSON.stringify({ teacher_principal_id: teacherPrincipalID, effective_from: effectiveFrom }),
+  });
+}
 
 
 export type TimetablePeriod = {
   id: number; school_id: number; academic_year_id: number; period_number: number;
-  name: string; starts_at: string; ends_at: string; is_break: boolean;
+  name: string; starts_at: string; ends_at: string; is_break: boolean; timing_set_id?: number | null;
 };
+
+export type TimetableVersion = {
+  id: number; school_id: number; academic_year_id: number; scope_type: "school_default" | "section_override";
+  section_id?: number | null; day_scope_type: "all_week" | "selected_weekdays"; weekday_mask: number;
+  priority: number; name: string; revision_number: number; status: "draft" | "published";
+  legacy_compatibility: boolean; source_version_id?: number | null; created_at: string; updated_at: string;
+  start_date?: string | null; end_date?: string | null; auto_publish: boolean; school_start_at?: string | null; school_end_at?: string | null; school_local_today?: string; is_currently_published?: boolean; published_effective_from?: string | null;
+};
+export type TimetablePublicationBlocker = {
+  code: string; kind: string; date: string; timetable_entry_id: number; related_timetable_entry_id?: number;
+  section_id?: number; operational_record_type?: string; operational_record_id?: number; message: string;
+};
+export type TimetablePublicationPreview = {
+  version: TimetableVersion; effective_from: string; effective_until_exclusive: string;
+  current_publication?: {
+    publication_id: number; timetable_version_id: number; name: string;
+    effective_from: string; end_date?: string;
+  };
+  affected_dates: string[]; affected_sections: number[]; affected_teachers: number[]; affected_rooms: string[];
+  conflicts: Array<{ date: string; conflict: Record<string, unknown> }>;
+  blockers: TimetablePublicationBlocker[]; warnings: string[]; can_publish: boolean;
+};
+export type TimetablePublication = {
+  id: number; school_id: number; academic_year_id: number; scope_type: "school_default" | "section_override";
+  section_id?: number | null; day_scope_type: "all_week" | "selected_weekdays"; weekday_mask: number; priority: number;
+  timetable_version_id: number; effective_from: string; effective_until_exclusive: string;
+  supersedes_publication_id?: number | null; published_at: string;
+};
+
+export type TimetablePublicationSchedule = {
+  id: number; school_id: number; academic_year_id: number; timetable_version_id: number;
+  actor_principal_id: number; effective_from: string; school_timezone: string; reason: string;
+  status: "scheduled" | "processing" | "published" | "failed" | "cancelled";
+  attempts: number; publication_id?: number | null; last_error?: string | null;
+  created_at: string; updated_at: string; completed_at?: string | null;
+};
+export type TimetablePublicationAlert = {
+  id: number; school_id: number;
+  alert_type: "auto_publish_upcoming" | "timetable_expiring" | "auto_publish_failed" | "timetable_applied";
+  title: string; message: string; timetable_version_id?: number | null;
+  schedule_id?: number | null; publication_id?: number | null;
+  alert_date: string; created_at: string;
+};
+export function getTimetablePublicationAlerts() {
+  return api<{ alerts: TimetablePublicationAlert[] }>("/school/timetable/publication-alerts");
+}
+export function acknowledgeTimetablePublicationAlert(alertID: number) {
+  return api<{ message: string }>(`/school/timetable/publication-alerts/${alertID}/acknowledge`, { method: "POST" });
+}
+
+export function getTimetableVersionPublicationSchedules(versionID: number) {
+  return api<{ schedules: TimetablePublicationSchedule[] }>(`/school/timetable/versions/${versionID}/publication-schedules`);
+}
+export function scheduleTimetableVersionPublication(versionID: number, input: { effective_from: string; reason: string }) {
+  return api<{ schedule: TimetablePublicationSchedule; impact: TimetablePublicationPreview; message: string }>(`/school/timetable/versions/${versionID}/publication-schedules`, {
+    method: "POST", body: JSON.stringify(input),
+  });
+}
+export function cancelTimetablePublicationSchedule(scheduleID: number) {
+  return api<{ message: string }>(`/school/timetable/publication-schedules/${scheduleID}/cancel`, {
+    method: "POST",
+  });
+}
+export function previewTimetableVersionPublication(versionID: number, effectiveFrom: string) {
+  return api<{ preview: TimetablePublicationPreview }>(`/school/timetable/versions/${versionID}/publication-preview`, {
+    method: "POST", body: JSON.stringify({ effective_from: effectiveFrom }),
+  });
+}
+export function publishTimetableVersion(versionID: number, input: { effective_from: string; reason: string }) {
+  return api<{ publication: TimetablePublication; message: string }>(`/school/timetable/versions/${versionID}/publish`, {
+    method: "POST", body: JSON.stringify(input),
+  });
+}
+
+export type CreateTimetableVersionInput = {
+  academic_year_id: number; scope_type: "school_default" | "section_override"; section_id?: number | null;
+  day_scope_type: "all_week" | "selected_weekdays"; weekday_mask: number; priority: number; name: string;
+  start_date: string; end_date: string; auto_publish: boolean;
+  school_start_at?: string | null; school_end_at?: string | null;
+  effective_from?: string | null;
+  weekdays?: Array<{ iso_weekday: number; day_state: "working" | "non_working"; timing_set_id?: number | null }>;
+};
+export function getTimetableVersions(academicYearID: number, signal?: AbortSignal) {
+  return api<{ versions: TimetableVersion[] }>(`/school/timetable/versions?academic_year_id=${academicYearID}`, { signal });
+}
+export function createTimetableVersion(input: CreateTimetableVersionInput) {
+  return api<{ version: TimetableVersion }>("/school/timetable/versions", { method: "POST", body: JSON.stringify(input) });
+}
+export function updateTimetableVersion(versionID: number, input: CreateTimetableVersionInput) {
+  return api<{ version: TimetableVersion }>("/school/timetable/versions/" + versionID, { method: "PATCH", body: JSON.stringify(input) });
+}
+export function moveTimetableVersionToDraft(versionID: number) {
+  return api<{ lifecycle_event_id: number; message: string }>(`/school/timetable/versions/${versionID}/move-to-draft`, { method: "POST" });
+}
+export function deleteTimetableVersion(versionID: number) {
+  return api<{ message: string }>(`/school/timetable/versions/${versionID}`, { method: "DELETE" });
+}
+
+export type TimetableTimingSet = {
+  id: number; school_id: number; academic_year_id: number; timetable_version_id: number;
+  name: string; sort_order: number; created_at: string;
+};
+export type TimetableVersionWeekday = {
+  school_id: number; academic_year_id: number; timetable_version_id: number;
+  iso_weekday: number; day_state: "out_of_scope" | "needs_review" | "working" | "non_working";
+  timing_set_id?: number | null; updated_at: string;
+};
+export function getTimetableTimingSets(academicYearID: number, versionID: number, signal?: AbortSignal) {
+  return api<{ timing_sets: TimetableTimingSet[] }>(`/school/timetable/timing-sets?academic_year_id=${academicYearID}&version_id=${versionID}`, { signal });
+}
+export function createTimetableTimingSet(versionID: number, input: { academic_year_id: number; name: string; sort_order: number }) {
+  return api<{ timing_set: TimetableTimingSet }>(`/school/timetable/versions/${versionID}/timing-sets`, { method: "POST", body: JSON.stringify(input) });
+}
+export function updateTimetableTimingSet(versionID: number, timingSetID: number, input: { academic_year_id: number; name: string; sort_order: number }) {
+  return api<{ timing_set: TimetableTimingSet }>(`/school/timetable/versions/${versionID}/timing-sets/${timingSetID}`, { method: "PATCH", body: JSON.stringify(input) });
+}
+export function getTimetableVersionWeekdays(academicYearID: number, versionID: number, signal?: AbortSignal) {
+  return api<{ weekdays: TimetableVersionWeekday[] }>(`/school/timetable/version-weekdays?academic_year_id=${academicYearID}&version_id=${versionID}`, { signal });
+}
+export function setTimetableVersionWeekday(versionID: number, weekday: number, input: { academic_year_id: number; day_state: TimetableVersionWeekday["day_state"]; timing_set_id?: number | null }) {
+  return api<{ weekday: TimetableVersionWeekday }>(`/school/timetable/versions/${versionID}/weekdays/${weekday}`, { method: "PATCH", body: JSON.stringify(input) });
+}
+export function setTimetableVersionWeekdays(versionID: number, input: { academic_year_id: number; weekdays: Array<{ iso_weekday: number; day_state: "working" | "non_working"; timing_set_id?: number | null }> }) {
+  return api<{ weekdays: TimetableVersionWeekday[] }>(`/school/timetable/versions/${versionID}/weekdays`, { method: "PUT", body: JSON.stringify(input) });
+}
+export type TimetableVersionReadiness = {
+  is_ready: boolean; weekday_count: number; unresolved_weekday_count: number; scope_mismatch_count: number;
+  working_weekday_count: number; invalid_timing_set_count: number; missing_period_count: number; blockers: string[];
+};
+export function getTimetableVersionReadiness(academicYearID: number, versionID: number, signal?: AbortSignal) {
+  return api<{ readiness: TimetableVersionReadiness }>(`/school/timetable/version-readiness?academic_year_id=${academicYearID}&version_id=${versionID}`, { signal });
+}
+export function getTimetableVersionPeriods(academicYearID: number, versionID: number, signal?: AbortSignal) {
+  return api<{ periods: TimetablePeriod[] }>(`/school/timetable/version-periods?academic_year_id=${academicYearID}&version_id=${versionID}`, { signal });
+}
+export type SaveVersionPeriodInput = {
+  academic_year_id: number; period_number: number; name: string; starts_at: string; ends_at: string; is_break: boolean;
+};
+export function saveTimetableTimingSetPeriod(versionID: number, timingSetID: number, input: SaveVersionPeriodInput) {
+  return api<{ period: TimetablePeriod }>(`/school/timetable/versions/${versionID}/timing-sets/${timingSetID}/periods`, { method: "POST", body: JSON.stringify(input) });
+}
+export function updateTimetableTimingSetPeriod(versionID: number, timingSetID: number, periodID: number, input: SaveVersionPeriodInput) {
+  return api<{ period: TimetablePeriod }>(`/school/timetable/versions/${versionID}/timing-sets/${timingSetID}/periods/${periodID}`, { method: "PATCH", body: JSON.stringify(input) });
+}
+export function deleteTimetableTimingSetPeriod(versionID: number, timingSetID: number, periodID: number, academicYearID: number) {
+  return api<{ message: string }>(`/school/timetable/versions/${versionID}/timing-sets/${timingSetID}/periods/${periodID}?academic_year_id=${academicYearID}`, { method: "DELETE" });
+}
+
 export type TimetableEntry = {
   id: number; school_id: number; academic_year_id: number; section_id: number;
   section_name: string; class_name: string; subject_id: number; subject_name: string;
   teacher_principal_id: number; teacher_username: string; teacher_subject_assignment_id: number;
   period_id: number; period_number: number; period_name: string; starts_at: string; ends_at: string;
-  day_of_week: number; room?: string | null;
+  day_of_week: number; room?: string | null; has_substitution_history: boolean; timetable_version_id?: number | null;
 };
 export function getTimetablePeriods(academicYearID: number, signal?: AbortSignal) {
   return api<{ periods: TimetablePeriod[] }>(`/school/timetable/periods?academic_year_id=${academicYearID}`, { signal });
@@ -578,6 +744,42 @@ export function saveTimetablePeriod(input: {
   academic_year_id: number; period_number: number; name: string; starts_at: string; ends_at: string; is_break: boolean;
 }) {
   return api<{ period: TimetablePeriod }>("/school/timetable/periods", { method: "POST", body: JSON.stringify(input) });
+}
+export function updateTimetablePeriod(periodID: number, input: {
+  academic_year_id: number; period_number: number; name: string; starts_at: string; ends_at: string; is_break: boolean;
+}) {
+  return api<{ period: TimetablePeriod }>(`/school/timetable/periods/${periodID}`, { method: "PATCH", body: JSON.stringify(input) });
+}
+export function reorderTimetablePeriod(periodID:number,input:{academic_year_id:number;direction:"up"|"down"}) {
+  return api<{periods:TimetablePeriod[]}>(`/school/timetable/periods/${periodID}/reorder`,{method:"POST",body:JSON.stringify(input)});
+}
+
+export function reorderTimetableTimingSetPeriod(versionID: number, timingSetID: number, periodID: number, input: { academic_year_id: number; direction: "up" | "down" }) {
+  return api<{ periods: TimetablePeriod[] }>(`/school/timetable/versions/${versionID}/timing-sets/${timingSetID}/periods/${periodID}/reorder`, {
+    method: "POST", body: JSON.stringify(input),
+  });
+}
+export type TimetableEntryOptionsPage = { entries: TimetableEntry[]; pagination: { page: number; page_size: number; total: number } };
+export function getTimetableSubstitutionLessonOptions(academicYearID:number,search:string,page=1,pageSize=50,entryID=0,signal?:AbortSignal){
+  const params=new URLSearchParams({academic_year_id:String(academicYearID),search,page:String(page),page_size:String(pageSize)});
+  if(entryID>0)params.set("entry_id",String(entryID));
+  return api<TimetableEntryOptionsPage>(`/school/timetable/substitution-lesson-options?${params.toString()}`,{signal});
+}
+export type OperationalTimetableSummary = {
+  publication_id: number; timetable_version_id: number; name: string; effective_from: string;
+  start_date: string; end_date: string; school_start_at?: string | null; school_end_at?: string | null;
+};
+export type OperationalTimetableWeek = {
+  periods: Array<TimetablePeriod & { timetable_version_id?: number | null; day_of_week: number }>;
+  entries: TimetableEntry[];
+  has_published_timetable: boolean;
+  timetable?: OperationalTimetableSummary | null;
+};
+export function getOperationalTimetableWeek(academicYearID: number, sectionID = 0, signal?: AbortSignal, teacherPrincipalID?: number) {
+  const params = new URLSearchParams({ academic_year_id: String(academicYearID) });
+  if (sectionID > 0) params.set("section_id", String(sectionID));
+  if (teacherPrincipalID && teacherPrincipalID > 0) params.set("teacher_principal_id", String(teacherPrincipalID));
+  return api<{ timetable: OperationalTimetableWeek }>(`/school/timetable/operational-week?${params.toString()}`, { signal });
 }
 export function getTimetableEntries(academicYearID: number, sectionID = 0, signal?: AbortSignal, teacherPrincipalID?: number) {
   const params = new URLSearchParams({ academic_year_id: String(academicYearID) });
@@ -591,8 +793,30 @@ export function createTimetableEntry(input: {
 }) {
   return api<{ entry: TimetableEntry }>("/school/timetable/entries", { method: "POST", body: JSON.stringify(input) });
 }
+export function updateTimetableEntry(entryID: number, input: {
+  academic_year_id: number; section_id: number; subject_id: number; teacher_principal_id: number;
+  teacher_subject_assignment_id: number; period_id: number; day_of_week: number; room?: string | null;
+}) {
+  return api<{ entry: TimetableEntry }>(`/school/timetable/entries/${entryID}`, { method: "PATCH", body: JSON.stringify(input) });
+}
 export function deleteTimetableEntry(entryID: number, academicYearID: number) {
   return api<{ message: string }>(`/school/timetable/entries/${entryID}?academic_year_id=${academicYearID}`, { method: "DELETE" });
+}
+export function getTimetableVersionEntries(academicYearID: number, versionID: number, signal?: AbortSignal) {
+  return api<{ entries: TimetableEntry[] }>(`/school/timetable/version-entries?academic_year_id=${academicYearID}&version_id=${versionID}`, { signal });
+}
+export type SaveTimetableVersionEntryInput = {
+  academic_year_id: number; section_id: number; teacher_subject_assignment_id: number;
+  period_id: number; day_of_week: number; room?: string | null;
+};
+export function saveTimetableVersionEntry(versionID: number, input: SaveTimetableVersionEntryInput) {
+  return api<{ entry: TimetableEntry }>(`/school/timetable/versions/${versionID}/entries`, { method: "POST", body: JSON.stringify(input) });
+}
+export function updateTimetableVersionEntry(versionID: number, entryID: number, input: SaveTimetableVersionEntryInput) {
+  return api<{ entry: TimetableEntry }>(`/school/timetable/versions/${versionID}/entries/${entryID}`, { method: "PATCH", body: JSON.stringify(input) });
+}
+export function deleteTimetableVersionEntry(versionID: number, entryID: number, academicYearID: number) {
+  return api<{ message: string }>(`/school/timetable/versions/${versionID}/entries/${entryID}?academic_year_id=${academicYearID}`, { method: "DELETE" });
 }
 
 export function getCurrentTimetableYear(signal?: AbortSignal) {
@@ -834,6 +1058,38 @@ export function getStaffSubstitutions(filters:{fromDate:string;toDate:string;sta
   if(filters.staffPrincipalID)params.set("staff_principal_id",String(filters.staffPrincipalID));
   return api<{substitutions:StaffSubstitution[];pagination:StaffPageInfo}>(`/school/staff-substitutions?${params.toString()}`,{signal});
 }
+export function getMyTimetableSubstitutionCovers(academicYearID:number,page=1,pageSize=50,signal?:AbortSignal){
+  const params=new URLSearchParams({academic_year_id:String(academicYearID),page:String(page),page_size:String(pageSize)});
+  return api<{substitutions:StaffSubstitution[];pagination:StaffPageInfo}>(`/school/timetable/my-substitution-covers?${params.toString()}`,{signal});
+}
+export type StaffSubstitutionUncoveredPeriod = {
+  id:number; timetable_entry_id:number; cover_date:string; class_name:string; section_name:string;
+  subject_name:string; original_teacher_principal_id:number; original_teacher_name:string;
+  period_number:number; period_name:string; starts_at:string; ends_at:string; room?:string|null;
+  reason:string; status:"open"|"resolved"; recorded_by_principal_id:number; recorded_at:string;
+  resolved_by_principal_id?:number|null; resolved_at?:string|null; resolved_substitution_id?:number|null;
+};
+export function getStaffSubstitutionUncoveredPeriods(filters:{fromDate:string;toDate:string;page?:number;pageSize?:number},signal?:AbortSignal){
+  const params=new URLSearchParams({from_date:filters.fromDate,to_date:filters.toDate,page:String(filters.page??1),page_size:String(filters.pageSize??50)});
+  return api<{uncovered_periods:StaffSubstitutionUncoveredPeriod[];pagination:StaffPageInfo}>(`/school/staff-substitutions/uncovered?${params.toString()}`,{signal});
+}
+export function markStaffSubstitutionUncovered(input:{timetable_entry_id:number;cover_date:string;reason:string}){
+  return api<{uncovered_period:StaffSubstitutionUncoveredPeriod}>("/school/staff-substitutions/uncovered",{method:"POST",body:JSON.stringify(input)});
+}
+
+export type StaffSubstitutionCandidate = {
+  principal_id: number;
+  full_name: string;
+  designation: string;
+  daily_cover_count: number;
+  weekly_cover_count: number;
+};
+export function getStaffSubstitutionCandidates(timetableEntryID:number,coverDate:string,signal?:AbortSignal,excludeSubstitutionID=0){
+  const params=new URLSearchParams({timetable_entry_id:String(timetableEntryID),cover_date:coverDate});
+  if(excludeSubstitutionID>0)params.set("exclude_substitution_id",String(excludeSubstitutionID));
+  return api<{candidates:StaffSubstitutionCandidate[]}>(`/school/staff-substitutions/eligible-candidates?${params.toString()}`,{signal});
+}
+
 export function createStaffSubstitution(input:{
   timetable_entry_id:number; original_teacher_principal_id:number; substitute_teacher_principal_id:number;
   cover_date:string; approved_leave_request_id?:number|null; reason:string;
@@ -843,6 +1099,9 @@ export function createStaffSubstitution(input:{
 export function cancelStaffSubstitution(substitutionID:number){
   return api<{message:string}>(`/school/staff-substitutions/${substitutionID}/cancel`,{method:"POST"});
 }
+export function replaceStaffSubstitution(substitutionID:number,input:{substitute_teacher_principal_id:number;reason:string}){
+  return api<{substitution:StaffSubstitution}>(`/school/staff-substitutions/${substitutionID}/replace`,{method:"POST",body:JSON.stringify(input)});
+}
 
 export type TeacherWorkloadReportRow = {
   teacher_principal_id:number; teacher_name:string; employee_code:string; designation:string;
@@ -851,7 +1110,7 @@ export type TeacherWorkloadReportRow = {
   first_period?:number|null; last_period?:number|null;
 };
 export function getTeacherWorkloadReport(academicYearID:number,signal?:AbortSignal){
-  return api<{workloads:TeacherWorkloadReportRow[]}>(`/school/timetable/workload-report?academic_year_id=${academicYearID}`,{signal});
+  return api<{workloads:TeacherWorkloadReportRow[]}>(`/school/timetable/operational-workload-report?academic_year_id=${academicYearID}`,{signal});
 }
 
 
@@ -914,4 +1173,101 @@ export function getStaffExperienceReport(params:{employmentType?:StaffExperience
   if(params.offset!==undefined)query.set("offset",String(params.offset));
   const suffix=query.toString();
   return api<{report:StaffExperienceReportPage}>(`/school/staff/experience-report${suffix?"?"+suffix:""}`,{signal});
+}
+
+export type MutatePublishedEditWorkspaceMetadataInput = {
+  expected_content_revision: number;
+  name: string;
+  start_date: string;
+  end_date: string;
+};
+export function mutatePublishedEditWorkspaceMetadata(workspaceID: string, input: MutatePublishedEditWorkspaceMetadataInput) {
+  return api<{ status: "success"; item: { name: string; start_date: string; end_date: string; auto_publish: boolean }; content_revision: number }>(
+    `/school/timetable/edit-workspaces/${encodeURIComponent(workspaceID)}/metadata`,
+    { method: "PATCH", body: JSON.stringify(input) },
+  );
+}
+
+export type PublishedEditWorkspaceOpenResponse = {
+  status: "success";
+  workspace: { id: string; school_id: number; academic_year_id: number; source_version_id: number; source_publication_id: number; source_lifecycle_head_event_id: number; content_revision: number; state: string; expires_at: string };
+};
+export function openPublishedEditWorkspace(versionID: number, academicYearID: number) {
+  return api<PublishedEditWorkspaceOpenResponse>(`/school/timetable/versions/${versionID}/edit-workspace`, {
+    method: "POST", body: JSON.stringify({ academic_year_id: academicYearID }),
+  });
+}
+export type PublishedEditWorkspaceSnapshot = {
+  id: string; school_id: number; academic_year_id: number; source_version_id: number;
+  source_publication_id: number; source_lifecycle_head_event_id: number; content_revision: number;
+  state: string; expires_at: string;
+  version: { name: string; scope_type: string; section_id: number | null; day_scope_type: string; weekday_mask: number; priority: number; revision_number: number; start_date: string; end_date: string; auto_publish: boolean };
+  weekdays: Array<{ iso_weekday: number; day_state: string; timing_set_id: number | null }>;
+  timing_sets: Array<{ id: number; name: string; sort_order: number }>;
+  periods: Array<{ id: number; period_number: number; name: string; starts_at: string; ends_at: string; is_break: boolean; timing_set_id: number }>;
+  entries: Array<{ id: number; section_id: number; section_name: string; class_name: string; subject_id: number; subject_name: string; teacher_principal_id: number; teacher_username: string; teacher_subject_assignment_id: number; period_id: number; period_number: number; period_name: string; starts_at: string; ends_at: string; day_of_week: number; room: string | null; has_substitution_history: boolean }>;
+};
+export function getPublishedEditWorkspace(workspaceID: string, signal?: AbortSignal) {
+  return api<{ status: "success"; workspace: PublishedEditWorkspaceSnapshot }>(
+    `/school/timetable/edit-workspaces/${encodeURIComponent(workspaceID)}`, { signal },
+  );
+}
+export type PublishedEditWorkspaceApplyInput = { expected_content_revision: number; effective_from: string; reason?: string };
+export type PublishedEditWorkspaceImpact = {
+  version_name: string; start_date: string; end_date: string; effective_from: string; effective_until_exclusive: string;
+  affected_dates: string[]; affected_sections: number[]; affected_teachers: number[]; affected_rooms: string[];
+  conflicts: Array<{ date: string; conflict: { first_entry_id: number; second_entry_id: number; starts_at: string; ends_at: string; resource_types: string[] } }>;
+  blockers: Array<{ date: string; timetable_entry_id: number; kind: string; code: string; message: string }>;
+  warnings: string[]; can_apply: boolean; readiness: unknown;
+};
+export function previewPublishedEditWorkspaceApply(workspaceID: string, input: Omit<PublishedEditWorkspaceApplyInput, "reason">) {
+  return api<{ status: "success"; preview: PublishedEditWorkspaceImpact }>(
+    `/school/timetable/edit-workspaces/${encodeURIComponent(workspaceID)}/preview-apply`,
+    { method: "POST", body: JSON.stringify(input) },
+  );
+}
+export function applyPublishedEditWorkspace(workspaceID: string, input: PublishedEditWorkspaceApplyInput) {
+  return api<{ status: "success"; result: { state: string; successor_publication_id: number; effective_date: string }; message: string }>(
+    `/school/timetable/edit-workspaces/${encodeURIComponent(workspaceID)}/apply`,
+    { method: "POST", body: JSON.stringify(input) },
+  );
+}
+
+export type PublishedEditWorkspaceMutationInput = { expected_content_revision: number };
+export function discardPublishedEditWorkspace(workspaceID: string) {
+  return api<{ status: "success"; state: string; closed_at: string; message: string }>(
+    `/school/timetable/edit-workspaces/${encodeURIComponent(workspaceID)}`, { method: "DELETE" },
+  );
+}
+export type PublishedEditWorkspaceConfigurationMutation = PublishedEditWorkspaceMutationInput & {
+  operation: "timing_set_create" | "timing_set_update" | "timing_set_delete" | "weekday_set";
+  timing_set_id?: number; name?: string; sort_order?: number; iso_weekday?: number;
+  day_state?: "working" | "non_working"; weekday_timing_set_id?: number | null;
+};
+export function mutatePublishedEditWorkspaceConfiguration(workspaceID: string, input: PublishedEditWorkspaceConfigurationMutation) {
+  return api<{ status: "success"; item: unknown; content_revision: number }>(
+    `/school/timetable/edit-workspaces/${encodeURIComponent(workspaceID)}/configuration/mutate`,
+    { method: "POST", body: JSON.stringify(input) },
+  );
+}
+export type PublishedEditWorkspacePeriodMutation = PublishedEditWorkspaceMutationInput & {
+  operation: "create" | "update" | "delete"; period_id?: number; timing_set_id?: number;
+  period_number?: number; name?: string; starts_at?: string; ends_at?: string; is_break?: boolean;
+};
+export function mutatePublishedEditWorkspacePeriod(workspaceID: string, input: PublishedEditWorkspacePeriodMutation) {
+  return api<{ status: "success"; period: unknown; content_revision: number }>(
+    `/school/timetable/edit-workspaces/${encodeURIComponent(workspaceID)}/periods/mutate`,
+    { method: "POST", body: JSON.stringify(input) },
+  );
+}
+export type PublishedEditWorkspaceAllocationMutation = PublishedEditWorkspaceMutationInput & {
+  operation: "create" | "update" | "delete"; entry_id?: number; section_id?: number; subject_id?: number;
+  teacher_principal_id?: number; teacher_subject_assignment_id?: number; period_id?: number;
+  day_of_week?: number; room?: string | null;
+};
+export function mutatePublishedEditWorkspaceAllocation(workspaceID: string, input: PublishedEditWorkspaceAllocationMutation) {
+  return api<{ status: "success"; allocation: unknown; content_revision: number }>(
+    `/school/timetable/edit-workspaces/${encodeURIComponent(workspaceID)}/allocations/mutate`,
+    { method: "POST", body: JSON.stringify(input) },
+  );
 }

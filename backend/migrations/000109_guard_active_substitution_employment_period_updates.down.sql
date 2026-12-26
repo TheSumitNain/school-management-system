@@ -1,0 +1,3 @@
+DROP TRIGGER IF EXISTS trg_v109_guard_staff_substitution_employment_period_update
+  ON public.staff_profiles;
+DROP FUNCTION IF EXISTS public.guard_v109_staff_substitution_employment_period_update();

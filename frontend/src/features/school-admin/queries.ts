@@ -6,7 +6,7 @@ import {
   resetSchoolStaffPassword, updateSchoolStaff,
   getStaffQualifications, createStaffQualification, updateStaffQualification, verifyStaffQualification, getStaffCertifications, createStaffCertification, updateStaffCertification, verifyStaffCertification, getStaffExperience, createStaffExperience, updateStaffExperience,
   getStaffLeaveTypes, saveStaffLeaveType, getStaffLeaveRequests, createStaffLeaveRequest, decideStaffLeaveRequest, cancelStaffLeaveRequest, getHolidayAcademicYears, getSchoolHolidays, saveSchoolHoliday,
-  getStaffSubstitutions, createStaffSubstitution, cancelStaffSubstitution, getCurrentTimetableYear, getTimetableEntries,
+  getStaffSubstitutions, getStaffSubstitutionCandidates, getStaffSubstitutionUncoveredPeriods, markStaffSubstitutionUncovered, createStaffSubstitution, cancelStaffSubstitution, replaceStaffSubstitution, getCurrentTimetableYear, getTimetableSubstitutionLessonOptions,
   getTeacherWorkloadReport,
 } from "./api";
 
@@ -520,20 +520,29 @@ export function useSaveStaffLeaveTypeMutation(){return useStaffLeaveMutation(sav
 export function useCreateStaffLeaveRequestMutation(){return useStaffLeaveMutation(createStaffLeaveRequest,staffLeaveQueryKeys.requestLists(),true,true);}
 export function useDecideStaffLeaveRequestMutation(){
  const client=useQueryClient();
+ const updateDecisionInCachedRequests=(input:{requestID:number;decision:"approve"|"reject";comment?:string})=>{
+  client.setQueriesData({queryKey:staffLeaveQueryKeys.requestLists()},cached=>{
+   if(!cached||typeof cached!=="object"||!("data" in cached)||!Array.isArray((cached as {data?:unknown}).data))return cached;
+   const data=(cached as {data:Array<Record<string,unknown>>}).data;
+   return {...cached,data:data.map(item=>item.id===input.requestID?{...item,status:input.decision==="approve"?"approved":"rejected",decision_comment:input.comment??null}:item)};
+  });
+ };
  return useMutation({
   mutationFn:(input:{requestID:number;decision:"approve"|"reject";comment?:string})=>decideStaffLeaveRequest(input.requestID,input.decision,input.comment),
+  onMutate:async()=>{
+   // Stop an older list response from restoring the pre-decision status after approval.
+   await client.cancelQueries({queryKey:staffLeaveQueryKeys.requestLists()});
+  },
   onSuccess:async(_result,input)=>{
-   client.setQueriesData({queryKey:staffLeaveQueryKeys.requestLists()},old=>{
-    if(!old||typeof old!=="object"||!("data" in old)||!Array.isArray((old as {data?:unknown}).data))return old;
-    const data=(old as {data:Array<Record<string,unknown>>}).data;
-    return {...old,data:data.map(item=>item.id===input.requestID?{...item,status:input.decision==="approve"?"approved":"rejected",decision_comment:input.comment??null}:item)};
-   });
    await Promise.all([
     client.invalidateQueries({queryKey:staffLeaveQueryKeys.requestLists()}),
     client.invalidateQueries({queryKey:["staff-audit-events"]}),
     client.invalidateQueries({queryKey:["staff-leave-context"]}),
     client.invalidateQueries({queryKey:["staff-leave-report"]}),
    ]);
+   // Keep every cached filter/page consistent with the completed decision, even if
+   // a background list refresh raced with the mutation response.
+   updateDecisionInCachedRequests(input);
   },
  });
 }
@@ -542,31 +551,61 @@ export function useSaveSchoolHolidayMutation(){return useStaffLeaveMutation(save
 
 export const staffSubstitutionQueryKeys = {
   all: [...schoolAdminQueryKeys.staff(), "substitutions"] as const,
-  list: (filters:{fromDate:string;toDate:string;staffPrincipalID?:number;page?:number;pageSize?:number}) => [...staffSubstitutionQueryKeys.all,filters] as const,
+  history: () => [...staffSubstitutionQueryKeys.all,"history"] as const,
+  list: (filters:{fromDate:string;toDate:string;staffPrincipalID?:number;page?:number;pageSize?:number}) => [...staffSubstitutionQueryKeys.history(),filters] as const,
+  uncovered: (filters:{fromDate:string;toDate:string;page?:number;pageSize?:number}) => [...staffSubstitutionQueryKeys.all,"uncovered",filters] as const,
+  candidateLists: () => [...staffSubstitutionQueryKeys.all,"eligible-candidates"] as const,
+  candidates: (timetableEntryID:number,coverDate:string,excludeSubstitutionID=0) => [...staffSubstitutionQueryKeys.candidateLists(),timetableEntryID,coverDate,excludeSubstitutionID] as const,
   timetableYear: () => [...staffSubstitutionQueryKeys.all,"timetable-year"] as const,
-  timetableEntries: (academicYearID:number) => [...staffSubstitutionQueryKeys.all,"timetable-entries",academicYearID] as const,
 };
 export function useStaffSubstitutionsQuery(filters:{fromDate:string;toDate:string;staffPrincipalID?:number;page?:number;pageSize?:number},enabled=true){
   return useQuery({queryKey:staffSubstitutionQueryKeys.list(filters),queryFn:({signal})=>getStaffSubstitutions(filters,signal),enabled:enabled&&Boolean(filters.fromDate)&&Boolean(filters.toDate),staleTime:10000});
 }
+export function useStaffSubstitutionUncoveredQuery(filters:{fromDate:string;toDate:string;page?:number;pageSize?:number},enabled=true){
+  return useQuery({
+    queryKey:staffSubstitutionQueryKeys.uncovered(filters),
+    queryFn:({signal})=>getStaffSubstitutionUncoveredPeriods(filters,signal),
+    enabled:enabled&&Boolean(filters.fromDate)&&Boolean(filters.toDate),
+    staleTime:10000,
+  });
+}
+export function useStaffSubstitutionCandidatesQuery(timetableEntryID:number,coverDate:string,enabled=true,excludeSubstitutionID=0){
+  return useQuery({
+    queryKey:staffSubstitutionQueryKeys.candidates(timetableEntryID,coverDate,excludeSubstitutionID),
+    queryFn:({signal})=>getStaffSubstitutionCandidates(timetableEntryID,coverDate,signal,excludeSubstitutionID),
+    enabled:enabled&&timetableEntryID>0&&Boolean(coverDate),
+    staleTime:0,
+    retry:false,
+  });
+}
 export function useStaffSubstitutionTimetableYearQuery(enabled=true){
   return useQuery({queryKey:staffSubstitutionQueryKeys.timetableYear(),queryFn:({signal})=>getCurrentTimetableYear(signal),enabled,staleTime:60000});
 }
-export function useStaffSubstitutionTimetableEntriesQuery(academicYearID:number,enabled=true){
-  return useQuery({queryKey:staffSubstitutionQueryKeys.timetableEntries(academicYearID),queryFn:({signal})=>getTimetableEntries(academicYearID,0,signal),enabled:enabled&&academicYearID>0,staleTime:15000});
+export function useStaffSubstitutionLessonOptionsQuery(academicYearID:number,search:string,page=1,enabled=true,entryID=0){
+  return useQuery({queryKey:["school-admin","staff","substitutions","lesson-options",academicYearID,search,page,entryID],queryFn:({signal})=>getTimetableSubstitutionLessonOptions(academicYearID,search,page,50,entryID,signal),enabled:enabled&&academicYearID>0,staleTime:15000,retry:false});
 }
-function useStaffSubstitutionMutation<T>(fn:(input:T)=>Promise<unknown>){
+type StaffSubstitutionInvalidationScope = {history?:boolean;uncovered?:boolean;candidates?:"active"|"none"|false};
+function useStaffSubstitutionMutation<T>(fn:(input:T)=>Promise<unknown>,scope:StaffSubstitutionInvalidationScope={history:true,uncovered:true,candidates:"active"}){
   const client=useQueryClient();
   return useMutation({mutationFn:fn,onSuccess:async()=>await Promise.all([
- client.invalidateQueries({queryKey:staffSubstitutionQueryKeys.all}),
+ ...(scope.history?[client.invalidateQueries({queryKey:staffSubstitutionQueryKeys.history()} )]:[]),
+ ...(scope.uncovered?[client.invalidateQueries({queryKey:[...staffSubstitutionQueryKeys.all,"uncovered"]})]:[]),
+ ...(scope.candidates?[client.invalidateQueries({queryKey:staffSubstitutionQueryKeys.candidateLists(),refetchType:scope.candidates})]:[]),
  client.invalidateQueries({queryKey:["staff-audit-events"]}),
 ])});
 }
+export function useMarkStaffSubstitutionUncoveredMutation(){
+  return useStaffSubstitutionMutation(markStaffSubstitutionUncovered,{history:false,uncovered:true,candidates:false});
+}
 export function useCreateStaffSubstitutionMutation(){
-  return useStaffSubstitutionMutation(createStaffSubstitution);
+  return useStaffSubstitutionMutation(createStaffSubstitution,{history:true,uncovered:true,candidates:"none"});
 }
 export function useCancelStaffSubstitutionMutation(){
   return useStaffSubstitutionMutation(cancelStaffSubstitution);
+}
+export function useReplaceStaffSubstitutionMutation(){
+  return useStaffSubstitutionMutation((input:{substitutionID:number;substituteTeacherPrincipalID:number;reason:string})=>
+    replaceStaffSubstitution(input.substitutionID,{substitute_teacher_principal_id:input.substituteTeacherPrincipalID,reason:input.reason}),{history:true,uncovered:true,candidates:"none"});
 }
 
 export const teacherWorkloadReportQueryKeys = {

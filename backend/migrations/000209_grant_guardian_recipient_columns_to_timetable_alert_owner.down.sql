@@ -1,0 +1,3 @@
+-- V209 validates DBA-managed, column-scoped privileges on legacy
+-- postgres-owned tables. Do not revoke them here: the V206 SECURITY DEFINER
+-- recipient-filter routines may continue to depend on these columns.

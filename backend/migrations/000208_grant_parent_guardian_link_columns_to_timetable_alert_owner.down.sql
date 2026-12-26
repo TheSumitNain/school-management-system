@@ -1,0 +1,3 @@
+-- V208 validates a DBA-managed, column-scoped privilege on the
+-- legacy postgres-owned parent_guardian_links table. Do not revoke it here:
+-- the same SECURITY DEFINER recipient-filter routines may depend on it.

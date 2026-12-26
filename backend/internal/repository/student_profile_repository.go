@@ -336,6 +336,9 @@ func (r *AcademicRepository) ArchiveStudent(
 	if err := authorizeAcademic(ctx, tx, actorID, schoolID, "students.archive"); err != nil {
 		return nil, err
 	}
+	timezone, today, calendarErr := attendanceCalendarSnapshot(ctx, time.Now().UTC())
+	if calendarErr != nil { return nil, calendarErr }
+	if err := lockAndVerifySchoolTimezone(ctx, tx, schoolID, timezone); err != nil { return nil, err }
 	student, err := scanStudentProfile(tx.QueryRow(ctx, `
 		UPDATE students SET status = 'archived', updated_at = NOW()
 		WHERE id = $1 AND school_id = $2 AND status <> 'archived'
@@ -367,17 +370,15 @@ func (r *AcademicRepository) ArchiveStudent(
 	}
 	// Closing the permanent student record must also close any current-year
 	// enrollment. Keep every enrollment row and its attendance history intact.
-	// Closing the permanent student record must also close any current-year
-	// enrollment. Keep every enrollment row and its attendance history intact.
 	// GREATEST protects the enrollment end-date constraint for future-dated
 	// admissions that are archived before their first attendance day.
 	if _, err := tx.Exec(ctx, `
 		UPDATE student_enrollments
 		   SET status = 'withdrawn',
-		       ended_at = GREATEST(CURRENT_DATE, enrolled_at),
+		       ended_at = GREATEST($3::date, enrolled_at),
 		       updated_at = NOW()
 		 WHERE school_id = $1 AND student_id = $2 AND status = 'active'
-	`, schoolID, student.ID); err != nil {
+	`, schoolID, student.ID, today); err != nil {
 		return nil, fmt.Errorf("close active student enrollments during archive: %w", err)
 	}
 	if _, err := tx.Exec(ctx, `

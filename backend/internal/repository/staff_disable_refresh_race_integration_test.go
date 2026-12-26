@@ -24,6 +24,10 @@ func TestStaffDisableSerializesWithPrincipalRefreshRotationPostgresIntegration(t
 	if err := pool.QueryRow(ctx, "SELECT principal_id,school_id FROM users WHERE id=$1", actorUserID).Scan(&actorPrincipalID, &schoolID); err != nil {
 		t.Fatalf("load School Admin fixture identity: %v", err)
 	}
+	ctx, calendarErr := integrationSchoolCalendarContext(ctx, pool, actorUserID)
+	if calendarErr != nil {
+		t.Fatalf("attach school calendar for staff disable race: %v", calendarErr)
+	}
 
 	suffix := fmt.Sprintf("%d", time.Now().UnixNano())
 	shortSuffix := suffix[len(suffix)-8:]
@@ -191,6 +195,10 @@ func TestStaffPasswordChangeSerializesWithDisablePostgresIntegration(t *testing.
 	var actorPrincipalID, schoolID int64
 	if err := pool.QueryRow(ctx, "SELECT principal_id,school_id FROM users WHERE id=$1", actorUserID).Scan(&actorPrincipalID, &schoolID); err != nil {
 		t.Fatalf("load School Admin fixture identity: %v", err)
+	}
+	ctx, calendarErr := integrationSchoolCalendarContext(ctx, pool, actorUserID)
+	if calendarErr != nil {
+		t.Fatalf("attach school calendar for staff disable race: %v", calendarErr)
 	}
 
 	suffix := fmt.Sprintf("%d", time.Now().UnixNano())

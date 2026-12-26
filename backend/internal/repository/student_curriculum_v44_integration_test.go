@@ -21,6 +21,7 @@ func TestStudentCurriculumV44PostgresIntegration(t *testing.T) {
 	if err := tx.QueryRow(ctx, `SELECT school_id, principal_id FROM users WHERE id=$1`, userID).Scan(&schoolID, &actorPrincipalID); err != nil {
 		t.Fatalf("load integration actor: %v", err)
 	}
+	ctx = integrationSchoolCalendarContextForSchool(t, ctx, pool, schoolID)
 	suffix := fmt.Sprintf("%d", time.Now().UnixNano())
 	var yearID, classID, sectionID, secondSectionID, subjectID, standaloneSubjectID, compulsorySubjectID, studentID, enrollmentID, secondStudentID, secondEnrollmentID int64
 	if err := tx.QueryRow(ctx, `
@@ -53,8 +54,8 @@ func TestStudentCurriculumV44PostgresIntegration(t *testing.T) {
 	`, schoolID, "V44-STU-"+suffix).Scan(&studentID); err != nil { t.Fatalf("create student: %v", err) }
 	if err := tx.QueryRow(ctx, `
 		INSERT INTO student_enrollments
-			(school_id,student_id,academic_year_id,class_id,section_id,roll_number,admission_number,admission_date)
-		VALUES($1,$2,$3,$4,$5,'01',$6,DATE '2026-04-01') RETURNING id
+			(school_id,student_id,academic_year_id,class_id,section_id,roll_number,admission_number,admission_date,enrolled_at)
+		VALUES($1,$2,$3,$4,$5,'01',$6,DATE '2026-04-01',DATE '2026-04-01') RETURNING id
 	`, schoolID, studentID, yearID, classID, sectionID, "V44-ENR-"+suffix).Scan(&enrollmentID); err != nil {
 		t.Fatalf("create active enrollment: %v", err)
 	}
@@ -64,8 +65,8 @@ func TestStudentCurriculumV44PostgresIntegration(t *testing.T) {
 	`, schoolID, "V44-STU-B-"+suffix).Scan(&secondStudentID); err != nil { t.Fatalf("create second student: %v", err) }
 	if err := tx.QueryRow(ctx, `
 		INSERT INTO student_enrollments
-			(school_id,student_id,academic_year_id,class_id,section_id,roll_number,admission_number,admission_date)
-		VALUES($1,$2,$3,$4,$5,'02',$6,DATE '2026-04-01') RETURNING id
+			(school_id,student_id,academic_year_id,class_id,section_id,roll_number,admission_number,admission_date,enrolled_at)
+		VALUES($1,$2,$3,$4,$5,'02',$6,DATE '2026-04-01',DATE '2026-04-01') RETURNING id
 	`, schoolID, secondStudentID, yearID, classID, secondSectionID, "V44-ENR-B-"+suffix).Scan(&secondEnrollmentID); err != nil {
 		t.Fatalf("create second-section enrollment: %v", err)
 	}

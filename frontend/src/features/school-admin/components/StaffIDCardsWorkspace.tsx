@@ -2,7 +2,8 @@ import { useMemo, useState } from "react";
 import { Printer } from "lucide-react";
 import { DatePicker } from "../../../shared/components/DatePicker";
 import { FieldLabel } from "../../../shared/components/FieldLabel";
-import { schoolDateValue } from "../../../shared/date/schoolDate";
+import { formatSchoolDateOnly, schoolDateValueForTimezone } from "../../../shared/date/schoolDate";
+import { useSchoolTimezone } from "../../../shared/date/SchoolTimezoneContext";
 import type { StaffRecord } from "../api";
 import "./StaffIDCardsWorkspace.css";
 
@@ -10,10 +11,7 @@ type Props = { staff: StaffRecord[] };
 
 function formatJoiningDate(value?: string | null) {
   if (!value) return "—";
-  const date = new Date(`${value.slice(0, 10)}T12:00:00Z`);
-  return Number.isNaN(date.getTime())
-    ? "—"
-    : new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" }).format(date);
+  try { return formatSchoolDateOnly(value.slice(0, 10)); } catch { return "—"; }
 }
 
 function employmentLabel(value?: string | null) {
@@ -22,6 +20,8 @@ function employmentLabel(value?: string | null) {
 }
 
 export function StaffIDCardsWorkspace({ staff }: Props) {
+  const { timeZone, configured } = useSchoolTimezone();
+  const todayDate = configured && timeZone ? schoolDateValueForTimezone(timeZone) : "";
   const eligible = useMemo(() => staff.filter(item => item.employment_status === "active" && item.profile_complete === true && item.employee_code && item.full_name && item.designation), [staff]);
   const [selectedIDs, setSelectedIDs] = useState<number[]>([]);
   const [template, setTemplate] = useState<"classic" | "compact" | "modern">("classic");
@@ -39,8 +39,8 @@ export function StaffIDCardsWorkspace({ staff }: Props) {
     </div>
     <div className="staff-id-controls">
       <label><FieldLabel label="Card template" status="none"/><select value={template} onChange={event => setTemplate(event.target.value as typeof template)}><option value="classic">Classic</option><option value="compact">Compact</option><option value="modern">Modern</option></select></label>
-      <label><FieldLabel label="Valid until"/><DatePicker value={validUntil} onChange={setValidUntil} ariaLabel="ID card valid until" placeholder="No expiry date" min={schoolDateValue()}/></label>
-      <div className="staff-id-selection-actions"><button type="button" onClick={selectAll} disabled={eligible.length === 0}>Select all eligible</button><button type="button" onClick={clearSelection} disabled={selectedIDs.length === 0}>Clear selection</button></div>
+      <label><FieldLabel label="Valid until"/><DatePicker value={validUntil} onChange={setValidUntil} ariaLabel="ID card valid until" placeholder="No expiry date" min={todayDate || undefined} disabled={!todayDate}/></label>
+      {!todayDate && <small role="status">Configure the school timezone to set an ID card validity date. Printing without an expiry date remains available.</small>}<div className="staff-id-selection-actions"><button type="button" onClick={selectAll} disabled={eligible.length === 0}>Select all eligible</button><button type="button" onClick={clearSelection} disabled={selectedIDs.length === 0}>Clear selection</button></div>
     </div>
     {eligible.length === 0 ? <p className="staff-id-empty">No complete staff profiles are available for ID card generation. Complete the required employee profile fields first.</p> : <div className="staff-id-selection" aria-label="Select staff for ID cards">
       {eligible.map(item => <label key={item.principal_id}><input type="checkbox" checked={selectedIDs.includes(item.principal_id)} onChange={event => toggle(item.principal_id,event.target.checked)}/><span><strong>{item.full_name}</strong><small>{item.employee_code} · {item.designation}</small></span></label>)}

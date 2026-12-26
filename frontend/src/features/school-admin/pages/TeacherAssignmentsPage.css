@@ -1,9 +1,701 @@
-.teacher-assignments{display:grid;gap:16px}.assignment-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}.assignment-heading h2{margin:0 0 5px;font:700 16px var(--font-heading);color:var(--color-text)}.assignment-heading p{margin:0;color:var(--color-text-muted);font-size:11px;line-height:1.5}.assignment-heading>button,.assignment-revoke{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;padding:7px 10px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface);color:var(--color-text);font-size:11px}.assignment-heading>button:disabled,.assignment-revoke:disabled{opacity:.55}.assignment-panel{overflow:hidden}.assignment-panel .toolbar h3{margin:0 0 4px;font:700 14px var(--font-heading);color:var(--color-text)}.assignment-form{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:14px 18px;border-top:1px solid var(--color-border);border-bottom:1px solid var(--color-border);background:var(--color-surface)}.assignment-form label{display:grid;gap:6px;color:var(--color-text);font-size:11px;font-weight:600}.assignment-form select{width:100%;min-height:var(--control-height);padding:8px 10px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface);color:var(--color-text);font:inherit}.assignment-form button{align-self:end;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:var(--control-height);white-space:nowrap}.assignment-revoke{min-height:29px;color:var(--color-danger)}@media(max-width:900px){.assignment-form{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:600px){.assignment-heading{flex-direction:column}.assignment-form{grid-template-columns:1fr}.assignment-panel table{min-width:650px}}
-.app-modal-content .assignment-form{grid-template-columns:minmax(0,1fr);padding:0;border:0;background:transparent}.assignment-open-dialog{display:inline-flex;align-items:center;gap:7px;margin:12px 16px;padding:9px 12px}
+.teacher-assignments{display:grid;gap:16px}.assignment-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}.assignment-heading h2{margin:0 0 5px;font:700 16px var(--font-heading);color:var(--color-text)}.assignment-heading p{margin:0;color:var(--color-text-muted);font-size:11px;line-height:1.5}.assignment-heading>button,.assignment-action,.assignment-revoke{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;padding:7px 10px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface);color:var(--color-text);font-size:11px;line-height:1.2;transition:background-color .15s,border-color .15s,color .15s}.assignment-heading>button:disabled,.assignment-action:disabled,.assignment-revoke:disabled{opacity:.55;cursor:not-allowed}.assignment-heading>button:hover:not(:disabled),.assignment-action:hover:not(:disabled){border-color:var(--color-focus);background:var(--color-surface-muted,var(--color-background))}.assignment-revoke:hover:not(:disabled){border-color:color-mix(in srgb,var(--color-danger) 45%,var(--color-border));background:color-mix(in srgb,var(--color-danger) 8%,var(--color-surface))}.assignment-heading>button:focus-visible,.assignment-action:focus-visible,.assignment-revoke:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}.table-panel.assignment-panel{overflow:hidden;padding:0}.assignment-panel .toolbar h3{margin:0 0 4px;font:700 14px var(--font-heading);color:var(--color-text)}.assignment-form{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:14px 18px;border-top:1px solid var(--color-border);border-bottom:1px solid var(--color-border);background:var(--color-surface)}.assignment-form label{display:grid;gap:6px;color:var(--color-text);font-size:11px;font-weight:600}.assignment-form select{width:100%;min-height:var(--control-height);padding:8px 10px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface);color:var(--color-text);font:inherit}.assignment-form button{align-self:end;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:var(--control-height);white-space:nowrap}.assignment-action,.assignment-revoke{min-height:29px;padding:6px 9px;font-size:10px}.assignment-action{color:var(--color-text)}.assignment-row-actions{display:flex;align-items:center;flex-wrap:wrap;gap:6px;min-width:0}.assignment-row-actions>button{white-space:nowrap}.assignment-revoke{color:var(--color-danger);border-color:color-mix(in srgb,var(--color-danger) 24%,var(--color-border))}@media(max-width:900px){.assignment-form{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:600px){.assignment-heading{flex-direction:column}.assignment-form{grid-template-columns:1fr}}
+.assignment-open-dialog{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:36px;margin:0;padding:8px 11px;border-radius:8px;font-size:11px;white-space:nowrap}
 
 /* Teacher assignment filters use the shared project form scale. */
 .assignment-form > label{gap:var(--form-label-control-gap);font-family:var(--font-family);font-size:var(--form-label-font-size);font-weight:var(--form-label-font-weight);line-height:var(--form-label-line-height)}
 .assignment-form select{min-height:var(--control-height-md);font-family:var(--font-family);font-size:var(--form-control-font-size);font-weight:var(--form-control-font-weight);line-height:var(--form-control-line-height)}
 
-.assignment-form input[type="date"]{width:100%;min-height:var(--control-height-md);padding:8px 10px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface);color:var(--color-text);font-family:var(--font-family);font-size:var(--form-control-font-size);font-weight:var(--form-control-font-weight);line-height:var(--form-control-line-height)}
+
+
+.assignment-dependency-resolution{display:grid;gap:10px;padding:12px;border:1px solid var(--color-border);border-radius:10px;background:var(--color-surface-muted,var(--color-surface))}
+.assignment-dependency-resolution>p{margin:0;color:var(--color-text-muted);font-size:var(--form-control-font-size);line-height:1.5}
+.assignment-dependency-resolution>label{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;padding:8px 0;border-top:1px solid var(--color-border)}
+.assignment-dependency-resolution .academic-feedback{margin:0}
+.assignment-dependency-empty{margin:0;padding:10px 12px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface-muted,var(--color-surface));color:var(--color-text-muted);font-size:var(--form-control-font-size);line-height:1.5}
+
+
+/* Academic Assignment visual parity: use shared form controls and semantic status treatments. */
+.assignment-form .app-date-picker,
+.assignment-form .app-date-trigger { width: 100%; }
+.assignment-form .app-field-label { display: inline-flex; align-items: center; gap: 4px; }
+.assignment-status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 66px;
+  min-height: 22px;
+  padding: 4px 9px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface-muted, var(--color-surface));
+  color: var(--color-text-muted);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: .01em;
+  white-space: nowrap;
+}
+.assignment-status.is-active {
+  border-color: color-mix(in srgb, var(--color-success) 32%, var(--color-border));
+  background: color-mix(in srgb, var(--color-success) 10%, var(--color-surface));
+  color: var(--color-success);
+}
+.assignment-status.is-scheduled {
+  border-color: color-mix(in srgb, var(--color-focus) 30%, var(--color-border));
+  background: color-mix(in srgb, var(--color-focus) 10%, var(--color-surface));
+  color: var(--color-primary);
+}
+.assignment-status.is-expired {
+  border-color: var(--color-border);
+  background: var(--color-surface-muted, var(--color-surface));
+  color: var(--color-text-muted);
+}
+.assignment-status.is-revoked {
+  border-color: color-mix(in srgb, var(--color-danger) 30%, var(--color-border));
+  background: color-mix(in srgb, var(--color-danger) 9%, var(--color-surface));
+  color: var(--color-danger);
+}
 @media(max-width:600px){.assignment-panel table{min-width:760px}}
+
+/* Dialog fields follow the shared modal form rhythm, including nested lifecycle forms. */
+.app-modal-content .assignment-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--form-row-gap);
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.app-modal-content .assignment-form > label {
+  display: grid;
+  gap: var(--form-label-control-gap);
+  color: var(--color-text);
+  font-family: var(--font-family);
+  font-size: var(--form-label-font-size);
+  font-weight: var(--form-label-font-weight);
+  line-height: var(--form-label-line-height);
+}
+.app-modal-content .assignment-form > label small {
+  color: var(--color-text-muted);
+  font-size: var(--form-helper-font-size);
+  font-weight: 400;
+  line-height: 1.5;
+}
+.app-modal-content .assignment-form .app-date-picker,
+.app-modal-content .assignment-form .app-date-trigger,
+.app-modal-content .assignment-form .app-select-trigger {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* Selected record context is presented as a compact summary, not a plain paragraph. */
+.assignment-record-summary {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-surface-muted, var(--color-surface));
+}
+.assignment-record-kicker {
+  color: var(--color-text-muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+.assignment-record-primary {
+  color: var(--color-text);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.assignment-record-summary dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px 14px;
+  margin: 2px 0 0;
+  padding-top: 9px;
+  border-top: 1px solid var(--color-border);
+}
+.assignment-record-summary dl > div { display: grid; gap: 3px; min-width: 0; }
+.assignment-record-summary dt {
+  color: var(--color-text-muted);
+  font-size: 10px;
+  font-weight: 500;
+}
+.assignment-record-summary dd {
+  margin: 0;
+  color: var(--color-text);
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+/* Confirmation descriptions distinguish the affected record and its consequences. */
+.app-modal-header p .assignment-confirm-detail {
+  display: grid;
+  gap: 4px;
+  margin-top: 7px;
+  color: var(--color-text);
+  font-size: 11px;
+  line-height: 1.45;
+}
+.assignment-confirm-detail > strong {
+  color: var(--color-text);
+  font-size: 12px;
+  font-weight: 700;
+}
+.assignment-confirm-detail > span { display: block; }
+.assignment-confirm-detail .assignment-confirm-warning {
+  margin-top: 4px;
+  padding: 7px 9px;
+  border: 1px solid color-mix(in srgb, var(--color-warning) 32%, var(--color-border));
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--color-warning) 9%, var(--color-surface));
+  color: var(--color-warning);
+  font-weight: 600;
+}
+.assignment-confirm-detail .assignment-confirm-entry {
+  padding-left: 9px;
+  border-left: 2px solid var(--color-border);
+  color: var(--color-text-muted);
+  font-size: 10px;
+}
+@media(max-width:520px) {
+  .assignment-record-summary dl { grid-template-columns: minmax(0, 1fr); }
+}
+
+
+
+/* Academic Assignment: match the compact, paragraph-led Staff Leave dialogs. */
+.assignment-record-context {
+  margin: 0;
+  padding: 10px 11px;
+  border: 1px solid color-mix(in srgb, var(--color-info) 24%, var(--color-border));
+  border-left: 3px solid var(--color-info);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--color-info) 5%, var(--color-surface));
+  color: var(--color-text);
+  font-size: var(--form-control-font-size);
+  line-height: 1.6;
+}
+.assignment-record-context strong,
+.assignment-confirm-detail strong {
+  color: var(--color-text);
+  font-weight: 700;
+}
+.assignment-confirm-detail {
+  display: inline;
+  color: var(--color-text);
+  font-size: 11px;
+  line-height: 1.6;
+}
+.assignment-confirm-detail .assignment-confirm-warning,
+.assignment-confirm-detail .assignment-confirm-info {
+  display: inline;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font-weight: 650;
+}
+.assignment-confirm-detail .assignment-confirm-warning { color: var(--color-warning); }
+.assignment-confirm-detail .assignment-confirm-info { color: var(--color-info); }
+.assignment-confirm-detail .assignment-confirm-entry {
+  display: block;
+  margin: 5px 0 0 9px;
+  padding-left: 9px;
+  border-left: 2px solid color-mix(in srgb, var(--color-warning) 45%, var(--color-border));
+  color: var(--color-text-muted);
+  font-size: 10px;
+}
+.assignment-dependency-resolution {
+  border-color: color-mix(in srgb, var(--color-warning) 28%, var(--color-border));
+  background: color-mix(in srgb, var(--color-warning) 4%, var(--color-surface));
+}
+.assignment-dependency-resolution > p:nth-child(2) { color: var(--color-warning); }
+.assignment-dependency-empty {
+  border-color: color-mix(in srgb, var(--color-info) 26%, var(--color-border));
+  background: color-mix(in srgb, var(--color-info) 5%, var(--color-surface));
+  color: var(--color-info);
+}
+.assignment-status.is-active {
+  border-color: color-mix(in srgb, var(--color-success) 42%, var(--color-border));
+  background: color-mix(in srgb, var(--color-success) 11%, var(--color-surface));
+  color: var(--color-success);
+}
+.assignment-status.is-scheduled {
+  border-color: color-mix(in srgb, var(--color-info) 38%, var(--color-border));
+  background: color-mix(in srgb, var(--color-info) 10%, var(--color-surface));
+  color: var(--color-info);
+}
+.assignment-status.is-expired {
+  border-color: var(--color-border);
+  background: var(--color-surface-muted, var(--color-surface));
+  color: var(--color-text-muted);
+}
+.assignment-status.is-revoked {
+  border-color: color-mix(in srgb, var(--color-danger) 38%, var(--color-border));
+  background: color-mix(in srgb, var(--color-danger) 9%, var(--color-surface));
+  color: var(--color-danger);
+}
+.assignment-action.is-end {
+  border-color: color-mix(in srgb, var(--color-warning) 34%, var(--color-border));
+  background: color-mix(in srgb, var(--color-warning) 7%, var(--color-surface));
+  color: var(--color-warning);
+}
+.assignment-action.is-end:hover:not(:disabled) {
+  border-color: var(--color-warning);
+  background: color-mix(in srgb, var(--color-warning) 13%, var(--color-surface));
+}
+.assignment-action.is-replace {
+  border-color: color-mix(in srgb, var(--color-info) 34%, var(--color-border));
+  background: color-mix(in srgb, var(--color-info) 7%, var(--color-surface));
+  color: var(--color-info);
+}
+.assignment-action.is-replace:hover:not(:disabled) {
+  border-color: var(--color-info);
+  background: color-mix(in srgb, var(--color-info) 13%, var(--color-surface));
+}
+.assignment-revoke {
+  border-color: color-mix(in srgb, var(--color-danger) 32%, var(--color-border));
+  background: color-mix(in srgb, var(--color-danger) 6%, var(--color-surface));
+  color: var(--color-danger);
+}
+.assignment-revoke:hover:not(:disabled) {
+  border-color: var(--color-danger);
+  background: color-mix(in srgb, var(--color-danger) 13%, var(--color-surface));
+}
+.assignment-panel .toolbar { gap: 12px; }
+.assignment-panel .toolbar > div:first-child { display: grid; gap: 4px; min-width: 0; }
+.assignment-panel .toolbar > div:first-child small {
+  color: var(--color-text-muted);
+  font-size: var(--form-helper-font-size);
+  line-height: 1.4;
+}
+.assignment-panel .table-scroll th {
+  color: var(--color-text-muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .015em;
+}
+.assignment-panel .table-scroll td {
+  color: var(--color-text);
+  font-size: 11px;
+  line-height: 1.45;
+  vertical-align: middle;
+}
+.assignment-panel .table-scroll tbody tr:hover { background: color-mix(in srgb, var(--color-info) 4%, var(--color-surface)); }
+.assignment-row-actions { gap: 7px; }
+.assignment-row-actions > button { min-height: 30px; }
+.app-modal-content .assignment-form { gap: 13px; }
+.app-modal-content .assignment-form .app-modal-actions { margin-top: 3px; }
+.app-modal-content .assignment-form .assignment-record-context { margin-bottom: 1px; }
+.app-modal-content .assignment-form .app-modal-actions .primary {
+  min-height: 36px;
+  padding: 8px 13px;
+}
+.app-modal:has(.assignment-confirm-detail) .app-modal-confirm {
+  border-color: var(--color-danger);
+  background: var(--color-danger);
+  color: var(--color-on-brand);
+}
+.app-modal:has(.assignment-confirm-detail) .app-modal-confirm:hover:not(:disabled) {
+  filter: brightness(.94);
+}
+.app-modal-content .assignment-form .app-modal-actions .assignment-end-confirm {
+  border-color: var(--color-warning);
+  background: var(--color-warning);
+  color: var(--color-on-brand);
+}
+@media (max-width: 600px) {
+  .assignment-panel .toolbar { align-items: flex-start; }
+  .assignment-panel .table-scroll { overflow-x: auto; }
+  .app-modal-content .assignment-form { gap: 12px; }
+  .assignment-record-context { padding: 9px 10px; }
+}
+
+
+/* Keep assignment selectors aligned exactly like the shared Leave/Holiday controls.
+   The page's generic button rules must not alter the select trigger's text geometry. */
+.assignment-panel .app-select-trigger,
+.app-modal-content .assignment-form .app-select-trigger {
+  display: flex;
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--control-height-md, 42px);
+  min-height: var(--control-height-md, 42px);
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0;
+  padding: 0 12px;
+  border-width: 1px;
+  line-height: 1;
+  text-align: left;
+  vertical-align: middle;
+}
+.assignment-panel .app-select-trigger > .app-select-value,
+.assignment-panel .app-select-trigger > .app-select-placeholder,
+.app-modal-content .assignment-form .app-select-trigger > .app-select-value,
+.app-modal-content .assignment-form .app-select-trigger > .app-select-placeholder {
+  display: block;
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  line-height: 1.35;
+  text-align: left;
+  white-space: nowrap;
+  transform: none;
+}
+.assignment-panel .app-select-trigger > svg,
+.app-modal-content .assignment-form .app-select-trigger > svg {
+  display: block;
+  flex: 0 0 auto;
+  margin: 0;
+  align-self: center;
+}
+
+
+/* Date fields in assignment dialogs mirror the paired date layout used by Leave/Holiday forms. */
+.app-modal-content .assignment-form .assignment-date-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--form-row-gap, 12px);
+  min-width: 0;
+}
+.app-modal-content .assignment-form .assignment-date-fields > label {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+}
+.assignment-form .app-date-picker {
+  align-self: stretch;
+  min-width: 0;
+}
+.assignment-form button.app-date-trigger {
+  display: flex;
+  align-self: stretch;
+  align-items: center;
+  justify-content: space-between;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--control-height-md, 42px);
+  margin: 0;
+  padding: 9px 11px;
+  text-align: left;
+  line-height: var(--form-control-line-height, 1.4);
+}
+.assignment-form button.app-date-trigger > span {
+  display: block;
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  text-align: left;
+  line-height: inherit;
+}
+.assignment-form button.app-date-trigger > svg {
+  display: block;
+  flex: 0 0 auto;
+  align-self: center;
+  margin: 0;
+}
+@media (max-width: 520px) {
+  .app-modal-content .assignment-form .assignment-date-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+
+/* Keep the page-level Academic Year filter compact beneath the assignment heading.
+   The shared toolbar defaults add card-like padding and a divider that are not needed here. */
+.teacher-assignments { gap: 12px; }
+.teacher-assignments > .assignment-year-filter {
+  justify-content: flex-start;
+  align-items: flex-start;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.teacher-assignments > .assignment-year-filter > label {
+  display: grid;
+  width: min(100%, 280px);
+  min-width: 220px;
+  gap: var(--form-label-control-gap, 6px);
+  color: var(--color-text);
+  font-family: var(--font-family);
+  font-size: var(--form-label-font-size);
+  font-weight: var(--form-label-font-weight);
+  line-height: var(--form-label-line-height);
+}
+@media (max-width: 520px) {
+  .teacher-assignments > .assignment-year-filter > label {
+    width: 100%;
+    min-width: 0;
+  }
+}
+
+
+/* Match the table header surface used by the Staff Leave register. */
+.assignment-panel .table-scroll thead th {
+  background: var(--color-surface-muted);
+  border-bottom: 1px solid var(--color-border);
+}
+
+
+/* Assignment table fills the card's full content width without shifting cell alignment. */
+.assignment-panel .table-scroll {
+  box-sizing: border-box;
+  width: calc(100% + 2px);
+  max-width: none;
+  margin: 0 -1px;
+  padding: 0;
+}
+.assignment-panel .table-scroll > table {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+/* Keep the assignment register visually full-bleed inside its card.
+   The shared table's 20px cell inset made the grid look detached from the card edges. */
+.assignment-panel .table-scroll th,
+.assignment-panel .table-scroll td {
+  padding-right: 14px;
+  padding-left: 14px;
+}
+.assignment-panel .table-scroll tbody td {
+  border-top: 1px solid var(--color-border);
+}
+
+
+/* Compact overflow menu for rows with more than one available action.
+   Mirrors the Staff Leave request action menu. */
+.assignment-row-menu {
+  position: relative;
+  display: flex;
+  justify-content: center;
+}
+.assignment-row-menu > summary {
+  display: inline-flex;
+  width: 34px;
+  height: 32px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  cursor: pointer;
+  list-style: none;
+  transition: background .15s, border-color .15s, color .15s;
+}
+.assignment-row-menu > summary::-webkit-details-marker { display: none; }
+.assignment-row-menu > summary:hover,
+.assignment-row-menu[open] > summary {
+  border-color: var(--color-primary);
+  background: color-mix(in srgb, var(--color-primary) 9%, var(--color-surface));
+  color: var(--color-primary);
+}
+.assignment-row-menu > summary:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.assignment-row-menu-popover {
+  position: fixed;
+  z-index: 40;
+  top: 0;
+  left: 0;
+  display: grid;
+  min-width: 184px;
+  gap: 3px;
+  padding: 5px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-md);
+}
+.assignment-row-menu-popover > button {
+  display: flex;
+  min-height: 34px;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 9px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--color-text);
+  font: 600 11px var(--font-family);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.assignment-row-menu-popover > button:hover,
+.assignment-row-menu-popover > button:focus-visible {
+  outline: none;
+  background: var(--color-surface-muted);
+}
+.assignment-row-menu-popover > button.is-end { color: var(--color-warning); }
+.assignment-row-menu-popover > button.is-replace { color: var(--color-info); }
+.assignment-row-menu-popover > button.assignment-revoke { color: var(--color-danger); }
+.assignment-row-menu-popover > button.is-end:hover {
+  background: color-mix(in srgb, var(--color-warning) 9%, var(--color-surface));
+}
+.assignment-row-menu-popover > button.is-replace:hover {
+  background: color-mix(in srgb, var(--color-info) 9%, var(--color-surface));
+}
+.assignment-row-menu-popover > button.assignment-revoke:hover {
+  background: color-mix(in srgb, var(--color-danger) 9%, var(--color-surface));
+}
+@media (max-width: 600px) {
+  .assignment-row-menu { justify-content: flex-end; }
+}
+
+
+.assignment-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  font-size: 11px;
+}
+.assignment-pagination > div { display: flex; gap: 6px; }
+.assignment-pagination button {
+  min-height: 30px;
+  padding: 5px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 7px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  transition: background-color .15s, border-color .15s;
+}
+.assignment-pagination button:hover:not(:disabled) {
+  border-color: var(--color-focus);
+  background: var(--color-surface-muted, var(--color-background));
+}
+.assignment-pagination button:disabled { opacity: .5; cursor: not-allowed; }
+@media(max-width:520px) {
+  .assignment-pagination { align-items: flex-start; flex-direction: column; }
+}
+
+
+/* Quick navigation to the second assignment register. */
+.assignment-heading-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.assignment-heading-actions > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 7px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: 600 11px var(--font-family);
+  transition: background-color .15s, border-color .15s, color .15s;
+}
+.assignment-heading-actions > button:hover:not(:disabled) {
+  border-color: var(--color-focus);
+  background: var(--color-surface-muted, var(--color-background));
+  color: var(--color-primary);
+}
+.assignment-heading-actions > button:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.assignment-heading-actions > button:disabled { opacity: .55; cursor: not-allowed; }
+#class-incharge-assignments { scroll-margin-top: 20px; }
+@media (max-width: 600px) {
+  .assignment-heading { align-items: flex-start; }
+  .assignment-heading-actions { justify-content: flex-start; }
+}
+
+
+/* Inline teacher autocomplete: results stay directly below the field and only
+   appear after a query, so users never have to scroll an unfiltered roster. */
+.assignment-teacher-autocomplete { position: relative; display: grid; gap: 0; min-width: 0; }
+.assignment-teacher-autocomplete > input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--control-height-md, 42px);
+  padding: 9px 11px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md, 9px);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: var(--font-family);
+  font-size: var(--form-control-font-size);
+  font-weight: var(--form-control-font-weight);
+  line-height: var(--form-control-line-height);
+  outline: none;
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+.assignment-teacher-autocomplete > input::placeholder { color: var(--color-text-muted); opacity: 1; }
+.assignment-teacher-autocomplete > input:focus {
+  border-color: var(--color-focus);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-focus) 16%, transparent);
+}
+.assignment-teacher-autocomplete > input:disabled { opacity: .55; cursor: not-allowed; }
+.assignment-teacher-results {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 4px);
+  right: 0;
+  left: 0;
+  display: grid;
+  max-height: min(220px, 32vh);
+  overflow-y: auto;
+  padding: 5px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md, 9px);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-md);
+}
+.assignment-teacher-results > button {
+  display: flex;
+  min-height: 36px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-text);
+  font: var(--form-control-font-weight) var(--form-control-font-size)/var(--form-control-line-height) var(--font-family);
+  text-align: left;
+  cursor: pointer;
+}
+.assignment-teacher-results > button:hover,
+.assignment-teacher-results > button:focus-visible {
+  outline: none;
+  background: var(--color-surface-muted);
+  color: var(--color-primary);
+}
+.assignment-teacher-results > button > span:last-child:not(:first-child) {
+  color: var(--color-success);
+  font-size: 10px;
+  font-weight: 650;
+}
+.assignment-teacher-results > p {
+  margin: 0;
+  padding: 9px 10px;
+  color: var(--color-text-muted);
+  font-size: var(--form-helper-font-size);
+}

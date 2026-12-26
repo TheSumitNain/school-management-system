@@ -26,6 +26,16 @@ type Config struct {
 	DBPassword string
 	DBSSLMode  string
 
+	// Dedicated identity reserved for timetable publication. Optional until
+	// deployment provisions the restricted publisher role.
+	TimetablePublisherDBUser     string
+	TimetablePublisherDBPassword string
+	TimetablePublisherDBMaxConns int32
+	TimetablePublisherDBMaxConnsError string
+	TimetablePublicationSigningKeyID string
+	TimetablePublicationSigningKey []byte
+	TimetablePublicationKeysError string
+
 	JWTSecret              string
 	JWTIssuer              string
 	JWTAccessExpiryMinutes int
@@ -96,6 +106,13 @@ func Load() Config {
 
 	previousKeys, previousKeysErr := parseTOTPEncryptionPreviousKeys(os.Getenv("TOTP_ENCRYPTION_PREVIOUS_KEYS"))
 
+	publisherMaxConns, publisherMaxConnsErr := parsePositiveInt32Env("TIMETABLE_PUBLISHER_DB_MAX_CONNS", os.Getenv("TIMETABLE_PUBLISHER_DB_MAX_CONNS"))
+
+	publicationKeys, publicationKeysErr := parseTimetablePublicationKeyring(
+		os.Getenv("TIMETABLE_PUBLICATION_SIGNING_KEY_ID"),
+		os.Getenv("TIMETABLE_PUBLICATION_SIGNING_KEY"),
+	)
+
 	parentOTPHMACKey := []byte(nil)
 	if encoded := strings.TrimSpace(os.Getenv("PARENT_OTP_HMAC_KEY")); encoded != "" {
 		decoded, err := base64.StdEncoding.DecodeString(encoded)
@@ -113,6 +130,13 @@ func Load() Config {
 		DBName:                 os.Getenv("DB_NAME"),
 		DBPassword:             os.Getenv("DB_PASSWORD"),
 		DBSSLMode:              dbSSLMode,
+		TimetablePublisherDBUser:     strings.TrimSpace(os.Getenv("TIMETABLE_PUBLISHER_DB_USER")),
+		TimetablePublisherDBPassword: os.Getenv("TIMETABLE_PUBLISHER_DB_PASSWORD"),
+		TimetablePublisherDBMaxConns: publisherMaxConns,
+		TimetablePublisherDBMaxConnsError: publisherMaxConnsErr,
+		TimetablePublicationSigningKeyID: publicationKeys.ActiveKeyID,
+		TimetablePublicationSigningKey: publicationKeys.ActiveKey,
+		TimetablePublicationKeysError: publicationKeysErr,
 		JWTSecret:              os.Getenv("JWT_SECRET"),
 		JWTIssuer:              jwtIssuer,
 		JWTAccessExpiryMinutes: jwtAccessExpiry,
@@ -154,6 +178,45 @@ func (cfg Config) ValidateDatabase() error {
 	}
 
 	return nil
+}
+
+// ValidateTimetablePublisherDatabase validates the optional dedicated publisher
+// credentials. It never defaults to the runtime DB identity. The credentials
+// must be configured together and use the one approved login role name.
+func (cfg Config) ValidateTimetablePublisherDatabase() error {
+	userConfigured := strings.TrimSpace(cfg.TimetablePublisherDBUser) != ""
+	passwordConfigured := cfg.TimetablePublisherDBPassword != ""
+	if !userConfigured && !passwordConfigured {
+		return nil
+	}
+	if cfg.TimetablePublisherDBMaxConnsError != "" {
+		return fmt.Errorf("%s", cfg.TimetablePublisherDBMaxConnsError)
+	}
+	if cfg.TimetablePublisherDBMaxConns < 1 {
+		return fmt.Errorf("TIMETABLE_PUBLISHER_DB_MAX_CONNS must be a positive integer when publisher credentials are configured")
+	}
+	if !userConfigured || !passwordConfigured {
+		return fmt.Errorf("TIMETABLE_PUBLISHER_DB_USER and TIMETABLE_PUBLISHER_DB_PASSWORD must be configured together")
+	}
+	if strings.TrimSpace(cfg.TimetablePublisherDBUser) != "school_timetable_publisher" {
+		return fmt.Errorf("TIMETABLE_PUBLISHER_DB_USER must be school_timetable_publisher")
+	}
+	if strings.TrimSpace(cfg.TimetablePublisherDBPassword) == "" {
+		return fmt.Errorf("TIMETABLE_PUBLISHER_DB_PASSWORD must not be blank")
+	}
+	return nil
+}
+
+func parsePositiveInt32Env(name, raw string) (int32, string) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return 0, ""
+	}
+	parsed, err := strconv.ParseInt(raw, 10, 32)
+	if err != nil || parsed < 1 {
+		return 0, fmt.Sprintf("%s must be a positive 32-bit integer", name)
+	}
+	return int32(parsed), ""
 }
 
 func (cfg Config) ValidateJWT() error {

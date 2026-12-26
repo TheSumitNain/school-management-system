@@ -3,6 +3,7 @@ package handlers
 import (
 	"context"
 	"errors"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -561,6 +562,36 @@ func (h *AuthHandler) ResetStaffPassword(c *gin.Context) {
 	}
 }
 
+// refreshRotationFailureStage returns only a fixed stage label. Never log the
+// underlying error here: database errors may contain SQL details or values.
+func refreshRotationFailureStage(err error) string {
+	if err == nil {
+		return "none"
+	}
+	message := err.Error()
+	stages := []string{
+		"begin refresh-token rotation",
+		"find refresh-token family",
+		"load refresh-session family",
+		"lock refresh-token family",
+		"lock principal refresh sessions",
+		"load refresh principal",
+		"revoke previous refresh token",
+		"store replacement refresh token",
+		"commit refresh-token rotation",
+		"refresh repository does not support session-family lookup",
+		"refresh repository returned invalid family ID",
+		"refresh repository returned invalid principal identity",
+		"generate refresh token",
+	}
+	for _, stage := range stages {
+		if strings.HasPrefix(message, stage) {
+			return stage
+		}
+	}
+	return "unclassified"
+}
+
 // Refresh rotates the opaque refresh token and issues a principal-subject JWT.
 func (h *AuthHandler) Refresh(c *gin.Context) {
 	// The HttpOnly cookie is the primary credential. The JSON body remains
@@ -594,6 +625,9 @@ func (h *AuthHandler) Refresh(c *gin.Context) {
 			h.clearRefreshCookie(c)
 			writeAuthError(c, http.StatusUnauthorized, "Your session has expired. Please sign in again.")
 		default:
+			// Log only a fixed failure-stage label. The wrapped error may contain
+			// database details and must never expose credentials or query values.
+			log.Printf("refresh rotation failed: stage=%q", refreshRotationFailureStage(err))
 			// Preserve the cookie on transient database/service failures so a
 			// temporary outage does not force a healthy user to sign in again.
 			writeAuthError(c, http.StatusInternalServerError, "Unable to refresh session")

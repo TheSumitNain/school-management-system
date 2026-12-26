@@ -1251,6 +1251,15 @@ func (r *RoleRepository) AssignStaffRole(ctx context.Context, actorPrincipalID, 
 		return fmt.Errorf("resolve staff role assignment target role: %w", err)
 	}
 	if targetRoleKey == "teacher" {
+        // Teacher-role assignment changes schedule eligibility. Acquire the
+        // common lock prefix before the target principal or role row is locked.
+        if err := lockStaffProfileSchoolTimezone(ctx, tx, schoolID); err != nil {
+            return fmt.Errorf("verify school timezone before Teacher role assignment: %w", err)
+        }
+        if err := lockSchoolScheduleWrite(ctx, tx, schoolID); err != nil {
+            return err
+        }
+
 		var targetExists bool
 		err = tx.QueryRow(ctx, `
 			SELECT EXISTS (
@@ -1384,6 +1393,33 @@ func (r *RoleRepository) RevokeStaffRole(ctx context.Context, actorPrincipalID, 
 	if !authorized {
 		return ErrRolePermissionDenied
 	}
+
+    // Only Teacher-role revocation changes timetable/substitution eligibility.
+    // Resolve the role without a row lock, then take the common lock prefix
+    // before the principal_roles UPDATE acquires its root-row lock.
+    var targetRoleKey string
+    err = tx.QueryRow(ctx, `
+        SELECT role_key
+          FROM roles
+         WHERE id = $1 AND school_id = $2
+           AND principal_type = 'staff' AND scope_type = 'school'
+           AND role_key <> 'school_admin'
+    `, roleID, schoolID).Scan(&targetRoleKey)
+    if errors.Is(err, pgx.ErrNoRows) {
+        return ErrRoleNotFound
+    }
+    if err != nil {
+        return fmt.Errorf("resolve staff role revocation target: %w", err)
+    }
+    if targetRoleKey == "teacher" {
+        if err := lockStaffProfileSchoolTimezone(ctx, tx, schoolID); err != nil {
+            return fmt.Errorf("verify school timezone before Teacher role revocation: %w", err)
+        }
+        if err := lockSchoolScheduleWrite(ctx, tx, schoolID); err != nil {
+            return err
+        }
+    }
+
 	var revokedAssignmentID int64
 	err = tx.QueryRow(ctx, `
 		UPDATE principal_roles pr

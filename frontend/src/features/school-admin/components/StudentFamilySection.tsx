@@ -1,5 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useDebouncedValue } from "../../../shared/hooks/useDebouncedValue";
+import { useSchoolTimezone } from "../../../shared/date/SchoolTimezoneContext";
+import { formatSchoolTimestamp } from "../../../shared/date/schoolDate";
 
 function guardianContactFieldErrors(error: unknown): Record<string, string> {
   if (!error || typeof error !== "object" || !("fieldErrors" in error)) return {};
@@ -42,6 +44,7 @@ type Props = {
 };
 
 export function StudentFamilySection({ student, canManage, canReadRelatedStudents, onClose }: Props) {
+  const { timeZone } = useSchoolTimezone();
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebouncedValue(search.trim());
   const [selectedGuardianID, setSelectedGuardianID] = useState(0);
@@ -488,7 +491,7 @@ export function StudentFamilySection({ student, canManage, canReadRelatedStudent
                   <span>{canonicalGuardianRelationship(link.relationship_type)}{link.is_primary_contact ? " · Primary contact" : ""}{link.is_emergency_contact ? " · Emergency contact" : ""}</span>
                   <span>{link.mobile_number || "No phone"}{link.alternate_mobile_number ? " · Alt: " + link.alternate_mobile_number : ""}{link.email_address ? " · " + link.email_address : ""}</span>
                   {(link.occupation || link.education || link.workplace_name) && <small>{[link.occupation, link.education, link.workplace_name].filter(Boolean).join(" · ")}</small>}
-                  {link.revoked_at && <small>Revoked {new Date(link.revoked_at).toLocaleDateString()}</small>}
+                  {link.revoked_at && <small>Revoked {formatSchoolTimestamp(link.revoked_at, timeZone)}</small>}
                   {link.revoked_at && link.revocation_reason && <small>Reason: {link.revocation_reason}</small>}
                 </div>
                 {canManage && !link.revoked_at && (

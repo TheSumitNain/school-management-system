@@ -9,6 +9,7 @@ import (
 	"unicode"
 
 	"school-management-system/internal/models"
+	"school-management-system/internal/schooltime"
 )
 
 var ErrInvalidStaffAccount = errors.New("invalid staff account details")
@@ -64,26 +65,33 @@ func (s *StaffAccountService) Create(
 var staffEmployeeCodePattern = regexp.MustCompile("^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$")
 var staffMobilePattern = regexp.MustCompile("^\\+?[0-9]{10,15}$")
 
-// validStaffJoiningDate compares date-only values in the system-wide school timezone.
-func validStaffJoiningDate(joiningDate *time.Time, now time.Time) bool {
+// validStaffJoiningDate validates the date-only joining value against the authenticated
+// school's local calendar. It never selects or infers a timezone itself.
+func validStaffJoiningDate(joiningDate *time.Time, now time.Time, calendar schooltime.Calendar) bool {
 	if joiningDate == nil {
 		return true
 	}
-	if joiningDate.Year() < 1 {
+	if joiningDate.Year() < 1 || joiningDate.Year() > 9999 {
 		return false
 	}
-	location, err := time.LoadLocation("Asia/Kolkata")
+	localToday, err := calendar.DateAt(now.UTC())
 	if err != nil {
-		location = time.FixedZone("Asia/Kolkata", 5*60*60+30*60)
+		return false
 	}
-	localNow := now.In(location)
-	year, month, day := localNow.Date()
-	targetYear := year + 1
-	lastDay := time.Date(targetYear, month+1, 0, 0, 0, 0, 0, time.UTC).Day()
+	today, err := time.Parse("2006-01-02", localToday)
+	if err != nil {
+		return false
+	}
+	targetYear := today.Year() + 1
+	if targetYear > 9999 {
+		return false
+	}
+	lastDay := time.Date(targetYear, today.Month()+1, 0, 0, 0, 0, 0, time.UTC).Day()
+	day := today.Day()
 	if day > lastDay {
 		day = lastDay
 	}
-	latestAllowed := time.Date(targetYear, month, day, 0, 0, 0, 0, time.UTC)
+	latestAllowed := time.Date(targetYear, today.Month(), day, 0, 0, 0, 0, time.UTC)
 	dateOnly := time.Date(joiningDate.Year(), joiningDate.Month(), joiningDate.Day(), 0, 0, 0, 0, time.UTC)
 	return !dateOnly.After(latestAllowed)
 }
@@ -143,10 +151,12 @@ func (s *StaffAccountService) CreateWithProfile(ctx context.Context, actorPrinci
 	if s == nil || s.repository == nil || actorPrincipalID <= 0 || schoolID <= 0 || !validStaffUsername(username) ||
 		!validStaffType(profile.StaffType) || !staffEmployeeCodePattern.MatchString(profile.EmployeeCode) || profile.FullName == "" || len([]rune(profile.FullName)) > 160 ||
 		profile.Designation == "" || len([]rune(profile.Designation)) > 100 || !staffMobilePattern.MatchString(profile.MobileNumber) ||
-		!validStaffProfileEmail(profile.Email) ||
-		!validStaffJoiningDate(profile.JoiningDate, time.Now()) {
+		!validStaffProfileEmail(profile.Email) {
 		return nil, ErrInvalidStaffAccount
 	}
+	calendar, calendarErr := schooltime.CalendarFromContext(ctx)
+	if calendarErr != nil { return nil, calendarErr }
+	if !validStaffJoiningDate(profile.JoiningDate, time.Now(), calendar) { return nil, ErrInvalidStaffAccount }
 	creator, ok := s.repository.(staffProfileCreator)
 	if !ok { return nil, ErrInvalidStaffAccount }
 	passwordHash, err := hashPasswordWithChecker(ctx, initialPassword, s.breachChecker)
@@ -247,10 +257,12 @@ func (s *StaffAccountService) UpdateProfile(ctx context.Context, actorPrincipalI
        !validStaffType(profile.StaffType) || !staffEmployeeCodePattern.MatchString(profile.EmployeeCode) || profile.FullName == "" || len([]rune(profile.FullName)) > 160 ||
        profile.Designation == "" || len([]rune(profile.Designation)) > 100 || !staffMobilePattern.MatchString(profile.MobileNumber) ||
        !validStaffProfileEmail(profile.Email) ||
-       !validStaffJoiningDate(profile.JoiningDate, time.Now()) ||
        (profile.EmploymentStatus != "active" && profile.EmploymentStatus != "inactive") {
         return nil, ErrInvalidStaffAccount
     }
+    calendar, calendarErr := schooltime.CalendarFromContext(ctx)
+    if calendarErr != nil { return nil, calendarErr }
+    if !validStaffJoiningDate(profile.JoiningDate, time.Now(), calendar) { return nil, ErrInvalidStaffAccount }
     updater, ok := s.repository.(staffProfileUpdater)
     if !ok { return nil, ErrInvalidStaffAccount }
     return updater.UpdateStaffProfile(ctx, actorPrincipalID, schoolID, targetPrincipalID, profile)

@@ -27,6 +27,21 @@ func TestStaffSubstitutionCreateAuthorizesBeforeValidatingInputPostgresIntegrati
 	}
 }
 
+func TestStaffSubstitutionReplaceAuthorizesBeforeValidatingSourcePostgresIntegration(t *testing.T) {
+	_, pool, actorUserID := newPostgresIntegrationRepository(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	var actorPrincipalID, schoolID int64
+	if err := pool.QueryRow(ctx, `SELECT principal_id, school_id FROM users WHERE id=$1`, actorUserID).Scan(&actorPrincipalID, &schoolID); err != nil {
+		t.Fatalf("load ordinary staff actor: %v", err)
+	}
+	_, err := NewAcademicRepository(pool).ReplaceStaffSubstitution(ctx, actorPrincipalID, schoolID, 1, 2, "unauthorized replacement")
+	if !errors.Is(err, ErrStaffSubstitutionAccessDenied) {
+		t.Fatalf("unauthorized replacement should be denied before source lookup; got %v", err)
+	}
+}
+
 func TestStaffSubstitutionCancelAndListAuthorizeBeforeValidatingIDsPostgresIntegration(t *testing.T) {
 	_, pool, actorUserID := newPostgresIntegrationRepository(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -97,5 +112,54 @@ func TestStaffSubstitutionOperationsRejectForeignSchoolScopePostgresIntegration(
 	if _, err := repo.ListStaffSubstitutions(ctx, actorPrincipalID, foreignSchoolID,
 		"2027-08-16", "2027-08-17", 0); !errors.Is(err, ErrStaffSubstitutionAccessDenied) {
 		t.Fatalf("cross-school list error=%v; want access denied", err)
+	}
+}
+
+
+func TestStaffSubstitutionUncoveredAndCandidateOperationsAuthorizeBeforeDataAccessPostgresIntegration(t *testing.T) {
+	_, pool, actorUserID := newPostgresIntegrationRepository(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+
+	var actorPrincipalID, schoolID int64
+	if err := pool.QueryRow(ctx, `SELECT principal_id, school_id FROM users WHERE id=$1`, actorUserID).
+		Scan(&actorPrincipalID, &schoolID); err != nil {
+		t.Fatalf("load ordinary staff actor: %v", err)
+	}
+
+	repo := NewAcademicRepository(pool)
+	const validDate = "2027-08-16"
+
+	if _, err := repo.MarkStaffSubstitutionUncovered(
+		ctx, actorPrincipalID, schoolID, 1, validDate, "Unauthorized uncovered decision",
+	); !errors.Is(err, ErrStaffSubstitutionAccessDenied) {
+		t.Fatalf("unauthorized uncovered mark error=%v; want access denied before timetable lookup", err)
+	}
+	if _, err := repo.MarkStaffSubstitutionUncovered(
+		ctx, actorPrincipalID, schoolID, 0, "not-a-date", "",
+	); !errors.Is(err, ErrStaffSubstitutionAccessDenied) {
+		t.Fatalf("unauthorized uncovered mark with invalid input error=%v; want access denied before input validation", err)
+	}
+
+	if _, err := repo.ListStaffSubstitutionUncoveredPage(
+		ctx, actorPrincipalID, schoolID, validDate, validDate, 1, 20,
+	); !errors.Is(err, ErrStaffSubstitutionAccessDenied) {
+		t.Fatalf("unauthorized uncovered history error=%v; want access denied before history query", err)
+	}
+	if _, err := repo.ListStaffSubstitutionUncoveredPage(
+		ctx, actorPrincipalID, schoolID, "not-a-date", "", 0, 0,
+	); !errors.Is(err, ErrStaffSubstitutionAccessDenied) {
+		t.Fatalf("unauthorized uncovered history with invalid filters/pagination error=%v; want access denied before input validation", err)
+	}
+
+	if _, err := repo.ListStaffSubstitutionCandidates(
+		ctx, actorPrincipalID, schoolID, 1, 0, validDate,
+	); !errors.Is(err, ErrStaffSubstitutionAccessDenied) {
+		t.Fatalf("unauthorized candidate lookup error=%v; want access denied before timetable lookup", err)
+	}
+	if _, err := repo.ListStaffSubstitutionCandidates(
+		ctx, actorPrincipalID, schoolID, 0, -1, "not-a-date",
+	); !errors.Is(err, ErrStaffSubstitutionAccessDenied) {
+		t.Fatalf("unauthorized candidate lookup with invalid lesson/date/exclusion error=%v; want access denied before input validation", err)
 	}
 }

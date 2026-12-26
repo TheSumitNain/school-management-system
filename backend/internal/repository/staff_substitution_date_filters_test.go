@@ -1,6 +1,12 @@
 package repository
 
-import "testing"
+import (
+	"context"
+	"testing"
+	"time"
+
+	"school-management-system/internal/schooltime"
+)
 
 func TestValidateStaffSubstitutionDateRange(t *testing.T) {
 	tests := []struct {
@@ -28,5 +34,36 @@ func TestValidateStaffSubstitutionDateRange(t *testing.T) {
 				t.Fatalf("error=%v wantErr=%v", err, tt.wantErr)
 			}
 		})
+	}
+}
+
+func TestStaffSubstitutionCalendarSnapshotUsesTenantLocalDate(t *testing.T) {
+	tests := []struct {
+		name, timezone, instant, want string
+	}{
+		{"Dubai crosses into next local day", "Asia/Dubai", "2026-12-08T20:30:00Z", "2026-12-09"},
+		{"Los Angeles remains on previous local day", "America/Los_Angeles", "2026-12-09T01:00:00Z", "2026-12-08"},
+		{"London winter UTC date", "Europe/London", "2026-12-09T01:00:00Z", "2026-12-09"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			calendar, err := schooltime.NewCalendar(tt.timezone)
+			if err != nil { t.Fatalf("create calendar: %v", err) }
+			ctx, err := schooltime.WithCalendar(context.Background(), calendar)
+			if err != nil { t.Fatalf("attach calendar: %v", err) }
+			instant, err := time.Parse(time.RFC3339, tt.instant)
+			if err != nil { t.Fatalf("parse instant: %v", err) }
+			timezone, today, err := staffSubstitutionCalendarSnapshot(ctx, instant)
+			if err != nil { t.Fatalf("snapshot: %v", err) }
+			if timezone != tt.timezone || today != tt.want {
+				t.Fatalf("timezone=%q today=%q; want timezone=%q today=%q", timezone, today, tt.timezone, tt.want)
+			}
+		})
+	}
+}
+
+func TestStaffSubstitutionCalendarSnapshotFailsClosedWithoutCalendar(t *testing.T) {
+	if _, _, err := staffSubstitutionCalendarSnapshot(context.Background(), time.Now()); err != ErrSchoolTimezoneNotConfigured {
+		t.Fatalf("missing calendar error=%v; want ErrSchoolTimezoneNotConfigured", err)
 	}
 }

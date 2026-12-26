@@ -21,6 +21,8 @@ func TestRoleRepositoryAdministrationPostgresIntegration(t *testing.T) {
 	_, pool, actorUserID := newPostgresIntegrationRepository(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
+	ctx, err := integrationSchoolCalendarContext(ctx, pool, actorUserID)
+	if err != nil { t.Fatalf("attach school calendar: %v", err) }
 
 	var hasV16 bool
 	if err := pool.QueryRow(ctx, `
@@ -836,6 +838,9 @@ func TestTeacherRoleAssignmentRequiresActiveTeachingProfilePostgresIntegration(t
 	platformAdminPrincipalID := ensurePlatformAdminLifecycleActor(t, pool)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
+	calendarCtx, calendarErr := integrationSchoolCalendarContext(ctx, pool, actorUserID)
+	if calendarErr != nil { t.Fatalf("attach school calendar: %v", calendarErr) }
+	ctx = calendarCtx
 
 	tx, err := pool.Begin(ctx)
 	if err != nil {

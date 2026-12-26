@@ -9,6 +9,7 @@ import (
 	"school-management-system/internal/middleware"
 	"school-management-system/internal/repository"
 	"school-management-system/internal/services"
+	"school-management-system/internal/schooltime"
 
 	"github.com/gin-gonic/gin"
 )
@@ -38,6 +39,23 @@ type RoleHandler struct {
 
 func NewRoleHandler(service RoleManagementService) *RoleHandler {
 	return &RoleHandler{service: service}
+}
+
+func roleOperationContext(c *gin.Context) context.Context {
+    if c == nil || c.Request == nil {
+        return context.Background()
+    }
+    calendar, err := middleware.SchoolCalendarFromContext(c)
+    if err != nil {
+        // Non-teacher role changes do not need the schedule calendar. A
+        // Teacher-role mutation fails closed in the repository if unresolved.
+        return c.Request.Context()
+    }
+    operationCtx, err := schooltime.WithCalendar(c.Request.Context(), calendar)
+    if err != nil {
+        return c.Request.Context()
+    }
+    return operationCtx
 }
 
 func (h *RoleHandler) ListRoles(c *gin.Context) {
@@ -486,12 +504,16 @@ func (h *RoleHandler) AssignStaffRole(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "Invalid target principal ID or role ID"})
 		return
 	}
-	err := h.service.AssignStaffRole(c.Request.Context(), actorID, schoolID, targetID, roleID)
+	err := h.service.AssignStaffRole(roleOperationContext(c), actorID, schoolID, targetID, roleID)
 	switch {
 	case err == nil:
 		c.JSON(http.StatusCreated, gin.H{"status": "success", "message": "Staff role assigned"})
 	case errors.Is(err, services.ErrInvalidCustomRole):
 		c.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "Invalid staff role assignment"})
+	case errors.Is(err, schooltime.ErrCalendarContextMissing),
+        errors.Is(err, repository.ErrSchoolTimezoneNotConfigured),
+        errors.Is(err, repository.ErrSchoolTimezoneChanged):
+        c.JSON(http.StatusConflict, gin.H{"status": "error", "code": "school_timezone_unavailable", "message": "Configure and validate this school's timezone before changing Teacher role eligibility"})
 	case errors.Is(err, repository.ErrRolePermissionDenied):
 		c.JSON(http.StatusForbidden, gin.H{"status": "error", "message": "Staff role assignment is not authorized"})
 	case errors.Is(err, repository.ErrRoleNotFound):
@@ -521,12 +543,16 @@ func (h *RoleHandler) RevokeStaffRole(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "Invalid target principal ID or role ID"})
 		return
 	}
-	err := h.service.RevokeStaffRole(c.Request.Context(), actorID, schoolID, targetID, roleID)
+	err := h.service.RevokeStaffRole(roleOperationContext(c), actorID, schoolID, targetID, roleID)
 	switch {
 	case err == nil:
 		c.JSON(http.StatusOK, gin.H{"status": "success", "message": "Staff role revoked"})
 	case errors.Is(err, services.ErrInvalidCustomRole):
 		c.JSON(http.StatusBadRequest, gin.H{"status": "error", "message": "Invalid staff role revocation"})
+	case errors.Is(err, schooltime.ErrCalendarContextMissing),
+        errors.Is(err, repository.ErrSchoolTimezoneNotConfigured),
+        errors.Is(err, repository.ErrSchoolTimezoneChanged):
+        c.JSON(http.StatusConflict, gin.H{"status": "error", "code": "school_timezone_unavailable", "message": "Configure and validate this school's timezone before changing Teacher role eligibility"})
 	case errors.Is(err, repository.ErrRolePermissionDenied):
 		c.JSON(http.StatusForbidden, gin.H{"status": "error", "message": "Staff role revocation is not authorized"})
 	case errors.Is(err, repository.ErrRoleNotFound):

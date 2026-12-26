@@ -1,0 +1,4 @@
+-- V207's column grant is DBA-pre-provisioned on the legacy
+-- postgres-owned parent_accounts table, not owned by this migration.
+-- Do not revoke it here: rollback must not remove a DBA-managed privilege
+-- that may also be required by the SECURITY DEFINER alert routines.

@@ -7,7 +7,9 @@ import (
 	"strconv"
 	"strings"
 
+	"school-management-system/internal/middleware"
 	"school-management-system/internal/repository"
+	"school-management-system/internal/schooltime"
 	"school-management-system/internal/services"
 	"github.com/gin-gonic/gin"
 )
@@ -25,6 +27,13 @@ type StaffLeaveManagementService interface {
 type staffLeavePageService interface {
 	ListRequestsPage(context.Context,int64,int64,string,int64,string,string,string,string,int64,int,int)(repository.StaffLeaveRequestPage,error)
 }
+
+func staffLeaveCalendarContext(c *gin.Context) (context.Context, error) {
+    calendar, err := middleware.SchoolCalendarFromContext(c)
+    if err != nil { return nil, err }
+    return schooltime.WithCalendar(c.Request.Context(), calendar)
+}
+
 type StaffLeaveHandler struct{ service StaffLeaveManagementService }
 func NewStaffLeaveHandler(s StaffLeaveManagementService)*StaffLeaveHandler{return &StaffLeaveHandler{service:s}}
 func(h *StaffLeaveHandler) actor(c *gin.Context)(int64,int64,bool){
@@ -35,6 +44,9 @@ func(h *StaffLeaveHandler) actor(c *gin.Context)(int64,int64,bool){
 }
 func(h *StaffLeaveHandler) fail(c *gin.Context,e error){
 	switch{
+	case errors.Is(e, repository.ErrSchoolTimezoneNotConfigured), errors.Is(e, repository.ErrSchoolTimezoneChanged), errors.Is(e, repository.ErrSchoolTimezoneInvalid), errors.Is(e, schooltime.ErrTimezoneNotConfigured), errors.Is(e, schooltime.ErrInvalidTimeZone):
+        c.JSON(http.StatusConflict, gin.H{"status":"error","message":"School timezone is not configured or has changed. Refresh the school context and resolve timezone settings before retrying."})
+
 	case errors.Is(e,repository.ErrStaffLeaveAccessDenied),errors.Is(e,repository.ErrRolePermissionDenied):
 		c.JSON(http.StatusForbidden,gin.H{"status":"error","message":"You are not authorized to manage staff leave or holidays"})
 	case errors.Is(e,repository.ErrStaffLeaveNotFound):
@@ -84,11 +96,11 @@ func(h *StaffLeaveHandler) ListRequests(c *gin.Context){
 	total:=len(items);start:=(page-1)*size;if start>total{start=total};end:=start+size;if end>total{end=total}
 	c.JSON(200,gin.H{"status":"success","data":items[start:end],"pagination":gin.H{"page":page,"page_size":size,"total":total}})
 }
-func(h *StaffLeaveHandler) CreateRequest(c *gin.Context){a,s,ok:=h.actor(c);if !ok{return};var x repository.StaffLeaveRequest;if c.ShouldBindJSON(&x)!=nil{c.JSON(400,gin.H{"status":"error","message":"Invalid leave request payload"});return};v,e:=h.service.CreateRequest(c,a,s,x);if e!=nil{h.fail(c,e);return};if v==nil{c.JSON(http.StatusInternalServerError,gin.H{"status":"error","message":"Unable to create staff leave request"});return};c.JSON(201,gin.H{"status":"success","data":v})}
-func(h *StaffLeaveHandler) decision(c *gin.Context,approve bool){a,s,ok:=h.actor(c);if !ok{return};id,e:=strconv.ParseInt(c.Param("requestID"),10,64);if e!=nil||id<=0{c.JSON(400,gin.H{"status":"error","message":"Invalid leave request ID"});return};var body struct{Comment *string `json:"comment"`};if c.Request.ContentLength!=0&&c.ShouldBindJSON(&body)!=nil{c.JSON(400,gin.H{"status":"error","message":"Invalid decision payload"});return};if e=h.service.Decide(c,a,s,id,approve,body.Comment);e!=nil{h.fail(c,e);return};c.JSON(200,gin.H{"status":"success","message":"Leave request decision saved"})}
+func(h *StaffLeaveHandler) CreateRequest(c *gin.Context){a,s,ok:=h.actor(c);if !ok{return};operationCtx:=c.Request.Context();if calendar,calendarErr:=middleware.SchoolCalendarFromContext(c);calendarErr==nil{operationCtx,_=schooltime.WithCalendar(operationCtx,calendar)};var x repository.StaffLeaveRequest;if c.ShouldBindJSON(&x)!=nil{c.JSON(400,gin.H{"status":"error","message":"Invalid leave request payload"});return};v,e:=h.service.CreateRequest(operationCtx,a,s,x);if e!=nil{h.fail(c,e);return};if v==nil{c.JSON(http.StatusInternalServerError,gin.H{"status":"error","message":"Unable to create staff leave request"});return};c.JSON(201,gin.H{"status":"success","data":v})}
+func(h *StaffLeaveHandler) decision(c *gin.Context,approve bool){a,s,ok:=h.actor(c);if !ok{return};operationCtx:=c.Request.Context();if calendar,calendarErr:=middleware.SchoolCalendarFromContext(c);calendarErr==nil{operationCtx,_=schooltime.WithCalendar(operationCtx,calendar)};id,e:=strconv.ParseInt(c.Param("requestID"),10,64);if e!=nil||id<=0{c.JSON(400,gin.H{"status":"error","message":"Invalid leave request ID"});return};var body struct{Comment *string `json:"comment"`};if c.Request.ContentLength!=0&&c.ShouldBindJSON(&body)!=nil{c.JSON(400,gin.H{"status":"error","message":"Invalid decision payload"});return};if e=h.service.Decide(operationCtx,a,s,id,approve,body.Comment);e!=nil{h.fail(c,e);return};c.JSON(200,gin.H{"status":"success","message":"Leave request decision saved"})}
 func(h *StaffLeaveHandler) Approve(c *gin.Context){h.decision(c,true)}
 func(h *StaffLeaveHandler) Reject(c *gin.Context){h.decision(c,false)}
-func(h *StaffLeaveHandler) Cancel(c *gin.Context){a,s,ok:=h.actor(c);if !ok{return};id,e:=strconv.ParseInt(c.Param("requestID"),10,64);if e!=nil||id<=0{c.JSON(400,gin.H{"status":"error","message":"Invalid leave request ID"});return};var body struct{Reason string `json:"reason"`};if c.Request.ContentLength!=0&&c.ShouldBindJSON(&body)!=nil{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid cancellation payload"});return};if e=h.service.Cancel(c,a,s,id,body.Reason);e!=nil{h.fail(c,e);return};c.JSON(200,gin.H{"status":"success","message":"Leave request cancellation saved"})}
+func(h *StaffLeaveHandler) Cancel(c *gin.Context){a,s,ok:=h.actor(c);if !ok{return};operationCtx:=c.Request.Context();if calendar,calendarErr:=middleware.SchoolCalendarFromContext(c);calendarErr==nil{operationCtx,_=schooltime.WithCalendar(operationCtx,calendar)};id,e:=strconv.ParseInt(c.Param("requestID"),10,64);if e!=nil||id<=0{c.JSON(400,gin.H{"status":"error","message":"Invalid leave request ID"});return};var body struct{Reason string `json:"reason"`};if c.Request.ContentLength!=0&&c.ShouldBindJSON(&body)!=nil{c.JSON(http.StatusBadRequest,gin.H{"status":"error","message":"Invalid cancellation payload"});return};if e=h.service.Cancel(operationCtx,a,s,id,body.Reason);e!=nil{h.fail(c,e);return};c.JSON(200,gin.H{"status":"success","message":"Leave request cancellation saved"})}
 func(h *StaffLeaveHandler) ListHolidayAcademicYears(c *gin.Context) {
  a, school, ok := h.actor(c); if !ok { return }
  reader, ok := h.service.(interface {

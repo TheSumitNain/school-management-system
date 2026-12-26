@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { ApiError } from "../../../lib/api";
 import { DatePicker } from "../../../shared/components/DatePicker";
-import { schoolDateValue, schoolDateValueYearsAgo } from "../../../shared/date/schoolDate";
+import { schoolDateValueForTimezone, schoolDateValueYearsAgoForTimezone } from "../../../shared/date/schoolDate";
+import { useSchoolTimezone } from "../../../shared/date/SchoolTimezoneContext";
 import { Modal } from "../../../shared/components/Modal";
 import { FieldLabel } from "../../../shared/components/FieldLabel";
 import { notifyToast } from "../../../shared/notifications";
@@ -14,18 +15,15 @@ type Values = {
   date_of_birth: string; place_of_birth: string; gender: string; nationality: string;
   religion: string; social_category: string; ews_status: string; school_registration_number: string;
 };
-function localDateValue() {
-  return schoolDateValue();
-}
-function earliestDateOfBirth() {
-  return schoolDateValueYearsAgo(130);
-}
 const emptyValues: Values = {
   date_of_birth: "", place_of_birth: "", gender: "", nationality: "",
   religion: "", social_category: "", ews_status: "", school_registration_number: "",
 };
 
 export function StudentBasicDetailsSection({ student, canUpdate, onStudentNameChange, onClose }: Props) {
+  const { timeZone, configured } = useSchoolTimezone();
+  const todayDate = configured && timeZone ? schoolDateValueForTimezone(timeZone) : "";
+  const earliestDOB = configured && timeZone ? schoolDateValueYearsAgoForTimezone(130, timeZone) : undefined;
   const query = useSchoolStudentBasicDetailsQuery(student.id);
   const basicDetailsSnapshot = JSON.stringify(query.data?.basic_details ? {
     date_of_birth: query.data.basic_details.date_of_birth,
@@ -182,7 +180,7 @@ export function StudentBasicDetailsSection({ student, canUpdate, onStudentNameCh
             onChange={event => { setFullName(event.target.value); setNameError(""); }} placeholder="Enter student's full name" />
           {nameError && <small id="student-basic-name-error" className="app-field-error" role="alert">{nameError}</small>}
         </label>
-        <div className="student-basic-date-field"><FieldLabel label="Date of birth" hint="Optional. Choose a valid date from the past 130 years; future dates are not allowed." /><DatePicker ariaLabel="Date of birth" value={values.date_of_birth} min={earliestDateOfBirth()} max={localDateValue()} invalid={Boolean(errors.date_of_birth)} describedBy={errors.date_of_birth ? "student-basic-date_of_birth-error" : undefined} onChange={value => update("date_of_birth", value)} placeholder="Choose date of birth" disabled={!canUpdate || query.isLoading || query.isError || busy}/>{fieldError("date_of_birth")}</div>
+        <div className="student-basic-date-field"><FieldLabel label="Date of birth" hint="Optional. Choose a valid date from the past 130 years; future dates are not allowed." /><DatePicker ariaLabel="Date of birth" value={values.date_of_birth} min={earliestDOB} max={todayDate || undefined} invalid={Boolean(errors.date_of_birth)} describedBy={errors.date_of_birth ? "student-basic-date_of_birth-error" : undefined} onChange={value => update("date_of_birth", value)} placeholder="Choose date of birth" disabled={!canUpdate || !todayDate || query.isLoading || query.isError || busy}/>{!todayDate && <small className="student-address-note">Configure the school timezone before editing the date of birth.</small>}{fieldError("date_of_birth")}</div>
         <label><FieldLabel label="Place of birth" hint="Optional. Enter a city, district or place name. Maximum 120 characters." /><input value={values.place_of_birth} aria-invalid={Boolean(errors.place_of_birth)} aria-describedby={errors.place_of_birth ? "student-basic-place_of_birth-error" : undefined} disabled={!canUpdate || query.isLoading || query.isError || busy} onChange={event => update("place_of_birth", event.target.value)} placeholder="City, district or place"/>{fieldError("place_of_birth")}</label>
         <div className="student-basic-select-field"><FieldLabel label="Gender" hint="Optional. Choose the value provided by the family; “Prefer not to say” is available." /><Select ariaLabel="Gender" value={values.gender} disabled={!canUpdate || query.isLoading || query.isError || busy} onChange={value => update("gender", value)} placeholder="Not specified" options={[{value:"female",label:"Female"},{value:"male",label:"Male"},{value:"other",label:"Other"},{value:"not_specified",label:"Prefer not to say"}]}/></div>
         <label><FieldLabel label="Nationality" hint="Optional. Enter a nationality such as Indian. Maximum 80 characters." /><input value={values.nationality} aria-invalid={Boolean(errors.nationality)} aria-describedby={errors.nationality ? "student-basic-nationality-error" : undefined} disabled={!canUpdate || query.isLoading || query.isError || busy} onChange={event => update("nationality", event.target.value)} placeholder="e.g. Indian"/>{fieldError("nationality")}</label>

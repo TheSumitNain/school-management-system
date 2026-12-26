@@ -9,7 +9,8 @@ import { Select } from "../../../shared/components/Select";
 import { ConfirmDialog } from "../../../shared/components/ConfirmDialog";
 import { FieldLabel } from "../../../shared/components/FieldLabel";
 import { Modal } from "../../../shared/components/Modal";
-import { schoolDateValue } from "../../../shared/date/schoolDate";
+import { schoolDateValueForTimezone } from "../../../shared/date/schoolDate";
+import { useSchoolTimezone } from "../../../shared/date/SchoolTimezoneContext";
 import {
   getDailyStaffAttendance, getMonthlyStaffAttendance, getAllMonthlyStaffAttendance, markStaffAttendance, updateStaffAttendance,
   getAllStaffLeaveRequests, getHolidayAcademicYears, getSchoolHolidays, getStaffLeaveTypes, markStaffAttendanceBulkMixed,
@@ -90,10 +91,16 @@ function downloadCSV(filename: string, rows: Array<Array<string | number | null 
 
 export function StaffAttendanceWorkspace({ permissions }: Props) {
   const queryClient = useQueryClient();
-  const today = schoolDateValue();
+  const { timeZone, configured } = useSchoolTimezone();
+  const today = configured && timeZone ? schoolDateValueForTimezone(timeZone) : "";
   const [view, setView] = useState<"daily" | "monthly">("daily");
-  const [date, setDate] = useState(today);
-  const [month, setMonth] = useState(today.slice(0, 7));
+  const [date, setDate] = useState("");
+  const [month, setMonth] = useState("");
+  useEffect(() => {
+    if (!today) return;
+    setDate(current => current || today);
+    setMonth(current => current || today.slice(0, 7));
+  }, [today]);
   const [dailyOffset, setDailyOffset] = useState(0);
   const [monthlyOffset, setMonthlyOffset] = useState(0);
   const [exportingMonthly, setExportingMonthly] = useState(false);
@@ -155,14 +162,14 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
   const daily = useQuery({
     queryKey: ["staff-attendance", "daily", date, debouncedSearch, statusFilter, dailyOffset],
     queryFn: ({ signal }) => getDailyStaffAttendance(date, attendancePageSize, dailyOffset, { search: debouncedSearch, status: statusFilter }, signal),
-    enabled: canRead && view === "daily",
+    enabled: canRead && Boolean(today) && Boolean(date) && view === "daily",
   });
   const canReadLeaveContext = permissions.includes("staff.leave.read");
   const canReadHolidayContext = permissions.includes("staff.holidays.read");
   const approvedLeaveContext = useQuery({
     queryKey: ["staff-leave-context", date],
     queryFn: ({ signal }) => getAllStaffLeaveRequests({ status: "approved", onDate: date }, signal),
-    enabled: canRead && canReadLeaveContext && view === "daily",
+    enabled: canRead && Boolean(today) && Boolean(date) && canReadLeaveContext && view === "daily",
     staleTime: 10_000,
   });
   const holidayContext = useQuery({
@@ -172,14 +179,14 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
       const year = years.find(item => date >= item.starts_on && date <= item.ends_on);
       return year ? getSchoolHolidays(year.id, date, date, signal) : { data: [] };
     },
-    enabled: canRead && canReadHolidayContext && view === "daily",
+    enabled: canRead && Boolean(today) && Boolean(date) && canReadHolidayContext && view === "daily",
     staleTime: 30_000,
   });
   const validMonth = /^\d{4}-(0[1-9]|1[0-2])$/.test(month) && Number(month.slice(0, 4)) >= 1;
   const monthly = useQuery({
     queryKey: ["staff-attendance", "monthly", month, monthlyOffset],
     queryFn: ({ signal }) => getMonthlyStaffAttendance(month, attendancePageSize, monthlyOffset, signal),
-    enabled: canRead && view === "monthly" && validMonth,
+    enabled: canRead && Boolean(today) && view === "monthly" && validMonth,
   });
   useEffect(() => {
     const total = daily.data?.pagination?.total;
@@ -207,7 +214,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
   const approvedMonthLeave = useQuery({
     queryKey: ["staff-leave-report", "approved", month],
     queryFn: ({ signal }) => getAllStaffLeaveRequests({ status: "approved", fromDate: monthStart, toDate: monthEnd }, signal),
-    enabled: canRead && canReadLeaveContext && view === "monthly" && validMonth,
+    enabled: canRead && Boolean(today) && canReadLeaveContext && view === "monthly" && validMonth,
     staleTime: 10_000,
   });
   const monthHolidays = useQuery({
@@ -218,7 +225,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
       const results = await Promise.all(overlappingYears.map(item => getSchoolHolidays(item.id, monthStart, monthEnd, signal)));
       return { data: results.flatMap(result => result.data ?? []) };
     },
-    enabled: canRead && canReadHolidayContext && view === "monthly" && validMonth,
+    enabled: canRead && Boolean(today) && canReadHolidayContext && view === "monthly" && validMonth,
     staleTime: 30_000,
   });
   const invalidate = async () => {
@@ -460,7 +467,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
     setDailyOffset(0);
   };
   const confirmExceptionalDate = () => {
-    if (!pendingExceptionalDate) return;
+    if (!today || !pendingExceptionalDate) return;
     setBulkStatus("");
     setBulkAttempted(false);
     setBulkConfirmOpen(false);
@@ -480,9 +487,10 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
         </button>
       </div>
     </div>
+    {!configured && <p className="staff-attendance-warning" role="alert">Configure the school timezone before viewing or changing date-based staff attendance.</p>}
     {view === "daily" && <>
       <div className="staff-attendance-toolbar">
-        <label><FieldLabel label="Attendance date" status="none"/><DatePicker value={date} onChange={value => { void handleAttendanceDateChange(value); }} ariaLabel="Staff attendance date" max={today}/></label>
+        <label><FieldLabel label="Attendance date" status="none"/><DatePicker value={date} onChange={value => { void handleAttendanceDateChange(value); }} ariaLabel="Staff attendance date" disabled={!configured} max={today || undefined}/></label>
         <label className="staff-attendance-search-field"><FieldLabel label="Search staff" status="none"/><div className="staff-attendance-search-control"><input aria-label="Search staff attendance" value={search} maxLength={100} onChange={event => { setSearch(event.target.value); setDailyOffset(0); }} placeholder="Name, employee code or designation"/></div></label>
         <label className="staff-attendance-filter-field"><FieldLabel label="Filter by status" status="none"/><Select ariaLabel="Filter staff attendance status" value={statusFilter} options={[{ value: "all", label: "All statuses" }, { value: "unmarked", label: "Not marked" }, ...statuses]} onChange={value => { setStatusFilter(value as "all" | "unmarked" | Status); setDailyOffset(0); }}/></label>
         <StaffRefreshButton className="staff-secondary-button" onClick={() => { setDrafts(current => Object.fromEntries(Object.entries(current).filter(([key]) => !key.startsWith(`${date}:`)))); void daily.refetch(); }} loading={daily.isFetching}/>
@@ -556,7 +564,7 @@ export function StaffAttendanceWorkspace({ permissions }: Props) {
     </>}
     {view === "monthly" && <>
       <div className="staff-attendance-toolbar staff-attendance-monthly-toolbar">
-        <label className="staff-attendance-month-picker"><FieldLabel label="Attendance month" status="none"/><DatePicker value={`${month}-01`} displayMode="month" ariaLabel="Attendance month" min="2000-01-01" max={today} onChange={value => { if (value) { setMonth(value.slice(0, 7)); setMonthlyOffset(0); } }}/></label>
+        <label className="staff-attendance-month-picker"><FieldLabel label="Attendance month" status="none"/><DatePicker value={`${month}-01`} displayMode="month" ariaLabel="Attendance month" disabled={!configured} min="2000-01-01" max={today || undefined} onChange={value => { if (value) { setMonth(value.slice(0, 7)); setMonthlyOffset(0); } }}/></label>
         <button type="button" aria-label="Download complete monthly report" className="staff-directory-export staff-attendance-monthly-download" onClick={exportMonthlyReport} disabled={!monthlyReportReady || monthly.data.data.length === 0 || exportingMonthly}><Download size={14}/>{exportingMonthly ? "Preparing report…" : "Download complete report"}</button>
         <StaffRefreshButton className="staff-secondary-button staff-attendance-monthly-refresh" onClick={() => void Promise.all([monthly.refetch(), ...(canReadLeaveContext ? [approvedMonthLeave.refetch()] : []), ...(canReadHolidayContext ? [monthHolidays.refetch()] : [])])} disabled={!validMonth || monthly.isFetching || approvedMonthLeave.isFetching || monthHolidays.isFetching} loading={monthly.isFetching || approvedMonthLeave.isFetching || monthHolidays.isFetching}/>
       </div>

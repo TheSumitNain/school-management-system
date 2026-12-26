@@ -203,3 +203,15 @@ func TestAcademicErrorExplainsInactiveSubjectUseConflicts(t *testing.T) {
 		})
 	}
 }
+
+func TestAcademicErrorExplainsPublishedTimetableRevisionRequirement(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	recorder := httptest.NewRecorder()
+	ctx, _ := gin.CreateTestContext(recorder)
+	ctx.Request = httptest.NewRequest(http.MethodPost, "/school/teacher-subject-assignments/1/end", nil)
+	academicError(ctx, repository.ErrTimetablePublishedVersionImmutable, "Teacher assignment")
+	if recorder.Code != http.StatusConflict { t.Fatalf("status = %d, want %d; body=%s", recorder.Code, http.StatusConflict, recorder.Body.String()) }
+	var payload struct { Status string `json:"status"`; Code string `json:"code"`; Message string `json:"message"` }
+	if err := json.Unmarshal(recorder.Body.Bytes(), &payload); err != nil { t.Fatalf("decode response: %v", err) }
+	if payload.Status != "error" || payload.Code != "published_timetable_revision_required" || payload.Message == "" { t.Fatalf("unexpected response: %+v", payload) }
+}

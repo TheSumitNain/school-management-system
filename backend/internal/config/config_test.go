@@ -115,6 +115,9 @@ func TestLoadDefaults(t *testing.T) {
 	t.Setenv("TOTP_ENCRYPTION_KEY_VERSION", "")
 	t.Setenv("TOTP_ENCRYPTION_PREVIOUS_KEYS", "")
 	t.Setenv("PARENT_OTP_HMAC_KEY", "")
+	t.Setenv("TIMETABLE_PUBLISHER_DB_USER", "")
+	t.Setenv("TIMETABLE_PUBLISHER_DB_PASSWORD", "")
+	t.Setenv("TIMETABLE_PUBLISHER_DB_MAX_CONNS", "")
 
 	cfg := Load()
 
@@ -336,5 +339,92 @@ func TestTOTPPreviousEncryptionKeyConfigurationRejectsMalformedEntries(t *testin
 		if err := Load().ValidateTOTPEncryption(); err == nil {
 			t.Errorf("expected previous key configuration %q to be rejected", raw)
 		}
+	}
+}
+
+
+func TestValidateTimetablePublisherDatabaseCredentials(t *testing.T) {
+	valid := validTestConfig()
+	if err := valid.ValidateTimetablePublisherDatabase(); err != nil {
+		t.Fatalf("unset optional publisher credentials should remain valid before rollout: %v", err)
+	}
+
+	valid.TimetablePublisherDBUser = "school_timetable_publisher"
+	valid.TimetablePublisherDBPassword = "dedicated-test-secret"
+	valid.TimetablePublisherDBMaxConns = 3
+	if err := valid.ValidateTimetablePublisherDatabase(); err != nil {
+		t.Fatalf("valid dedicated publisher credentials rejected: %v", err)
+	}
+
+	tests := []struct {
+		name string
+		user string
+		password string
+	}{
+		{name: "username without password", user: "school_timetable_publisher"},
+		{name: "password without username", password: "dedicated-test-secret"},
+		{name: "runtime identity is not accepted", user: "postgres", password: "dedicated-test-secret"},
+		{name: "blank password", user: "school_timetable_publisher", password: "   "},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg := validTestConfig()
+			cfg.TimetablePublisherDBUser = tt.user
+			cfg.TimetablePublisherDBPassword = tt.password
+			if err := cfg.ValidateTimetablePublisherDatabase(); err == nil {
+				t.Fatal("expected invalid publisher credentials to be rejected")
+			}
+		})
+	}
+}
+
+func TestLoadTimetablePublisherDatabaseCredentials(t *testing.T) {
+	const configuredPassword = "  publisher-secret \t"
+	t.Setenv("TIMETABLE_PUBLISHER_DB_USER", "school_timetable_publisher")
+	t.Setenv("TIMETABLE_PUBLISHER_DB_PASSWORD", configuredPassword)
+	t.Setenv("TIMETABLE_PUBLISHER_DB_MAX_CONNS", "3")
+	cfg := Load()
+	if cfg.TimetablePublisherDBUser != "school_timetable_publisher" {
+		t.Fatalf("publisher username not loaded")
+	}
+	if cfg.TimetablePublisherDBPassword != configuredPassword {
+		t.Fatalf("publisher password was modified while loading environment configuration")
+	}
+	if err := cfg.ValidateTimetablePublisherDatabase(); err != nil {
+		t.Fatalf("loaded publisher credentials rejected: %v", err)
+	}
+}
+
+
+func TestLoadTimetablePublisherMaxConns(t *testing.T) {
+	t.Setenv("TIMETABLE_PUBLISHER_DB_USER", "school_timetable_publisher")
+	t.Setenv("TIMETABLE_PUBLISHER_DB_PASSWORD", "dedicated-test-secret")
+	t.Setenv("TIMETABLE_PUBLISHER_DB_MAX_CONNS", "3")
+	cfg := Load()
+	if cfg.TimetablePublisherDBMaxConns != 3 {
+		t.Fatalf("publisher max conns = %d, want 3", cfg.TimetablePublisherDBMaxConns)
+	}
+	if err := cfg.ValidateTimetablePublisherDatabase(); err != nil {
+		t.Fatalf("valid bounded publisher configuration rejected: %v", err)
+	}
+}
+
+func TestLoadTimetablePublisherMaxConnsRejectsInvalidValues(t *testing.T) {
+	for _, raw := range []string{"0", "-1", "1.5", "abc", "2147483648"} {
+		t.Setenv("TIMETABLE_PUBLISHER_DB_USER", "school_timetable_publisher")
+		t.Setenv("TIMETABLE_PUBLISHER_DB_PASSWORD", "dedicated-test-secret")
+		t.Setenv("TIMETABLE_PUBLISHER_DB_MAX_CONNS", raw)
+		if err := Load().ValidateTimetablePublisherDatabase(); err == nil {
+			t.Errorf("expected publisher max conns %q to be rejected", raw)
+		}
+	}
+}
+
+func TestValidateTimetablePublisherRequiresExplicitMaxConns(t *testing.T) {
+	cfg := validTestConfig()
+	cfg.TimetablePublisherDBUser = "school_timetable_publisher"
+	cfg.TimetablePublisherDBPassword = "dedicated-test-secret"
+	if err := cfg.ValidateTimetablePublisherDatabase(); err == nil {
+		t.Fatal("publisher credentials without an explicit pool limit were accepted")
 	}
 }

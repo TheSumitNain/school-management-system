@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { getCurrentTimetableYear, getTimetableEntries, getTimetablePeriods, type TimetableEntry, type TimetablePeriod } from "../api";
+import { getCurrentTimetableYear, getOperationalTimetableWeek, type TimetableEntry, type OperationalTimetableWeek } from "../api";
 import type { StaffRecord } from "../api";
 import { StaffRefreshButton } from "./StaffRefreshButton";
 import { CalendarDays } from "lucide-react";
@@ -10,7 +10,7 @@ const weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Satur
 
 export function StaffWorkloadPanel({ staff }: Props) {
   const [entries, setEntries] = useState<TimetableEntry[]>([]);
-  const [periods, setPeriods] = useState<TimetablePeriod[]>([]);
+  const [periods, setPeriods] = useState<OperationalTimetableWeek["periods"]>([]);
   const [yearName, setYearName] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -25,13 +25,11 @@ export function StaffWorkloadPanel({ staff }: Props) {
     setError("");
     try {
       const current = await getCurrentTimetableYear(signal);
-      const [result, periodResult] = await Promise.all([
-        getTimetableEntries(current.academic_year.id, 0, signal, staff.principal_id),
-        getTimetablePeriods(current.academic_year.id, signal),
-      ]);
+      const result = await getOperationalTimetableWeek(current.academic_year.id, 0, signal, staff.principal_id);
+      if (signal.aborted) return;
       setYearName(current.academic_year.name);
-      setEntries(result.entries);
-      setPeriods(periodResult.periods);
+      setEntries((result.timetable.entries ?? []).filter(entry => entry.teacher_principal_id === staff.principal_id));
+      setPeriods(result.timetable.periods ?? []);
     } catch (cause) {
       if (signal.aborted) return;
       setError(cause instanceof Error ? cause.message : "Unable to load this staff member's timetable.");
@@ -64,11 +62,13 @@ export function StaffWorkloadPanel({ staff }: Props) {
   const teachingDays = dailyWorkload.filter(day => day.periods > 0).length;
   const sections = new Set(entries.map(entry => entry.section_id)).size;
   const subjects = new Set(entries.map(entry => entry.subject_id)).size;
+  const uniquePeriods = Array.from(new Map(periods.map(period => [period.id, period])).values())
+    .sort((a, b) => a.period_number - b.period_number);
 
   return (
     <section className="staff-workload-panel">
       <div className="staff-records-heading staff-workload-heading">
-        <div><h3>Teaching workload</h3><p>{yearName ? `Scheduled timetable · ${yearName}` : "Scheduled timetable for the current academic year."}</p></div>
+        <div><h3>Teaching workload</h3><p>{yearName ? `Operational timetable · ${yearName}` : "Operational timetable for the current academic year."}</p></div>
         <StaffRefreshButton className="staff-secondary-button" onClick={() => void load()} loading={loading}/>
       </div>
       {loading ? <p className="staff-record-empty" role="status">Loading teacher-scoped timetable…</p>
@@ -82,27 +82,28 @@ export function StaffWorkloadPanel({ staff }: Props) {
             <article data-tone={busiestDay.periods ? "warning" : "neutral"}><span>Busiest day</span><strong className="staff-workload-summary-text">{busiestDay.periods ? busiestDay.day : "—"}</strong><small>{busiestDay.periods ? `${busiestDay.periods} scheduled periods` : "No scheduled classes"}</small></article>
           </div>
           <div className="staff-workload-report">
-            <div><h4>Weekly workload report</h4><p>Scheduled teaching periods grouped by weekday. Counts use timetable entries only.</p></div>
+            <div><h4>Weekly workload report</h4><p>Scheduled teaching periods grouped by weekday. Counts use the date-effective timetable for this week.</p></div>
             <div className="staff-workload-table-wrap"><table className="staff-workload-table">
               <thead><tr><th>Day</th><th>Periods</th><th>Sections</th><th>Subjects</th><th>First period</th><th>Last period</th></tr></thead>
               <tbody>{dailyWorkload.map(day => <tr key={day.day}><th scope="row">{day.day}</th><td><strong className={day.periods > 0 ? "staff-workload-count is-scheduled" : "staff-workload-count is-empty"}>{day.periods}</strong></td><td><strong className={day.sections > 0 ? "staff-workload-count is-context" : "staff-workload-count is-empty"}>{day.sections}</strong></td><td><strong className={day.subjects > 0 ? "staff-workload-count is-context" : "staff-workload-count is-empty"}>{day.subjects}</strong></td><td>{day.first}</td><td>{day.last}</td></tr>)}</tbody>
-              <tfoot><tr><th scope="row">Weekly total</th><td>{entries.length}</td><td>{sections}</td><td>{subjects}</td><td colSpan={2}>Current academic year</td></tr></tfoot>
+              <tfoot><tr><th scope="row">Weekly total</th><td>{entries.length}</td><td>{sections}</td><td>{subjects}</td><td colSpan={2}>Current week</td></tr></tfoot>
             </table></div>
           </div>
-          {periods.length === 0 ? <p className="staff-record-empty">No timetable periods are configured for this academic year.</p>
+          {periods.length === 0 ? <p className="staff-record-empty">No teaching periods are scheduled for this staff member this week.</p>
             : <div className="staff-workload-grid-wrap"><table className="staff-workload-grid">
               <thead><tr><th>Period</th>{weekdays.map(day => <th key={day}>{day}</th>)}</tr></thead>
-              <tbody>{periods.map(period => <tr key={period.id} className={period.is_break ? "break" : ""}>
+              <tbody>{uniquePeriods.map(period => <tr key={period.id}>
                 <th scope="row"><strong>{period.period_number}. {period.name}</strong><small>{period.starts_at}–{period.ends_at}</small></th>
                 {weekdays.map((day, index) => {
+                  const available = periods.find(item => item.id === period.id && item.day_of_week === index + 1);
                   const entry = entries.find(item => item.period_id === period.id && item.day_of_week === index + 1);
-                  return <td key={day} className={period.is_break ? "break" : entry ? "scheduled" : "unscheduled"}>
-                    {period.is_break ? <span>Break</span> : entry ? <span><strong>{entry.subject_name}</strong><small>{entry.class_name} · {entry.section_name}</small></span> : <span>Unscheduled</span>}
+                  return <td key={day} className={!available ? "unscheduled" : entry ? "scheduled" : "unscheduled"}>
+                    {!available ? <span>—</span> : available.is_break ? <span>Break</span> : entry ? <span><strong>{entry.subject_name}</strong><small>{entry.class_name} · {entry.section_name}</small></span> : <span>Unscheduled</span>}
                   </td>;
                 })}
               </tr>)}</tbody>
             </table></div>}
-          {entries.length === 0 && periods.length > 0 && <div className="staff-workload-empty-state" role="status"><CalendarDays size={19} aria-hidden="true"/><div><strong>No timetable scheduled</strong><span>No recurring teaching periods are assigned to this staff member for {yearName || "the current academic year"}.</span></div></div>}
+          {entries.length === 0 && <div className="staff-workload-empty-state" role="status"><CalendarDays size={19} aria-hidden="true"/><div><strong>No timetable scheduled</strong><span>No teaching periods are assigned to this staff member for {yearName || "the current academic year"}.</span></div></div>}
           <p className="staff-workload-note">The report describes scheduled teaching load only. Unscheduled timetable slots are planning context; they do not confirm teacher availability, working days, or permission to assign another class. Approved leave and substitute coverage are not included in this timetable-only report.</p>
         </>}
     </section>

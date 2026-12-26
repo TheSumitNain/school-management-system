@@ -77,7 +77,8 @@ SELECT ap.id, ap.principal_type, ap.status, ap.token_version,
         ))),
        (u.principal_id IS NOT NULL)::int +
        (pa.principal_id IS NOT NULL)::int +
-       (parent.principal_id IS NOT NULL)::int
+       (parent.principal_id IS NOT NULL)::int,
+       s.timezone
 FROM auth_principals ap
 LEFT JOIN users u ON u.principal_id = ap.id
 LEFT JOIN schools s ON s.id = u.school_id
@@ -90,10 +91,11 @@ WHERE ap.id = $1`
 	var mustChangePassword bool
 	var hasPlatformAccount, mobileVerified, hasEligibleParentLink, mfaVerified, requiresAdminSessionActivity bool
 	var subtypeCount int
+	var schoolTimezone *string
 	err := r.db.QueryRow(ctx, query, principalID).Scan(
 		&p.ID, &p.Type, &p.Status, &p.TokenVersion,
 		&p.SchoolID, &p.Username, &mustChangePassword, &staffStatus, &schoolStatus,
-		&hasPlatformAccount, &mobileVerified, &hasEligibleParentLink, &mfaVerified, &requiresAdminSessionActivity, &subtypeCount,
+		&hasPlatformAccount, &mobileVerified, &hasEligibleParentLink, &mfaVerified, &requiresAdminSessionActivity, &subtypeCount, &schoolTimezone,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, models.ErrPrincipalNotAuthenticated
@@ -122,6 +124,7 @@ WHERE ap.id = $1`
 		return nil, models.ErrPrincipalNotAuthenticated
 	}
 	p.MobileVerified = mobileVerified
+	if p.Type == "staff" { p.SchoolTimezone = schoolTimezone }
 	p.MustChangePassword = p.Type == "staff" && mustChangePassword
 	p.RequiresAdminSessionActivity = requiresAdminSessionActivity
 	return &p, nil

@@ -1,4 +1,10 @@
 -- V60: dated substitute-teacher coverage records; recurring timetable entries remain unchanged.
+-- staff_profiles.principal_id is globally unique, but PostgreSQL requires an
+-- exact unique key for the tenant-scoped composite foreign keys below.
+-- This redundant composite index preserves the database-enforced school boundary.
+CREATE UNIQUE INDEX IF NOT EXISTS ux_staff_profiles_principal_school
+  ON public.staff_profiles(principal_id,school_id);
+
 INSERT INTO public.permissions(permission_key,description,scope_type,is_delegable)
 VALUES
  ('staff.substitutions.read','Read dated substitute-teacher coverage', 'school', FALSE),
