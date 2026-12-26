@@ -1104,3 +1104,55 @@ func TestTimetableMoveVersionToDraftRejectsInvalidVersionID(t *testing.T) {
 		t.Fatal("service must not run for an invalid version ID")
 	}
 }
+
+
+func TestParentTimetablePublicationAlertHandlersUseExplicitSchoolAndParentPrincipal(t *testing.T) {
+	service:=&timetableListEntriesTestService{}
+	handler:=NewTimetableHandler(service)
+
+	gin.SetMode(gin.TestMode)
+	listRecorder:=httptest.NewRecorder()
+	listCtx,_:=gin.CreateTestContext(listRecorder)
+	listCtx.Request=httptest.NewRequest(http.MethodGet,"/parent/schools/17/timetable/publication-alerts",nil)
+	listCtx.Params=gin.Params{{Key:"schoolID",Value:"17"}}
+	listCtx.Set(middleware.ContextPrincipalIDKey,int64(41))
+	listCtx.Set(middleware.ContextPrincipalTypeKey,"parent")
+	handler.ListParentPublicationAlerts(listCtx)
+	if listRecorder.Code!=http.StatusOK {
+		t.Fatalf("Parent alert list status=%d body=%s",listRecorder.Code,listRecorder.Body.String())
+	}
+	if service.gotActor!=41 || service.gotSchool!=17 {
+		t.Fatalf("Parent alert list scope actor=%d school=%d, want 41/17",service.gotActor,service.gotSchool)
+	}
+
+	ackRecorder:=httptest.NewRecorder()
+	ackCtx,_:=gin.CreateTestContext(ackRecorder)
+	ackCtx.Request=httptest.NewRequest(http.MethodPost,"/parent/schools/17/timetable/publication-alerts/88/acknowledge",nil)
+	ackCtx.Params=gin.Params{{Key:"schoolID",Value:"17"},{Key:"alertID",Value:"88"}}
+	ackCtx.Set(middleware.ContextPrincipalIDKey,int64(41))
+	ackCtx.Set(middleware.ContextPrincipalTypeKey,"parent")
+	handler.AcknowledgeParentPublicationAlert(ackCtx)
+	if ackRecorder.Code!=http.StatusOK {
+		t.Fatalf("Parent alert acknowledgement status=%d body=%s",ackRecorder.Code,ackRecorder.Body.String())
+	}
+	if service.gotActor!=41 || service.gotSchool!=17 || service.gotPublicationVersionID!=88 {
+		t.Fatalf("Parent acknowledgement scope actor=%d school=%d alert=%d, want 41/17/88",
+			service.gotActor,service.gotSchool,service.gotPublicationVersionID)
+	}
+}
+
+func TestParentTimetablePublicationAlertHandlersRejectStaffPrincipal(t *testing.T) {
+	service:=&timetableListEntriesTestService{}
+	handler:=NewTimetableHandler(service)
+	gin.SetMode(gin.TestMode)
+	recorder:=httptest.NewRecorder()
+	ctx,_:=gin.CreateTestContext(recorder)
+	ctx.Request=httptest.NewRequest(http.MethodGet,"/parent/schools/17/timetable/publication-alerts",nil)
+	ctx.Params=gin.Params{{Key:"schoolID",Value:"17"}}
+	ctx.Set(middleware.ContextPrincipalIDKey,int64(41))
+	ctx.Set(middleware.ContextPrincipalTypeKey,"staff")
+	handler.ListParentPublicationAlerts(ctx)
+	if recorder.Code!=http.StatusForbidden {
+		t.Fatalf("staff principal Parent endpoint status=%d, want %d: %s",recorder.Code,http.StatusForbidden,recorder.Body.String())
+	}
+}
