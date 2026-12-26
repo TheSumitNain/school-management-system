@@ -1,6 +1,6 @@
 ## CURRENT IMPLEMENTATION STATUS — 2026-12-26
 
-The authoritative, current timetable status is [TIMETABLE_SAME_RECORD_IMPLEMENTATION_STATUS.md](TIMETABLE_SAME_RECORD_IMPLEMENTATION_STATUS.md). It supersedes older dated audit statements below where they conflict. V201–V206 are implemented and backend CI-verified; the local DB remains V200 and has not been migrated. Recipient-scoped alerts now cover affected teachers and linked parents; the parent portal UI remains deferred.
+The authoritative, current timetable status is [TIMETABLE_SAME_RECORD_IMPLEMENTATION_STATUS.md](TIMETABLE_SAME_RECORD_IMPLEMENTATION_STATUS.md). It supersedes older dated audit statements below where they conflict. V201–V206 are implemented and CI-verified. The user's local database has now been migrated through V206 and independently diagnosed as version=206, dirty=false on 2026-12-26. V206 required a one-time local DBA pre-provisioning grant of REFERENCES on public.auth_principals to school_owner; runtime and publisher direct SELECT privileges were not expanded. Recipient-scoped alerts cover affected teachers and linked parents; parent portal UI remains deferred. Focused real-data acceptance smoke tests remain pending.
 
 ---
 
@@ -13644,7 +13644,7 @@ Batch 1 follow-through (2026-12-24):
 
 ## TIMETABLE IMPLEMENTATION CHECKPOINT — 2026-12-26
 
-Verified on branch head `0efa2a6863af6b9db956ddbc6d3544ceaf8bb6ed`:
+Verified against branch head `aaaa55bd44dde3ae921f933e5fdf80c05ef6ade7` and the user's local database on 2026-12-26:
 
 - V201–V206 migrations and corresponding backend/frontend changes are present on the branch. Backend push CI run `51890162462` passed; matching PR run `51890167831` completed migrations, Go tests, PostgreSQL integration tests and `go vet` successfully.
 - V201 adds School Start and School End at timetable-version level, validates both as a pair with Start before End, captures them in publication snapshots and exposes them in the operational-week projection. Existing timetable rows are not assigned invented times.
@@ -13652,12 +13652,13 @@ Verified on branch head `0efa2a6863af6b9db956ddbc6d3544ceaf8bb6ed`:
 - No edit clone, child timetable, revision row or duplicate version is created. Legacy Published Edit Workspace and Move to Draft routes/DB entrypoints are retired; historical tables remain for audit/compatibility only.
 - Versions uses the same card/grid and settings editor for Draft and Published. Weekly Timetable shows the current effective Monday–Saturday grid and timetable details card; it remains read-only. Versions Academic Year selector and Refresh preserve selection/expanded state.
 - V206 adds recipient-scoped notifications: affected active teachers and linked parents of actively enrolled students see only relevant allocated-entry/section changes. Each recipient acknowledges independently. Applied notices persist per recipient until acknowledged. Upcoming Auto-publish reminders remain visible for the full seven-day lead-up and cannot be dismissed early.
-- Frontend CI run `51890167836`: TypeScript/Vite production build and timetable-related Playwright tests passed, including the updated “Timetable updates” alert region. Three shards passed completely; shard 4 had 62 passing tests and one unrelated Staff Management last-working-date calendar assertion at `staff-management.spec.ts:8725` (expected disabled date button was not rendered). Do not expand this into timetable/substitution scope.
+- Frontend CI run `51890167836`: TypeScript/Vite production build and timetable-related Playwright tests passed, including the updated “Timetable updates” alert region. Three shards passed completely; shard 4 had 62 passing tests and one unrelated Staff Management last-working-date calendar assertion at `staff-management.spec.ts:8725` (expected disabled date button was not rendered). Keep this unrelated Staff Leave failure separate from Timetable/Substitution.
+- Local migration application: before applying V206, rollback-only validation passed without changing data or migration state. A DBA-run local grant gave `school_owner` REFERENCES on `public.auth_principals`, required by V206's recipient-state foreign key. V206 then applied successfully; the final direct schema and golang-migrate diagnostics both report `version=206, dirty=false`. The attempted guarded recovery correctly refused because the database was already at `205/false`; it made no changes. The subsequent one-step migrate command reported no next migration file after 206, and its diagnostic confirmed 206 clean. No production database or deployment was touched.
+- The local database is now at V206, dirty=false. Focused real-data acceptance smoke tests remain pending.
 - Dedicated implementation detail and verification: `docs/project/TIMETABLE_SAME_RECORD_IMPLEMENTATION_STATUS.md`.
-- Local database remains unchanged; last confirmed schema is V200, dirty=false. V201–V206 still require local preflight and application. No production database or deployment has been touched.
 
 ### Remaining acceptance work
 
-1. Do not run local migrations or modify `school_management` without explicit approval. After the user pulls and approves the local DB preflight, apply V201–V206 and run focused smoke tests.
-2. Verify in the approved local environment that Published edits preserve exact timetable row count/IDs, Published status, effective date, immutable publication history and substitution history; verify affected teacher/linked-parent notices and independent acknowledgement against real school data.
-3. Keep the unrelated Staff Leave date-picker assertion separate. Continue Timetable and Staff Substitution only; do not reopen the substitution UI redesign or rerun unrelated tests without a relevant change.
+1. Run focused local acceptance smoke tests against the approved local database: confirm Published edits preserve exact timetable row count/IDs, Published status, effective date, immutable publication history and substitution history; confirm affected teacher/linked-parent notices and independent acknowledgement against real school data.
+2. Verify recipient alert behavior and the seven-day Auto-publish reminder lifecycle in the running application. Do not repeat completed migration or CI work without a relevant change.
+3. Keep the unrelated Staff Leave date-picker assertion separate. Continue Timetable and Staff Substitution only; do not reopen the approved substitution UI redesign.
