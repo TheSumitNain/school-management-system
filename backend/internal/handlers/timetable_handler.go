@@ -482,7 +482,7 @@ func (h *TimetableHandler) ListVersions(c *gin.Context) {
 		c.JSON(http.StatusServiceUnavailable, gin.H{"status":"error","message":"Timetable version management is unavailable"})
 		return
 	}
-	items, err := service.ListVersions(c.Request.Context(), actor, schoolID, yearID)
+	items, err := service.ListVersions(timetableOperationContext(c), actor, schoolID, yearID)
 	if err != nil { timetableError(c, err, "Timetable version"); return }
 	c.JSON(http.StatusOK, gin.H{"status":"success","versions":items})
 }
