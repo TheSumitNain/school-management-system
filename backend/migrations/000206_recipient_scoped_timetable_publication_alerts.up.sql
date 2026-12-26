@@ -10,7 +10,6 @@ ALTER TABLE public.timetable_publication_alerts
 
 -- The migration owner already has SELECT for SECURITY DEFINER reads. Grant REFERENCES
 -- only for this FK creation, then revoke it immediately after the constraint exists.
-GRANT REFERENCES ON TABLE public.auth_principals TO school_owner;
 
 CREATE TABLE public.timetable_publication_alert_recipient_states (
   alert_id BIGINT NOT NULL REFERENCES public.timetable_publication_alerts(id) ON DELETE CASCADE,
@@ -18,7 +17,6 @@ CREATE TABLE public.timetable_publication_alert_recipient_states (
   acknowledged_at TIMESTAMPTZ NOT NULL DEFAULT statement_timestamp(),
   PRIMARY KEY(alert_id,principal_id)
 );
-REVOKE REFERENCES ON TABLE public.auth_principals FROM school_owner;
 ALTER TABLE public.timetable_publication_alert_recipient_states OWNER TO school_owner;
 REVOKE ALL ON TABLE public.timetable_publication_alert_recipient_states
   FROM PUBLIC,school_runtime,school_timetable_publisher;
