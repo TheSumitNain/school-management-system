@@ -1228,6 +1228,7 @@ export function TimetableManagementPage({ permissions }: Props) {
           {canManage && <p className="timetable-note">Recurring weekly timetable. Published content is read-only; use Versions to manage the timetable.</p>}
           {operationalWeek?.timetable && <section className="timetable-weekly-summary" aria-label="Current timetable details">
             <div><span>Timetable</span><b>{operationalWeek.timetable.name}</b></div>
+            <div><span>Status</span><b>Published</b></div>
             <div><span>Academic year</span><b>{selectedYear?.name ?? "—"}</b></div>
             <div><span>Duration</span><b>{formatVersionDate(operationalWeek.timetable.start_date)} – {formatVersionDate(operationalWeek.timetable.end_date)}</b></div>
             <div><span>Effective from</span><b>{formatVersionDate(operationalWeek.timetable.effective_from)}</b></div>
@@ -1243,8 +1244,7 @@ export function TimetableManagementPage({ permissions }: Props) {
                 periods: (publishedWeek.periods ?? []).filter(period => period.day_of_week === index + 1)
                   .filter((period, position, all) => all.findIndex(item => item.id === period.id) === position)
                   .sort((a,b) => a.period_number - b.period_number || a.id - b.id),
-              }))
-              .filter(day => day.periods.length > 0);
+              }));
             const rowCount = Math.max(0, ...gridDays.map(day => day.periods.length));
             return gridDays.length && rowCount ? <div className="timetable-version-week-grid-wrap" role="region" aria-label="Published weekly timetable" tabIndex={0}>
               <table className="timetable-version-week-grid">

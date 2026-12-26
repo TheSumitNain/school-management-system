@@ -176,9 +176,12 @@ test("published operational timetable renders date-effective periods responsivel
   await expect(page.getByText(/09:00 AM\s*[–-]\s*09:40 AM/)).toBeVisible();
   await expect(page.getByRole("region", { name: "Current timetable details" })).toBeVisible();
   await expect(page.getByText("Term 1", { exact: true })).toBeVisible();
+  await expect(page.getByText("Published", { exact: true })).toBeVisible();
   await expect(page.getByText("School Start", { exact: true })).toBeVisible();
   await expect(page.locator(".timetable-version-grid-empty").filter({ hasText: "—" }).first()).toBeVisible();
-  await expect(page.getByRole("columnheader", { name: "Monday" })).toBeVisible();
+  for (const day of ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]) {
+    await expect(page.getByRole("columnheader", { name: day })).toBeVisible();
+  }
   const operationalWeek = page.locator(".timetable-operational-week");
   for (const width of [320, 360, 390, 768, 1024, 1270, 1440]) {
     await page.setViewportSize({ width, height: 900 });
