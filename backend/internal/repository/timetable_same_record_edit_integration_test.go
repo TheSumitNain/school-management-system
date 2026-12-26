@@ -454,16 +454,17 @@ func TestPublishedTimetableSettingsAndPeriodsEditSameRecordPostgresIntegration(t
 			t.Fatalf("create %s notification student: %v", label, err)
 		}
 		if err := fixture.pool.QueryRow(ctx, `
-			INSERT INTO public.auth_principals(principal_type,status)
-			VALUES('parent','active') RETURNING id
-		`).Scan(&parentPrincipalID); err != nil {
-			t.Fatalf("create %s parent principal: %v", label, err)
-		}
-		if _, err := fixture.pool.Exec(ctx, `
-			INSERT INTO public.parent_accounts(principal_id,mobile_number,mobile_verified_at)
-			VALUES($1,$2,statement_timestamp())
-		`, parentPrincipalID, mobile); err != nil {
-			t.Fatalf("create %s verified parent account: %v", label, err)
+			WITH new_principal AS (
+				INSERT INTO public.auth_principals(principal_type,status)
+				VALUES('parent','active') RETURNING id
+			), new_parent_account AS (
+				INSERT INTO public.parent_accounts(principal_id,mobile_number,mobile_verified_at)
+				SELECT id,$1,statement_timestamp() FROM new_principal
+				RETURNING principal_id
+			)
+			SELECT principal_id FROM new_parent_account
+		`, mobile).Scan(&parentPrincipalID); err != nil {
+			t.Fatalf("create %s verified Parent principal/account: %v", label, err)
 		}
 		if err := fixture.pool.QueryRow(ctx, `
 			INSERT INTO public.guardians(
