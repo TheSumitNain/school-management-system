@@ -75,7 +75,7 @@ $v206_guard$;
 ALTER FUNCTION public.guard_timetable_recipient_notification() OWNER TO school_owner;
 REVOKE ALL ON FUNCTION public.guard_timetable_recipient_notification() FROM PUBLIC,school_runtime,school_timetable_publisher;
 CREATE TRIGGER trg_guard_timetable_recipient_notification
- BEFORE UPDATE OR DELETE ON public.timetable_recipient_notifications
+ BEFORE UPDATE ON public.timetable_recipient_notifications
  FOR EACH ROW EXECUTE FUNCTION public.guard_timetable_recipient_notification();
 
 CREATE OR REPLACE FUNCTION public.refresh_timetable_recipient_notifications()
@@ -169,8 +169,8 @@ BEGIN
      ORDER BY l.school_id,l.publication_id,l.effective_from DESC
    ), recipients AS (
      SELECT DISTINCT cp.school_id,cp.academic_year_id,cp.timetable_version_id,
-       cp.publication_id,cp.effective_from,(a->'entry'->>'teacher_principal_id')::BIGINT recipient_id,
-       'staff'::TEXT recipient_type
+       cp.publication_id,cp.effective_from,cp.content_snapshot->'version'->>'name' snapshot_name,
+       (a->'entry'->>'teacher_principal_id')::BIGINT recipient_id,'staff'::TEXT recipient_type
      FROM current_publications cp
      CROSS JOIN LATERAL jsonb_array_elements(cp.content_snapshot->'allocations') a
      JOIN public.auth_principals ap ON ap.id=(a->'entry'->>'teacher_principal_id')::BIGINT
@@ -178,7 +178,7 @@ BEGIN
      JOIN public.users u ON u.principal_id=ap.id AND u.school_id=cp.school_id AND u.status='active'
      UNION
      SELECT DISTINCT cp.school_id,cp.academic_year_id,cp.timetable_version_id,
-       cp.publication_id,cp.effective_from,pgl.principal_id,'parent'::TEXT
+       cp.publication_id,cp.effective_from,cp.content_snapshot->'version'->>'name',pgl.principal_id,'parent'::TEXT
      FROM current_publications cp
      CROSS JOIN LATERAL jsonb_array_elements(cp.content_snapshot->'allocations') a
      JOIN public.student_enrollments se ON se.school_id=cp.school_id
@@ -201,7 +201,7 @@ BEGIN
      'publication:'||r.publication_id::TEXT,r.timetable_version_id,r.publication_id,r.effective_from,
      'Timetable updated',
      format('The timetable "%s" is now in effect from %s.',
-       tv.name,to_char(r.effective_from,'DD Mon YYYY'))
+       COALESCE(r.snapshot_name,tv.name),to_char(r.effective_from,'DD Mon YYYY'))
    FROM recipients r JOIN public.timetable_versions tv ON tv.id=r.timetable_version_id
    ON CONFLICT(school_id,recipient_principal_id,dedupe_key) DO NOTHING;
    GET DIAGNOSTICS v_rows=ROW_COUNT;
