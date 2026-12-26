@@ -1,3 +1,9 @@
+## CURRENT IMPLEMENTATION STATUS — 2026-12-26
+
+The authoritative, current timetable status is [TIMETABLE_SAME_RECORD_IMPLEMENTATION_STATUS.md](TIMETABLE_SAME_RECORD_IMPLEMENTATION_STATUS.md). It supersedes older dated audit statements below where they conflict. In particular, V201–V205 have been created and backend CI-verified; the local DB remains at V200 and has not been migrated.
+
+---
+
 ## BACKEND DESIGN AUDIT — same-version signed lifecycle path (2026-12-25)
 
 - V175 already permits a narrowly signed Published-to-Draft transition only when the exact active publication is withdrawn through the signed lifecycle boundary.
